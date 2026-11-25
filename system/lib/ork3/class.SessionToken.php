@@ -4,6 +4,10 @@ class SessionToken extends Ork3
 {
     /**
      * Compare session token to the current DB token (T-INF-03).
+     *
+     * The vestigial ork_mundane.token mirror stores the token's digest
+     * (SessionTokenDigest), so the presented token is digested before the
+     * comparison; presenting the stored digest itself never matches.
      */
     public function ValidateSessionToken(int $mundaneId, string $token): bool
     {
@@ -18,6 +22,6 @@ class SessionToken extends Ork3
             return false;
         }
 
-        return (string) $rs->token === $token;
+        return hash_equals((string) $rs->token, SessionTokenDigest::digest_token($token));
     }
 }
