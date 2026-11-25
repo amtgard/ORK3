@@ -540,7 +540,7 @@ Defined before wave 1B so that F-05 (validator) and F-06 (presenter) can be buil
   'required'   => ['name'],            // objects; list of property names
   'additionalProperties' => false,     // objects; false is the only value emitted (request schemas must say it, lint)
   'default'    => 50,
-  'visibility' => 'officer',           // response properties: the x-ork-visibility value, a Tier name or a named rule such as 'player.real_name'
+  'visibility' => 'officer',           // response properties: the x-ork-visibility value, a Tier name or a named rule such as 'player.given_name'
 ]
 ```
 

@@ -164,7 +164,7 @@ Sizes are changed lines including tests. Catalog references are to `01-resource-
 **R-11 Rosters and officer reports** · **Opus** · ~450
 - Rows: section 13 table rows for rosters, officer-directory, voting-eligible, player-status-reconciliation, ladder-grid; `GET /kingdoms/{id}/players`, `/parks/{id}/players`.
 - Files: `RostersResource.php`; schemas `RosterPlayer`, `DuesPaidEntry`, `OfficerDirectoryEntry`, `VotingEligiblePlayer`; `class.ApiDataRosters.php` (`roster_page(string $scope_type, int $scope_id, array $filters, int $limit, ?array $after): array`, `officer_directory(?int $kingdom_id): array`).
-- Special (why Opus): these are the densest PII surfaces. The roster is a new query with no write (the suspension sweep moves to a job in W-25). Names use the `player.real_name` rule; emails are officer or admin only; responses for different tiers must never share a cache entry (do not use ghettocache here).
+- Special (why Opus): these are the densest PII surfaces. The roster is a new query with no write (the suspension sweep moves to a job in W-25). Names use the `player.given_name` / `player.surname` rules; emails use the `player.email` rule (self, officer or admin, or authenticated viewers when the player opted in and is not restricted); responses for different tiers must never share a cache entry (do not use ghettocache here).
 
 **R-12 Aggregate reports A** · ~400
 - Rows: section 13 list from `active-kingdoms` through `new-player-attendance`, plus `active-players`.
