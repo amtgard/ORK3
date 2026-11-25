@@ -24,14 +24,14 @@ class ApiFacts extends Ork3
     /**
      * restricted_now is the spec's effective-suspension rule for token checks,
      * the same clock (PHP date()) as Authorization::IsAuthorized: penalty_box,
-     * or suspended with suspended_until empty, zero, or today or later.
+     * a Legend (v1 IsAuthorized refuses Legends), or suspended with suspended_until empty, zero, or today or later.
      * Website login is stricter and refuses any suspended = 1. active is
      * reported but never makes restricted_now true.
      */
     public function account_state(int $player_id): ?array
     {
         $r = $this->fetch(
-            'SELECT active, suspended, suspended_until, penalty_box, park_id, kingdom_id FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = :id',
+            'SELECT active, suspended, suspended_until, penalty_box, is_legend, park_id, kingdom_id FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = :id',
             ['id' => $player_id]
         );
         if ($r === null) {
@@ -41,12 +41,14 @@ class ApiFacts extends Ork3
         $suspended = (int)$r['suspended'] === 1;
         $effective = $suspended && ($until === '' || $until === '0000-00-00' || strcmp($until, date('Y-m-d')) >= 0);
         $penalty = (int)$r['penalty_box'] === 1;
+        $legend = (int)$r['is_legend'] === 1;
         return [
             'active' => (int)$r['active'] === 1,
             'suspended' => $suspended,
             'suspended_until' => $until === '' ? null : $until,
             'penalty_box' => $penalty,
-            'restricted_now' => $penalty || $effective,
+            'is_legend' => $legend,
+            'restricted_now' => $penalty || $effective || $legend,
             'park_id' => (int)$r['park_id'],
             'kingdom_id' => (int)$r['kingdom_id'],
         ];
@@ -280,18 +282,19 @@ class ApiFacts extends Ork3
             case 'unit_member':
                 return ['unit_id' => (int)$r['unit_id']];
             case 'grant':
-                return $this->scopeOf($r, ['event_id' => 'event', 'unit_id' => 'unit', 'park_id' => 'park', 'kingdom_id' => 'kingdom']);
+                return $this->typedScope($r, ['event_id' => 'event', 'unit_id' => 'unit', 'park_id' => 'park', 'kingdom_id' => 'kingdom']);
             case 'schedule_item':
             case 'event_staff':
                 return ['event_id' => (int)$r['event_id'], 'occurrence_id' => (int)$r['event_calendardetail_id']];
             case 'rec_second':
                 return ['rec_id' => (int)$r['recommendations_id'], 'author_id' => (int)$r['supporter_mundane_id']];
             case 'attendance_link':
-                return $this->scopeOf($r, ['event_id' => 'event', 'park_id' => 'park', 'kingdom_id' => 'kingdom']) + ['event_id' => (int)$r['event_id']];
+                return $this->typedScope($r, ['event_id' => 'event', 'park_id' => 'park', 'kingdom_id' => 'kingdom']);
             case 'kingdom_award':
                 return ['kingdom_id' => (int)$r['kingdom_id']];
             case 'bonus_category':
-                return ['scope_type' => (string)$r['scope_type'], 'scope_id' => (int)$r['scope_id']];
+                return ['scope_type' => (string)$r['scope_type'], 'scope_id' => (int)$r['scope_id'],
+                    'kingdom_id' => $r['scope_type'] === 'kingdom' ? (int)$r['scope_id'] : 0];
             default:
                 return ['survey_id' => (int)$r['survey_id']];
         }
@@ -306,6 +309,21 @@ class ApiFacts extends Ork3
             }
         }
         return ['scope_type' => 'ork', 'scope_id' => 0];
+    }
+
+    /**
+     * scope_type + scope_id plus one typed id per entity type, 0 unless it is the
+     * winning scope, so a parent check on a single field can never match an id of
+     * another type (a park grant whose park_id equals a kingdom_id).
+     */
+    private function typedScope(array $r, array $order): array
+    {
+        $scope = $this->scopeOf($r, $order);
+        $out = $scope;
+        foreach (['park', 'kingdom', 'event', 'unit'] as $t) {
+            $out[$t . '_id'] = $scope['scope_type'] === $t ? $scope['scope_id'] : 0;
+        }
+        return $out;
     }
 
     private function eventFields(array $r): array

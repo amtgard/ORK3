@@ -52,7 +52,7 @@ final class ApiFactsTest extends TestCase
         $s = $this->facts->account_state($id);
         $this->assertSame(
             ['active' => true, 'suspended' => false, 'suspended_until' => null, 'penalty_box' => false,
-                'restricted_now' => false, 'park_id' => $this->park, 'kingdom_id' => $this->kingdom],
+                'is_legend' => false, 'restricted_now' => false, 'park_id' => $this->park, 'kingdom_id' => $this->kingdom],
             $s
         );
         $this->assertNull($this->facts->account_state(self::MISS));
@@ -68,6 +68,7 @@ final class ApiFactsTest extends TestCase
             'zero until' => [['suspended' => 1, 'suspended_until' => '0000-00-00'], true],
             'not suspended, future date' => [['suspended' => 0, 'suspended_until' => date('Y-m-d', strtotime('+3 days'))], false],
             'penalty box' => [['penalty_box' => 1], true],
+            'legend' => [['is_legend' => 1], true],
             'inactive only' => [['active' => 0], false],
         ];
         foreach ($cases as $label => [$set, $expected]) {
@@ -250,7 +251,7 @@ final class ApiFactsTest extends TestCase
             'unit_member' => [$this->fx->insert('unit_mundane', ['unit_id' => $u, 'mundane_id' => $p]), ['unit_id' => $u]],
             'grant' => [
                 $this->fx->insert('authorization', ['mundane_id' => $p, 'kingdom_id' => $this->kingdom, 'park_id' => $this->park, 'event_id' => 0, 'unit_id' => 0, 'role' => 'edit']),
-                ['scope_type' => 'park', 'scope_id' => $this->park],
+                ['scope_type' => 'park', 'scope_id' => $this->park, 'park_id' => $this->park, 'kingdom_id' => 0, 'event_id' => 0, 'unit_id' => 0],
             ],
             'schedule_item' => [$this->fx->insert('event_schedule', ['event_calendardetail_id' => $o]), ['event_id' => $e, 'occurrence_id' => $o]],
             'event_staff' => [$this->fx->insert('event_staff', ['event_calendardetail_id' => $o, 'mundane_id' => $p]), ['event_id' => $e, 'occurrence_id' => $o]],
@@ -260,7 +261,7 @@ final class ApiFactsTest extends TestCase
             ],
             'attendance_link' => [
                 $this->fx->insert('attendance_link', ['token' => bin2hex(random_bytes(8)), 'park_id' => $this->park, 'kingdom_id' => $this->kingdom, 'event_id' => $e]),
-                ['scope_type' => 'event', 'scope_id' => $e, 'event_id' => $e],
+                ['scope_type' => 'event', 'scope_id' => $e, 'park_id' => 0, 'kingdom_id' => 0, 'event_id' => $e, 'unit_id' => 0],
             ],
             'survey_page' => [$this->fx->insert('survey_page', ['survey_id' => $sv]), ['survey_id' => $sv]],
             'survey_question' => [$this->fx->insert('survey_question', ['survey_id' => $sv, 'page_id' => 1]), ['survey_id' => $sv]],
@@ -268,7 +269,7 @@ final class ApiFactsTest extends TestCase
             'kingdom_award' => [$this->fx->insert('kingdomaward', ['kingdom_id' => $this->kingdom, 'name' => 'ApiFacts']), ['kingdom_id' => $this->kingdom]],
             'bonus_category' => [
                 $this->fx->insert('bonus_credit_category', ['scope_type' => 'ork', 'scope_id' => 0, 'name' => 'ApiFacts']),
-                ['scope_type' => 'ork', 'scope_id' => 0],
+                ['scope_type' => 'ork', 'scope_id' => 0, 'kingdom_id' => 0],
             ],
             'notification' => [$this->fx->insert('notification', ['mundane_id' => $p]), ['player_id' => $p]],
         ];
@@ -283,7 +284,34 @@ final class ApiFactsTest extends TestCase
     {
         $p = $this->player();
         $k = $this->fx->insert('authorization', ['mundane_id' => $p, 'kingdom_id' => $this->kingdom, 'park_id' => 0, 'event_id' => 0, 'unit_id' => 0, 'role' => 'admin']);
-        $this->assertSame(['scope_type' => 'kingdom', 'scope_id' => $this->kingdom], $this->facts->child_scope('grant', $k));
+        $this->assertSame(
+            ['scope_type' => 'kingdom', 'scope_id' => $this->kingdom, 'park_id' => 0, 'kingdom_id' => $this->kingdom, 'event_id' => 0, 'unit_id' => 0],
+            $this->facts->child_scope('grant', $k)
+        );
+    }
+
+    public function testGrantAndLinkTypedIdsDoNotCollideAcrossTypes(): void
+    {
+        $p = $this->player();
+        // A park whose id equals a kingdom id, and a kingdom whose id equals a park id.
+        $parkGrant = $this->fx->insert('authorization', ['mundane_id' => $p, 'kingdom_id' => 0, 'park_id' => 7, 'event_id' => 0, 'unit_id' => 0, 'role' => 'edit']);
+        $kingdomGrant = $this->fx->insert('authorization', ['mundane_id' => $p, 'kingdom_id' => 7, 'park_id' => 0, 'event_id' => 0, 'unit_id' => 0, 'role' => 'edit']);
+        $pg = $this->facts->child_scope('grant', $parkGrant);
+        $kg = $this->facts->child_scope('grant', $kingdomGrant);
+        $this->assertSame([7, 0], [$pg['park_id'], $pg['kingdom_id']]);
+        $this->assertSame([0, 7], [$kg['park_id'], $kg['kingdom_id']]);
+
+        $parkLink = $this->fx->insert('attendance_link', ['token' => bin2hex(random_bytes(8)), 'park_id' => 7, 'kingdom_id' => 0, 'event_id' => null]);
+        $kingdomLink = $this->fx->insert('attendance_link', ['token' => bin2hex(random_bytes(8)), 'park_id' => 0, 'kingdom_id' => 7, 'event_id' => null]);
+        $pl = $this->facts->child_scope('attendance_link', $parkLink);
+        $kl = $this->facts->child_scope('attendance_link', $kingdomLink);
+        $this->assertSame([7, 0], [$pl['park_id'], $pl['kingdom_id']]);
+        $this->assertSame([0, 7], [$kl['park_id'], $kl['kingdom_id']]);
+
+        // A grant carrying both ids is a park grant: the kingdom id must read 0.
+        $both = $this->fx->insert('authorization', ['mundane_id' => $p, 'kingdom_id' => 3, 'park_id' => 7, 'event_id' => 0, 'unit_id' => 0, 'role' => 'edit']);
+        $b = $this->facts->child_scope('grant', $both);
+        $this->assertSame([7, 0], [$b['park_id'], $b['kingdom_id']]);
     }
 
     public function testChildScopeUnknownKindThrows(): void
