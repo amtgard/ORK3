@@ -4,6 +4,21 @@ declare(strict_types=1);
 
 use PHPUnit\Framework\TestCase;
 
+/** ApiKey whose writes can be intercepted: the hook returns 'fail' to make the statement fail. */
+final class ApiKeyFaultInjecting extends ApiKey
+{
+    /** @var callable|null fn(string $sql): ?string */
+    public $hook;
+
+    protected function write(string $sql, array $params): int
+    {
+        if ($this->hook !== null && ($this->hook)($sql) === 'fail') {
+            return -1;
+        }
+        return parent::write($sql, $params);
+    }
+}
+
 final class ApiKeyTest extends TestCase
 {
     private ApiKeyFixture $kf;
@@ -657,5 +672,118 @@ final class ApiKeyTest extends TestCase
         $this->api->set_status($id, 'revoked', 'x', $this->admin);
         $this->assertFalse($this->api->rotate_key($id, 0, $this->admin)['ok']);
         $this->assertFalse($this->api->rotate_key(2000000000, 0, $this->admin)['ok']);
+    }
+
+    // ---- fix round 1: guarded transitions, checked writes, transactions ------
+
+    private function faulty(): ApiKeyFaultInjecting
+    {
+        return new ApiKeyFaultInjecting(fn () => time() + $this->offset, fn (int $id) => in_array($id, $this->admins, true));
+    }
+
+    public function testRevokedIsTerminalAndResumeConflicts(): void
+    {
+        $r = $this->issue();
+        $id = $r['record']['api_key_id'];
+        $this->assertTrue($this->api->set_status($id, 'revoked', 'leaked', $this->admin)['ok']);
+        foreach (['active', 'suspended'] as $to) {
+            $res = $this->api->set_status($id, $to, 'again', $this->admin);
+            $this->assertFalse($res['ok']);
+            $this->assertSame('conflict', $res['error']);
+        }
+        $this->assertSame('revoked', $this->api->verify_key($r['key'])['state']);
+        $this->assertSame(['key.issued', 'key.revoked'], $this->events($id));
+    }
+
+    public function testSetStatusLosingARaceIsAConflictWithNoAuditRow(): void
+    {
+        $r = $this->issue();
+        $id = $r['record']['api_key_id'];
+        $this->api->set_status($id, 'suspended', 's', $this->admin);
+        $api = $this->faulty();
+        // between the read (suspended) and the write, another request revokes the key
+        $api->hook = function (string $sql) use ($id) {
+            $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'api_key SET status = \'revoked\' WHERE api_key_id = ?')->execute([$id]);
+            return null;
+        };
+        $res = $api->set_status($id, 'active', 'resume', $this->admin);
+        $this->assertFalse($res['ok']);
+        $this->assertSame('conflict', $res['error']);
+        $this->assertSame('revoked', $this->rawRow($id)['status'], 'a revoked key is not resurrected');
+        $this->assertSame(['key.issued', 'key.suspended'], $this->events($id));
+    }
+
+    public function testFailedWritesReturnErrorsAndWriteNoAudit(): void
+    {
+        $r = $this->issue();
+        $id = $r['record']['api_key_id'];
+        $api = $this->faulty();
+        $api->hook = fn (string $sql) => 'fail';
+        $res = $api->set_status($id, 'revoked', 'x', $this->admin);
+        $this->assertFalse($res['ok']);
+        $this->assertSame('internal_error', $res['error']);
+        $res = $api->update_key($id, ['name' => 'changed'], $this->admin);
+        $this->assertFalse($res['ok']);
+        $this->assertSame('internal_error', $res['error']);
+        $this->assertSame('active', $this->rawRow($id)['status']);
+        $this->assertSame(['key.issued'], $this->events($id));
+
+        $req = $this->request()['record']['api_key_id'];
+        $this->assertFalse($api->decline_owner_key($req, $this->owner, 'no')['ok']);
+        $this->assertSame('pending', $this->rawRow($req)['status']);
+        $this->assertSame(['key.requested'], $this->events($req));
+    }
+
+    public function testDeclineLosingToConfirmIsAConflict(): void
+    {
+        $id = $this->request()['record']['api_key_id'];
+        $api = $this->faulty();
+        $api->hook = function (string $sql) use ($id) {
+            $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'api_key SET status = \'active\' WHERE api_key_id = ?')->execute([$id]);
+            return null;
+        };
+        $res = $api->decline_owner_key($id, $this->owner, 'late');
+        $this->assertFalse($res['ok']);
+        $this->assertSame('conflict', $res['error']);
+        $this->assertSame(['key.requested'], $this->events($id));
+    }
+
+    public function testConfirmRollsBackWhenPredecessorGraceFails(): void
+    {
+        $oldId = $this->request()['record']['api_key_id'];
+        $this->api->confirm_owner_key($oldId, $this->owner);
+        $succ = $this->api->rotate_key($oldId, 5, $this->admin)['record']['api_key_id'];
+        $this->kf->track($succ);
+        $oldExpiry = $this->rawRow($oldId)['expires_at'];
+
+        $api = $this->faulty();
+        $api->hook = fn (string $sql) => strpos($sql, 'SET expires_at') !== false ? 'fail' : null;
+        $res = $api->confirm_owner_key($succ, $this->owner);
+        $this->assertFalse($res['ok']);
+        $this->assertArrayNotHasKey('key', $res);
+        $row = $this->rawRow($succ);
+        $this->assertSame('pending', $row['status'], 'successor activation rolled back');
+        $this->assertSame('', $row['secret_hash']);
+        $this->assertNull($row['owner_confirmed_at']);
+        $this->assertSame($oldExpiry, $this->rawRow($oldId)['expires_at']);
+        $this->assertNotContains('key.owner_confirmed', $this->events($succ));
+
+        // and it succeeds once the failure is gone
+        $this->assertTrue($this->api->confirm_owner_key($succ, $this->owner)['ok']);
+    }
+
+    public function testRotateRollsBackWhenOldKeyUpdateFails(): void
+    {
+        $old = $this->issue();
+        $oldId = $old['record']['api_key_id'];
+        $api = $this->faulty();
+        $api->hook = fn (string $sql) => strpos($sql, 'SET expires_at') !== false ? 'fail' : null;
+        $res = $api->rotate_key($oldId, 3, $this->admin);
+        $this->assertFalse($res['ok']);
+        $this->assertArrayNotHasKey('key', $res);
+        $n = $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'api_key WHERE rotated_from_id = ' . $oldId)->fetchColumn();
+        $this->assertSame(0, (int)$n, 'no successor row survives');
+        $this->assertNull($this->rawRow($oldId)['expires_at']);
+        $this->assertSame(['key.issued'], $this->events($oldId));
     }
 }

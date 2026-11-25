@@ -301,20 +301,41 @@ class ApiKey extends Ork3
         $current = (int)self::cfg('version');
         $hash = self::hash_key($key, $current);
         $nowS = gmdate('Y-m-d H:i:s', $this->now());
-        $this->exec(
+        // Activation of the successor and the predecessor's grace commit or roll back together.
+        $this->db->BeginTrans();
+        $n = $this->write(
             'UPDATE ' . DB_PREFIX . 'api_key SET secret_hash = :h, hash_version = :v, status = \'active\', owner_confirmed_at = :now '
             . 'WHERE api_key_id = :id AND status = \'pending\' AND secret_hash = \'\'',
             ['h' => $hash, 'v' => $current, 'now' => $nowS, 'id' => $id]
         );
+        if ($n !== 1) {
+            $this->db->RollbackTrans();
+            return $this->write_failed($n, 'The request was changed concurrently');
+        }
+        $grace = null;
+        $pred = (int)$row['rotated_from_id'];
+        if ($pred > 0) {
+            $grace = $this->start_predecessor_grace($pred, (int)$row['rotation_grace_days']);
+            if (!$grace['ok']) {
+                $this->db->RollbackTrans();
+                return $this->write_failed($grace['n'], 'The predecessor key could not be updated');
+            }
+        }
+        if (!$this->db->CommitTrans()) {
+            return $this->fail('internal_error', 'The confirmation could not be saved');
+        }
         $after = $this->load_row('api_key_id = :id', ['id' => $id]);
         if ($after === null || $after['status'] !== 'active' || !hash_equals((string)$after['secret_hash'], $hash)) {
             return $this->fail('conflict', 'The request was changed concurrently');
         }
         $record = $this->to_record($after);
         $extra = [];
-        $pred = (int)$row['rotated_from_id'];
-        if ($pred > 0) {
-            $extra['predecessor'] = $this->start_predecessor_grace($pred, (int)$row['rotation_grace_days'], $owner_id);
+        if ($grace !== null) {
+            $extra['predecessor'] = ['id' => $pred, 'changed' => $grace['changed']];
+            if ($grace['changed']) {
+                $extra['predecessor']['expires_at'] = $grace['expires_at'];
+                $this->write_audit('key.updated', $pred, $owner_id, $grace['before'], $this->find_by_id($pred), ['reason' => 'successor confirmed']);
+            }
         }
         $this->write_audit('key.owner_confirmed', $id, $owner_id, $this->to_record($row), $record, $extra);
         return ['ok' => true, 'key' => $key, 'record' => $record];
@@ -334,11 +355,14 @@ class ApiKey extends Ork3
             return $this->fail('conflict', 'The request is not pending');
         }
         $reason = substr(trim($reason) === '' ? 'declined by owner' : trim($reason), 0, 255);
-        $this->exec(
+        $n = $this->write(
             'UPDATE ' . DB_PREFIX . 'api_key SET status = \'revoked\', revoked_by = :by, revoked_at = :now, status_reason = :r '
             . 'WHERE api_key_id = :id AND status = \'pending\'',
             ['by' => $owner_id, 'now' => gmdate('Y-m-d H:i:s', $this->now()), 'r' => $reason, 'id' => $id]
         );
+        if ($n !== 1) {
+            return $this->write_failed($n, 'The request is no longer pending');
+        }
         $after = $this->find_by_id($id);
         $this->write_audit('key.owner_declined', $id, $owner_id, $this->to_record($row), $after, ['reason' => $reason]);
         return ['ok' => true, 'record' => $after];
@@ -355,15 +379,14 @@ class ApiKey extends Ork3
         $n = 0;
         foreach ($rows as $row) {
             $id = (int)$row['api_key_id'];
-            $this->exec(
+            $changed = $this->write(
                 'UPDATE ' . DB_PREFIX . 'api_key SET status = \'revoked\', revoked_by = 0, revoked_at = :now, status_reason = \'request_expired\' '
                 . 'WHERE api_key_id = :id AND status = \'pending\'',
                 ['now' => gmdate('Y-m-d H:i:s', $this->now()), 'id' => $id]
             );
-            $after = $this->find_by_id($id);
-            if ($after !== null && $after['status'] === 'revoked') {
+            if ($changed === 1) {
                 $n++;
-                $this->write_audit('key.request_expired', $id, 0, $this->to_record($row), $after);
+                $this->write_audit('key.request_expired', $id, 0, $this->to_record($row), $this->find_by_id($id));
             }
         }
         return $n;
@@ -446,7 +469,13 @@ class ApiKey extends Ork3
         if (!$set) {
             return ['ok' => true, 'record' => $before];
         }
-        $this->exec('UPDATE ' . DB_PREFIX . 'api_key SET ' . implode(', ', $set) . ' WHERE api_key_id = :id', $p);
+        $n = $this->write(
+            'UPDATE ' . DB_PREFIX . 'api_key SET ' . implode(', ', $set) . ' WHERE api_key_id = :id AND status <> \'revoked\'',
+            $p
+        );
+        if ($n < 1) {
+            return $this->write_failed($n, 'The key was changed concurrently');
+        }
         $after = $this->find_by_id($id);
         $this->write_audit('key.updated', $id, $actor_id, $before, $after);
         return ['ok' => true, 'record' => $after];
@@ -475,15 +504,19 @@ class ApiKey extends Ork3
         $reason = substr(trim($reason), 0, 255);
         $before = $this->to_record($row);
         if ($status === 'revoked') {
-            $this->exec(
-                'UPDATE ' . DB_PREFIX . 'api_key SET status = \'revoked\', revoked_by = :by, revoked_at = :now, status_reason = :r WHERE api_key_id = :id',
-                ['by' => $actor_id, 'now' => gmdate('Y-m-d H:i:s', $this->now()), 'r' => $reason, 'id' => $id]
+            $n = $this->write(
+                'UPDATE ' . DB_PREFIX . 'api_key SET status = \'revoked\', revoked_by = :by, revoked_at = :now, status_reason = :r '
+                . 'WHERE api_key_id = :id AND status = :from',
+                ['by' => $actor_id, 'now' => gmdate('Y-m-d H:i:s', $this->now()), 'r' => $reason, 'id' => $id, 'from' => $from]
             );
         } else {
-            $this->exec(
-                'UPDATE ' . DB_PREFIX . 'api_key SET status = :s, status_reason = :r WHERE api_key_id = :id',
-                ['s' => $status, 'r' => $reason, 'id' => $id]
+            $n = $this->write(
+                'UPDATE ' . DB_PREFIX . 'api_key SET status = :s, status_reason = :r WHERE api_key_id = :id AND status = :from',
+                ['s' => $status, 'r' => $reason, 'id' => $id, 'from' => $from]
             );
+        }
+        if ($n !== 1) {
+            return $this->write_failed($n, 'The key status changed concurrently');
         }
         $after = $this->find_by_id($id);
         $event = $status === 'revoked' ? 'key.revoked' : ($status === 'suspended' ? 'key.suspended' : 'key.resumed');
@@ -549,14 +582,29 @@ class ApiKey extends Ork3
         if (isset($v['error'])) {
             return $v;
         }
+        // The successor and the old key's grace commit or roll back together.
+        $this->db->BeginTrans();
         $made = $this->insert_new($v['spec'], 'active', $actor_id, $id, 0, true);
         if (!$made['ok']) {
+            $this->db->RollbackTrans();
             return $made;
         }
         $graceEnd = $this->now() + $grace_days * 86400;
         $newExpiry = ($old['expires_at'] !== null && $this->ts($old['expires_at']) < $graceEnd)
             ? $old['expires_at'] : gmdate('Y-m-d H:i:s', $graceEnd);
-        $this->exec('UPDATE ' . DB_PREFIX . 'api_key SET expires_at = :e WHERE api_key_id = :id', ['e' => $newExpiry, 'id' => $id]);
+        if ($newExpiry !== $old['expires_at']) {
+            $n = $this->write(
+                'UPDATE ' . DB_PREFIX . 'api_key SET expires_at = :e WHERE api_key_id = :id AND status = \'active\'',
+                ['e' => $newExpiry, 'id' => $id]
+            );
+            if ($n !== 1) {
+                $this->db->RollbackTrans();
+                return $this->write_failed($n, 'The old key was changed concurrently');
+            }
+        }
+        if (!$this->db->CommitTrans()) {
+            return $this->fail('internal_error', 'The rotation could not be saved');
+        }
         $prev = $this->find_by_id($id);
         $this->write_audit('key.rotated', $id, $actor_id, $old, $prev, ['successor_id' => $made['record']['api_key_id'], 'grace_days' => $grace_days]);
         return ['ok' => true, 'key' => $made['key'], 'record' => $made['record'], 'previous' => $prev];
@@ -583,23 +631,28 @@ class ApiKey extends Ork3
     }
 
     /** Sets the predecessor's expiry to now + grace (never later than it already is). */
-    private function start_predecessor_grace(int $pred_id, int $grace_days, int $actor_id): array
+    /**
+     * Sets the predecessor's expiry to now + grace (never later than it already is). Runs inside the
+     * caller's transaction and writes no audit row: the caller audits after commit.
+     *
+     * @return array{ok:bool,n:int,changed:bool,expires_at?:string,before?:array}
+     */
+    private function start_predecessor_grace(int $pred_id, int $grace_days): array
     {
         $row = $this->load_row('api_key_id = :id', ['id' => $pred_id]);
         if ($row === null || $row['status'] === 'revoked') {
-            return ['id' => $pred_id, 'changed' => false];
+            return ['ok' => true, 'n' => 0, 'changed' => false];
         }
         $end = $this->now() + $grace_days * 86400;
         if ($row['expires_at'] !== null && $this->ts($row['expires_at']) <= $end) {
-            return ['id' => $pred_id, 'changed' => false];
+            return ['ok' => true, 'n' => 0, 'changed' => false];
         }
-        $before = $this->to_record($row);
-        $this->exec(
-            'UPDATE ' . DB_PREFIX . 'api_key SET expires_at = :e WHERE api_key_id = :id',
-            ['e' => gmdate('Y-m-d H:i:s', $end), 'id' => $pred_id]
+        $e = gmdate('Y-m-d H:i:s', $end);
+        $n = $this->write(
+            'UPDATE ' . DB_PREFIX . 'api_key SET expires_at = :e WHERE api_key_id = :id AND status <> \'revoked\'',
+            ['e' => $e, 'id' => $pred_id]
         );
-        $this->write_audit('key.updated', $pred_id, $actor_id, $before, $this->find_by_id($pred_id), ['reason' => 'successor confirmed']);
-        return ['id' => $pred_id, 'changed' => true, 'expires_at' => gmdate('Y-m-d H:i:s', $end)];
+        return ['ok' => $n === 1, 'n' => $n, 'changed' => $n === 1, 'expires_at' => $e, 'before' => $this->to_record($row)];
     }
 
     /**
@@ -772,7 +825,7 @@ class ApiKey extends Ork3
                 continue;
             }
             $hash = $with_secret ? self::hash_key($gen['key'], $version) : '';
-            $this->exec(
+            $inserted = $this->write(
                 'INSERT INTO ' . DB_PREFIX . 'api_key (key_prefix, key_type, environment, secret_hash, hash_version, name, description, '
                 . 'owner_mundane_id, contact_email, scopes, acts_as_owner, allowed_origins, allowed_ips, rate_per_minute, quota_per_day, '
                 . 'status, expires_at, rotated_from_id, rotation_grace_days, created_by, created_at, status_reason, last_client) VALUES '
@@ -787,6 +840,9 @@ class ApiKey extends Ork3
                     'expires' => $s['expires_at'], 'rot' => $rotated_from, 'grace' => $grace, 'by' => $actor_id, 'now' => $now,
                 ]
             );
+            if ($inserted !== 1) {
+                continue; // duplicate prefix or a failed insert: try another prefix
+            }
             $row = $this->load_row('key_prefix = :p', ['p' => $gen['prefix']]);
             if ($row === null) {
                 continue;
@@ -901,6 +957,24 @@ class ApiKey extends Ork3
             $this->db->$k = $v;
         }
         return (bool)$this->db->ExecuteChecked($sql);
+    }
+
+    /**
+     * Bound-parameter write returning the number of rows it changed, or -1 when the statement failed.
+     * Protected so tests can inject a failure or a competing write.
+     */
+    protected function write(string $sql, array $params): int
+    {
+        if (!$this->exec($sql, $params)) {
+            return -1;
+        }
+        $rows = $this->rows('SELECT ROW_COUNT() AS n', []);
+        return $rows ? (int)$rows[0]['n'] : -1;
+    }
+
+    private function write_failed(int $n, string $conflict): array
+    {
+        return $n < 0 ? $this->fail('internal_error', 'The change could not be saved') : $this->fail('conflict', $conflict);
     }
 
     private function write_audit(string $event, int $key_id, int $actor_id, ?array $before, ?array $after, array $extra = []): void
