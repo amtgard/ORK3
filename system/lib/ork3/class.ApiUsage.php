@@ -48,7 +48,7 @@ class ApiUsage extends Ork3
             $this->db->b3 = ($ms >= 300 && $ms < 1000) ? 1 : 0;
             $this->db->b4 = ($ms >= 1000 && $ms < 3000) ? 1 : 0;
             $this->db->b5 = $ms >= 3000 ? 1 : 0;
-            $this->db->ExecuteChecked(
+            $ok = $this->db->ExecuteChecked(
                 'INSERT INTO ' . DB_PREFIX . 'api_usage '
                 . '(day, api_version, api_key_id, client, endpoint, calls, errors_4xx, errors_5xx, limited_429, '
                 . 'ms_total, ms_max, b_lt100, b_lt300, b_lt1000, b_lt3000, b_ge3000) '
@@ -61,6 +61,9 @@ class ApiUsage extends Ork3
                 . 'b_lt300 = b_lt300 + VALUES(b_lt300), b_lt1000 = b_lt1000 + VALUES(b_lt1000), '
                 . 'b_lt3000 = b_lt3000 + VALUES(b_lt3000), b_ge3000 = b_ge3000 + VALUES(b_ge3000)'
             );
+            if (!$ok) {
+                error_log('ApiUsage: record_call failed version=' . $api_version . ' key_id=' . $key_id);
+            }
         } catch (\Throwable $e) {
             // swallowed by contract
         }

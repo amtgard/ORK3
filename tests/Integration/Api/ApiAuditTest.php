@@ -40,6 +40,69 @@ final class ApiAuditArrayStore
     }
 }
 
+/** Store whose entries expire by a clock, like memcached. */
+final class ApiAuditExpiringStore
+{
+    public array $d = [];
+    public array $ttl = [];
+    public $clock;
+    public function __construct(callable $clock)
+    {
+        $this->clock = $clock;
+    }
+    private function live($k): bool
+    {
+        if (isset($this->d[$k]) && $this->ttl[$k] > 0 && ($this->clock)() >= $this->ttl[$k]) {
+            unset($this->d[$k], $this->ttl[$k]);
+        }
+        return isset($this->d[$k]);
+    }
+    public function get($k)
+    {
+        return $this->live($k) ? $this->d[$k] : false;
+    }
+    public function set($k, $v, $ttl = 0)
+    {
+        $this->d[$k] = $v;
+        $this->ttl[$k] = $ttl > 0 ? ($this->clock)() + $ttl : 0;
+        return true;
+    }
+    public function add($k, $v, $ttl = 0)
+    {
+        if ($this->live($k)) {
+            return false;
+        } return $this->set($k, $v, $ttl);
+    }
+    public function increment($k, $by = 1)
+    {
+        if (!$this->live($k)) {
+            return false;
+        } $this->d[$k] += $by;
+        return $this->d[$k];
+    }
+    public function delete($k)
+    {
+        if (!$this->live($k)) {
+            return false;
+        } unset($this->d[$k], $this->ttl[$k]);
+        return true;
+    }
+}
+
+/** ApiAudit whose next $fail inserts fail. */
+final class ApiAuditFailingInsert extends ApiAudit
+{
+    public int $fail = 0;
+    protected function insert(array $row, int $at): bool
+    {
+        if ($this->fail > 0) {
+            $this->fail--;
+            return false;
+        }
+        return parent::insert($row, $at);
+    }
+}
+
 final class ApiAuditTest extends TestCase
 {
     private string $marker;
@@ -118,6 +181,58 @@ final class ApiAuditTest extends TestCase
         $rows = $this->rows('auth.denied_burst');
         $this->assertCount(3, $rows);
         $this->assertSame(0, $audit->flush_pending());
+    }
+
+    public function testBurstWithNoFollowUpSurvivesUntilDailyFlush(): void
+    {
+        $store = new ApiAuditExpiringStore(fn () => $this->now);
+        $audit = new ApiAudit($store, fn () => $this->now);
+        $f = ['operation' => $this->marker, 'api_key_id' => 11, 'ip' => '203.0.113.11'];
+        $audit->write_event('authz.denied_burst', $f);
+        $audit->write_event('authz.denied_burst', $f);
+
+        $this->now += 23 * 3600; // well past the old one-hour TTL, before the daily cron
+        $this->assertSame(1, $audit->flush_pending());
+        $rows = $this->rows('authz.denied_burst');
+        $this->assertCount(1, $rows);
+        $this->assertSame(2, $rows[0]['detail']['count']);
+    }
+
+    public function testFailedInsertKeepsAggregateForNextFlush(): void
+    {
+        $store = new ApiAuditArrayStore();
+        $audit = new ApiAuditFailingInsert($store, fn () => $this->now);
+        $f = ['operation' => $this->marker, 'api_key_id' => 12, 'ip' => '203.0.113.12'];
+        $audit->write_event('auth.login_failed', $f);
+        $audit->write_event('auth.login_failed', $f);
+        $audit->write_event('auth.login_failed', $f);
+
+        $this->now += 61;
+        $audit->fail = 1;
+        $this->assertSame(0, $audit->flush_pending(), 'insert failed, nothing written');
+        $this->assertCount(0, $this->rows('auth.login_failed'));
+
+        $this->assertSame(1, $audit->flush_pending(), 'retry writes it');
+        $rows = $this->rows('auth.login_failed');
+        $this->assertCount(1, $rows);
+        $this->assertSame(3, $rows[0]['detail']['count']);
+    }
+
+    public function testFailedFlushOnLaterMinuteWriteDoesNotLoseEvents(): void
+    {
+        $store = new ApiAuditArrayStore();
+        $audit = new ApiAuditFailingInsert($store, fn () => $this->now);
+        $f = ['operation' => $this->marker, 'api_key_id' => 13, 'ip' => '203.0.113.13'];
+        $audit->write_event('origin.denied', $f);
+        $audit->write_event('origin.denied', $f);
+        $this->now += 61;
+        $audit->fail = 1; // the flush of the old minute fails; the new event is then written directly
+        $audit->write_event('origin.denied', $f);
+        $this->assertCount(1, $this->rows('origin.denied'));
+        $this->assertSame(1, $audit->flush_pending());
+        $counts = array_map(fn ($r) => $r['detail']['count'] ?? 1, $this->rows('origin.denied'));
+        sort($counts);
+        $this->assertSame([1, 2], $counts);
     }
 
     public function testNoStoreFallsBackToDirectRow(): void

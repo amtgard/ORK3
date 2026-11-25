@@ -18,7 +18,10 @@ class ApiAudit extends Ork3
         'authz.denied_burst', 'origin.denied', 'key.secret_in_browser',
     ];
 
-    private const COUNTER_TTL = 3600;
+    // Longer than the daily maintenance flush with a day of margin, so a burst
+    // that is not followed by another write is still there when cron runs.
+    private const COUNTER_TTL = 259200;
+    private const FLUSH_LOCK_TTL = 120;
     private const DETAIL_MAX = 60000;
 
     /** @var object|null memcached-like: get, set, add, increment, delete */
@@ -182,10 +185,15 @@ class ApiAudit extends Ork3
                     continue;
                 }
                 if ($meta['minute'] < $minute) {
-                    if ($this->flush_one($store, $h, $meta)) {
+                    $r = $this->flush_one($store, $h, $meta);
+                    if ($r === 'written') {
                         $written++;
                     }
-                    $store->delete($this->k('meta.' . $h));
+                    if ($r === 'failed') {
+                        $keep[] = $h; // keep meta and counter; the next flush retries
+                    } else {
+                        $store->delete($this->k('meta.' . $h));
+                    }
                 } else {
                     $keep[] = $h;
                 }
@@ -273,7 +281,17 @@ class ApiAudit extends Ork3
         return $clean;
     }
 
-    private function insert(array $row, int $at): bool
+    protected function insert(array $row, int $at): bool
+    {
+        $ok = $this->insert_row($row, $at);
+        if (!$ok) {
+            error_log('ApiAudit: insert failed event=' . $row['event'] . ' request_id=' . $row['request_id']
+                . ' key_id=' . $row['api_key_id']);
+        }
+        return $ok;
+    }
+
+    private function insert_row(array $row, int $at): bool
     {
         $json = json_encode($row['detail'], JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR);
         if (!is_string($json) || $json === '' || $json === '[]') {
@@ -312,7 +330,9 @@ class ApiAudit extends Ork3
 
         $meta = $this->meta($store, $h);
         if ($meta !== null && $meta['minute'] < $minute) {
-            $this->flush_one($store, $h, $meta);
+            if ($this->flush_one($store, $h, $meta) === 'failed') {
+                return false; // keep the old aggregate; the caller writes this event directly
+            }
             $meta = null;
         }
         if ($meta === null) {
@@ -339,18 +359,32 @@ class ApiAudit extends Ork3
         return $n !== false;
     }
 
-    /** Writes the aggregate row once (only the process that wins the counter delete writes). */
-    private function flush_one($store, string $h, array $meta): bool
+    /**
+     * Writes the aggregate row once. A short lock (add) keeps two flushers from
+     * both inserting; the counter is deleted only after the insert succeeded.
+     *
+     * @return string 'written' | 'gone' (nothing to write or another flusher has it) | 'failed' (kept for retry)
+     */
+    private function flush_one($store, string $h, array $meta): string
     {
         $ck = $this->k('cnt.' . $meta['minute'] . '.' . $h);
         $count = $store->get($ck);
-        if ($count === false || !$store->delete($ck)) {
-            return false;
+        if ($count === false) {
+            return 'gone';
+        }
+        $lock = $this->k('lock.' . $meta['minute'] . '.' . $h);
+        if (!$store->add($lock, 1, self::FLUSH_LOCK_TTL)) {
+            return 'gone';
         }
         $row = $meta['row'];
         $row['detail'] = is_array($row['detail']) ? $row['detail'] : [];
         $row['detail']['count'] = (int)$count;
-        return $this->insert($row, $meta['minute'] * 60);
+        if (!$this->insert($row, $meta['minute'] * 60)) {
+            $store->delete($lock);
+            return 'failed';
+        }
+        $store->delete($ck);
+        return 'written';
     }
 
     private function meta($store, string $h): ?array
