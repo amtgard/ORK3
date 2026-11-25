@@ -41,7 +41,7 @@ final class AuthorizeClientLabelTest extends TestCase
     {
         $DB = $GLOBALS['DB'];
         $DB->Clear();
-        $rs = $DB->DataSet("SELECT user_agent FROM " . DB_PREFIX . "session WHERE token = '" . $token . "'");
+        $rs = $DB->DataSet("SELECT user_agent FROM " . DB_PREFIX . "session WHERE token = '" . SessionTokenDigest::digest_token($token) . "'");
         $this->assertTrue($rs && $rs->Next(), 'session row not found');
         return (string)$rs->user_agent;
     }

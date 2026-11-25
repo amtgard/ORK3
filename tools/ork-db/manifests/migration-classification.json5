@@ -122,6 +122,7 @@
     "2026-11-16-event-schedule-batch-tokens.sql": { "class": "S", "render": "full", "notes": "Request tokens for schedule batches and copies, so a retried request applies once; CREATE TABLE IF NOT EXISTS, idempotent" },
     "2026-11-15-online-attendance.sql": { "class": "S+RC", "render": "full", "notes": "Online flag on ork_attendance/ork_attendance_link plus per-kingdom CountOnlineAttendance config seed; idempotent" },
     "2026-11-22-survey-allow-edit.sql": { "class": "S", "render": "full", "notes": "Survey Update My Answers: ork_survey.allow_edit (TINYINT NOT NULL DEFAULT 0); ork_survey_response.edit_key CHAR(64) (unique uq_edit_key), edit_answers_json MEDIUMTEXT, all nullable and wiped at close; DDL only, no data; idempotent" },
-    "2026-11-24-session-token-widen.sql": { "class": "S", "render": "full", "notes": "F-31 step 1 of 3, before the code: ork_session.token and ork_mundane.token VARCHAR(35) -> VARCHAR(64) for SHA-256 digests; other column attributes and indexes kept; rebuilds ork_mundane; idempotent" }
+    "2026-11-24-session-token-widen.sql": { "class": "S", "render": "full", "notes": "F-31 step 1 of 3, before the code: ork_session.token and ork_mundane.token VARCHAR(35) -> VARCHAR(64) for SHA-256 digests; other column attributes and indexes kept; rebuilds ork_mundane; idempotent" },
+    "2026-11-25-session-token-digest.sql": { "class": "S", "render": "full", "notes": "F-31 step 3 of 3, after the code: hashes 32-character tokens in ork_session.token and ork_mundane.token to SHA2(token, 256); digests are never re-hashed; idempotent" }
   }
 }

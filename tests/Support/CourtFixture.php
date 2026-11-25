@@ -213,7 +213,7 @@ final class CourtFixture
         $this->pdo->prepare(
             'INSERT INTO ' . DB_PREFIX . 'session (mundane_id, token, created, last_seen, expires)
              VALUES (?, ?, NOW(), NOW(), DATE_ADD(NOW(), INTERVAL 72 HOUR))'
-        )->execute([$mundaneId, $token]);
+        )->execute([$mundaneId, SessionTokenDigest::digest_token($token)]);
         $this->tokens[] = $token;
 
         return $token;
@@ -351,7 +351,7 @@ final class CourtFixture
         $p = $this->createPlayer($tag, $kingdomId, $parkId);
         $token = $this->issueToken((int) $p['mundane_id']);
         $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'mundane SET token = ?, penalty_box = 0, suspended = 0 WHERE mundane_id = ?')
-            ->execute([$token, $p['mundane_id']]);
+            ->execute([SessionTokenDigest::digest_token($token), $p['mundane_id']]);
 
         return $p + ['token' => $token];
     }
@@ -469,7 +469,7 @@ final class CourtFixture
         if ($this->tokens) {
             $in = implode(',', array_fill(0, count($this->tokens), '?'));
             $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'session WHERE token IN (' . $in . ')')
-                ->execute($this->tokens);
+                ->execute(array_map([SessionTokenDigest::class, 'digest_token'], $this->tokens));
         }
         $this->deleteIn('mundane', 'mundane_id', $this->mundaneIds);
         $this->awardIds = $this->courtIds = $this->officerIds = $this->mundaneIds = $this->recIds = $this->authIds = $this->tokens = $this->kingdomAwardIds = $this->ledgerIds = [];

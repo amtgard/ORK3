@@ -59,7 +59,7 @@ final class SessionCapTest extends TestCase
     {
         $DB = $GLOBALS['DB'];
         $DB->Clear();
-        $rs = $DB->DataSet("SELECT mundane_id FROM " . DB_PREFIX . "session WHERE token = '" . $token . "'");
+        $rs = $DB->DataSet("SELECT mundane_id FROM " . DB_PREFIX . "session WHERE token = '" . SessionTokenDigest::digest_token($token) . "'");
         $this->assertTrue($rs && $rs->Next(), 'session row not found');
         return (int)$rs->mundane_id;
     }
@@ -74,15 +74,25 @@ final class SessionCapTest extends TestCase
         $this->tokens = array();
     }
 
-    /** @return string[] live tokens for the test player, oldest first */
+    /**
+     * Live tokens for the test player, oldest first. ork_session stores each
+     * token's digest, so the rows are mapped back to the tokens this test was
+     * handed at login (a row no login of this test produced maps to its digest).
+     *
+     * @return string[]
+     */
     private function liveTokens(): array
     {
+        $byDigest = array();
+        foreach ($this->tokens as $token) {
+            $byDigest[SessionTokenDigest::digest_token($token)] = $token;
+        }
         $DB = $GLOBALS['DB'];
         $DB->Clear();
         $rs = $DB->DataSet("SELECT token FROM " . DB_PREFIX . "session WHERE mundane_id = " . $this->mundaneId . " ORDER BY session_id");
         $out = array();
         while ($rs && $rs->Next()) {
-            $out[] = (string)$rs->token;
+            $out[] = $byDigest[(string)$rs->token] ?? (string)$rs->token;
         }
         return $out;
     }

@@ -25,6 +25,11 @@ final class SessionTokenDigestTest extends TestCase
     private Authorization $auth;
     private PDO $pdo;
     private int $mundaneId = 0;
+    private ?InfrastructureFixture $fixture = null;
+    /** @var list<int> players created by SelfRegister */
+    private array $selfRegistered = [];
+    /** @var list<int> selfreg links created here */
+    private array $selfRegLinks = [];
 
     protected function setUp(): void
     {
@@ -50,6 +55,84 @@ final class SessionTokenDigestTest extends TestCase
         if (isset($this->pdo) && $this->mundaneId > 0) {
             $this->wipe();
         }
+        foreach ($this->selfRegistered as $id) {
+            foreach (['attendance', 'session', 'mundane'] as $table) {
+                $this->pdo->exec('DELETE FROM ' . DB_PREFIX . $table . ' WHERE mundane_id = ' . (int) $id);
+            }
+        }
+        foreach ($this->selfRegLinks as $id) {
+            $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'selfreg_link WHERE selfreg_id = ' . (int) $id);
+        }
+        if ($this->fixture !== null) {
+            $this->fixture->cleanup();
+        }
+    }
+
+    private function fixture(): InfrastructureFixture
+    {
+        return $this->fixture ??= InfrastructureFixture::create();
+    }
+
+    /**
+     * Runs a db-migrations file statement by statement, as the mariadb client
+     * would. Returns the rows each statement changed.
+     *
+     * @return list<int>
+     */
+    private function runMigration(string $file): array
+    {
+        $path = dirname(__DIR__, 2) . '/db-migrations/' . $file;
+        $this->assertFileExists($path);
+        $sql = preg_replace('/^\s*--.*$/m', '', (string) file_get_contents($path));
+        $counts = [];
+        foreach (array_filter(array_map('trim', explode(';', $sql))) as $statement) {
+            $counts[] = (int) $this->pdo->exec($statement);
+        }
+        return $counts;
+    }
+
+    /** @return array<string, mixed> the token columns and their indexes, as the server reports them */
+    private function tokenColumnShape(): array
+    {
+        $shape = [];
+        foreach (['session', 'mundane'] as $table) {
+            $stmt = $this->pdo->prepare(
+                'SELECT COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT, CHARACTER_SET_NAME, COLLATION_NAME, ORDINAL_POSITION, COLUMN_COMMENT
+                   FROM information_schema.COLUMNS
+                  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?'
+            );
+            $stmt->execute([DB_PREFIX . $table, 'token']);
+            $shape[$table]['column'] = $stmt->fetch(PDO::FETCH_ASSOC);
+            $stmt = $this->pdo->prepare(
+                'SELECT INDEX_NAME, NON_UNIQUE, SEQ_IN_INDEX, SUB_PART
+                   FROM information_schema.STATISTICS
+                  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?
+                  ORDER BY INDEX_NAME'
+            );
+            $stmt->execute([DB_PREFIX . $table, 'token']);
+            $shape[$table]['indexes'] = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        }
+        return $shape;
+    }
+
+    /** A player whose session row and mirror were written the pre-F-31 way. @return array{0:int,1:string} */
+    private function playerWithRawSessionAndMirror(): array
+    {
+        $player = $this->fixture()->createPlayer($this->fixture()->firstParkId(), 'f31-raw');
+        $id = $player['mundane_id'];
+        $raw = md5('f31-premigration-' . bin2hex(random_bytes(8)));
+        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'session WHERE mundane_id = ' . $id);
+        $this->pdo->prepare(
+            'INSERT INTO ' . DB_PREFIX . 'session (mundane_id, token, created, last_seen, expires)
+             VALUES (?, ?, NOW(), NOW(), DATE_ADD(NOW(), INTERVAL 1 DAY))'
+        )->execute([$id, $raw]);
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'mundane SET token = ? WHERE mundane_id = ?')->execute([$raw, $id]);
+        return [$id, $raw];
+    }
+
+    private function storedFor(string $table, int $mundaneId): string
+    {
+        return (string) $this->pdo->query('SELECT token FROM ' . DB_PREFIX . $table . ' WHERE mundane_id = ' . $mundaneId . ' LIMIT 1')->fetchColumn();
     }
 
     private function wipe(): void
@@ -284,5 +367,92 @@ final class SessionTokenDigestTest extends TestCase
         $stmt->execute([$raw]);
         $this->assertSame($raw, (string) $stmt->fetchColumn(), 'a 32-character token is stored unpadded and found by equality');
         $this->assertSame($this->mundaneId, $this->auth->ValidateSessionByToken($raw));
+    }
+
+    // (c) after the digest migration every row is 64 characters and the old tokens still validate.
+    public function testAfterTheDigestMigrationEveryRowIsADigestAndOldTokensStillValidate(): void
+    {
+        [$id, $raw] = $this->playerWithRawSessionAndMirror();
+        $this->assertSame($raw, $this->storedFor('session', $id));
+
+        $this->runMigration('2026-11-25-session-token-digest.sql');
+
+        $this->assertSame(0, (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'session WHERE CHAR_LENGTH(token) <> 64')->fetchColumn(), 'every ork_session row is a digest');
+        $this->assertSame(0, (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'mundane WHERE CHAR_LENGTH(token) = 32')->fetchColumn(), 'no 32-character value is left in the mirror');
+        $digest = SessionTokenDigest::digest_token($raw);
+        $this->assertSame($digest, $this->storedFor('session', $id), 'MariaDB SHA2(token, 256) equals digest_token');
+        $this->assertSame($digest, $this->storedFor('mundane', $id));
+
+        $this->assertSame($id, $this->auth->ValidateSessionByToken($raw), 'the old token still validates');
+        $this->assertSame($id, $this->auth->IsAuthorized($raw));
+        $this->assertTrue((new SessionToken())->ValidateSessionToken($id, $raw), 'and still matches the mirror');
+    }
+
+    // (h) both migrations are idempotent.
+    public function testBothMigrationsAreIdempotent(): void
+    {
+        $before = $this->tokenColumnShape();
+        $this->assertSame('varchar(64)', $before['session']['column']['COLUMN_TYPE'], 'apply 2026-11-24-session-token-widen.sql to the sandbox first');
+        $this->assertSame('varchar(64)', $before['mundane']['column']['COLUMN_TYPE']);
+        $this->runMigration('2026-11-24-session-token-widen.sql');
+        $this->runMigration('2026-11-24-session-token-widen.sql');
+        $this->assertSame($before, $this->tokenColumnShape(), 'a repeated widen changes nothing, indexes included');
+
+        [$id, $raw] = $this->playerWithRawSessionAndMirror();
+        $this->runMigration('2026-11-25-session-token-digest.sql');
+        $digest = SessionTokenDigest::digest_token($raw);
+        $this->assertSame($digest, $this->storedFor('session', $id));
+        $this->assertSame([0, 0], $this->runMigration('2026-11-25-session-token-digest.sql'), 'a second run matches no rows');
+        $this->assertSame($digest, $this->storedFor('session', $id), 'a digest is never re-hashed');
+        $this->assertSame($digest, $this->storedFor('mundane', $id));
+    }
+
+    // (i) SelfRegister stores the digest in the mirror and returns a raw token IsAuthorized accepts.
+    public function testSelfRegisterStoresTheDigestAndReturnsAWorkingRawToken(): void
+    {
+        $parkId = $this->fixture()->firstParkId();
+        $linkToken = bin2hex(random_bytes(24));
+        $this->pdo->prepare(
+            'INSERT INTO ' . DB_PREFIX . 'selfreg_link (token, park_id, created_by, created_at, expires_at)
+             VALUES (?, ?, 0, NOW(), DATE_ADD(NOW(), INTERVAL 1 DAY))'
+        )->execute([$linkToken, $parkId]);
+        $this->selfRegLinks[] = (int) $this->pdo->lastInsertId();
+
+        $suffix = bin2hex(random_bytes(4));
+        $r = Ork3::$Lib->player->SelfRegister([
+            'SelfRegToken' => $linkToken,
+            'Persona'      => 'F31 SelfReg ' . $suffix,
+            'GivenName'    => 'Test',
+            'Surname'      => 'F31',
+            'Email'        => 'f31-selfreg-' . $suffix . '@example.test',
+            'UserName'     => 'f31selfreg' . $suffix,
+            'Password'     => 'f31-selfreg-password',
+        ]);
+        $this->assertSame(0, (int) $r['Status'], json_encode($r));
+        $id = (int) $r['Detail']['mundane_id'];
+        $this->selfRegistered[] = $id;
+        $token = (string) $r['Detail']['token'];
+
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{32}$/', $token, 'the response carries the raw session token');
+        $digest = SessionTokenDigest::digest_token($token);
+        $this->assertSame($digest, $this->storedFor('mundane', $id), 'the mirror holds the digest');
+        $this->assertSame($digest, $this->storedFor('session', $id), 'the session row holds the digest');
+        $this->assertSame($id, $this->auth->IsAuthorized($token));
+    }
+
+    // (j) ValidateSessionToken accepts the raw token against a digest mirror and refuses the digest.
+    public function testValidateSessionTokenComparesTheDigestOfThePresentedToken(): void
+    {
+        $player = $this->fixture()->createPlayer($this->fixture()->firstParkId(), 'f31-mirror');
+        $id = $player['mundane_id'];
+        $raw = $player['token'];
+        $digest = SessionTokenDigest::digest_token($raw);
+        $this->assertSame($digest, $this->storedFor('mundane', $id), 'fixtures write the digest to the mirror');
+
+        $domain = new SessionToken();
+        $this->assertTrue($domain->ValidateSessionToken($id, $raw));
+        $this->assertFalse($domain->ValidateSessionToken($id, $digest), 'the stored digest is not a token');
+        $this->assertFalse($domain->ValidateSessionToken($id, strtoupper($raw)));
+        $this->assertFalse($domain->ValidateSessionToken($id, ''));
     }
 }

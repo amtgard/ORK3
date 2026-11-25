@@ -2258,8 +2258,11 @@ class Player extends Ork3
         $DB->Clear();
         $DB->Execute('COMMIT');
 
-        // Auto-login: create a device session (ork_session; capped at Authorization::MAX_SESSIONS_PER_USER)
-        $this->mundane->token = Ork3::$Lib->authorization->CreateSession($new_mundane_id); // vestigial pointer + session row
+        // Auto-login: create a device session (ork_session; capped at Authorization::MAX_SESSIONS_PER_USER).
+        // The vestigial ork_mundane.token pointer stores the token's digest, never the token;
+        // the response carries the raw token minted here.
+        $session_token = (string) Ork3::$Lib->authorization->CreateSession($new_mundane_id);
+        $this->mundane->token = $session_token === '' ? '' : SessionTokenDigest::digest_token($session_token);
         $this->mundane->token_expires = date('Y-m-d H:i:s', time() + LOGIN_TIMEOUT);
         $this->mundane->save();
 
@@ -2280,7 +2283,7 @@ class Player extends Ork3
 
         return Success([
             'mundane_id'   => $new_mundane_id,
-            'token'        => $this->mundane->token,
+            'token'        => $session_token,
             'username'     => $this->mundane->username,
             'park_id'      => $park_id,
             'park_name'    => $park_name,
