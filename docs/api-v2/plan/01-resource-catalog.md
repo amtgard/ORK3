@@ -126,7 +126,7 @@ When the derivation is awkward the task proposes an id in its PR; the orchestrat
 |---|---|---|---|
 | GET `/players` | players:read | key | `?q=` (min 2 chars) `&scope=&kingdom_id=&park_id=&include_inactive=`; limit ≤ 50. `SearchService::ScopedPlayerSearch`. Persona-level output. Real-name and username matching only when the actor is officer or admin. ← SearchService/Player, ScopedPlayerSearch, Search/Player |
 | POST `/players` | players:write | park(body.park_id, create) | `Player::CreatePlayer`. Idempotency required. ← Player/CreatePlayer |
-| GET `/players/{player_id}` | players:read | key | `GetPlayer` + `GetPlayerProfileDetails`. Vis P: id, persona, home park and kingdom, active, heraldry and image URLs, about fields. Rule `player.real_name`: given name, surname. O/S: other name, email, waiver flag, restricted, suspension detail. Never: username to non-officers, password metadata, a waiver image URL (any tier). ← Player/GetPlayer |
+| GET `/players/{player_id}` | players:read | key | `GetPlayer` + `GetPlayerProfileDetails`. Vis P: id, persona, home park and kingdom, active, heraldry and image URLs, about fields. Rule `player.given_name` (given name) and `player.surname` (surname): officer, self or admin, or a logged-in viewer when the player opted in and is not restricted, each name on its own opt-in. Rule `player.email`: officer, self or admin, or a logged-in viewer when the player opted in to show their email and is not restricted. Rule `player.self_or_officer`: other name, waiver flag, restricted, suspension detail. Never: username to non-officers, password metadata, a waiver image URL (any tier). ← Player/GetPlayer |
 | PATCH `/players/{player_id}` | players:write | self_or_officer | Profile fields. Each writable property declares `x-ork-writable: self\|officer\|admin`; a field above the actor's tier is 403. `UpdatePlayer` (profile path only) |
 | PUT `/players/{player_id}/credentials` | players:write | self_or_officer | Username or password. Self must send `current_password`. Login throttle bucket |
 | PUT `/players/{player_id}/active` | players:write | player.officer(edit) | `Report::SetPlayerActiveStatus` |
@@ -193,7 +193,7 @@ A principality is a kingdom with `parent_kingdom_id`. There is no separate resou
 | GET `/kingdoms/{kingdom_id}/awards` | - | public | Kingdom award catalogue; new query. cache 300. ← Kingdom/GetAwardList |
 | POST/PATCH/DELETE `/kingdoms/{kingdom_id}/awards[/{kingdom_award_id}]` | org:write | kingdom(create) | `Kingdom::CreateAward/EditAward/RemoveAward` |
 | GET `/kingdoms/{kingdom_id}/award-options` | - | public | `Award::GetAwardOptionGroups` (data, not HTML). cache 300 |
-| GET `/kingdoms/{kingdom_id}/players` | reports:read | key | pg. Roster; new query, no write on read. Vis P: id, persona, park, last sign-in, officer roles. rule `player.real_name` for names. ← Report/GetPlayerRoster |
+| GET `/kingdoms/{kingdom_id}/players` | reports:read | key | pg. Roster; new query, no write on read. Vis P: id, persona, park, last sign-in, officer roles. rules `player.given_name` and `player.surname` for names. ← Report/GetPlayerRoster |
 | GET `/kingdoms/{kingdom_id}/events` | - | public | pg by window. Published only unless the actor can manage |
 | GET `/kingdoms/{kingdom_id}/calendar` | - | public | `?from=&to=`. Events + calendar items; item visibility from the actor. `GetKingdomCalendarFeed` with Principal-derived arguments |
 | GET `/kingdoms/{kingdom_id}/events.ics` | - | public | `text/calendar`, published only (new query), ETag, cache 900 |
@@ -555,6 +555,6 @@ Derived from `ork_api_tally` (2026-09-25 onward) for the named consumers. After 
 | IdpIntegration/BeginClaimOrkMail, ValidateClaimOrkCode | IdP | POST `/idp/claims`, `/idp/claims/verify` |
 | Live/*, Weather/*, EraPhoenice/* | embeds, web UI | `/live/*`, `/weather/*`, `/era-phoenice/*` |
 
-Behaviour differences a consumer will notice (also in the migration guide, which lists the field differences method by method, decision U11): real HTTP status codes; one envelope; snake_case; pagination on attendance and awards; a key on every call that is not aggregate or reference data; usernames, emails, real names, dues and waiver flags only for a logged-in officer; drafts invisible to non-managers; no credentials in URLs.
+Behaviour differences a consumer will notice (also in the migration guide, which lists the field differences method by method, decision U11): real HTTP status codes; one envelope; snake_case; pagination on attendance and awards; a key on every call that is not aggregate or reference data; usernames, dues and waiver flags only for a logged-in officer or the player; real names and emails only for a logged-in viewer when the player opted in (website parity), and always for the player and their officers; drafts invisible to non-managers; no credentials in URLs.
 
 Other self-identified clients present in the tally (to be contacted in Phase 5, task V-11): NineBlades.ca, SR Award Scribe, Field Marshal, AmtBot, FORK, Court of Blades and Banners, larpstats.com, ORK-Signin-Bot, SkyPainter, CASIA, AmtgardIDP.
