@@ -1,0 +1,258 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ork\ApiSpec;
+
+use Ork\Api\Kernel\Tier;
+use Ork\Api\Kernel\Validation\SchemaValidator;
+use Ork\Api\Kernel\Visibility\RuleRegistry;
+
+/**
+ * Compiles OpenAPI schema objects (decoded as associative arrays) into the
+ * node shape of plan 3.13, which SchemaValidator (F-05) and Presenter (F-06)
+ * consume. Pure: no swagger-php, no I/O.
+ *
+ * - `$ref`s are inlined; a cycle fails the build. Siblings of a `$ref`
+ *   (`x-ork-visibility`, documentation keywords) apply to the referencing
+ *   property, so its visibility survives inlining.
+ * - `type: [T, 'null']` becomes `type => T, nullable => true`; any other list fails.
+ * - Documentation keywords and other `x-` extensions are dropped. Any keyword the
+ *   node shape cannot carry (composition, multipleOf, exclusive bounds, maps,
+ *   ...) fails the build rather than being silently unenforced.
+ */
+final class SchemaCompiler
+{
+    /** Node keys, in the order 3.13 lists them. */
+    private const COPY = [
+        'format', 'enum', 'const', 'pattern', 'minimum', 'maximum', 'minLength', 'maxLength',
+        'minItems', 'maxItems', 'uniqueItems',
+    ];
+
+    /** Accepted and dropped: they document, they do not constrain. */
+    private const DOC_KEYS = [
+        'description', 'title', 'summary', 'example', 'examples', 'deprecated', 'readOnly', 'writeOnly',
+        'externalDocs', '$comment',
+    ];
+
+    private const COMPOSITION = ['oneOf', 'anyOf', 'allOf', 'not'];
+
+    public const ENVELOPE_PATTERN = '/^(?<name>[A-Z][A-Za-z0-9]*?)(?<list>List)?Envelope$/';
+
+    /** @var array<string, array> component name => schema object */
+    private array $components;
+    private RuleRegistry $rules;
+
+    /** @param array<string, array> $componentSchemas `components.schemas` of the document */
+    public function __construct(array $componentSchemas)
+    {
+        $this->components = $componentSchemas;
+        $this->rules = new RuleRegistry();
+    }
+
+    public static function isEnvelope(string $name): bool
+    {
+        return preg_match(self::ENVELOPE_PATTERN, $name) === 1;
+    }
+
+    /**
+     * `schemas.v2.php`: every component except the synthesised envelopes, sorted by name.
+     *
+     * @return array<string, array>
+     */
+    public function compileComponents(): array
+    {
+        $out = [];
+        $names = array_map('strval', array_keys($this->components));
+        sort($names, SORT_STRING);
+        foreach ($names as $name) {
+            if (self::isEnvelope($name)) {
+                continue;
+            }
+            $out[$name] = $this->compileNamed($name);
+        }
+        return $out;
+    }
+
+    public function has(string $name): bool
+    {
+        return isset($this->components[$name]);
+    }
+
+    /** Compiles one component by name. */
+    public function compileNamed(string $name): array
+    {
+        if (!isset($this->components[$name]) || !is_array($this->components[$name])) {
+            throw new BuildError("unknown schema component '$name'");
+        }
+        return $this->compile($this->components[$name], "components.schemas.$name", [$name]);
+    }
+
+    /**
+     * @param array        $schema a schema object
+     * @param string       $where  location for error messages
+     * @param list<string> $stack  component names being inlined (cycle detection)
+     */
+    public function compile(array $schema, string $where, array $stack = []): array
+    {
+        if (array_key_exists('$ref', $schema)) {
+            return $this->compileRef($schema, $where, $stack);
+        }
+        foreach (self::COMPOSITION as $k) {
+            if (array_key_exists($k, $schema)) {
+                $hint = isset($schema['oneOf']) && count((array) $schema['oneOf']) === 2 ? ' (a nullable $ref renders as oneOf; v2 schemas cannot express a nullable reference)' : '';
+                throw new BuildError("$where: '$k' is not allowed in v2 schemas (standard section 3, SC-06)$hint");
+            }
+        }
+
+        [$type, $nullable] = $this->type($schema, $where);
+        if (($schema['nullable'] ?? false) === true) {
+            $nullable = true;
+        }
+        $node = ['type' => $type, 'nullable' => $nullable];
+
+        foreach ($schema as $key => $value) {
+            $key = (string) $key;
+            if (in_array($key, ['type', 'nullable', 'items', 'properties', 'required', 'additionalProperties', 'default', 'x-ork-visibility'], true)
+                || in_array($key, self::COPY, true) || in_array($key, self::DOC_KEYS, true) || str_starts_with($key, 'x-')) {
+                continue;
+            }
+            throw new BuildError("$where: keyword '$key' is not supported by the compiled schema shape (plan 3.13)");
+        }
+
+        foreach (self::COPY as $key) {
+            if (array_key_exists($key, $schema)) {
+                $node[$key] = $schema[$key];
+            }
+        }
+
+        if (array_key_exists('items', $schema)) {
+            if ($type !== 'array' || !is_array($schema['items'])) {
+                throw new BuildError("$where: 'items' needs type array and a schema");
+            }
+            $node['items'] = $this->compile($schema['items'], "$where.items", $stack);
+        }
+        if (array_key_exists('properties', $schema)) {
+            if ($type !== 'object' || !is_array($schema['properties'])) {
+                throw new BuildError("$where: 'properties' needs type object");
+            }
+            $props = [];
+            foreach ($schema['properties'] as $name => $prop) {
+                if (!is_array($prop)) {
+                    throw new BuildError("$where.$name: property schema must be an object");
+                }
+                $props[(string) $name] = $this->compile($prop, "$where.$name", $stack);
+            }
+            $node['properties'] = $props;
+        }
+        if (array_key_exists('required', $schema)) {
+            $required = array_values(array_map('strval', (array) $schema['required']));
+            foreach ($required as $r) {
+                if (!isset($node['properties'][$r])) {
+                    throw new BuildError("$where: required property '$r' is not declared");
+                }
+            }
+            $node['required'] = $required;
+        }
+        if (array_key_exists('additionalProperties', $schema)) {
+            $ap = $schema['additionalProperties'];
+            if ($ap === false) {
+                $node['additionalProperties'] = false;
+            } elseif ($ap !== true) {
+                throw new BuildError("$where: additionalProperties may only be false (maps are not supported)");
+            }
+        }
+        if (array_key_exists('default', $schema)) {
+            $node['default'] = $schema['default'];
+        }
+        if (array_key_exists('x-ork-visibility', $schema)) {
+            $node['visibility'] = $this->visibility($schema['x-ork-visibility'], $where);
+        }
+        return $node;
+    }
+
+    /**
+     * Asserts that a compiled data schema can be presented: every object declares
+     * properties, every array declares items, and every property carries a
+     * visibility (F-06 treats each gap as a contract bug, so it fails the build here).
+     */
+    public function assertPresentable(array $node, string $where): void
+    {
+        $type = $node['type'];
+        if ($type === 'object') {
+            if (!isset($node['properties'])) {
+                throw new BuildError("$where: a response object must declare its properties");
+            }
+            foreach ($node['properties'] as $name => $prop) {
+                if (!isset($prop['visibility'])) {
+                    throw new BuildError("$where.$name: response property has no x-ork-visibility");
+                }
+                $this->assertPresentable($prop, "$where.$name");
+            }
+        } elseif ($type === 'array') {
+            if (!isset($node['items'])) {
+                throw new BuildError("$where: a response array must declare its items");
+            }
+            $this->assertPresentable($node['items'], "$where.items");
+        }
+    }
+
+    private function compileRef(array $schema, string $where, array $stack): array
+    {
+        $ref = $schema['$ref'];
+        if (!is_string($ref) || preg_match('#^\#/components/schemas/([A-Za-z0-9_.-]+)$#', $ref, $m) !== 1) {
+            throw new BuildError("$where: unsupported \$ref " . json_encode($ref));
+        }
+        $name = $m[1];
+        if (in_array($name, $stack, true)) {
+            throw new BuildError("$where: \$ref cycle " . implode(' -> ', array_merge($stack, [$name])));
+        }
+        if (!isset($this->components[$name]) || !is_array($this->components[$name])) {
+            throw new BuildError("$where: \$ref to unknown schema '$name'");
+        }
+        foreach ($schema as $key => $value) {
+            $key = (string) $key;
+            if ($key === '$ref' || $key === 'x-ork-visibility' || in_array($key, self::DOC_KEYS, true) || str_starts_with($key, 'x-')) {
+                continue;
+            }
+            throw new BuildError("$where: '$key' beside a \$ref is not supported (declare it on the component)");
+        }
+        $node = $this->compile($this->components[$name], "$where(\$ref $name)", array_merge($stack, [$name]));
+        // The referencing property's visibility wins; the component's own (if any) is the fallback.
+        if (array_key_exists('x-ork-visibility', $schema)) {
+            $node['visibility'] = $this->visibility($schema['x-ork-visibility'], $where);
+        }
+        return $node;
+    }
+
+    /** @return array{0: string, 1: bool} */
+    private function type(array $schema, string $where): array
+    {
+        if (!array_key_exists('type', $schema)) {
+            throw new BuildError("$where: schema has no type");
+        }
+        $type = $schema['type'];
+        $nullable = false;
+        if (is_array($type)) {
+            $nonNull = array_values(array_filter($type, static fn ($t): bool => $t !== 'null'));
+            $nullable = count($nonNull) !== count($type);
+            if (count($nonNull) !== 1) {
+                throw new BuildError("$where: type must be one type or [T, 'null'], got " . json_encode($type));
+            }
+            $type = $nonNull[0];
+        }
+        if (!is_string($type) || !in_array($type, SchemaValidator::TYPES, true)) {
+            throw new BuildError("$where: unknown type " . json_encode($type));
+        }
+        return [$type, $nullable];
+    }
+
+    private function visibility(mixed $value, string $where): string
+    {
+        $tiers = [Tier::PUBLIC, Tier::AUTHENTICATED, Tier::SELF, Tier::OFFICER, Tier::ADMIN];
+        if (is_string($value) && (in_array($value, $tiers, true) || $this->rules->has($value))) {
+            return $value;
+        }
+        throw new BuildError("$where: x-ork-visibility " . json_encode($value) . ' is neither a tier nor a named rule');
+    }
+}

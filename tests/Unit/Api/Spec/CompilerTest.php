@@ -1,0 +1,496 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Api\Spec;
+
+use Ork\Api\Kernel\Middleware\BodyLimits;
+use Ork\Api\Kernel\Presenter;
+use Ork\Api\Kernel\Problem;
+use Ork\Api\Kernel\Request;
+use Ork\Api\Kernel\Response;
+use Ork\Api\Kernel\Router;
+use Ork\Api\Kernel\Validation\SchemaValidator;
+use Ork\ApiSpec\BuildError;
+use Ork\ApiSpec\RouteCompiler;
+use Ork\ApiSpec\SchemaCompiler;
+use Ork\ApiSpec\SpecWriter;
+use PHPUnit\Framework\TestCase;
+
+foreach (['BuildError', 'Scanner', 'SchemaCompiler', 'RouteCompiler', 'SpecWriter'] as $class) {
+    require_once dirname(__DIR__, 4) . '/tools/api-spec/src/' . $class . '.php';
+}
+
+/**
+ * F-16: the spec generator compiles the attribute fixture under
+ * tests/fixtures/api-spec/ into the plan 3.9 route table and the 3.13 schema
+ * shape, and F-04's Router, F-05's SchemaValidator, F-06's Presenter and
+ * F-10's BodyLimits accept the compiled output as it is.
+ */
+final class CompilerTest extends TestCase
+{
+    private const ROOT = __DIR__ . '/../../../..';
+
+    /** @var array<string, string>|null */
+    private static ?array $outputs = null;
+
+    /** @return list<string> */
+    public static function fixtureSources(): array
+    {
+        return [self::ROOT . '/tests/fixtures/api-spec'];
+    }
+
+    /** @return array<string, string> */
+    private static function outputs(): array
+    {
+        if (self::$outputs === null) {
+            if (!class_exists(\OpenApi\Generator::class)) {
+                self::markTestSkipped('swagger-php is not installed (composer install)');
+            }
+            self::$outputs = SpecWriter::build(self::fixtureSources());
+        }
+        return self::$outputs;
+    }
+
+    /** Loads a generated PHP output the way the runtime does (include of a file). */
+    private static function load(string $file): array
+    {
+        $tmp = tempnam(sys_get_temp_dir(), 'f16');
+        file_put_contents($tmp, self::outputs()[$file]);
+        try {
+            return include $tmp;
+        } finally {
+            unlink($tmp);
+        }
+    }
+
+    private static function routes(): array
+    {
+        return self::load(SpecWriter::ROUTES_FILE);
+    }
+
+    private static function schemas(): array
+    {
+        return self::load(SpecWriter::SCHEMAS_FILE);
+    }
+
+    private static function op(string $id): array
+    {
+        foreach (self::routes()['ops'] as $op) {
+            if ($op['id'] === $id) {
+                return $op;
+            }
+        }
+        self::fail("no op $id");
+    }
+
+    private static function spec(): array
+    {
+        return json_decode(self::outputs()[SpecWriter::SPEC_FILE], true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    // ------------------------------------------------------------- the 3.9 shape
+
+    public function testRouteEntryHasExactly39Shape(): void
+    {
+        $this->assertSame([
+            'id' => 'getFixturePlayer',
+            'handler' => ['Ork\\Api\\Tests\\Fixtures\\Spec\\Resources\\FixtureResource', 'get'],
+            'scope' => 'public',
+            'policy' => ['name' => 'public'],
+            'cost' => 1,
+            'cache' => 60,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object', 'nullable' => false,
+                'properties' => ['player_id' => ['type' => 'integer', 'nullable' => false, 'minimum' => 1]],
+                'required' => ['player_id'],
+            ],
+            'query' => ['type' => 'object', 'nullable' => false, 'properties' => []],
+            'body' => null,
+            'response' => ['schema' => 'FixturePlayer', 'collection' => false],
+            'replaces' => ['Player/GetPlayer'],
+            'deprecated' => false,
+            'sunset' => null,
+        ], self::op('getFixturePlayer'));
+    }
+
+    public function testTableLayout(): void
+    {
+        $r = self::routes();
+        $this->assertSame(['api_version', 'static', 'dynamic', 'ops'], array_keys($r));
+        $this->assertSame('2.0.0', $r['api_version']);
+        $this->assertSame(['GET /v2/fixture-players', 'GET /v2/fixture-players/me'], array_keys($r['static']));
+        $this->assertSame(['DELETE', 'GET', 'POST'], array_keys($r['dynamic']));
+        foreach ($r['dynamic'] as $list) {
+            foreach ($list as [$regex, $names, $index]) {
+                $this->assertIsString($regex);
+                $this->assertSame(1, preg_match('/^#\^.*\$#D$/', $regex));
+                $this->assertIsArray($names);
+                $this->assertArrayHasKey($index, $r['ops']);
+            }
+        }
+        $this->assertSame(['player_id', 'note_id'], $r['dynamic']['DELETE'][0][1]);
+    }
+
+    public function testExtensionsCompile(): void
+    {
+        $create = self::op('createFixturePlayerNote');
+        $this->assertSame('required', $create['idempotency']);
+        $this->assertSame(16384, $create['max_body']);
+        $this->assertSame(['application/json'], $create['body_types']);
+        $this->assertSame(['any' => [['name' => 'self', 'player' => 'path.player_id'], ['name' => 'admin']]], $create['policy']);
+        $this->assertSame(['schema' => 'FixtureAward', 'collection' => false], $create['response']);
+
+        $delete = self::op('deleteFixturePlayerNote');
+        $this->assertTrue($delete['if_match']);
+        $this->assertTrue($delete['deprecated']);
+        $this->assertSame('2027-06-01', $delete['sunset']);
+        $this->assertSame(['schema' => null, 'collection' => false], $delete['response']);
+        $this->assertSame('note', $delete['policy']['player']['fact']);
+
+        $list = self::op('listFixturePlayers');
+        $this->assertSame(['schema' => 'FixturePlayer', 'collection' => true], $list['response']);
+        $this->assertSame(5, $list['cost']);
+        $this->assertSame(['q'], $list['query']['required']);
+        $this->assertSame(['limit', 'q', 'ids'], array_keys($list['query']['properties']));
+
+        $this->assertSame(['stream' => 'text/csv'], self::op('getFixturePageCsv')['response']);
+    }
+
+    public function testHeaderParametersAreNotInput(): void
+    {
+        $create = self::op('createFixturePlayerNote');
+        $this->assertSame(['player_id'], array_keys($create['params']['properties']));
+        $this->assertSame([], $create['query']['properties']);
+    }
+
+    // ------------------------------------------------------------ the 3.13 shape
+
+    public function testSchemaNodeShapeAndRefInlining(): void
+    {
+        $park = [
+            'type' => 'object', 'nullable' => false,
+            'properties' => [
+                'park_id' => ['type' => 'integer', 'nullable' => false, 'visibility' => 'public'],
+                'name' => ['type' => 'string', 'nullable' => false, 'visibility' => 'public'],
+            ],
+            'required' => ['park_id', 'name'],
+        ];
+        $award = [
+            'type' => 'object', 'nullable' => false,
+            'properties' => [
+                'award_id' => ['type' => 'integer', 'nullable' => false, 'visibility' => 'public'],
+                'rank' => ['type' => 'integer', 'nullable' => true, 'minimum' => 1, 'maximum' => 10, 'visibility' => 'public'],
+                'note' => ['type' => 'string', 'nullable' => false, 'visibility' => 'officer'],
+            ],
+            'required' => ['award_id'],
+        ];
+        $schemas = self::schemas();
+        $this->assertSame(['FixtureAward', 'FixtureNoteInput', 'FixturePark', 'FixturePlayer'], array_keys($schemas));
+        $this->assertSame($park, $schemas['FixturePark']);
+        $this->assertSame($award, $schemas['FixtureAward']);
+        $this->assertSame([
+            'type' => 'object', 'nullable' => false,
+            'properties' => [
+                'player_id' => ['type' => 'integer', 'nullable' => false, 'format' => 'int64', 'visibility' => 'public'],
+                'persona' => ['type' => 'string', 'nullable' => false, 'maxLength' => 100, 'visibility' => 'public'],
+                'given_name' => ['type' => 'string', 'nullable' => true, 'visibility' => 'player.given_name'],
+                // the referencing property's x-ork-visibility survives inlining
+                'park' => $park + ['visibility' => 'public'],
+                'awards' => ['type' => 'array', 'nullable' => false, 'maxItems' => 500, 'items' => $award, 'visibility' => 'officer'],
+                'joined' => ['type' => 'string', 'nullable' => false, 'format' => 'date-time', 'visibility' => 'public'],
+                'status' => ['type' => 'string', 'nullable' => false, 'enum' => ['active', 'retired'], 'visibility' => 'public'],
+                'email' => ['type' => 'string', 'nullable' => false, 'format' => 'email', 'visibility' => 'player.email'],
+            ],
+            'required' => ['player_id', 'persona', 'park', 'joined', 'status'],
+        ], $schemas['FixturePlayer']);
+    }
+
+    public function testEveryResponsePropertyCarriesVisibility(): void
+    {
+        $walk = function (array $node, string $path) use (&$walk): void {
+            foreach ($node['properties'] ?? [] as $name => $prop) {
+                $this->assertArrayHasKey('visibility', $prop, "$path.$name");
+                $walk($prop, "$path.$name");
+            }
+            if (isset($node['items'])) {
+                $walk($node['items'], $path . '[]');
+            }
+        };
+        foreach (['FixturePlayer', 'FixturePark', 'FixtureAward'] as $name) {
+            $walk(self::schemas()[$name], $name);
+        }
+    }
+
+    public function testRequestBodyNode(): void
+    {
+        $body = self::op('createFixturePlayerNote')['body'];
+        $this->assertSame('object', $body['type']);
+        $this->assertFalse($body['additionalProperties']);
+        $this->assertSame(['text'], $body['required']);
+        $this->assertSame(['type' => 'string', 'nullable' => false, 'enum' => ['general', 'warning'], 'default' => 'general'], $body['properties']['kind']);
+        $this->assertSame(['type' => 'string', 'nullable' => false, 'pattern' => '^[a-z]+$'], $body['properties']['tags']['items']);
+        $this->assertTrue($body['properties']['tags']['uniqueItems']);
+        foreach ($body as $key => $_) {
+            $this->assertContains($key, array_merge(SchemaValidator::SUPPORTED_KEYWORDS, ['nullable', 'visibility']));
+        }
+    }
+
+    // ------------------------------------------------- consumers accept the output
+
+    public function testSchemaValidatorAcceptsCompiledNodes(): void
+    {
+        $v = new SchemaValidator();
+        $create = self::op('createFixturePlayerNote');
+
+        [$out, $errors] = $v->validateBody(['text' => 'Hi', 'tags' => ['a', 'b']], $create['body']);
+        $this->assertSame([], $errors);
+        $this->assertSame('general', $out['kind']);
+
+        [, $errors] = $v->validateBody(['text' => '', 'kind' => 'x', 'extra' => 1, 'tags' => ['a', 'a']], $create['body']);
+        $codes = array_column($errors, 'code', 'field');
+        $this->assertSame('min_length', $codes['body.text']);
+        $this->assertSame('enum', $codes['body.kind']);
+        $this->assertSame('unknown_property', $codes['body.extra']);
+        $this->assertSame('unique_items', $codes['body.tags[1]']);
+
+        $this->assertSame([], $v->validateParams(['player_id' => 12], $create['params']));
+
+        $list = self::op('listFixturePlayers');
+        [$q, $errors] = $v->validateQuery(['q' => 'bob', 'ids' => '1,2', 'unknown' => 'x'], $list['query']);
+        $this->assertSame([], $errors);
+        $this->assertSame(['limit' => 50, 'q' => 'bob', 'ids' => [1, 2]], $q);
+        [, $errors] = $v->validateQuery(['limit' => '500'], $list['query']);
+        $this->assertSame(['query.limit' => 'maximum', 'query.q' => 'required'], array_column($errors, 'code', 'field'));
+    }
+
+    public function testPresenterAcceptsCompiledSchemas(): void
+    {
+        $p = new Presenter(self::schemas());
+        $row = [
+            'player_id' => '12', 'persona' => 'Bob', 'given_name' => 'Robert', 'joined' => '2020-01-02 03:04:05',
+            'status' => 'active', 'email' => 'a@b.c',
+            'park' => ['park_id' => '7', 'name' => 'Mists', 'secret' => 'x'],
+            'awards' => [['award_id' => 3, 'rank' => null, 'note' => 'n']],
+        ];
+        $public = $p->present($row, 'FixturePlayer', ['public']);
+        $this->assertSame(['player_id', 'persona', 'park', 'joined', 'status'], array_keys($public));
+        $this->assertSame(['park_id' => 7, 'name' => 'Mists'], $public['park']);
+        $this->assertSame(12, $public['player_id']);
+
+        $officer = $p->present($row, 'FixturePlayer', ['public', 'authenticated', 'officer']);
+        $this->assertSame([['award_id' => 3, 'rank' => null, 'note' => 'n']], $officer['awards']);
+        $this->assertSame('Robert', $officer['given_name']);
+        $this->assertSame('a@b.c', $officer['email']);
+    }
+
+    public function testRouterMatchesCompiledTable(): void
+    {
+        $router = new Router(self::routes());
+        [$op, $params] = $router->match('GET', '/v2/fixture-players/me');
+        $this->assertSame('getFixturePlayerMe', $op['id']);
+        [$op, $params] = $router->match('GET', '/v2/fixture-players/12');
+        $this->assertSame(['getFixturePlayer', ['player_id' => 12]], [$op['id'], $params]);
+        [$op, $params] = $router->match('DELETE', '/v2/fixture-players/12/notes/9');
+        $this->assertSame(['player_id' => 12, 'note_id' => 9], $params);
+        [$op, $params] = $router->match('GET', '/v2/fixture-pages/spring-war.csv');
+        $this->assertSame(['getFixturePageCsv', ['slug' => 'spring-war']], [$op['id'], $params]);
+
+        foreach (['/v2/fixture-players/abc', "/v2/fixture-players/12\n", '/v2/fixture-players/12/'] as $path) {
+            try {
+                $router->match('GET', $path);
+                $this->fail("$path matched");
+            } catch (Problem $e) {
+                $this->assertSame(404, $e->status, $path);
+            }
+        }
+        try {
+            $router->match('PUT', '/v2/fixture-players/12/notes/9');
+            $this->fail('PUT matched');
+        } catch (Problem $e) {
+            $this->assertSame(405, $e->status);
+            $this->assertSame('DELETE', $e->headers['Allow']);
+        }
+    }
+
+    /**
+     * Bodyless operations compile to body_types [] and the default max_body, so
+     * BodyLimits answers any body with 415 "does not accept a request body"
+     * (and a body over 64 KiB with 413), while an empty body passes.
+     */
+    public function testBodylessRoutesRefuseABodyWith415(): void
+    {
+        $delete = self::op('deleteFixturePlayerNote');
+        $this->assertSame([], $delete['body_types']);
+        $this->assertSame(RouteCompiler::DEFAULT_MAX_BODY, $delete['max_body']);
+
+        $run = static function (array $route, string $body, array $headers): string {
+            $r = new Request('DELETE', '/v2/x', [], $headers, $body, [], '127.0.0.1', '01HZZZZZZZZZZZZZZZZZZZZZZZ');
+            $r->route = $route;
+            try {
+                (new BodyLimits())->handle($r, static fn (): Response => Response::noContent());
+                return 'passed';
+            } catch (Problem $e) {
+                return $e->status . ' ' . $e->detail;
+            }
+        };
+        $this->assertSame('passed', $run($delete, '', []));
+        $this->assertSame('415 This operation does not accept a request body.', $run($delete, '{}', ['content-type' => 'application/json']));
+        $this->assertSame('passed', $run(self::op('createFixturePlayerNote'), '{"text":"x"}', ['content-type' => 'application/json']));
+    }
+
+    // -------------------------------------------------------- spec and v1 map
+
+    public function testSpecIs31AndEndsWithNewline(): void
+    {
+        $bytes = self::outputs()[SpecWriter::SPEC_FILE];
+        $this->assertStringEndsWith("}\n", $bytes);
+        $spec = self::spec();
+        $this->assertSame('3.1.0', $spec['openapi']); // the fixture declares 3.0.0; the build forces 3.1.0
+        $this->assertSame('openapi', array_key_first($spec));
+        $paths = array_keys($spec['paths']);
+        $sorted = $paths;
+        sort($sorted, SORT_STRING);
+        $this->assertSame($sorted, $paths);
+        $this->assertSame('public', $spec['components']['schemas']['FixturePlayer']['properties']['park']['x-ork-visibility']);
+        $this->assertSame('#/components/schemas/FixturePark', $spec['components']['schemas']['FixturePlayer']['properties']['park']['$ref']);
+        $this->assertStringNotContainsString('x-ork-ref', $bytes);
+    }
+
+    public function testV1Map(): void
+    {
+        $this->assertSame(
+            "{\n    \"Player/GetPlayer\": [\n        \"getFixturePlayer\",\n        \"listFixturePlayers\"\n    ],\n"
+            . "    \"Search/Player\": [\n        \"listFixturePlayers\"\n    ]\n}\n",
+            self::outputs()[SpecWriter::V1_MAP_FILE]
+        );
+    }
+
+    public function testBuildIsDeterministic(): void
+    {
+        $again = SpecWriter::build(self::fixtureSources());
+        foreach (self::outputs() as $file => $bytes) {
+            $this->assertSame($bytes, $again[$file], $file);
+        }
+    }
+
+    public function testGeneratedPhpIsPlainArraysWithNoFormatterWork(): void
+    {
+        foreach ([SpecWriter::ROUTES_FILE, SpecWriter::SCHEMAS_FILE] as $file) {
+            $bytes = self::outputs()[$file];
+            $this->assertStringStartsWith("<?php\n\n// ", $bytes);
+            $this->assertStringEndsWith("];\n", $bytes);
+            $this->assertStringNotContainsString("\t", $bytes);
+            $this->assertStringNotContainsString('array (', $bytes);
+            $this->assertDoesNotMatchRegularExpression('/ +$/m', $bytes);
+        }
+    }
+
+    // ----------------------------------------------------------- build failures
+
+    private static function compileError(array $components, string $name, bool $presentable = false): string
+    {
+        $c = new SchemaCompiler($components);
+        try {
+            $node = $c->compileNamed($name);
+            if ($presentable) {
+                $c->assertPresentable($node, $name);
+            }
+        } catch (BuildError $e) {
+            return $e->getMessage();
+        }
+        return '';
+    }
+
+    public function testSchemaFailuresFailTheBuild(): void
+    {
+        $obj = static fn (array $props): array => ['type' => 'object', 'properties' => $props];
+        $this->assertStringContainsString('cycle A -> B -> A', self::compileError([
+            'A' => $obj(['b' => ['$ref' => '#/components/schemas/B']]),
+            'B' => $obj(['a' => ['$ref' => '#/components/schemas/A']]),
+        ], 'A'));
+        $this->assertStringContainsString('cycle A -> A', self::compileError([
+            'A' => $obj(['kids' => ['type' => 'array', 'items' => ['$ref' => '#/components/schemas/A']]]),
+        ], 'A'));
+        $this->assertStringContainsString("'oneOf' is not allowed", self::compileError([
+            'A' => $obj(['p' => ['oneOf' => [['$ref' => '#/components/schemas/B'], ['type' => 'null']]]]),
+            'B' => $obj([]),
+        ], 'A'));
+        $this->assertStringContainsString('no type', self::compileError(['A' => ['properties' => []]], 'A'));
+        $this->assertStringContainsString('one type or', self::compileError(['A' => ['type' => ['string', 'integer']]], 'A'));
+        $this->assertStringContainsString("keyword 'multipleOf'", self::compileError(['A' => ['type' => 'integer', 'multipleOf' => 2]], 'A'));
+        $this->assertStringContainsString('maps are not supported', self::compileError(['A' => ['type' => 'object', 'additionalProperties' => ['type' => 'string']]], 'A'));
+        $this->assertStringContainsString('neither a tier nor a named rule', self::compileError(['A' => $obj(['p' => ['type' => 'string', 'x-ork-visibility' => 'friends']])], 'A'));
+        $this->assertStringContainsString("required property 'q'", self::compileError(['A' => $obj([]) + ['required' => ['q']]], 'A'));
+        $this->assertStringContainsString('unknown schema', self::compileError(['A' => $obj(['p' => ['$ref' => '#/components/schemas/Nope']])], 'A'));
+
+        // F-06 treats these as contract bugs, so a response schema with them does not build.
+        $this->assertStringContainsString('A.p: response property has no x-ork-visibility', self::compileError(['A' => $obj(['p' => ['type' => 'string']])], 'A', true));
+        $this->assertStringContainsString('must declare its properties', self::compileError(['A' => $obj(['p' => ['type' => 'object', 'x-ork-visibility' => 'public']])], 'A', true));
+        $this->assertStringContainsString('must declare its items', self::compileError(['A' => $obj(['p' => ['type' => 'array', 'x-ork-visibility' => 'public']])], 'A', true));
+    }
+
+    private static function routeError(array $op, string $path = '/v2/x/{player_id}'): string
+    {
+        $spec = [
+            'paths' => [$path => ['get' => $op + [
+                'operationId' => 'getX',
+                'parameters' => [['$ref' => '#/components/parameters/PlayerId']],
+                'responses' => ['200' => ['description' => 'ok', 'content' => ['application/json' => ['schema' => ['$ref' => '#/components/schemas/XEnvelope']]]]],
+                'x-ork-scope' => 'public',
+                'x-ork-policy' => ['name' => 'public'],
+            ]]],
+            'components' => [
+                'parameters' => ['PlayerId' => ['name' => 'player_id', 'in' => 'path', 'required' => true, 'schema' => ['type' => 'integer']]],
+                'schemas' => ['X' => ['type' => 'object', 'properties' => ['a' => ['type' => 'string', 'x-ork-visibility' => 'public']]]],
+            ],
+        ];
+        foreach ($op as $k => $v) {
+            if ($v === null) {
+                unset($spec['paths'][$path]['get'][$k]);
+            }
+        }
+        try {
+            (new RouteCompiler(new SchemaCompiler($spec['components']['schemas']), '2.0.0'))->compile($spec, ['getX' => ['C', 'm']]);
+        } catch (BuildError $e) {
+            return $e->getMessage();
+        }
+        return '';
+    }
+
+    public function testRouteFailuresFailTheBuild(): void
+    {
+        $this->assertSame('', self::routeError([]));
+        $this->assertStringContainsString('has no x-ork-scope', self::routeError(['x-ork-scope' => null]));
+        $this->assertStringContainsString('has no x-ork-policy', self::routeError(['x-ork-policy' => null]));
+        $this->assertStringContainsString('{note_id} is not declared', self::routeError([], '/v2/x/{player_id}/{note_id}'));
+        $this->assertStringContainsString('must reference a <Name>Envelope', self::routeError(['responses' => ['200' => ['description' => 'ok', 'content' => ['application/json' => ['schema' => ['$ref' => '#/components/schemas/X']]]]]]));
+        $this->assertStringContainsString('declares no 2xx', self::routeError(['responses' => ['404' => ['description' => 'no']]]));
+        $this->assertStringContainsString('x-ork-idempotent', self::routeError(['x-ork-idempotent' => 'always']));
+    }
+
+    // ------------------------------------------------------------ runtime purity
+
+    public function testRuntimeNeverUsesSwaggerPhpOutsideAttributes(): void
+    {
+        $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(self::ROOT . '/orkservice/Api', \FilesystemIterator::SKIP_DOTS));
+        $scanned = 0;
+        foreach ($it as $file) {
+            if (!$file->isFile() || substr($file->getFilename(), -4) !== '.php') {
+                continue;
+            }
+            foreach (file($file->getPathname()) as $n => $line) {
+                if (strpos($line, 'OpenApi\\') === false) {
+                    continue;
+                }
+                $this->assertSame(1, preg_match('/^use OpenApi\\\\Attributes as OA;$/', trim($line)), $file->getPathname() . ':' . ($n + 1) . ' uses swagger-php outside attributes');
+            }
+            $scanned++;
+        }
+        $this->assertGreaterThan(20, $scanned);
+    }
+}

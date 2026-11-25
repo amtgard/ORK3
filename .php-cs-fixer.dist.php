@@ -26,6 +26,9 @@ $finder = PhpCsFixer\Finder::create()
     ->exclude('db-migrations')
     ->exclude('tools')
     ->exclude('system/lib/phpqrcode')
+    // API v2 build outputs (tools/api-spec/build.php): deterministic by construction;
+    // reformatting them would make every `build.php --check` report drift.
+    ->exclude('orkservice/Api/generated')
     // Local-only dev override with a login bypass — must never be touched/committed.
     ->notPath('system/lib/ork3/class.Authorization.php')
     ->name('*.php')
