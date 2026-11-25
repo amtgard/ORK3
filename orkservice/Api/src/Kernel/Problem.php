@@ -20,6 +20,19 @@ final class Problem extends \RuntimeException
     /** title = ErrorCodes::TITLES[$errorCode] (fixed per code, spec section 7) */
     public function toArray(string $requestId): array
     {
-        throw new \LogicException('not implemented');
+        $out = [
+            'type' => 'https://ork.amtgard.com/api/v2/problems/' . $this->errorCode,
+            'title' => ErrorCodes::TITLES[$this->errorCode] ?? ErrorCodes::TITLES[ErrorCodes::INTERNAL_ERROR],
+            'status' => $this->status,
+            'code' => $this->errorCode,
+        ];
+        if ($this->detail !== null && $this->detail !== '') {
+            $out['detail'] = $this->detail;
+        }
+        if ($this->errors !== []) {
+            $out['errors'] = $this->errors;
+        }
+        $out['request_id'] = $requestId;
+        return $out;
     }
 }

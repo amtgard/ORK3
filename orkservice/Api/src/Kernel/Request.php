@@ -31,13 +31,102 @@ final class Request
     ) {
     }
 
+    private const CREDENTIAL_QUERY_NAMES = ['token', 'Token', 'key', 'x-ork-key'];
+
+    /**
+     * Builds the request from PHP globals. Never throws and never answers: credential-like
+     * query names are only recorded in $queryCredentials (CredentialsInQuery answers 400).
+     */
     public static function fromGlobals(): self
     {
-        throw new \LogicException('not implemented');
+        $server = $_SERVER;
+        $query = is_array($_GET) ? $_GET : [];
+
+        $headers = [];
+        foreach ($server as $name => $value) {
+            if (!is_string($name) || !is_scalar($value)) {
+                continue;
+            }
+            if (strncmp($name, 'HTTP_', 5) === 0) {
+                $headers[strtolower(str_replace('_', '-', substr($name, 5)))] = (string) $value;
+            } elseif ($name === 'CONTENT_TYPE' || $name === 'CONTENT_LENGTH') {
+                $headers[strtolower(str_replace('_', '-', $name))] = (string) $value;
+            }
+        }
+        if (isset($server['HTTP_AUTHORIZATION']) && is_scalar($server['HTTP_AUTHORIZATION'])) {
+            $headers['authorization'] = (string) $server['HTTP_AUTHORIZATION'];
+        }
+
+        $env = getenv('ENVIRONMENT');
+        if ($env === false || $env === '') {
+            $env = defined('ENVIRONMENT') ? (string) constant('ENVIRONMENT') : '';
+        }
+        $path = null;
+        if (($env === 'DEV' || $env === 'TEST') && isset($query['_path']) && is_string($query['_path'])) {
+            $path = $query['_path'];
+        }
+        if ($path === null) {
+            $uri = isset($server['REQUEST_URI']) && is_string($server['REQUEST_URI']) ? $server['REQUEST_URI'] : '/';
+            $qpos = strpos($uri, '?');
+            $path = $qpos === false ? $uri : substr($uri, 0, $qpos);
+            if ($path === '/api' || strncmp($path, '/api/', 5) === 0) {
+                $path = substr($path, 4);
+                if ($path === '') {
+                    $path = '/';
+                }
+            }
+        }
+
+        $credentials = [];
+        foreach (self::CREDENTIAL_QUERY_NAMES as $name) {
+            if (array_key_exists($name, $query)) {
+                $credentials[] = $name;
+            }
+        }
+
+        $method = isset($server['REQUEST_METHOD']) && is_string($server['REQUEST_METHOD'])
+            ? strtoupper($server['REQUEST_METHOD']) : 'GET';
+        $raw = file_get_contents('php://input');
+        $ip = isset($server['REMOTE_ADDR']) && is_string($server['REMOTE_ADDR']) ? $server['REMOTE_ADDR'] : '';
+
+        $request = new self(
+            $method,
+            $path,
+            $query,
+            $headers,
+            $raw === false ? '' : $raw,
+            is_array($_FILES) ? $_FILES : [],
+            $ip,
+            self::newRequestId()
+        );
+        $request->queryCredentials = $credentials;
+        return $request;
+    }
+
+    /** 26-character Crockford base32 ULID (48-bit ms timestamp, 80 random bits). */
+    public static function newRequestId(): string
+    {
+        $alphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+        $ms = (int) floor(microtime(true) * 1000);
+        $time = '';
+        for ($i = 0; $i < 10; $i++) {
+            $time = $alphabet[$ms & 31] . $time;
+            $ms >>= 5;
+        }
+        $bytes = random_bytes(10);
+        $bits = '';
+        foreach (str_split($bytes) as $b) {
+            $bits .= str_pad(decbin(ord($b)), 8, '0', STR_PAD_LEFT);
+        }
+        $rand = '';
+        for ($i = 0; $i < 16; $i++) {
+            $rand .= $alphabet[bindec(substr($bits, $i * 5, 5))];
+        }
+        return $time . $rand;
     }
 
     public function header(string $name): ?string
     {
-        throw new \LogicException('not implemented');
+        return $this->headers[strtolower($name)] ?? null;
     }
 }
