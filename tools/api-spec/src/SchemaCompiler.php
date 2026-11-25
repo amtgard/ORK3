@@ -210,7 +210,7 @@ final class SchemaCompiler
      * when $schema is not that shape. Any other use of oneOf is left to the caller
      * to reject.
      */
-    private function nullableRef(array $schema): ?array
+    public function nullableRef(array $schema): ?array
     {
         $one = $schema['oneOf'] ?? null;
         if (!is_array($one) || count($one) !== 2 || !array_is_list($one)) {

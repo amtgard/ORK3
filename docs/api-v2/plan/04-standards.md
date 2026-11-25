@@ -54,6 +54,7 @@ Never read identity or privilege from the request: the actor is `$ctx->actorId()
    - `x-ork-idempotent`: `required` or `optional`, on retry-prone writes.
    - `x-ork-if-match`: `true` where the resource carries a version.
    - `x-ork-replaces`: the v1 `Class/Method` names this operation supersedes, if any.
+   - `x-ork-max-body`: the route's request body cap in bytes (default 65536); upload routes set it explicitly and never above 6 MiB (6291456, RB-03).
    - `x-ork-stream`: `true` on operations whose success body is not a JSON envelope.
    - `x-ork-sunset`: an RFC 3339 date, only together with `deprecated: true`; the kernel then sends `Deprecation`, `Sunset` and a `Link rel="successor-version"` header on that operation.
 
@@ -140,7 +141,7 @@ Each rule has an id, used in error output and in the linter's tests. All are err
 | PA-05 | Array query parameters declare `style: form`, `explode: false` and `maxItems` |
 | RB-01 | `POST`/`PUT`/`PATCH` with a body declare a schema with `additionalProperties: false` and at least one example |
 | RB-02 | Request schemas use only validator-supported keywords |
-| RB-03 | Upload routes declare `multipart/form-data` and a `max_body` no larger than 6 MiB |
+| RB-03 | Upload routes declare `multipart/form-data` and `x-ork-max-body` set and no larger than 6 MiB (6291456 bytes); no operation declares more than that |
 | RS-01 | At least one 2xx response; 200 and 201 JSON responses reference a synthesized envelope schema (`<Name>Envelope` / `<Name>ListEnvelope`); operations with `x-ork-stream: true` instead declare a non-JSON media type with a string schema; 201 documents `Location` |
 | RS-02 | Declared error responses are references to the shared problem responses; any operation with a non-public policy declares 401 and 403; any with a path parameter declares 404; any with a body declares 422 |
 | RS-03 | `x-ork-idempotent: required` operations declare the `Idempotency-Key` header parameter and 409; `x-ork-if-match` operations declare `If-Match`, 412 and 428 |
@@ -152,9 +153,10 @@ Each rule has an id, used in error output and in the linter's tests. All are err
 | SC-06 | No `oneOf`, `anyOf`, `allOf` or `not` anywhere, with one exception: a nullable reference written exactly `oneOf: [{$ref: X}, {type: 'null'}]` (what `ref: X, nullable: true` renders as in 3.1; the compiler inlines X with `nullable: true`, and `x-ork-visibility` sits on the wrapper). Any other nullability only as `type: [T, 'null']`; enum values match `^[a-z0-9_]+$` |
 | DOC-01 | Every public method on a class under `src/V2/Resources` either has an operation attribute or is listed as a private helper by being non-public (a public method with no attribute is an error) |
 | DOC-02 | `info.version` matches `^2\.\d+\.\d+$`. The version constant in `OpenApi.php` is owned by the orchestrator, never by a task: it stays `2.0.0` until general availability (T0), and after T0 the orchestrator bumps the minor version once per merged change set that adds operations or properties. The bump requirement is enforced by the CI `breaking` job against the base branch, not by the local build (a task branch has no stable "previous spec" to compare with) |
+| DOC-03 | Every name in `Idempotency::NEVER_STORE` (operations whose responses carry a credential) is a compiled `operationId` or one of the reserved credential-operation names listed in the linter, and `POST /v2/sessions` and `POST /v2/me/sessions/current/rotate` carry an id from that list, so a rename cannot silently start storing credentials |
 | MAP-01 | Each `x-ork-replaces` entry matches `^[A-Za-z]+/[A-Za-z0-9]+$` and is not repeated within one operation. A v1 method may be listed by several operations; `v1-map.json` maps each method to the sorted list of its operation ids |
 
-`--check` additionally fails when the regenerated `openapi.v2.json`, `routes.v2.php`, `schemas.v2.php` or `v1-map.json` differ from the files on disk. In CI and on the integration branch the files on disk are the committed ones. On a task branch (generated files deliberately not committed) the task runs a plain build first, so `--check` there proves lint passes and the build is deterministic, which is all a task branch can prove.
+The normal build (`php tools/api-spec/build.php`) runs every rule before it writes anything: a route that fails lint never compiles, and the generated files are left as they were. `--check` additionally fails when the regenerated `openapi.v2.json`, `routes.v2.php`, `schemas.v2.php` or `v1-map.json` differ from the files on disk. In CI and on the integration branch the files on disk are the committed ones. On a task branch (generated files deliberately not committed) the task runs a plain build first, so `--check` there proves lint passes and the build is deterministic, which is all a task branch can prove.
 
 `build.php` never loads `startup.php` (no database, no `Ork3::$Lib`). It loads Composer's autoloader from `vendor/autoload.php`, and when that is absent (a worktree under `.worktrees/`) from the main checkout, located with `git rev-parse --path-format=absolute --git-common-dir` + `/../vendor/autoload.php`; it prints which one it used. The hook and `gates.sh` resolve `vendor/` and `node_modules/.bin/redocly` the same way, so the gates also run inside worktrees.
 
