@@ -138,4 +138,20 @@ final class ApiActorSessionTest extends TestCase
         $this->assertSame(0, $this->rows($p));
         $this->assertNotSame('', $t2);
     }
+
+    public function testPurgeAndEndMatchExactPrefixOnly(): void
+    {
+        $p = $this->fx->player();
+        $other = $this->sessions->seedSession($p);
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'session SET user_agent = ?, created = NOW() - INTERVAL 10 MINUTE WHERE token = ?')
+            ->execute(["\u{00C0}piKey/x", SessionTokenDigest::digest_token($other)]);
+        $genuine = $this->actor->begin_actor_session($this->key($p));
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'session SET created = NOW() - INTERVAL 10 MINUTE WHERE token = ?')
+            ->execute([SessionTokenDigest::digest_token($genuine)]);
+        $this->actor->end_actor_session($other);
+        $this->assertSame(2, $this->rows($p));
+        $this->assertSame(1, $this->actor->purge_stale());
+        $left = $this->pdo->query('SELECT token FROM ' . DB_PREFIX . 'session WHERE mundane_id = ' . $p)->fetchAll(PDO::FETCH_COLUMN);
+        $this->assertSame([SessionTokenDigest::digest_token($other)], $left);
+    }
 }
