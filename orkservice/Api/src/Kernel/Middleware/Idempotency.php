@@ -21,6 +21,22 @@ final class Idempotency implements MiddlewareContract
 {
     private const STORED_PROBLEMS = [409, 410, 422];
 
+    /**
+     * Operations whose responses carry a credential: always run, never stored (plan 3.11). The
+     * constructor list adds to this and cannot remove from it. Catalog section 2: POST /sessions
+     * and POST /me/sessions/current/rotate (the key pages are not v2 REST operations); the key
+     * names are reserved so a later key reveal/rotate/confirm operation fails closed.
+     */
+    public const NEVER_STORE = [
+        'createSession',
+        'rotateCurrentSession',
+        'rotateSession',
+        'createApiKey',
+        'rotateApiKey',
+        'confirmApiKey',
+        'revealApiKey',
+    ];
+
     /** @var object|null ApiIdempotency or a fake with the same four methods */
     private ?object $store;
 
@@ -30,12 +46,12 @@ final class Idempotency implements MiddlewareContract
     /**
      * @param object|null $store           null builds the real ApiIdempotency on first use
      * @param string[]    $neverStore      operation ids whose responses carry a credential
-     *                                     (POST /sessions, session rotate): run, never stored
+     *                                     added to NEVER_STORE
      */
     public function __construct(?object $store = null, array $neverStore = [])
     {
         $this->store = $store;
-        $this->neverStore = $neverStore;
+        $this->neverStore = array_values(array_unique(array_merge(self::NEVER_STORE, $neverStore)));
     }
 
     public function handle(Request $request, callable $next): Response

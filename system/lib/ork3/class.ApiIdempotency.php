@@ -8,6 +8,9 @@ class ApiIdempotency extends Ork3
 {
     public const MAX_STORED_BODY = 65536;
 
+    /** Seconds an in_progress record is trusted; an older one belongs to a dead process and can be reclaimed. */
+    public const LEASE_SECONDS = 120;
+
     /**
      * Opens (or finds) the record for this key.
      *
@@ -58,6 +61,17 @@ class ApiIdempotency extends Ork3
             return $result;
         }
         if ($row['state'] !== 'done') {
+            // Same request, still in progress: reclaim it once the lease has run out. The conditional UPDATE is
+            // the atomic claim; only the caller that changes the row (rowCount 1) proceeds as 'new'.
+            $this->db->Clear();
+            $this->db->id = $result['id'];
+            $this->db->now = date('Y-m-d H:i:s');
+            $this->db->lease = date('Y-m-d H:i:s', time() - self::LEASE_SECONDS);
+            $claim = $this->db->DataSet('UPDATE ' . DB_PREFIX . 'api_idempotency SET created_at = :now WHERE api_idempotency_id = :id'
+                . " AND state = 'in_progress' AND created_at < :lease");
+            if ($claim->Size() === 1) {
+                return $result;
+            }
             $result['state'] = 'in_progress';
             return $result;
         }

@@ -307,4 +307,41 @@ final class IdempotencyPreconditionsTest extends TestCase
         $this->assertNotSame($mw->requestHash($mk('aaa')), $mw->requestHash($mk('aab')));
         $this->assertSame($mw->requestHash($mk('aaa')), $mw->requestHash($mk('aaa')));
     }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('credentialOps')]
+    public function testDefaultNeverStoreCoversCredentialOperations(string $op): void
+    {
+        $store = new FakeIdempotencyStore();
+        $mw = new Idempotency($store);
+        $calls = 0;
+        $mk = function () use ($op): Request {
+            $r = $this->req('required', $this->key());
+            $r->route['id'] = $op;
+            return $r;
+        };
+        $next = function () use (&$calls) {
+            $calls++;
+            return $this->created();
+        };
+        $mw->handle($mk(), $next);
+        $mw->handle($mk(), $next);
+        $this->assertSame(2, $calls);
+        $this->assertSame([], $store->rows);
+    }
+
+    public static function credentialOps(): array
+    {
+        return [['createSession'], ['rotateCurrentSession']];
+    }
+
+    public function testConstructorListOnlyAdds(): void
+    {
+        $store = new FakeIdempotencyStore();
+        $mw = new Idempotency($store, ['somethingElse']);
+        $r = $this->req('required', $this->key());
+        $r->route['id'] = 'createSession';
+        $mw->handle($r, fn () => $this->created());
+        $this->assertSame([], $store->rows);
+        $this->assertContains('createSession', Idempotency::NEVER_STORE);
+    }
 }

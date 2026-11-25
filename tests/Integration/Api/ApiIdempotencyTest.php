@@ -98,6 +98,41 @@ final class ApiIdempotencyTest extends TestCase
         $this->assertSame([], $this->row('op', 'key-purge-01'));
     }
 
+    private function ageRecord(int $id, int $seconds): void
+    {
+        global $DB;
+        $DB->Clear();
+        $DB->id = $id;
+        $DB->old = date('Y-m-d H:i:s', time() - $seconds);
+        $DB->Execute('UPDATE ' . DB_PREFIX . 'api_idempotency SET created_at = :old WHERE api_idempotency_id = :id');
+    }
+
+    public function testInProgressYoungerThanLeaseStill409Path(): void
+    {
+        $a = $this->store->begin_request($this->keyId, 0, 'op', 'key-lease-01', 'h');
+        $this->ageRecord($a['id'], 100);
+        $b = $this->store->begin_request($this->keyId, 0, 'op', 'key-lease-01', 'h');
+        $this->assertSame('in_progress', $b['state']);
+    }
+
+    public function testInProgressOlderThanLeaseIsReclaimedOnce(): void
+    {
+        $a = $this->store->begin_request($this->keyId, 0, 'op', 'key-lease-02', 'h');
+        $this->ageRecord($a['id'], 130);
+        $b = $this->store->begin_request($this->keyId, 0, 'op', 'key-lease-02', 'h');
+        $this->assertSame('new', $b['state']);
+        $this->assertSame($a['id'], $b['id']);
+        // the claim refreshed the lease, so a concurrent second caller is held off
+        $this->assertSame('in_progress', $this->store->begin_request($this->keyId, 0, 'op', 'key-lease-02', 'h')['state']);
+    }
+
+    public function testStaleInProgressWithDifferentHashIsStillMismatch(): void
+    {
+        $a = $this->store->begin_request($this->keyId, 0, 'op', 'key-lease-03', 'h');
+        $this->ageRecord($a['id'], 500);
+        $this->assertSame('mismatch', $this->store->begin_request($this->keyId, 0, 'op', 'key-lease-03', 'other')['state']);
+    }
+
     public function testExpiredRecordIsReplacedOnBegin(): void
     {
         $a = $this->store->begin_request($this->keyId, 0, 'op', 'key-stale-01', 'h');
