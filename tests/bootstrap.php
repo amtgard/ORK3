@@ -49,6 +49,37 @@ if (!class_exists('Memcached', false)) {
             return true;
         }
 
+        /** @var array<string, int|string> counters and add()-created keys (increment/decrement/add only) */
+        private array $counters = [];
+
+        /** Memcached semantics: false when the key is missing. */
+        public function increment(string $key, int $offset = 1): int|false
+        {
+            if (!array_key_exists($key, $this->counters)) {
+                return false;
+            }
+            return $this->counters[$key] = (int) $this->counters[$key] + $offset;
+        }
+
+        /** Memcached semantics: false when the key is missing; never below zero. */
+        public function decrement(string $key, int $offset = 1): int|false
+        {
+            if (!array_key_exists($key, $this->counters)) {
+                return false;
+            }
+            return $this->counters[$key] = max(0, (int) $this->counters[$key] - $offset);
+        }
+
+        /** Memcached semantics: false when the key already exists. */
+        public function add(string $key, mixed $value, int $expiration = 0): bool
+        {
+            if (array_key_exists($key, $this->counters)) {
+                return false;
+            }
+            $this->counters[$key] = $value;
+            return true;
+        }
+
         /** @return array<string, array<string, int>> */
         public function getStats(): array
         {
