@@ -21,6 +21,23 @@ class Authorization extends Ork3
 	const MAX_SESSIONS_PER_USER = 6;
 	const TOKEN_LENGTH = 32; // md5 hex length — session tokens are md5(...) → 32 chars
 
+	// API v2 acting keys open a short-lived ork_session row per request for
+	// the key's owner, labelled 'ApiKey/<prefix>' (ApiActorSession writes them
+	// directly, never through CreateSession). They are not devices: the cap
+	// neither counts nor evicts them, and the session list does not show them,
+	// so an owner signing in mid-request never loses a device to one.
+	private const ACTOR_SESSION_LABEL_PREFIX = 'ApiKey/';
+
+	// SQL predicate selecting device rows only. A fixed literal (no input),
+	// compared BYTE-EXACTLY: the column collation is case- and accent-
+	// insensitive, so a plain LIKE would also exclude 'ÀpiKey/…', 'ApıKey/…'
+	// or full-width 'ＡｐｉＫｅｙ/…', which a login could use for unlimited,
+	// unlisted sessions. Only ApiActorSession's exact prefix is excluded.
+	private static function deviceSessionsOnly()
+	{
+		return "user_agent NOT LIKE BINARY '" . self::ACTOR_SESSION_LABEL_PREFIX . "%'";
+	}
+
 	public function __construct()
 	{
 		parent::__construct();
@@ -1223,6 +1240,13 @@ class Authorization extends Ork3
 			$ip = (string)($_SERVER['REMOTE_ADDR'] ?? '');
 		}
 		$ip = substr($ip, 0, 45);
+		// A login may not label itself as an API v2 actor session, or it would
+		// escape the per-player cap: keep the claimed label, visibly prefixed.
+		// Broader than the byte-exact exclusion above (any ASCII casing), so a
+		// login label can never equal an actor-session label.
+		if (stripos($user_agent, self::ACTOR_SESSION_LABEL_PREFIX) === 0) {
+			$user_agent = substr('Client: ' . $user_agent, 0, 255);
+		}
 
 		for ($attempt = 0; $attempt < 2; $attempt++) {
 			// The caller gets the token; ork_session stores only its digest.
@@ -1290,7 +1314,8 @@ class Authorization extends Ork3
 		// keeps both until the player is actually out of room.
 		if ($new_stored !== null && self::isAppLabel($new_label)) {
 			$DB->Clear();
-			$rs = $DB->DataSet("SELECT COUNT(*) AS c FROM " . DB_PREFIX . "session WHERE mundane_id = " . $mundane_id);
+			$rs = $DB->DataSet("SELECT COUNT(*) AS c FROM " . DB_PREFIX . "session WHERE mundane_id = " . $mundane_id
+				. " AND " . self::deviceSessionsOnly());
 			if ($rs && $rs->Next() && (int)$rs->c > $keep) {
 				$DB->Clear();
 				$DB->label = $new_label;
@@ -1322,10 +1347,10 @@ class Authorization extends Ork3
 		$DB->Clear();
 		$rs = $DB->DataSet(
 			"SELECT token FROM " . DB_PREFIX . "session "
-			. "WHERE mundane_id = " . $mundane_id . " AND session_id NOT IN ("
+			. "WHERE mundane_id = " . $mundane_id . " AND " . self::deviceSessionsOnly() . " AND session_id NOT IN ("
 			. "SELECT session_id FROM ("
 			. "SELECT session_id FROM " . DB_PREFIX . "session "
-			. "WHERE mundane_id = " . $mundane_id . " "
+			. "WHERE mundane_id = " . $mundane_id . " AND " . self::deviceSessionsOnly() . " "
 			. "ORDER BY last_seen DESC, session_id DESC LIMIT " . $keep
 			. ") keepers)"
 		);
@@ -1340,10 +1365,10 @@ class Authorization extends Ork3
 		$DB->Clear();
 		$DB->Execute(
 			"DELETE FROM " . DB_PREFIX . "session "
-			. "WHERE mundane_id = " . $mundane_id . " AND session_id NOT IN ("
+			. "WHERE mundane_id = " . $mundane_id . " AND " . self::deviceSessionsOnly() . " AND session_id NOT IN ("
 			. "SELECT session_id FROM ("
 			. "SELECT session_id FROM " . DB_PREFIX . "session "
-			. "WHERE mundane_id = " . $mundane_id . " "
+			. "WHERE mundane_id = " . $mundane_id . " AND " . self::deviceSessionsOnly() . " "
 			. "ORDER BY last_seen DESC, session_id DESC LIMIT " . $keep
 			. ") keep)"
 		);
@@ -1547,7 +1572,7 @@ class Authorization extends Ork3
 		$rs = $DB->DataSet(
 			"SELECT session_id, token, created, last_seen, user_agent, ip "
 			. "FROM " . DB_PREFIX . "session "
-			. "WHERE mundane_id = " . (int)$mundane_id . " AND expires > NOW() "
+			. "WHERE mundane_id = " . (int)$mundane_id . " AND expires > NOW() AND " . self::deviceSessionsOnly() . " "
 			. "ORDER BY last_seen DESC, session_id DESC"
 		);
 		// The stored value is read only to mark the current row; it is never
