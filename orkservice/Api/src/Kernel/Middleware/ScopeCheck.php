@@ -21,7 +21,7 @@ final class ScopeCheck implements Middleware
         }
         $principal = $request->principal;
         if ($principal === null || !$principal->hasKey()) {
-            throw new Problem(401, ErrorCodes::KEY_REQUIRED, 'key required', 'This endpoint needs an X-Ork-Key header.', [], ['WWW-Authenticate' => 'X-Ork-Key']);
+            throw new Problem(401, ErrorCodes::KEY_REQUIRED, 'key required', 'This endpoint needs an X-Ork-Key header.', [], ['WWW-Authenticate' => \Ork\Api\Auth\KeyAuthenticator::CHALLENGE]);
         }
         if (!$principal->hasScope($scope)) {
             throw new Problem(403, ErrorCodes::INSUFFICIENT_SCOPE, 'insufficient scope', "The API key lacks the '" . $scope . "' scope.");

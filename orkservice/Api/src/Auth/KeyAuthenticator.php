@@ -52,12 +52,6 @@ final class KeyAuthenticator
         };
     }
 
-    /** True when the request presents an X-Ork-Key header. */
-    public static function presented(Request $request): bool
-    {
-        return trim((string) ($request->headers['x-ork-key'] ?? '')) !== '';
-    }
-
     /** @throws Problem */
     public function authenticate(Request $request): Principal
     {
@@ -90,14 +84,20 @@ final class KeyAuthenticator
         $this->checkOrigin($request, $key, $keyId);
         $this->checkIp($request, $key);
 
-        // The owner must not be restricted, re-read on every request (R-30).
+        // Owner state is read (fresh, every request) only where 5.2 makes it matter: an acting key
+        // is the owner's standing credential, and admin:* needs an owner who is still an admin and
+        // not restricted (R-30). Any other key does not depend on its owner's account state.
         $owner = (int) ($key['owner_mundane_id'] ?? 0);
-        $state = $owner > 0 ? ($this->accountState)($owner) : null;
-        if ($state === null || !empty($state['restricted_now'])) {
-            throw new Problem(403, ErrorCodes::ACCOUNT_RESTRICTED, 'key owner restricted', 'The key owner\'s account is restricted.');
+        $acting = !empty($key['acts_as_owner']);
+        $hasAdminScope = PrincipalFactory::hasAdminScope($key);
+        $ownerIsAdmin = false;
+        if ($acting || $hasAdminScope) {
+            $state = $owner > 0 ? ($this->accountState)($owner) : null;
+            if ($state === null || !empty($state['restricted_now'])) {
+                throw new Problem(403, ErrorCodes::ACCOUNT_RESTRICTED, 'key owner restricted', 'The key owner\'s account is restricted.');
+            }
+            $ownerIsAdmin = $hasAdminScope && ($this->isAdmin)($owner);
         }
-        // admin:* only takes effect while the owner is an admin, re-checked on every request.
-        $ownerIsAdmin = PrincipalFactory::hasAdminScope($key) && ($this->isAdmin)($owner);
 
         ($this->touch)($keyId, substr((string) ($request->headers['x-ork-client'] ?? ''), 0, 40));
         return PrincipalFactory::forKey($key, $ownerIsAdmin);

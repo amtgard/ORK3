@@ -198,12 +198,30 @@ final class AuthTest extends TestCase
         $this->assertSame('403 ip_not_allowed', $this->code(fn () => $this->through(['x-ork-key' => $k['key']], 'public', null, '203.0.113.4')));
     }
 
-    public function testRestrictedKeyOwnerRefusedEachRequest(): void
+    public function testRestrictedOwnerOnlyAffectsActingAndAdminKeys(): void
     {
-        $k = $this->seed();
-        $this->assertSame('ok', $this->code(fn () => $this->through(['x-ork-key' => $k['key']])));
+        $pub = $this->seed(['key_type' => 'publishable']);
+        $sec = $this->seed(['key_type' => 'secret']);
+        $acting = $this->seed(['key_type' => 'secret', 'acts_as_owner' => 1]);
+        $admin = $this->seed(['key_type' => 'secret', 'scopes' => ['admin:read']]);
+        $yes = new KeyAuthenticator(null, null, null, null, static fn () => true);
+        $this->assertSame('ok', $this->code(fn () => $this->through(['x-ork-key' => $acting['key']])));
+        $this->assertSame('ok', $this->code(fn () => $this->through(['x-ork-key' => $admin['key']], 'public', $yes)));
         $this->players->updatePlayer($this->owner, ['penalty_box' => 1]);
-        $this->assertSame('403 account_restricted', $this->code(fn () => $this->through(['x-ork-key' => $k['key']])));
+        // (c) other keys never read the owner's state
+        $this->assertSame('ok', $this->code(fn () => $this->through(['x-ork-key' => $pub['key']])));
+        $this->assertSame('ok', $this->code(fn () => $this->through(['x-ork-key' => $sec['key']])));
+        // (a) acting key and (b) admin:* key are refused, every request
+        $this->assertSame('403 account_restricted', $this->code(fn () => $this->through(['x-ork-key' => $acting['key']])));
+        $this->assertSame('403 account_restricted', $this->code(fn () => $this->through(['x-ork-key' => $admin['key']], 'public', $yes)));
+    }
+
+    public function testMissingOwnerRefusedOnlyForActingAndAdminKeys(): void
+    {
+        $ghost = 2000000000;
+        $this->assertSame('ok', $this->code(fn () => $this->through(['x-ork-key' => $this->seed(['owner_mundane_id' => $ghost])['key']])));
+        $this->assertSame('403 account_restricted', $this->code(fn () => $this->through(['x-ork-key' => $this->seed(['owner_mundane_id' => $ghost, 'acts_as_owner' => 1])['key']])));
+        $this->assertSame('403 account_restricted', $this->code(fn () => $this->through(['x-ork-key' => $this->seed(['owner_mundane_id' => $ghost, 'scopes' => ['admin:read']])['key']])));
     }
 
     // ---- bearer failures ------------------------------------------------------------------
@@ -231,7 +249,7 @@ final class AuthTest extends TestCase
         $h = ['x-ork-key' => $this->seed()['key'], 'authorization' => 'Bearer ' . $t];
         $this->players->updatePlayer($actor, ['suspended' => 1, 'suspended_until' => date('Y-m-d', time() + 5 * 86400)]);
         // F-31: IsAuthorized itself already refuses a suspended player's token (401), before account_state
-        $this->assertNotSame('ok', $this->code(fn () => $this->through($h)));
+        $this->assertSame('401 invalid_token', $this->code(fn () => $this->through($h)));
         $this->players->updatePlayer($actor, ['suspended' => 1, 'suspended_until' => date('Y-m-d', time() - 5 * 86400)]);
         $this->assertSame('ok', $this->code(fn () => $this->through($h)));
     }

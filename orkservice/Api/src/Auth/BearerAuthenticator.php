@@ -49,17 +49,12 @@ final class BearerAuthenticator
             $actor ??= new \ApiActorSession();
             return $actor->begin_actor_session($key);
         };
-        $this->endActor = $endActor ?? static function (string $token): void {
-            (new \ApiActorSession())->end_actor_session($token);
+        $this->endActor = $endActor ?? static function (string $token) use (&$actor): void {
+            $actor ??= new \ApiActorSession();
+            $actor->end_actor_session($token);
         };
         $this->maxAgeDays = $maxAgeDays ?? static fn (): int => defined('ORK_API_SESSION_MAX_AGE_DAYS') ? (int) ORK_API_SESSION_MAX_AGE_DAYS : 180;
         $this->now = $now ?? static fn (): int => time();
-    }
-
-    /** The raw Authorization header value, or '' when absent. */
-    public static function presented(Request $request): bool
-    {
-        return trim((string) ($request->headers['authorization'] ?? '')) !== '';
     }
 
     /**

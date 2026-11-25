@@ -138,13 +138,31 @@ final class AuthenticatorsTest extends TestCase
         $this->assertSame(['players:read'], $p->scopes);
     }
 
-    public function testOwnerRestrictedOrMissingRefused(): void
+    public function testOwnerRestrictedOrMissingRefusedForActingAndAdminKeys(): void
     {
-        foreach ([['restricted_now' => true], null] as $state) {
-            $e = $this->problem(fn () => $this->keyAuth($this->key(), ['state' => static fn () => $state])->authenticate($this->req(['x-ork-key' => self::SK])));
-            $this->assertSame([403, 'account_restricted'], [$e->status, $e->errorCode]);
+        $cases = [
+            'acting' => $this->key(['acts_as_owner' => true, 'scopes' => ['players:read']]),
+            'admin scope' => $this->key(['scopes' => ['admin:read']]),
+        ];
+        foreach ($cases as $name => $k) {
+            foreach ([['restricted_now' => true], null] as $state) {
+                $e = $this->problem(fn () => $this->keyAuth($k, ['state' => static fn () => $state])->authenticate($this->req(['x-ork-key' => self::SK])));
+                $this->assertSame([403, 'account_restricted'], [$e->status, $e->errorCode], $name);
+            }
         }
         $this->assertSame([], $this->touched);
+    }
+
+    public function testOtherKeysNeverReadOwnerState(): void
+    {
+        $boom = static function (): never {
+            throw new LogicException('account_state must not be read');
+        };
+        foreach (['publishable', 'secret'] as $type) {
+            $k = $this->key(['key_type' => $type, 'scopes' => ['players:read']]);
+            $p = $this->keyAuth($k, ['state' => $boom, 'admin' => $boom])->authenticate($this->req(['x-ork-key' => 'k']));
+            $this->assertTrue($p->hasKey(), $type);
+        }
     }
 
     public function testActingKeyNeverCarriesAdminWrite(): void
