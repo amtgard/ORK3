@@ -1,0 +1,13 @@
+# Redocly CLI configuration for the v2 API spec (orkservice/Api/spec/openapi.v2.json).
+# Run: node_modules/.bin/redocly lint orkservice/Api/spec/openapi.v2.json
+# The ORK-specific rules (policy, scopes, visibility, ...) are in tools/api-spec/src/Linter.php.
+extends:
+  - recommended-strict
+
+rules:
+  operation-4xx-response: error
+  no-invalid-media-type-examples: error
+  # The spec is internal to ORK and carries no license block.
+  info-license: off
+  # Shared components (parameters, responses, schemas) are declared in OpenApi.php before any operation uses them.
+  no-unused-components: off
