@@ -124,6 +124,8 @@ html[data-theme="dark"] .ak-err { color: #fc8181; }
 .ak-detail th { color: var(--ork-text-secondary); }
 .ak-kv { display: grid; grid-template-columns: 150px 1fr; gap: 3px 10px; font-size: 13px; }
 .ak-kv dt { color: var(--ork-text-muted); } .ak-kv dd { margin: 0; color: var(--ork-text); word-break: break-word; }
+.ak-overlay.ak-reveal:not([hidden]) { display: flex; z-index: var(--z-modal-top, 10200); }
+.ak-copy-msg { font-size: 12px; color: var(--ork-text-muted); margin-left: 8px; }
 .flatpickr-calendar { z-index: var(--z-modal-top, 10200) !important; }
 html[data-theme="dark"] .flatpickr-calendar { background: var(--ork-card-bg); color: var(--ork-text); border-color: var(--ork-border); box-shadow: var(--ork-shadow-dropdown); }
 html[data-theme="dark"] .flatpickr-day, html[data-theme="dark"] .flatpickr-month, html[data-theme="dark"] .flatpickr-current-month input.cur-year,
@@ -242,6 +244,48 @@ html[data-theme="dark"] .flatpickr-calendar.arrowTop:before, html[data-theme="da
   </div>
 </div>
 
+<!-- Once-only key reveal: cannot be closed until the key is confirmed stored -->
+<div class="ak-overlay ak-reveal" id="ak-reveal-overlay" hidden>
+  <div class="ak-modal ak-modal-sm" role="alertdialog" aria-modal="true" aria-labelledby="ak-reveal-title" aria-describedby="ak-reveal-msg">
+    <div class="ak-modal-hd"><h2 class="ak-modal-title" id="ak-reveal-title">Your new API key</h2></div>
+    <div class="ak-modal-bd">
+      <div class="ak-banner ak-banner-warn ak-show" id="ak-reveal-msg">This is the only time the key is shown. ORK keeps only a hash, so a lost key cannot be recovered, only rotated.</div>
+      <div class="ak-secret" id="ak-reveal-key"></div>
+      <div><button type="button" class="ak-btn" id="ak-reveal-copy"><i class="fas fa-copy"></i> Copy key</button><span class="ak-copy-msg" id="ak-copy-msg" role="status"></span></div>
+      <label class="ak-check" style="margin-top:14px"><input type="checkbox" id="ak-reveal-stored"> I have stored this key</label>
+    </div>
+    <div class="ak-modal-ft"><button type="button" class="ak-btn ak-btn-primary" id="ak-reveal-close" disabled>Close</button></div>
+  </div>
+</div>
+
+<!-- Password step-up -->
+<div class="ak-overlay" id="ak-stepup-overlay" aria-hidden="true">
+  <div class="ak-modal ak-modal-sm" role="dialog" aria-modal="true" aria-labelledby="ak-stepup-title">
+    <div class="ak-modal-hd"><h2 class="ak-modal-title" id="ak-stepup-title">Confirm your password</h2></div>
+    <div class="ak-modal-bd">
+      <p class="ak-hint" style="font-size:13px;margin:0 0 10px">Issuing, rotating and widening keys needs your password again. It stays valid for 10 minutes.</p>
+      <div class="ak-field"><label for="ak-stepup-pw">Password</label><input type="password" id="ak-stepup-pw" autocomplete="current-password"><div class="ak-err" id="ak-stepup-err"></div></div>
+    </div>
+    <div class="ak-modal-ft"><button type="button" class="ak-btn" id="ak-stepup-cancel">Cancel</button><button type="button" class="ak-btn ak-btn-primary" id="ak-stepup-ok">Confirm</button></div>
+  </div>
+</div>
+
+<!-- Suspend / revoke / rotate confirmation -->
+<div class="ak-overlay" id="ak-action-overlay" aria-hidden="true">
+  <div class="ak-modal ak-modal-sm" role="alertdialog" aria-modal="true" aria-labelledby="ak-action-title">
+    <div class="ak-modal-hd"><h2 class="ak-modal-title" id="ak-action-title"></h2></div>
+    <div class="ak-modal-bd">
+      <p id="ak-action-msg" style="font-size:13px;margin:0 0 12px;color:var(--ork-text)"></p>
+      <div class="ak-field" id="ak-action-reason-wrap"><label for="ak-action-reason" id="ak-action-reason-lbl">Reason</label><textarea id="ak-action-reason" maxlength="255"></textarea></div>
+      <div class="ak-field" id="ak-action-grace-wrap"><label for="ak-action-grace">Grace period for the old key (days, 0 to 30)</label><input type="number" id="ak-action-grace" min="0" max="30" value="7"><div class="ak-hint">The old key keeps working for this long after the new one exists.</div></div>
+      <div class="ak-err" id="ak-action-err"></div>
+    </div>
+    <div class="ak-modal-ft"><button type="button" class="ak-btn" data-ak-close="ak-action-overlay">Cancel</button><button type="button" class="ak-btn ak-btn-danger" id="ak-action-ok">Confirm</button></div>
+  </div>
+</div>
+
+<script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/admin-api-keys-reveal.js?v=<?= (int)@filemtime(DIR_TEMPLATE . 'revised-frontend/script/admin-api-keys-reveal.js') ?>"></script>
+
 <script>
 window.AdminApiKeys = <?= json_encode([
     'ajax' => (string)($KeyPageAjax ?? ''),
@@ -303,7 +347,119 @@ function send(action, method, body) {
         return r;
     });
 }
-var api = { call: send };   // F-23.2 wraps this with the step-up retry
+
+// ---------------------------------------------------------------- password step-up
+var stepResolve = null;
+function askStepUp() {
+    return new Promise(function (resolve) {
+        stepResolve = resolve;
+        $('ak-stepup-pw').value = ''; $('ak-stepup-err').textContent = '';
+        openModal('ak-stepup-overlay');
+        setTimeout(function () { $('ak-stepup-pw').focus(); }, 30);
+    });
+}
+function stepDone(ok) {
+    $('ak-stepup-pw').value = '';
+    closeModal('ak-stepup-overlay');
+    var r = stepResolve; stepResolve = null; if (r) r(ok);
+}
+function stepSubmit() {
+    var pw = $('ak-stepup-pw').value; if (!pw) return;
+    $('ak-stepup-ok').disabled = true;
+    send('stepup', 'POST', { password: pw }).then(function (r) {
+        $('ak-stepup-ok').disabled = false;
+        if (r.status === 0) return stepDone(true);
+        $('ak-stepup-pw').value = '';
+        if (r.error === 'session_ended') return stepDone(false);
+        $('ak-stepup-err').textContent = r.detail || 'That password is not right.';
+        if (r.error === 'step_up_locked') $('ak-stepup-ok').disabled = true;
+    });
+}
+/** send() plus: a step_up_required answer asks for the password, then repeats the call once. */
+function callWithStepUp(action, method, body) {
+    return send(action, method, body).then(function (r) {
+        if (!(r.status === 5 && r.error === 'step_up_required')) return r;
+        return askStepUp().then(function (ok) {
+            return ok ? send(action, method, body) : { status: 1, error: 'step_up_cancelled', detail: 'Password confirmation was cancelled.' };
+        });
+    });
+}
+var api = { call: callWithStepUp };
+
+// ---------------------------------------------------------------- once-only key reveal
+var reveal = null;
+function copyFromNode(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return false; });
+    var n = $('ak-reveal-key'), sel = window.getSelection(), rg = document.createRange();
+    rg.selectNodeContents(n); sel.removeAllRanges(); sel.addRange(rg);
+    var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    sel.removeAllRanges();
+    return ok;
+}
+function initReveal() {
+    reveal = ApiKeyReveal.create(
+        { key: $('ak-reveal-key'), stored: $('ak-reveal-stored'), close: $('ak-reveal-close'), copy: $('ak-reveal-copy'), dialog: $('ak-reveal-overlay') },
+        { copy: copyFromNode, onClosed: function () { $('ak-copy-msg').textContent = ''; load(); } }
+    );
+    $('ak-reveal-copy').addEventListener('click', function () {
+        reveal.copy().then(function (ok) { $('ak-copy-msg').textContent = ok ? 'Copied.' : 'Copy failed: select the key and copy it by hand.'; });
+    });
+    $('ak-reveal-stored').addEventListener('change', reveal.storedChanged);
+    $('ak-reveal-close').addEventListener('click', function () { reveal.close(); });
+    window.addEventListener('beforeunload', function (e) { if (reveal.isOpen()) { e.preventDefault(); e.returnValue = ''; } });
+}
+/** Takes the response, moves the key into the reveal module and removes it from the object. */
+function showKey(r) {
+    var k = r.key; delete r.key;
+    reveal.open(k); k = null;
+}
+
+// ---------------------------------------------------------------- suspend / revoke / rotate / resume
+var pendingAction = null;
+function askAction(act, k) {
+    pendingAction = { act: act, id: k.api_key_id, name: k.name };
+    var t = { suspend: 'Suspend key', revoke: 'Revoke key', rotate: 'Rotate key' }[act];
+    $('ak-action-title').textContent = t + ': ' + k.name;
+    $('ak-action-msg').textContent = {
+        suspend: 'A suspended key is refused on every call until you resume it.',
+        revoke: 'Revoking is permanent: the key stops working now and cannot be restored. Apps using it will fail.',
+        rotate: k.acts_as_owner ? 'A new key is requested and the owner must confirm it with their password. You will not see the new key.' : 'A new key is issued and shown to you once. The old key keeps working for the grace period.'
+    }[act];
+    $('ak-action-reason-wrap').style.display = act === 'rotate' ? 'none' : '';
+    $('ak-action-reason-lbl').textContent = act === 'revoke' ? 'Reason (required)' : 'Reason (optional)';
+    $('ak-action-grace-wrap').style.display = act === 'rotate' ? '' : 'none';
+    $('ak-action-reason').value = ''; $('ak-action-err').textContent = '';
+    $('ak-action-ok').textContent = t.split(' ')[0];
+    $('ak-action-ok').className = 'ak-btn ' + (act === 'revoke' ? 'ak-btn-danger' : 'ak-btn-primary');
+    openModal('ak-action-overlay');
+}
+function runAction() {
+    var a = pendingAction; if (!a) return;
+    var body = {};
+    if (a.act === 'rotate') body.grace_days = parseInt($('ak-action-grace').value, 10);
+    else {
+        body.reason = $('ak-action-reason').value.trim();
+        if (a.act === 'revoke' && !body.reason) { $('ak-action-err').textContent = 'A reason is required to revoke a key.'; return; }
+    }
+    $('ak-action-ok').disabled = true;
+    api.call(a.act + '/' + a.id, 'POST', body).then(function (r) {
+        $('ak-action-ok').disabled = false;
+        if (r.status !== 0) { if (r.error !== 'session_ended') $('ak-action-err').textContent = r.detail || r.error; return; }
+        closeModal('ak-action-overlay'); pendingAction = null;
+        if (r.key) { showKey(r); return; }
+        notice(a.act === 'rotate' ? 'Rotation requested: the owner has to confirm the new key.' : (a.act === 'revoke' ? 'Key revoked.' : 'Key suspended.'));
+        load();
+    });
+}
+function resumeKey(k) {
+    orkConfirm('Resume ' + k.name + '? It will accept calls again straight away.', function () {
+        api.call('resume/' + k.api_key_id, 'POST', {}).then(function (r) {
+            if (r.status !== 0) { if (r.error !== 'session_ended') notice('Could not resume: ' + (r.detail || r.error)); return; }
+            notice('Key resumed.'); load();
+        });
+    }, { title: 'Resume key', okLabel: 'Resume', danger: false });
+}
+
 
 function notice(msg) {
     var n = $('ak-notice'); n.textContent = msg; n.classList.add('ak-show');
@@ -404,6 +560,7 @@ function applyActsRules() {
     $('ak-acts-box').classList.toggle('ak-show', acts);
     if (acts) { $('ak-type').value = 'secret'; }
     $('ak-type').disabled = !!editing || acts;
+    if (!editing) $('ak-form-save').textContent = acts ? 'Send request' : 'Issue key';
     $('ak-ips-label').textContent = acts ? 'Allowed IP ranges (required)' : 'Allowed IP ranges';
     $('ak-expires-hint').textContent = acts ? 'Required, within 365 days from today.' : (editing ? 'Clear the field for a key that does not expire.' : 'Leave empty for a key that does not expire.');
     if (fp) {
@@ -561,13 +718,23 @@ function submitForm() {
     });
 }
 function afterSave(r, acts) {
+    if (r.key) { closeModal('ak-form-overlay'); showKey(r); return; }
+    if (acts) {
+        // Request sent: nothing to reveal, the owner confirms and is the only one who sees the key.
+        $('ak-form-body').style.display = 'none';
+        $('ak-form-title').textContent = 'Request sent';
+        var s = $('ak-form-sent');
+        s.textContent = 'Request sent. The owner has been asked to confirm this key with their password and will be the only one to see it. It shows as pending owner confirmation until then, and lapses after 7 days if they do not.';
+        s.classList.add('ak-show');
+        $('ak-form-save').style.display = 'none'; $('ak-form-cancel').textContent = 'Close';
+        load(); return;
+    }
     closeModal('ak-form-overlay');
-    notice(editing ? 'Saved.' : 'Key created.');
+    notice('Saved.');
     load();
 }
 
 // ---------------------------------------------------------------- row actions + details
-function esc2(v) { return esc(v); }
 function kv(rows) { return '<dl class="ak-kv">' + rows.map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + r[1] + '</dd>'; }).join('') + '</dl>'; }
 function openDetail(k) {
     $('ak-detail-title').textContent = k.name;
@@ -594,12 +761,17 @@ function openDetail(k) {
 function rowAction(act, k) {
     if (act === 'detail') return openDetail(k);
     if (act === 'edit') return openForm(k);
-    return window.AdminApiKeysHooks && window.AdminApiKeysHooks[act] ? window.AdminApiKeysHooks[act](k) : null;
+    if (act === 'resume') return resumeKey(k);
+    return askAction(act, k);
 }
 
 // ---------------------------------------------------------------- boot
 function boot() {
-    buildScopes(); initTable(); initPicker(); initOwnerPicker();
+    buildScopes(); initTable(); initPicker(); initOwnerPicker(); initReveal();
+    $('ak-stepup-ok').addEventListener('click', stepSubmit);
+    $('ak-stepup-cancel').addEventListener('click', function () { stepDone(false); });
+    $('ak-stepup-pw').addEventListener('keydown', function (e) { if (e.key === 'Enter') stepSubmit(); });
+    $('ak-action-ok').addEventListener('click', runAction);
     $('ak-type').addEventListener('change', applyActsRules);
     $('ak-acts').addEventListener('change', applyActsRules);
     $('ak-new').addEventListener('click', function () { openForm(null); });
@@ -610,7 +782,6 @@ function boot() {
     });
     load();
 }
-window.AdminApiKeysPage = { api: api, load: load, notice: notice, esc: esc, openModal: openModal, closeModal: closeModal, byId: byId, afterSave: function (f) { afterSave = f; } };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
 </script>
