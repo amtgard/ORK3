@@ -28,24 +28,10 @@ if (PHP_SAPI !== 'cli') {
 
 $root = dirname(__DIR__, 2);
 
-/** @return list<string> candidate checkouts, in resolution order */
-function ork_api_spec_tool_roots(string $root): array
-{
-    $roots = [];
-    $env = getenv('ORK_API_TOOLS_ROOT');
-    if (is_string($env) && $env !== '') {
-        $roots[] = rtrim($env, '/');
-    }
-    $roots[] = $root;
-    $common = trim((string) shell_exec('git -C ' . escapeshellarg($root) . ' rev-parse --path-format=absolute --git-common-dir 2>/dev/null'));
-    if ($common !== '') {
-        $roots[] = dirname($common);
-    }
-    return array_values(array_unique($roots));
-}
+require_once __DIR__ . '/src/ToolResolver.php';
 
 $autoload = null;
-foreach (ork_api_spec_tool_roots($root) as $candidate) {
+foreach (\Ork\ApiSpec\ToolResolver::roots($root) as $candidate) {
     if (is_file($candidate . '/vendor/autoload.php') && is_dir($candidate . '/vendor/zircote/swagger-php')) {
         $autoload = $candidate . '/vendor/autoload.php';
         break;
@@ -118,51 +104,7 @@ if ($violations !== []) {
 }
 
 if ($check) {
-    $tmp = sys_get_temp_dir() . '/api-spec-check-' . bin2hex(random_bytes(6));
-    $problems = [];
-    try {
-        foreach ($outputs as $relative => $bytes) {
-            $path = $tmp . '/' . $relative;
-            if (!is_dir(dirname($path)) && !mkdir(dirname($path), 0775, true) && !is_dir(dirname($path))) {
-                fwrite(STDERR, "api-spec: cannot create " . dirname($path) . "\n");
-                exit(2);
-            }
-            if (file_put_contents($path, $bytes) === false) {
-                fwrite(STDERR, "api-spec: cannot write $path\n");
-                exit(2);
-            }
-        }
-        foreach (array_keys($outputs) as $relative) {
-            $fresh = (string) file_get_contents($tmp . '/' . $relative);
-            if ($again[$relative] !== $fresh) {
-                $problems[] = "$relative: two builds of the same sources differ (the build is not deterministic)";
-            }
-            $disk = $outDir . '/' . $relative;
-            if (!is_file($disk)) {
-                $problems[] = "$relative: missing on disk ($disk); run `php tools/api-spec/build.php`";
-                continue;
-            }
-            $old = (string) file_get_contents($disk);
-            if ($old !== $fresh) {
-                $problems[] = $relative . ': ' . ork_api_spec_diff_summary($old, $fresh);
-            }
-        }
-    } finally {
-        foreach (array_keys($outputs) as $relative) {
-            @unlink($tmp . '/' . $relative);
-        }
-        foreach (['spec', 'generated'] as $d) {
-            @rmdir($tmp . '/' . $d);
-        }
-        @rmdir($tmp);
-    }
-    if ($problems !== []) {
-        fwrite(STDERR, "api-spec: generated files are out of date:\n  - " . implode("\n  - ", $problems) . "\n");
-        fwrite(STDERR, "Run `php tools/api-spec/build.php` and commit the result.\n");
-        exit(1);
-    }
-    fwrite(STDOUT, sprintf("api-spec: check passed (lint clean, %d files match a fresh build)\n", count($outputs)));
-    exit(0);
+    exit(ork_api_spec_check($outputs, $again, $outDir, $root));
 }
 
 foreach ($outputs as $relative => $bytes) {
@@ -208,4 +150,86 @@ function ork_api_spec_diff_summary(string $old, string $new): string
         $clip($a[$first ?? 0] ?? null),
         $clip($b[$first ?? 0] ?? null)
     );
+}
+
+/**
+ * `--check`: writes the fresh build to a temp dir, compares it with $outDir, then runs redocly on it.
+ * Returns the exit status (0 clean, 1 drift or redocly failure, 2 tool error); the temp dir is always removed.
+ *
+ * @param array<string, string> $outputs
+ * @param array<string, string> $again a second build of the same sources
+ */
+function ork_api_spec_check(array $outputs, array $again, string $outDir, string $root): int
+{
+    $tmp = sys_get_temp_dir() . '/api-spec-check-' . bin2hex(random_bytes(6));
+    $problems = [];
+    $status = 0;
+    try {
+        foreach ($outputs as $relative => $bytes) {
+            $path = $tmp . '/' . $relative;
+            if (!is_dir(dirname($path)) && !mkdir(dirname($path), 0775, true) && !is_dir(dirname($path))) {
+                fwrite(STDERR, "api-spec: cannot create " . dirname($path) . "\n");
+                return 2;
+            }
+            if (file_put_contents($path, $bytes) === false) {
+                fwrite(STDERR, "api-spec: cannot write $path\n");
+                return 2;
+            }
+        }
+        if (array_keys($again) !== array_keys($outputs)) {
+            $problems[] = 'two builds of the same sources produced different file sets (the build is not deterministic)';
+        }
+        foreach (array_keys($outputs) as $relative) {
+            $fresh = (string) file_get_contents($tmp . '/' . $relative);
+            if (($again[$relative] ?? null) !== $fresh) {
+                $problems[] = "$relative: two builds of the same sources differ (the build is not deterministic)";
+            }
+            $disk = $outDir . '/' . $relative;
+            if (!is_file($disk)) {
+                $problems[] = "$relative: missing on disk ($disk); run `php tools/api-spec/build.php`";
+                continue;
+            }
+            $old = (string) file_get_contents($disk);
+            if ($old !== $fresh) {
+                $problems[] = $relative . ': ' . ork_api_spec_diff_summary($old, $fresh);
+            }
+        }
+        if ($problems !== []) {
+            fwrite(STDERR, "api-spec: generated files are out of date:\n  - " . implode("\n  - ", $problems) . "\n");
+            fwrite(STDERR, "Run `php tools/api-spec/build.php` and commit the result.\n");
+            $status = 1;
+        }
+        $redocly = \Ork\ApiSpec\ToolResolver::redocly(\Ork\ApiSpec\ToolResolver::roots($root));
+        if ($redocly === null) {
+            fwrite(STDOUT, "api-spec: notice: redocly not found (looked in ORK_API_TOOLS_ROOT, this checkout and the main checkout); skipping `redocly lint`. Run `npm ci` to enable it.\n");
+        } else {
+            $config = is_file($root . '/redocly.yaml') ? ['--config', $root . '/redocly.yaml'] : [];
+            $cmd = array_merge([$redocly, 'lint', $tmp . '/' . \Ork\ApiSpec\SpecWriter::SPEC_FILE], $config);
+            $proc = proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $root);
+            if (!is_resource($proc)) {
+                fwrite(STDERR, "api-spec: cannot start $redocly\n");
+                return 2;
+            }
+            $out = (string) stream_get_contents($pipes[1]);
+            $err = (string) stream_get_contents($pipes[2]);
+            if (proc_close($proc) !== 0) {
+                fwrite(STDERR, "api-spec: redocly lint failed ($redocly):\n" . $out . $err);
+                $status = 1;
+            } else {
+                fwrite(STDOUT, "api-spec: redocly lint passed ($redocly)\n");
+            }
+        }
+    } finally {
+        foreach (array_keys($outputs) as $relative) {
+            @unlink($tmp . '/' . $relative);
+        }
+        foreach (['spec', 'generated'] as $d) {
+            @rmdir($tmp . '/' . $d);
+        }
+        @rmdir($tmp);
+    }
+    if ($status === 0) {
+        fwrite(STDOUT, sprintf("api-spec: check passed (lint clean, %d files match a fresh build)\n", count($outputs)));
+    }
+    return $status;
 }

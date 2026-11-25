@@ -25,7 +25,7 @@ final class BuildCheckTest extends TestCase
     protected function tearDown(): void
     {
         foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($this->out, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST) as $f) {
-            $f->isDir() ? rmdir($f->getPathname()) : unlink($f->getPathname());
+            $f->isDir() && !$f->isLink() ? rmdir($f->getPathname()) : unlink($f->getPathname());
         }
         rmdir($this->out);
     }
@@ -64,15 +64,75 @@ final class BuildCheckTest extends TestCase
 
     public function testLintFailureStopsTheNormalBuildBeforeAnythingIsWritten(): void
     {
-        $args = ['--src=orkservice/Api/src/V2/OpenApi.php', '--src=tests/fixtures/api-spec', '--out=' . $this->out];
+        $args = ['--src=orkservice/Api/src/V2/OpenApi.php', '--src=tests/fixtures/api-spec-lint', '--out=' . $this->out];
         [$code, , $err] = $this->build(...$args);
         $this->assertSame(1, $code);
-        $this->assertMatchesRegularExpression('/^(OP|PA|RB|RS|SC|DOC|MAP)-\d\d /m', $err);
+        $this->assertSame(1, preg_match_all('/^(OP|PA|RB|RS|SC|DOC|MAP)-\d\d /m', $err), 'exactly the fixture\'s one violation');
+        $this->assertStringContainsString('OP-08 GET /v2/lint-bad-things/{player_id}', $err);
         $this->assertStringContainsString('nothing was written', $err);
         $this->assertSame([], glob($this->out . '/*'), 'a route that fails lint never compiles');
 
         [$code] = $this->build('--check', ...$args);
         $this->assertSame(1, $code);
+    }
+
+    /** A tools root with the real vendor/ (symlinked) and a stand-in redocly that records its arguments. */
+    private function fakeToolsRoot(int $exit): string
+    {
+        $real = getenv('ORK_API_TOOLS_ROOT') ?: self::ROOT;
+        $root = $this->out . '/tools-' . $exit;
+        mkdir($root . '/node_modules/.bin', 0775, true);
+        symlink(rtrim((string) $real, '/') . '/vendor', $root . '/vendor');
+        file_put_contents($root . '/node_modules/.bin/redocly', "#!/bin/sh\necho \"\$*\" > \"\$0.args\"\necho 'fake finding' >&2\nexit $exit\n");
+        chmod($root . '/node_modules/.bin/redocly', 0755);
+        return $root;
+    }
+
+    /** @return array{0: int, 1: string, 2: string} */
+    private function buildWithToolsRoot(string $toolsRoot, string ...$args): array
+    {
+        $old = getenv('ORK_API_TOOLS_ROOT');
+        putenv('ORK_API_TOOLS_ROOT=' . $toolsRoot);
+        try {
+            return $this->build(...$args);
+        } finally {
+            putenv($old === false ? 'ORK_API_TOOLS_ROOT' : 'ORK_API_TOOLS_ROOT=' . $old);
+        }
+    }
+
+    public function testCheckRunsRedoclyFromTheToolsRootFirstAndItsFailureFailsTheCheck(): void
+    {
+        $dist = $this->out . '/dist';
+        $this->assertSame(0, $this->build('--out=' . $dist)[0]);
+
+        [$code, $out] = $this->buildWithToolsRoot($this->fakeToolsRoot(0), '--check', '--out=' . $dist);
+        $this->assertSame(0, $code);
+        $fake = $this->out . '/tools-0/node_modules/.bin/redocly';
+        $this->assertStringContainsString($fake, $out, 'ORK_API_TOOLS_ROOT wins over the local and main checkouts');
+        $args = (string) file_get_contents($fake . '.args');
+        $this->assertStringStartsWith('lint ', $args);
+        $this->assertStringContainsString('redocly.yaml', $args, 'the repo config is passed');
+
+        [$code, , $err] = $this->buildWithToolsRoot($this->fakeToolsRoot(1), '--check', '--out=' . $dist);
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('redocly lint failed', $err);
+        $this->assertStringContainsString('fake finding', $err);
+    }
+
+    public function testCheckSkipsWithANoticeWhenRedoclyIsNowhere(): void
+    {
+        $dist = $this->out . '/dist';
+        $this->assertSame(0, $this->build('--out=' . $dist)[0]);
+        $bare = $this->out . '/bare';
+        mkdir($bare);
+        symlink(rtrim((string) (getenv('ORK_API_TOOLS_ROOT') ?: self::ROOT), '/') . '/vendor', $bare . '/vendor');
+        [$code, $out] = $this->buildWithToolsRoot($bare, '--check', '--out=' . $dist);
+        $this->assertSame(0, $code);
+        if (strpos($out, 'redocly not found') === false) {
+            $this->assertStringContainsString('redocly lint passed', $out, 'a later root supplied redocly; the skip path is covered by ToolResolverTest');
+        } else {
+            $this->assertStringContainsString('skipping `redocly lint`', $out);
+        }
     }
 
     public function testUnknownArgumentIsAToolError(): void
