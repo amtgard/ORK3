@@ -325,6 +325,10 @@ class ApiFacts extends Ork3 {
      *  grant (scope type + id) | schedule_item (event_id, occurrence_id) | event_staff (event_id, occurrence_id) |
      *  rec_second (rec_id, author_id) | attendance_link (scope type + id, event_id) | survey_page | survey_question | survey_image (survey_id) |
      *  kingdom_award (kingdom_id) | bonus_category (scope type + id) | notification (player_id) */
+    /* Multi-scope kinds (grant, attendance_link, bonus_category, any kind whose owner may be one of several entity
+     * types) also return typed parent ids park_id, kingdom_id, event_id, unit_id (0 when the winning scope is not that
+     * type) alongside scope_type/scope_id — F-14 review ruling, so a parent check can never match a same-numbered id
+     * of a different entity type. account_state also returns is_legend; restricted_now includes Legends (v1 parity). */
     public function child_scope(string $kind, int $id): ?array;
 }
 // Survey rows (survey.manage / survey.results) are not an ApiFacts method: the survey policies load them with Survey::getRow (class.Survey.php:529).
@@ -348,7 +352,7 @@ Every reader or writer of `ork_session.token` and of the `ork_mundane.token` mir
 x: ['ork-policy' => ['any' => [['name' => 'self', 'player' => 'path.player_id'], ['name' => 'admin']]]]
 ```
 
-Argument values are literals, references `path.<name>` (`$request->params`), `query.<name>` and `body.<name>` (the two halves of `$request->input`), or a fact reference `{'fact': <kind>, 'id': <reference>, 'field': <name>, 'parent': <reference>}` that `PolicyEngine` resolves through the matching `ApiFacts` `*_scope` or `child_scope` method (an unknown row is `Decision::notFound()`). `parent` is optional: when present, the resolved `field` must equal the referenced value (for example `'parent' => 'path.player_id'` on a note under `/players/{player_id}/notes/{note_id}`), and a mismatch is `Decision::notFound()`. Fact references are how "own row" rules and child-to-parent checks are expressed, so a handler never makes an ownership decision.
+Argument values are literals, references `path.<name>` (`$request->params`), `query.<name>` and `body.<name>` (the two halves of `$request->input`), or a fact reference `{'fact': <kind>, 'id': <reference>, 'field': <name>, 'parent': <reference>}` that `PolicyEngine` resolves through the matching `ApiFacts` `*_scope` or `child_scope` method (an unknown row is `Decision::notFound()`). `parent` is optional: when present, the resolved `field` must equal the referenced value (for example `'parent' => 'path.player_id'` on a note under `/players/{player_id}/notes/{note_id}`), and a mismatch is `Decision::notFound()`. For multi-scope kinds the `field` must be the typed parent id matching the route's parent (`park_id` under `/parks/{park_id}/…`, `kingdom_id` under `/kingdoms/{kingdom_id}/…`), never the generic `scope_id`. Fact references are how "own row" rules and child-to-parent checks are expressed, so a handler never makes an ownership decision.
 
 ```php
 x: ['ork-policy' => ['name' => 'self_or_officer', 'player' => ['fact' => 'note', 'id' => 'path.note_id', 'field' => 'player_id', 'parent' => 'path.player_id']]]
