@@ -68,7 +68,7 @@ website shows the same value to a logged-out visitor. When unsure, choose the st
 - A property above `public` is never in `required`: it is omitted, not nulled, when the viewer's tier hides it.
 - Enums are lower-case snake_case strings. Clients must tolerate unknown enum values and unknown properties (say so in
   the tag description); adding either is an additive change.
-- No `oneOf`, `anyOf`, `allOf` or `not` in v2.0 schemas. A mixed list (calendar entries, search hits) is one flat schema
+- No `oneOf`, `anyOf`, `allOf` or `not` in v2.0 schemas, except the nullable reference `oneOf: [{$ref: X}, {type: 'null'}]` (SC-06). A mixed list (calendar entries, search hits) is one flat schema
   with a `kind` enum and kind-specific properties declared nullable.
 - Times: instants (created, modified, expiry, last used) are `format: date-time`, emitted in UTC with `Z`, converted
   from the server time zone by the Presenter. Wall-clock times people entered for a place (event and occurrence start
@@ -149,7 +149,7 @@ Each rule has an id, used in error output and in the linter's tests. All are err
 | SC-03 | No response schema declares a property named `username`, `password`, `password_salt`, `password_expires`, `token`, `xtoken`, `secret_hash`, `access_token`, `refresh_token`, `appauthkey`, `code_hash`, `edit_key`, `waiver_url` unless the property is listed in the linter's reviewed exceptions (currently: `token` on the `Session` schema only). Capability tokens returned when an attendance or self-registration link is created are named `link_token`, which is not on the list |
 | SC-04 | Schema names are PascalCase and unique; no inline anonymous object schemas in responses |
 | SC-05 | In response schemas, every `public` property is in `required` and every property above `public` is not |
-| SC-06 | No `oneOf`, `anyOf`, `allOf` or `not` anywhere; nullability only as `type: [T, 'null']`; enum values match `^[a-z0-9_]+$` |
+| SC-06 | No `oneOf`, `anyOf`, `allOf` or `not` anywhere, with one exception: a nullable reference written exactly `oneOf: [{$ref: X}, {type: 'null'}]` (what `ref: X, nullable: true` renders as in 3.1; the compiler inlines X with `nullable: true`, and `x-ork-visibility` sits on the wrapper). Any other nullability only as `type: [T, 'null']`; enum values match `^[a-z0-9_]+$` |
 | DOC-01 | Every public method on a class under `src/V2/Resources` either has an operation attribute or is listed as a private helper by being non-public (a public method with no attribute is an error) |
 | DOC-02 | `info.version` matches `^2\.\d+\.\d+$`. The version constant in `OpenApi.php` is owned by the orchestrator, never by a task: it stays `2.0.0` until general availability (T0), and after T0 the orchestrator bumps the minor version once per merged change set that adds operations or properties. The bump requirement is enforced by the CI `breaking` job against the base branch, not by the local build (a task branch has no stable "previous spec" to compare with) |
 | MAP-01 | Each `x-ork-replaces` entry matches `^[A-Za-z]+/[A-Za-z0-9]+$` and is not repeated within one operation. A v1 method may be listed by several operations; `v1-map.json` maps each method to the sorted list of its operation ids |

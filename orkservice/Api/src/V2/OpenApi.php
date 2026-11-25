@@ -97,6 +97,7 @@ use OpenApi\Attributes as OA;
 #[OA\Parameter(parameter: 'CalendarItemId', name: 'calendar_item_id', in: 'path', required: true, description: 'Calendar item id.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 12))]
 #[OA\Parameter(parameter: 'UnitMemberId', name: 'unit_member_id', in: 'path', required: true, description: 'Unit membership id.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 12))]
 #[OA\Parameter(parameter: 'AuthorizationId', name: 'authorization_id', in: 'path', required: true, description: 'Authorization (officer grant) id.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 12))]
+#[OA\Parameter(parameter: 'AttendanceId', name: 'attendance_id', in: 'path', required: true, description: 'Attendance (sign-in) record id.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 12))]
 #[OA\Parameter(parameter: 'AttendanceLinkId', name: 'attendance_link_id', in: 'path', required: true, description: 'Attendance link id.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 12))]
 #[OA\Parameter(parameter: 'SurveyId', name: 'survey_id', in: 'path', required: true, description: 'Survey id.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 12))]
 #[OA\Parameter(parameter: 'SurveyPageId', name: 'survey_page_id', in: 'path', required: true, description: 'Survey page id.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 12))]
@@ -176,7 +177,7 @@ use OpenApi\Attributes as OA;
         description: 'Outcome of one item of a batch (recommendation batches, court finalize, question imports, schedule batches).',
         required: ['id', 'status', 'code', 'detail'],
         properties: [
-            new OA\Property(property: 'id', type: 'integer', description: 'Id of the item the outcome is for.', example: 42, x: ['ork-visibility' => 'public']),
+            new OA\Property(property: 'id', type: ['integer', 'null'], description: 'Id of the item the outcome is for; null when the item failed before it got an id.', example: 42, x: ['ork-visibility' => 'public']),
             new OA\Property(property: 'status', type: 'string', enum: ['ok', 'noop', 'duplicate', 'error'], description: '`ok` applied, `noop` nothing to change, `duplicate` already present, `error` refused (see `code`).', example: 'ok', x: ['ork-visibility' => 'public']),
             new OA\Property(property: 'code', type: ['string', 'null'], description: 'Error code when `status` is `error`, otherwise null.', example: null, x: ['ork-visibility' => 'public']),
             new OA\Property(property: 'detail', type: ['string', 'null'], description: 'What happened to this item, when there is more to say.', example: null, x: ['ork-visibility' => 'public']),

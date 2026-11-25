@@ -63,6 +63,7 @@ When the derivation is awkward the task proposes an id in its PR; the orchestrat
 | `{item_id}` under `…/schedule` | `schedule_item_id` | under `/calendar-items` it is `calendar_item_id` |
 | `{member_id}` under `/units` | `unit_member_id` | |
 | `{id}` / `{authorization_id}` under any `…/authorizations` and `/admin/global-admins` | `authorization_id` | |
+| `{attendance_id}` | `attendance_id` | integer id of an attendance (sign-in) row, under `/attendance` and `/me/attendance` |
 | `{link_id}` | `attendance_link_id` | |
 | `{token}` | `link_token` | `token` is a denied parameter name (lint PA-03); capability tokens are not credentials |
 | `{id}` under `/surveys`, `{pid}`, `{qid}` under `/survey-questions`, `{iid}` | `survey_id`, `survey_page_id`, `survey_question_id`, `survey_image_id` | |

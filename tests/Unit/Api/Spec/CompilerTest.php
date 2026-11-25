@@ -208,12 +208,14 @@ final class CompilerTest extends TestCase
                 'given_name' => ['type' => 'string', 'nullable' => true, 'visibility' => 'player.given_name'],
                 // the referencing property's x-ork-visibility survives inlining
                 'park' => $park + ['visibility' => 'public'],
+                // nullable reference: oneOf [{$ref}, {type: null}] inlined with nullable => true, wrapper visibility kept
+                'home_park' => array_replace($park, ['nullable' => true]) + ['visibility' => 'public'],
                 'awards' => ['type' => 'array', 'nullable' => false, 'maxItems' => 500, 'items' => $award, 'visibility' => 'officer'],
                 'joined' => ['type' => 'string', 'nullable' => false, 'format' => 'date-time', 'visibility' => 'public'],
                 'status' => ['type' => 'string', 'nullable' => false, 'enum' => ['active', 'retired'], 'visibility' => 'public'],
                 'email' => ['type' => 'string', 'nullable' => false, 'format' => 'email', 'visibility' => 'player.email'],
             ],
-            'required' => ['player_id', 'persona', 'park', 'joined', 'status'],
+            'required' => ['player_id', 'persona', 'park', 'home_park', 'joined', 'status'],
         ], $schemas['FixturePlayer']);
     }
 
@@ -267,6 +269,16 @@ final class CompilerTest extends TestCase
 
         $this->assertSame([], $v->validateParams(['player_id' => 12], $create['params']));
 
+        // nullable reference: null and the referenced object are valid, anything else is not
+        $this->assertTrue($create['body']['properties']['park']['nullable']);
+        [$out, $errors] = $v->validateBody(['text' => 'x', 'park' => null], $create['body']);
+        $this->assertSame([], $errors);
+        $this->assertNull($out['park']);
+        [, $errors] = $v->validateBody(['text' => 'x', 'park' => ['park_id' => 7, 'name' => 'Mists']], $create['body']);
+        $this->assertSame([], $errors);
+        [, $errors] = $v->validateBody(['text' => 'x', 'park' => 'Mists'], $create['body']);
+        $this->assertSame(['body.park' => 'type'], array_column($errors, 'code', 'field'));
+
         $list = self::op('listFixturePlayers');
         [$q, $errors] = $v->validateQuery(['q' => 'bob', 'ids' => '1,2', 'unknown' => 'x'], $list['query']);
         $this->assertSame([], $errors);
@@ -281,12 +293,16 @@ final class CompilerTest extends TestCase
         $row = [
             'player_id' => '12', 'persona' => 'Bob', 'given_name' => 'Robert', 'joined' => '2020-01-02 03:04:05',
             'status' => 'active', 'email' => 'a@b.c',
-            'park' => ['park_id' => '7', 'name' => 'Mists', 'secret' => 'x'],
+            'park' => ['park_id' => '7', 'name' => 'Mists', 'secret' => 'x'], 'home_park' => null,
             'awards' => [['award_id' => 3, 'rank' => null, 'note' => 'n']],
         ];
         $public = $p->present($row, 'FixturePlayer', ['public']);
-        $this->assertSame(['player_id', 'persona', 'park', 'joined', 'status'], array_keys($public));
+        $this->assertSame(['player_id', 'persona', 'park', 'home_park', 'joined', 'status'], array_keys($public));
         $this->assertSame(['park_id' => 7, 'name' => 'Mists'], $public['park']);
+        $this->assertNull($public['home_park']);
+        $this->assertSame(['park_id' => 8, 'name' => 'Dale'], $p->present(['home_park' => ['park_id' => '8', 'name' => 'Dale']] + $row, 'FixturePlayer', ['public'])['home_park']);
+        // a missing nullable property is presented as null, not as a contract bug
+        $this->assertNull($p->present(array_diff_key($row, ['home_park' => 1]), 'FixturePlayer', ['public'])['home_park']);
         $this->assertSame(12, $public['player_id']);
 
         $officer = $p->present($row, 'FixturePlayer', ['public', 'authenticated', 'officer']);
@@ -365,6 +381,9 @@ final class CompilerTest extends TestCase
         $this->assertSame($sorted, $paths);
         $this->assertSame('public', $spec['components']['schemas']['FixturePlayer']['properties']['park']['x-ork-visibility']);
         $this->assertSame('#/components/schemas/FixturePark', $spec['components']['schemas']['FixturePlayer']['properties']['park']['$ref']);
+        $home = $spec['components']['schemas']['FixturePlayer']['properties']['home_park'];
+        $this->assertSame([['$ref' => '#/components/schemas/FixturePark', 'description' => 'Home park, null when none.'], ['type' => 'null']], $home['oneOf']);
+        $this->assertSame('public', $home['x-ork-visibility']);
         $this->assertStringNotContainsString('x-ork-ref', $bytes);
     }
 
@@ -423,10 +442,22 @@ final class CompilerTest extends TestCase
         $this->assertStringContainsString('cycle A -> A', self::compileError([
             'A' => $obj(['kids' => ['type' => 'array', 'items' => ['$ref' => '#/components/schemas/A']]]),
         ], 'A'));
-        $this->assertStringContainsString("'oneOf' is not allowed", self::compileError([
-            'A' => $obj(['p' => ['oneOf' => [['$ref' => '#/components/schemas/B'], ['type' => 'null']]]]),
+        // the nullable reference is the one accepted composition (SC-06); every other oneOf fails
+        $this->assertSame('', self::compileError([
+            'A' => $obj(['p' => ['oneOf' => [['$ref' => '#/components/schemas/B'], ['type' => 'null']], 'x-ork-visibility' => 'public']]),
             'B' => $obj([]),
         ], 'A'));
+        foreach ([
+            'reversed' => ['oneOf' => [['type' => 'null'], ['$ref' => '#/components/schemas/B']]],
+            'two refs' => ['oneOf' => [['$ref' => '#/components/schemas/B'], ['$ref' => '#/components/schemas/B']]],
+            'three' => ['oneOf' => [['$ref' => '#/components/schemas/B'], ['type' => 'null'], ['type' => 'string']]],
+            'null plus' => ['oneOf' => [['$ref' => '#/components/schemas/B'], ['type' => 'null', 'description' => 'x']]],
+            'ref plus' => ['oneOf' => [['$ref' => '#/components/schemas/B', 'minLength' => 1], ['type' => 'null']]],
+            'type sibling' => ['oneOf' => [['$ref' => '#/components/schemas/B'], ['type' => 'null']], 'type' => 'object'],
+            'anyOf' => ['anyOf' => [['$ref' => '#/components/schemas/B'], ['type' => 'null']]],
+        ] as $label => $p) {
+            $this->assertNotSame('', self::compileError(['A' => $obj(['p' => $p]), 'B' => $obj([])], 'A'), $label);
+        }
         $this->assertStringContainsString('no type', self::compileError(['A' => ['properties' => []]], 'A'));
         $this->assertStringContainsString('one type or', self::compileError(['A' => ['type' => ['string', 'integer']]], 'A'));
         $this->assertStringContainsString("keyword 'multipleOf'", self::compileError(['A' => ['type' => 'integer', 'multipleOf' => 2]], 'A'));
@@ -573,6 +604,12 @@ final class CompilerTest extends TestCase
         }
         $this->assertSame(['id', 'status', 'code', 'detail'], array_keys($spec['components']['schemas']['BatchItemResult']['properties']));
         $this->assertSame(['ok', 'noop', 'duplicate', 'error'], $spec['components']['schemas']['BatchItemResult']['properties']['status']['enum']);
+        $batch = self::schemas()['BatchItemResult'];
+        $this->assertSame(['id', 'status', 'code', 'detail'], $batch['required']);
+        foreach (['id', 'code', 'detail'] as $prop) {
+            $this->assertTrue($batch['properties'][$prop]['nullable'], $prop);
+        }
+        $this->assertSame(['id' => null, 'status' => 'error', 'code' => 'not_found', 'detail' => null], (new Presenter(self::schemas()))->present(['id' => null, 'status' => 'error', 'code' => 'not_found', 'detail' => null], 'BatchItemResult', ['public']));
     }
 
     public function testSharedParametersCoverTheCatalogNames(): void
@@ -586,7 +623,7 @@ final class CompilerTest extends TestCase
         $ids = ['player_id', 'kingdom_id', 'park_id', 'unit_id', 'event_id', 'court_id', 'line_id', 'artisan_id', 'milestone_id',
             'dues_id', 'park_day_id', 'kingdom_award_id', 'award_id', 'notification_id', 'granter_id', 'second_id', 'staff_id',
             'occurrence_id', 'recommendation_id', 'player_award_id', 'note_id', 'court_note_id', 'schedule_item_id',
-            'calendar_item_id', 'unit_member_id', 'authorization_id', 'attendance_link_id', 'survey_id', 'survey_page_id',
+            'calendar_item_id', 'unit_member_id', 'authorization_id', 'attendance_id', 'attendance_link_id', 'survey_id', 'survey_page_id',
             'survey_question_id', 'survey_image_id', 'qual_question_id', 'qual_set_id', 'qual_attempt_id',
             'bonus_credit_category_id', 'bonus_credit_id'];
         foreach ($ids as $name) {

@@ -98,10 +98,15 @@ final class SchemaCompiler
         if (array_key_exists('$ref', $schema)) {
             return $this->compileRef($schema, $where, $stack);
         }
+        $nullableRef = $this->nullableRef($schema);
+        if ($nullableRef !== null) {
+            $node = $this->compileRef($nullableRef, $where, $stack);
+            $node['nullable'] = true;
+            return $node;
+        }
         foreach (self::COMPOSITION as $k) {
             if (array_key_exists($k, $schema)) {
-                $hint = isset($schema['oneOf']) && count((array) $schema['oneOf']) === 2 ? ' (a nullable $ref renders as oneOf; v2 schemas cannot express a nullable reference)' : '';
-                throw new BuildError("$where: '$k' is not allowed in v2 schemas (standard section 3, SC-06)$hint");
+                throw new BuildError("$where: '$k' is not allowed in v2 schemas (standard section 3, SC-06); the only composition accepted is the nullable reference oneOf: [{\$ref: X}, {type: 'null'}]");
             }
         }
 
@@ -195,6 +200,43 @@ final class SchemaCompiler
             }
             $this->assertPresentable($node['items'], "$where.items");
         }
+    }
+
+    /**
+     * The one composition v2 accepts (SC-06): a nullable reference, exactly
+     * `oneOf: [{$ref: X}, {type: 'null'}]`, which is how swagger-php renders
+     * `ref: X, nullable: true` in OpenAPI 3.1. Returns the equivalent `$ref`
+     * schema (wrapper siblings such as `x-ork-visibility` carried over), or null
+     * when $schema is not that shape. Any other use of oneOf is left to the caller
+     * to reject.
+     */
+    private function nullableRef(array $schema): ?array
+    {
+        $one = $schema['oneOf'] ?? null;
+        if (!is_array($one) || count($one) !== 2 || !array_is_list($one)) {
+            return null;
+        }
+        [$ref, $null] = $one;
+        if (!is_array($ref) || !is_string($ref['$ref'] ?? null) || $null !== ['type' => 'null']) {
+            return null;
+        }
+        foreach ($ref as $k => $_) {
+            if (!in_array((string) $k, ['$ref', 'summary', 'description'], true)) {
+                return null;
+            }
+        }
+        $out = ['$ref' => $ref['$ref']];
+        foreach ($schema as $k => $v) {
+            $k = (string) $k;
+            if ($k === 'oneOf') {
+                continue;
+            }
+            if ($k === 'nullable' || in_array($k, self::COMPOSITION, true)) {
+                return null;
+            }
+            $out[$k] = $v; // compileRef rejects anything but documentation keys and x- extensions
+        }
+        return $out;
     }
 
     private function compileRef(array $schema, string $where, array $stack): array

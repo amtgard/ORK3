@@ -324,7 +324,7 @@ final class RouteCompiler
             throw new BuildError("$where declares no 2xx response");
         }
         sort($codes);
-        $response = $this->resolve($spec, $op['responses'][(string) $codes[0]] ?? $op['responses'][$codes[0]], 'responses', $where);
+        $response = $this->resolve($spec, $op['responses'][$codes[0]], 'responses', $where);
         $content = (array) ($response['content'] ?? []);
 
         if (($op['x-ork-stream'] ?? false) === true) {

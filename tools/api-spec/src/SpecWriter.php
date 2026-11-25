@@ -410,11 +410,7 @@ final class SpecWriter
         if (is_bool($v)) {
             return $v ? 'true' : 'false';
         }
-        if (is_float($v)) {
-            $s = var_export($v, true);
-            return $s;
-        }
-        if (is_int($v) || is_string($v)) {
+        if (is_float($v) || is_int($v) || is_string($v)) {
             return var_export($v, true);
         }
         throw new BuildError('cannot export a ' . get_debug_type($v));
