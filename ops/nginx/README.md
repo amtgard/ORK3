@@ -61,3 +61,112 @@ Two things the snippet depends on, neither of them in git:
 The directory is deliberately **not** in `robots.txt`. A `Disallow` line would
 advertise it; the Basic auth is what actually protects it, and the snippet also
 sends `X-Robots-Tag: noindex, nofollow, noarchive`.
+
+## API v2 (`/api/v2/`): edge runbook
+
+Audience: the upstream `amtgard/ORK3` infrastructure maintainer (decision U12).
+Agents change no Cloudflare rule and no production config; everything below is
+applied by the maintainer. API v2 general availability waits on their written
+confirmation that **origin ingress is Cloudflare-only** (precondition H-14).
+
+### What the repo changes
+
+`nginx.ork3.config` (baked into every image: `Dockerfile.dev`, `Dockerfile.prod`,
+`Dockerfile.nginx-php8`) gains `location ^~ /api/v2/`, which sends every request to
+`orkservice/Api/index.php` with the original URI intact in `REQUEST_URI` (PHP strips the
+leading `/api`), plus `location = /api` redirecting to the explorer. PHP owns CORS for
+this location, OPTIONS preflights included (`Authorization`, `X-Ork-Key`, GET/POST/PUT/
+PATCH/DELETE), so the v1 nginx-answered preflight is deliberately not used here. The
+location declares its own `add_header`, which stops inheritance of the server-level
+`Access-Control-Allow-Origin *`. It goes live at the next blue/green rebuild. Staging bakes
+the same file, so `staging/nginx-ork-staging.conf` (a host vhost proxying everything) needs
+no edit.
+
+### Cloudflare rules (maintainer applies)
+
+1. Skip the browser challenge for `/api/v2/*`; the origin authenticates and rate limits.
+2. Extend the "Allow CORS preflight (OPTIONS) on API paths" rule to `/api/v2/*`. A
+   preflight carries no custom headers, so without it the edge blocks it.
+3. Add an edge rate-limit rule on `/api/v2/*` as an outer guard only.
+4. `/api/v2/openapi.json` needs no rule of its own (the origin requires a key and a login, U9).
+5. Leave the existing `X-Ork-Key` skip rules for `/orkservice/*` until v1 retirement. After
+   V-03 ships, add a rule letting `X-Ork-Key` values starting with `ork_` through to v1 (the
+   origin then validates them).
+6. **No "Cache Everything" or any edge cache rule on `/api/v2/*`.** Cloudflare ignores `Vary`
+   other than `Accept-Encoding` and would serve one key's or one origin's response (including
+   its `Access-Control-Allow-Origin`) to another caller.
+7. **Restrict origin ingress to Cloudflare IP ranges** (firewall/security group, or
+   authenticated origin pulls). nginx trusts `CF-Connecting-IP` from the host-proxy range
+   (`set_real_ip_from`), so if the origin is reachable directly the header can be forged and
+   every per-IP limit, login throttling included, is bypassable. Report back whether done.
+
+### Configuration constants
+
+Environment variables read by `config.php` (defaults in `config.dist.php`):
+
+| Constant | Meaning | Default |
+|---|---|---|
+| `ORK_API_KEY_PEPPER`, `ORK_API_KEY_PEPPER_VERSION`, `ORK_API_KEY_PEPPER_PREVIOUS` | Key-hash pepper, its version, and the prior pepper during rotation | dev pepper / 1 / empty |
+| `ORK_API_CURSOR_SECRET` | Signs pagination cursors | dev secret |
+| `ORK_API_SESSION_MAX_AGE_DAYS` | Absolute session age accepted on v2; 0 = off | 180 |
+| `ORK_API_GEOCODE_DAILY_GLOBAL`, `ORK_API_WEATHER_ARCHIVE_DAILY_GLOBAL` | Site-wide daily caps on paid upstreams | 500 / 1000 |
+| `ORK_API_V2_ENABLED` | v2 on/off switch | 1 |
+| `ORK_API_DOCS_KEY` | Publishable docs key shown to the explorer | empty |
+| `ORK_API_V1_DEPRECATION_DATE` | v1 deprecation date header | empty |
+
+Generate the pepper and the cursor secret with `openssl rand -base64 48` (production
+must set both; the dev fallbacks apply only when `ENVIRONMENT` is DEV/TEST).
+
+**Pepper rotation:** set `ORK_API_KEY_PEPPER_PREVIOUS` to the current pepper, set
+`ORK_API_KEY_PEPPER` to the new one, increment `ORK_API_KEY_PEPPER_VERSION`, deploy. Rows
+re-hash to the new version on use. Once no row older than the new version is still in use
+(`SELECT COUNT(*) FROM ork_api_key WHERE hash_version < <new>`, and check their
+`last_used_at`), clear `PREVIOUS`. Keys never used during the window must be rotated: a row
+two versions old no longer verifies.
+
+### Deploy notes
+
+- Production `ENVIRONMENT` must never be `TEST`.
+- API `max_execution_time` must be 300 s or less (the actor-session created-age rule
+  depends on it).
+- F-31 deploy order: widen migration, then code, then the digest migration. The digest
+  migration rebuilds `ork_mundane` and holds a table lock for that window; schedule it
+  accordingly.
+- The nginx config is image-baked: the `/api/v2/` location is live only after the next
+  blue/green rebuild.
+
+### Scheduled jobs
+
+There is no shared job runner; each `bin/*.php` carries its own cron line. For
+`bin/api-maintenance.php` (copied from its header; run at most hourly, daily is enough):
+
+```
+# /etc/cron.d/ork-api-maintenance
+15 3 * * * www-data /usr/bin/php /var/www/ORK3/bin/api-maintenance.php >> /var/log/ork-api-maintenance.log 2>&1
+```
+
+### Staging
+
+Staging runs `ENVIRONMENT=DEV` (`Dockerfile.nginx-php8`, `docker-compose.staging.yml`)
+behind Cloudflare Access (an email allow-list, which also blocks API clients). The DEV
+exemptions (the `_path` fallback, pepper and cursor-secret fail-open) therefore apply on a
+publicly reachable host. Recommended: set a real `ORK_API_KEY_PEPPER` and
+`ORK_API_CURSOR_SECRET` there, and consider making the DEV exemptions also require a
+non-staging host (`default.theme` already recognises `staging.amtgard.com`). No code
+changes here.
+
+### Incidents
+
+- **Leaked key:** suspend it in the Admin UI, read its usage and `ork_api_audit` rows by key
+  id for the exposure window, rotate, tell the owner.
+- **Compromised player or officer account:** delete all their sessions through the admin
+  session tools or `DestroySessionsForUser`, review `request.write` and
+  `request.read_sensitive` audit rows by actor, revoke keys they own.
+- **Database copy leaving production (decision E1):** the developers' copy of the nightly
+  backup excludes `ork_session` rows and blanks `ork_mundane.token`, the password-verifier
+  columns (`ork_credential`, and any password hash on `ork_mundane`), the IdP access and
+  refresh tokens in `ork_idp_auth`, `ork_api_key.secret_hash` and `ork_api_idempotency`
+  bodies. Production disaster-recovery backups stay intact. Local login then works through
+  test accounts only. This scrub is a prerequisite for whoever produces the dump.
+- **Audit shipping:** send the PHP error log and the `ork_api_audit` stream to storage the
+  application user cannot modify.
