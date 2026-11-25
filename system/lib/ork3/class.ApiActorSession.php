@@ -14,6 +14,10 @@ class ApiActorSession extends Ork3
     public const TTL_SECONDS = 300;
     public const AGENT_PREFIX = 'ApiKey/';
 
+    /** @var array<string,true> tokens begun here and not yet ended; shutdown ends what is left */
+    private array $open_tokens = [];
+    private bool $shutdown_registered = false;
+
     public function __construct()
     {
         parent::__construct();
@@ -54,14 +58,30 @@ class ApiActorSession extends Ork3
         if (!$rs || !$rs->Next()) {
             return '';
         }
+        $this->open_tokens[$token] = true;
+        if (!$this->shutdown_registered) {
+            $this->shutdown_registered = true;
+            // A fatal error or timeout skips the caller's finally; shutdown still runs.
+            register_shutdown_function([$this, 'run_shutdown_cleanup']);
+        }
         return $token;
     }
 
+    /** Ends every actor session this instance began and has not ended. Safe to call repeatedly. */
+    public function run_shutdown_cleanup(): void
+    {
+        foreach (array_keys($this->open_tokens) as $token) {
+            $this->end_actor_session((string)$token);
+        }
+    }
+
+    /** Idempotent: ending an unknown or already-ended token deletes nothing. */
     public function end_actor_session(string $token): void
     {
         if ($token === '') {
             return;
         }
+        unset($this->open_tokens[$token]);
         $this->db->Clear();
         $this->db->token = SessionTokenDigest::digest_token($token);
         $this->db->Execute('DELETE FROM ' . DB_PREFIX . "session WHERE token = :token AND user_agent LIKE 'ApiKey/%'");
@@ -71,7 +91,12 @@ class ApiActorSession extends Ork3
     public function purge_stale(): int
     {
         $this->db->Clear();
-        $this->db->Execute('DELETE FROM ' . DB_PREFIX . "session WHERE user_agent LIKE 'ApiKey/%' AND expires < NOW()");
+        // created-age as well as expires: v1's ValidateSessionByToken slides expires to 30 days
+        // once a request outlives 60 s, so a crashed long request would otherwise survive the purge.
+        $this->db->ttl = self::TTL_SECONDS;
+        $this->db->Execute('DELETE FROM ' . DB_PREFIX . "session WHERE user_agent LIKE 'ApiKey/%'"
+            . ' AND (expires < NOW() OR created < NOW() - INTERVAL :ttl SECOND)');
+        $this->db->Clear();
         $n = $this->db->DataSet('SELECT ROW_COUNT() AS n');
         return ($n && $n->Next()) ? (int)$n->n : 0;
     }

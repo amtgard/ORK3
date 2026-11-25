@@ -108,4 +108,34 @@ final class ApiActorSessionTest extends TestCase
         $this->assertSame($expect, $left);
         $this->actor->end_actor_session($keep);
     }
+
+    public function testPurgeRemovesSlidExpiryRowsByCreatedAge(): void
+    {
+        $p = $this->fx->player();
+        $old = $this->actor->begin_actor_session($this->key($p));
+        $fresh = $this->actor->begin_actor_session($this->key($p));
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'session SET created = NOW() - INTERVAL 10 MINUTE, expires = NOW() + INTERVAL 30 DAY WHERE token = ?')
+            ->execute([SessionTokenDigest::digest_token($old)]);
+        $this->assertGreaterThanOrEqual(1, $this->actor->purge_stale());
+        $left = $this->pdo->query('SELECT token FROM ' . DB_PREFIX . 'session WHERE mundane_id = ' . $p)->fetchAll(PDO::FETCH_COLUMN);
+        $this->assertSame([SessionTokenDigest::digest_token($fresh)], $left);
+        $this->actor->end_actor_session($fresh);
+    }
+
+    public function testShutdownCleanupAndIdempotentEnd(): void
+    {
+        $p = $this->fx->player();
+        $t = $this->actor->begin_actor_session($this->key($p));
+        $prop = new ReflectionProperty(ApiActorSession::class, 'open_tokens');
+        $this->assertArrayHasKey($t, $prop->getValue($this->actor));
+        $this->assertTrue((new ReflectionProperty(ApiActorSession::class, 'shutdown_registered'))->getValue($this->actor));
+        $this->actor->end_actor_session($t);
+        $this->actor->end_actor_session($t);
+        $this->assertSame([], $prop->getValue($this->actor));
+        $t2 = $this->actor->begin_actor_session($this->key($p));
+        $this->actor->run_shutdown_cleanup();
+        $this->actor->run_shutdown_cleanup();
+        $this->assertSame(0, $this->rows($p));
+        $this->assertNotSame('', $t2);
+    }
 }
