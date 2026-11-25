@@ -28,11 +28,14 @@ class Authorization extends Ork3
 	// so an owner signing in mid-request never loses a device to one.
 	private const ACTOR_SESSION_LABEL_PREFIX = 'ApiKey/';
 
-	// SQL predicate selecting device rows only. A fixed literal (no input);
-	// the column collation is case-insensitive, so this excludes any casing.
+	// SQL predicate selecting device rows only. A fixed literal (no input),
+	// compared BYTE-EXACTLY: the column collation is case- and accent-
+	// insensitive, so a plain LIKE would also exclude 'ÀpiKey/…', 'ApıKey/…'
+	// or full-width 'ＡｐｉＫｅｙ/…', which a login could use for unlimited,
+	// unlisted sessions. Only ApiActorSession's exact prefix is excluded.
 	private static function deviceSessionsOnly()
 	{
-		return "user_agent NOT LIKE '" . self::ACTOR_SESSION_LABEL_PREFIX . "%'";
+		return "user_agent NOT LIKE BINARY '" . self::ACTOR_SESSION_LABEL_PREFIX . "%'";
 	}
 
 	public function __construct()
@@ -1239,6 +1242,8 @@ class Authorization extends Ork3
 		$ip = substr($ip, 0, 45);
 		// A login may not label itself as an API v2 actor session, or it would
 		// escape the per-player cap: keep the claimed label, visibly prefixed.
+		// Broader than the byte-exact exclusion above (any ASCII casing), so a
+		// login label can never equal an actor-session label.
 		if (stripos($user_agent, self::ACTOR_SESSION_LABEL_PREFIX) === 0) {
 			$user_agent = substr('Client: ' . $user_agent, 0, 255);
 		}

@@ -81,11 +81,11 @@ final class SessionCapActorSessionTest extends TestCase
         return $stored;
     }
 
-    /** @return list<string> stored values of the player's rows that are not acting-key rows, oldest first */
+    /** @return list<string> stored values of the player's rows that are not acting-key rows (byte-exact prefix), oldest first */
     private function deviceRows(): array
     {
         $rs = $this->pdo->query('SELECT token FROM ' . DB_PREFIX . 'session WHERE mundane_id = ' . $this->mundaneId
-            . " AND user_agent NOT LIKE 'ApiKey/%' ORDER BY session_id");
+            . " AND user_agent NOT LIKE BINARY 'ApiKey/%' ORDER BY session_id");
         return array_map('strval', $rs->fetchAll(PDO::FETCH_COLUMN));
     }
 
@@ -177,5 +177,93 @@ final class SessionCapActorSessionTest extends TestCase
         $stmt = $this->pdo->prepare('SELECT user_agent FROM ' . DB_PREFIX . 'session WHERE token = ?');
         $stmt->execute([SessionTokenDigest::digest_token($claimed)]);
         $this->assertSame('Client: apikey/not-really', (string) $stmt->fetchColumn());
+    }
+
+    /**
+     * Labels the case- and accent-insensitive column collation folds onto
+     * 'ApiKey/' (so a plain LIKE would match them) but which are not the
+     * actor prefix byte for byte, and which stripos() does not reserve.
+     *
+     * @return iterable<string, array{string}>
+     */
+    public static function lookAlikeLabels(): iterable
+    {
+        yield 'accented A' => ["\u{00C0}piKey/x"];
+        yield 'dotless i' => ["Ap\u{0131}Key/x"];
+        yield 'full-width' => ["\u{FF21}\u{FF50}\u{FF49}\u{FF2B}\u{FF45}\u{FF59}/x"];
+    }
+
+    private function storedLabel(string $token): string
+    {
+        $stmt = $this->pdo->prepare('SELECT user_agent FROM ' . DB_PREFIX . 'session WHERE token = ?');
+        $stmt->execute([SessionTokenDigest::digest_token($token)]);
+        return (string) $stmt->fetchColumn();
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('lookAlikeLabels')]
+    public function testALookAlikeLabelIsCountedAndEvictedLikeAnyDevice(string $label): void
+    {
+        $lookAlikes = [];
+        for ($i = 0; $i < 6; $i++) {
+            $lookAlikes[] = $this->login($label);
+        }
+        $this->assertSame($label, $this->storedLabel($lookAlikes[0]), 'stored as given: it is not the actor prefix');
+        $actor = $this->seedActorRow('DATE_SUB(NOW(), INTERVAL 1 HOUR)');
+
+        $new = $this->login(self::BROWSER);
+
+        $live = $this->deviceRows();
+        $this->assertCount(6, $live, 'the look-alike sessions count toward the cap');
+        $this->assertNotContains(SessionTokenDigest::digest_token($lookAlikes[0]), $live, 'and the oldest one is evicted');
+        $this->assertContains(SessionTokenDigest::digest_token($new), $live);
+        $this->assertTrue($this->actorRowExists($actor), 'the real acting-key row is still excluded and kept');
+        $this->assertSame(7, (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'session WHERE mundane_id = ' . $this->mundaneId)->fetchColumn(), 'six devices plus the acting row, nothing hidden');
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('lookAlikeLabels')]
+    public function testALookAlikeLabelIsListedAndTheRealActingRowIsNot(string $label): void
+    {
+        $token = $this->login($label);
+        $this->seedActorRow('DATE_ADD(NOW(), INTERVAL 1 HOUR)');
+
+        $list = $this->auth->ListSessionsForToken($token);
+        $this->assertCount(1, $list, 'the look-alike session is listed; the acting row is not');
+        $this->assertSame($label, $list[0]['user_agent']);
+        $this->assertTrue($list[0]['current']);
+    }
+
+    /**
+     * Control for the cases above: in the production collation
+     * (utf8mb3_general_ci) and the sandbox one (utf8mb3_uca1400_ai_ci) a plain
+     * LIKE folds some of these labels onto 'ApiKey/' (each label in at least
+     * one of them), while the byte-exact predicate the cap uses excludes only
+     * the real prefix.
+     */
+    public function testThePlainLikeFoldsLookAlikesButTheByteExactPredicateDoesNot(): void
+    {
+        $labels = array_map(static fn (array $row): string => $row[0], iterator_to_array(self::lookAlikeLabels()));
+        $folded = array_fill_keys($labels, false);
+        foreach (['utf8mb3_general_ci', 'utf8mb3_uca1400_ai_ci'] as $collation) {
+            $this->pdo->exec('DROP TEMPORARY TABLE IF EXISTS f31_label_probe');
+            $this->pdo->exec('CREATE TEMPORARY TABLE f31_label_probe (user_agent VARCHAR(255) NOT NULL) DEFAULT CHARSET=utf8mb3 COLLATE=' . $collation);
+            $insert = $this->pdo->prepare('INSERT INTO f31_label_probe (user_agent) VALUES (?)');
+            foreach (array_merge($labels, [self::ACTOR]) as $label) {
+                $insert->execute([$label]);
+            }
+            $rows = $this->pdo->query("SELECT user_agent, user_agent LIKE 'ApiKey/%' AS plain, user_agent NOT LIKE BINARY 'ApiKey/%' AS device FROM f31_label_probe")
+                ->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($rows as $row) {
+                if ($row['user_agent'] === self::ACTOR) {
+                    $this->assertSame(0, (int) $row['device'], $collation . ': the real prefix is excluded');
+                    continue;
+                }
+                $this->assertSame(1, (int) $row['device'], $collation . ': a look-alike is a device');
+                $folded[$row['user_agent']] = $folded[$row['user_agent']] || (int) $row['plain'] === 1;
+            }
+            $this->pdo->exec('DROP TEMPORARY TABLE f31_label_probe');
+        }
+        foreach ($folded as $label => $isFolded) {
+            $this->assertTrue($isFolded, $label . ' folds onto the prefix under at least one collation, so the case is meaningful');
+        }
     }
 }
