@@ -235,6 +235,63 @@ final class ApiFactsTest extends TestCase
         $this->assertNull($this->facts->bonus_credit_scope(self::MISS));
     }
 
+    public function testChildScopeHitAndMissForEveryKind(): void
+    {
+        $p = $this->player();
+        $author = $this->player();
+        $e = $this->fx->insert('event', ['kingdom_id' => $this->kingdom, 'park_id' => $this->park, 'mundane_id' => $p, 'name' => 'ApiFacts']);
+        $o = $this->fx->insert('event_calendardetail', ['event_id' => $e]);
+        $rec = $this->fx->insert('recommendations', ['mundane_id' => $p, 'recommended_by_id' => $author]);
+        $u = $this->fx->insert('unit', ['name' => 'ApiFacts unit']);
+        $sv = 4242;
+        $cases = [
+            'milestone' => [$this->fx->insert('player_milestones', ['mundane_id' => $p]), ['player_id' => $p]],
+            'park_day' => [$this->fx->insert('parkday', ['park_id' => $this->park]), ['park_id' => $this->park]],
+            'unit_member' => [$this->fx->insert('unit_mundane', ['unit_id' => $u, 'mundane_id' => $p]), ['unit_id' => $u]],
+            'grant' => [
+                $this->fx->insert('authorization', ['mundane_id' => $p, 'kingdom_id' => $this->kingdom, 'park_id' => $this->park, 'event_id' => 0, 'unit_id' => 0, 'role' => 'edit']),
+                ['scope_type' => 'park', 'scope_id' => $this->park],
+            ],
+            'schedule_item' => [$this->fx->insert('event_schedule', ['event_calendardetail_id' => $o]), ['event_id' => $e, 'occurrence_id' => $o]],
+            'event_staff' => [$this->fx->insert('event_staff', ['event_calendardetail_id' => $o, 'mundane_id' => $p]), ['event_id' => $e, 'occurrence_id' => $o]],
+            'rec_second' => [
+                $this->fx->insert('recommendation_seconds', ['recommendations_id' => $rec, 'supporter_mundane_id' => $author]),
+                ['rec_id' => $rec, 'author_id' => $author],
+            ],
+            'attendance_link' => [
+                $this->fx->insert('attendance_link', ['token' => bin2hex(random_bytes(8)), 'park_id' => $this->park, 'kingdom_id' => $this->kingdom, 'event_id' => $e]),
+                ['scope_type' => 'event', 'scope_id' => $e, 'event_id' => $e],
+            ],
+            'survey_page' => [$this->fx->insert('survey_page', ['survey_id' => $sv]), ['survey_id' => $sv]],
+            'survey_question' => [$this->fx->insert('survey_question', ['survey_id' => $sv, 'page_id' => 1]), ['survey_id' => $sv]],
+            'survey_image' => [$this->fx->insert('survey_image', ['survey_id' => $sv, 'token' => bin2hex(random_bytes(8))]), ['survey_id' => $sv]],
+            'kingdom_award' => [$this->fx->insert('kingdomaward', ['kingdom_id' => $this->kingdom, 'name' => 'ApiFacts']), ['kingdom_id' => $this->kingdom]],
+            'bonus_category' => [
+                $this->fx->insert('bonus_credit_category', ['scope_type' => 'ork', 'scope_id' => 0, 'name' => 'ApiFacts']),
+                ['scope_type' => 'ork', 'scope_id' => 0],
+            ],
+            'notification' => [$this->fx->insert('notification', ['mundane_id' => $p]), ['player_id' => $p]],
+        ];
+        $this->assertCount(14, $cases);
+        foreach ($cases as $kind => [$id, $expected]) {
+            $this->assertSame($expected, $this->facts->child_scope($kind, $id), $kind);
+            $this->assertNull($this->facts->child_scope($kind, self::MISS), $kind . ' miss');
+        }
+    }
+
+    public function testChildScopeGrantPicksTheMostSpecificColumn(): void
+    {
+        $p = $this->player();
+        $k = $this->fx->insert('authorization', ['mundane_id' => $p, 'kingdom_id' => $this->kingdom, 'park_id' => 0, 'event_id' => 0, 'unit_id' => 0, 'role' => 'admin']);
+        $this->assertSame(['scope_type' => 'kingdom', 'scope_id' => $this->kingdom], $this->facts->child_scope('grant', $k));
+    }
+
+    public function testChildScopeUnknownKindThrows(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->facts->child_scope('bogus', 1);
+    }
+
     public function testMemoisesWithinTheRequest(): void
     {
         $id = $this->player();

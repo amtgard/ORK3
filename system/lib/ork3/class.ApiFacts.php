@@ -238,6 +238,76 @@ class ApiFacts extends Ork3
         ];
     }
 
+    /**
+     * Parent ids of a nested row, null when unknown. kind: milestone (player_id) | park_day (park_id) |
+     * unit_member (unit_id) | grant (scope type + id) | schedule_item (event_id, occurrence_id) |
+     * event_staff (event_id, occurrence_id) | rec_second (rec_id, author_id) | attendance_link (scope type + id, event_id) |
+     * survey_page | survey_question | survey_image (survey_id) | kingdom_award (kingdom_id) |
+     * bonus_category (scope type + id) | notification (player_id). Unknown kind throws InvalidArgumentException.
+     */
+    public function child_scope(string $kind, int $id): ?array
+    {
+        $p = DB_PREFIX;
+        $sql = match ($kind) {
+            'milestone' => "SELECT mundane_id FROM {$p}player_milestones WHERE milestone_id = :id",
+            'park_day' => "SELECT park_id FROM {$p}parkday WHERE parkday_id = :id",
+            'unit_member' => "SELECT unit_id FROM {$p}unit_mundane WHERE unit_mundane_id = :id",
+            'grant' => "SELECT kingdom_id, park_id, event_id, unit_id FROM {$p}authorization WHERE authorization_id = :id",
+            'schedule_item' => "SELECT s.event_calendardetail_id, c.event_id FROM {$p}event_schedule s JOIN {$p}event_calendardetail c "
+                . 'ON c.event_calendardetail_id = s.event_calendardetail_id WHERE s.event_schedule_id = :id',
+            'event_staff' => "SELECT s.event_calendardetail_id, c.event_id FROM {$p}event_staff s JOIN {$p}event_calendardetail c "
+                . 'ON c.event_calendardetail_id = s.event_calendardetail_id WHERE s.event_staff_id = :id',
+            'rec_second' => "SELECT recommendations_id, supporter_mundane_id FROM {$p}recommendation_seconds WHERE recommendation_seconds_id = :id",
+            'attendance_link' => "SELECT kingdom_id, park_id, event_id FROM {$p}attendance_link WHERE link_id = :id",
+            'survey_page' => "SELECT survey_id FROM {$p}survey_page WHERE page_id = :id",
+            'survey_question' => "SELECT survey_id FROM {$p}survey_question WHERE question_id = :id",
+            'survey_image' => "SELECT survey_id FROM {$p}survey_image WHERE image_id = :id",
+            'kingdom_award' => "SELECT kingdom_id FROM {$p}kingdomaward WHERE kingdomaward_id = :id",
+            'bonus_category' => "SELECT scope_type, scope_id FROM {$p}bonus_credit_category WHERE category_id = :id",
+            'notification' => "SELECT mundane_id FROM {$p}notification WHERE notification_id = :id",
+            default => throw new \InvalidArgumentException('Unknown child kind: ' . $kind),
+        };
+        $r = $this->fetch($sql, ['id' => $id]);
+        if ($r === null) {
+            return null;
+        }
+        switch ($kind) {
+            case 'milestone':
+            case 'notification':
+                return ['player_id' => (int)$r['mundane_id']];
+            case 'park_day':
+                return ['park_id' => (int)$r['park_id']];
+            case 'unit_member':
+                return ['unit_id' => (int)$r['unit_id']];
+            case 'grant':
+                return $this->scopeOf($r, ['event_id' => 'event', 'unit_id' => 'unit', 'park_id' => 'park', 'kingdom_id' => 'kingdom']);
+            case 'schedule_item':
+            case 'event_staff':
+                return ['event_id' => (int)$r['event_id'], 'occurrence_id' => (int)$r['event_calendardetail_id']];
+            case 'rec_second':
+                return ['rec_id' => (int)$r['recommendations_id'], 'author_id' => (int)$r['supporter_mundane_id']];
+            case 'attendance_link':
+                return $this->scopeOf($r, ['event_id' => 'event', 'park_id' => 'park', 'kingdom_id' => 'kingdom']) + ['event_id' => (int)$r['event_id']];
+            case 'kingdom_award':
+                return ['kingdom_id' => (int)$r['kingdom_id']];
+            case 'bonus_category':
+                return ['scope_type' => (string)$r['scope_type'], 'scope_id' => (int)$r['scope_id']];
+            default:
+                return ['survey_id' => (int)$r['survey_id']];
+        }
+    }
+
+    /** Most specific non-zero column wins. */
+    private function scopeOf(array $r, array $order): array
+    {
+        foreach ($order as $col => $type) {
+            if ((int)($r[$col] ?? 0) > 0) {
+                return ['scope_type' => $type, 'scope_id' => (int)$r[$col]];
+            }
+        }
+        return ['scope_type' => 'ork', 'scope_id' => 0];
+    }
+
     private function eventFields(array $r): array
     {
         return [
