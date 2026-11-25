@@ -3,7 +3,8 @@
 Home of the OpenAPI 3.1 spec build for the v2 REST API (`orkservice/Api/`).
 
 - `php tools/api-spec/build.php` builds `orkservice/Api/spec/openapi.v2.json` and the compiled tables in `orkservice/Api/generated/` (added by later tasks).
-- `php tools/api-spec/build.php --check` verifies the committed output is current.
+- `php tools/api-spec/build.php --check` lints, rebuilds into a temp dir (twice, to prove determinism) and exits 1 with a per-file diff summary when lint fails or any output differs from the file on disk (`--out=DIR` changes where it looks); exit 2 is a tool error. The plain build lints too and writes nothing when lint fails.
+- `redocly.yaml` (repo root) configures `redocly lint` (`recommended-strict`, with `operation-4xx-response` and `no-invalid-media-type-examples` as errors; `info-license` and `no-unused-components` off).
 - Lint: `node_modules/.bin/redocly lint orkservice/Api/spec/openapi.v2.json`.
 
 Tools come from `vendor/` (swagger-php, `composer install --ignore-platform-req=ext-redis`) and `node_modules/` (`@redocly/cli`, `openapi-typescript`, `rapidoc`; `npm ci`). In a worktree, set `ORK_API_TOOLS_ROOT` to the checkout that has them installed.
@@ -14,6 +15,7 @@ Tools come from `vendor/` (swagger-php, `composer install --ignore-platform-req=
 - `src/Scanner.php`: runs swagger-php (attributes only) and records each operation's handler from its source context.
 - `src/SchemaCompiler.php`: compiles schemas to the plan 3.13 node shape (`generated/schemas.v2.php`, route `params`/`query`/`body`).
 - `src/RouteCompiler.php`: compiles the plan 3.9 route table (`generated/routes.v2.php`) and `generated/v1-map.json`.
+- `src/Linter.php`: the ORK lint rules of the standard (section 3): `Linter::lint($doc, $handlers, $resourcesDir)` returns `[rule, where, message]` rows. Rule data comes from the runtime (`PolicyRegistry::NAMES`, `Scopes::ALL`, `SchemaValidator`, `PatternSubset`, `RuleRegistry`, `Idempotency::NEVER_STORE`), never a copy.
 - `src/SpecWriter.php`: writes `spec/openapi.v2.json` (OpenAPI 3.1.0, stable key order, trailing newline) and the PHP tables; synthesises every referenced `<Name>Envelope` / `<Name>ListEnvelope` from `OpenApi::envelopeSchema()`, fills the `Problem.code` enum and title list from `ErrorCodes::TITLES`, and appends the generated `Access: ...` line (scope, policy, cost, caching, idempotency, If-Match, body cap, deprecation) to every operation description.
 - `orkservice/Api/src/V2/OpenApi.php`: info, servers, tags, security schemes, shared parameters, shared problem responses and shared schemas. Complete on day one; fan-out tasks never edit it.
 
