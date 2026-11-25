@@ -16,7 +16,7 @@ use Ork\Api\Kernel\Problem;
  */
 final class Limiter
 {
-    private static int $lastLogMinute = -1;
+    private int $lastLogMinute = -1;
 
     /** @var callable */
     private $clock;
@@ -71,6 +71,42 @@ final class Limiter
         return $this->hit('rl:' . $bucket . ':' . $id . ':d' . gmdate('Ymd', $now), $bucket, $limit, $cost, Limits::DAY_TTL, $this->secondsToMidnight($now));
     }
 
+    /** Consumes $cost from the UTC hour window. @return array{allowed: bool, limit: int, remaining: int, reset: int} */
+    public function hitHour(string $bucket, string $id, int $limit, int $cost = 1): array
+    {
+        $now = $this->now();
+        return $this->hit('rl:' . $bucket . ':' . $id . ':h' . gmdate('YmdH', $now), $bucket, $limit, $cost, 7200, 3600 - ($now % 3600));
+    }
+
+    /**
+     * Self-registration: 5/hour per IP. Fails closed (503) when the store is down.
+     *
+     * @throws Problem 429 rate_limited, 503 unavailable
+     */
+    public function registerGate(string $ip): void
+    {
+        $this->refuseIf($this->hitHour('register', self::ipBucketId($ip), Limits::REGISTER_IP_PER_HOUR));
+    }
+
+    /**
+     * Username availability: shares the 5/hour per IP bucket with self-registration and
+     * adds 30/hour per actor when there is one. Fails closed.
+     *
+     * @throws Problem 429 rate_limited, 503 unavailable
+     */
+    public function usernameAvailabilityGate(string $ip, int $actorId): void
+    {
+        $ipHit = $this->hitHour('register', self::ipBucketId($ip), Limits::REGISTER_IP_PER_HOUR);
+        $this->refuseIf($ipHit);
+        if ($actorId > 0) {
+            $actorHit = $this->hitHour('username_avail', (string) $actorId, Limits::USERNAME_AVAILABILITY_ACTOR_PER_HOUR);
+            if (!$actorHit['allowed']) {
+                $this->store->decrement('rl:register:' . self::ipBucketId($ip) . ':h' . gmdate('YmdH', $this->now()), 1);
+                $this->refuseIf($actorHit);
+            }
+        }
+    }
+
     /** Current count of a minute window without consuming. */
     public function peekMinute(string $bucket, string $id): int
     {
@@ -94,31 +130,34 @@ final class Limiter
         $ipId = self::ipBucketId($ip);
         $cost = max(1, $cost);
 
+        // Every consumed bucket key is remembered so that a refusal by a later bucket
+        // refunds the earlier ones (one address at its sub-limit must not drain the shared bucket).
+        $consumed = [];
+
         if ($principal === null || !$principal->hasKey()) {
-            $minute = $this->hitMinute('anon', $ipId, Limits::ANON_PER_MINUTE, $cost);
-            $this->refuseIf($minute);
-            $this->refuseIf($this->hitDay('anon', $ipId, Limits::ANON_PER_DAY, $cost));
+            $minute = $this->take($this->hitMinute('anon', $ipId, Limits::ANON_PER_MINUTE, $cost), $consumed, $cost);
+            $this->take($this->hitDay('anon', $ipId, Limits::ANON_PER_DAY, $cost), $consumed, $cost);
             return self::headers($minute);
         }
 
         $key = $principal->key ?? [];
         $keyId = $principal->keyId();
-        $type = (string) ($key['key_type'] ?? 'secret');
+        $type = (string) ($key['key_type'] ?? 'publishable'); // unknown type gets the stricter tier
         $defaults = Limits::forKeyType($type);
         $perMinute = (int) ($key['rate_per_minute'] ?? 0) ?: $defaults['minute'];
         $perDay = (int) ($key['quota_per_day'] ?? 0) ?: $defaults['day'];
 
-        $minute = $this->hitMinute('key', (string) $keyId, $perMinute, $cost);
-        $this->refuseIf($minute);
+        $minute = $this->take($this->hitMinute('key', (string) $keyId, $perMinute, $cost), $consumed, $cost);
 
         if ($type === 'publishable') {
             $keyIp = $keyId . ':' . $ipId;
-            $this->refuseIf($this->hitMinute('keyip', $keyIp, Limits::PUBLISHABLE_IP_PER_MINUTE, $cost));
-            $this->refuseIf($this->hitDay('keyip', $keyIp, Limits::PUBLISHABLE_IP_PER_DAY, $cost));
+            $this->take($this->hitMinute('keyip', $keyIp, Limits::PUBLISHABLE_IP_PER_MINUTE, $cost), $consumed, $cost);
+            $this->take($this->hitDay('keyip', $keyIp, Limits::PUBLISHABLE_IP_PER_DAY, $cost), $consumed, $cost);
         }
 
         $used = $this->callsToday($keyId);
         if ($used >= $perDay) {
+            $this->refund($consumed, $cost);
             throw new Problem(
                 429,
                 ErrorCodes::QUOTA_EXCEEDED,
@@ -134,11 +173,15 @@ final class Limiter
 
     // ---- failed authentication (3.10) -------------------------------------------------
 
-    /** Refuses when the IP already failed authentication 30 times this minute. */
+    /**
+     * Refuses when the IP already failed authentication 30 times this minute. Fails open
+     * (overview 6.4) and only meant for requests that present a credential. Counted after
+     * the 401, so a concurrent burst can overrun by the worker count (bounded, accepted).
+     */
     public function authFailGate(string $ip): void
     {
         $ipId = self::ipBucketId($ip);
-        $count = $this->peekFailClosed('auth_fail', $ipId);
+        $count = $this->peekCount('auth_fail', $ipId);
         if ($count >= Limits::AUTH_FAIL_PER_MINUTE) {
             $reset = 60 - ($this->now() % 60);
             throw new Problem(429, ErrorCodes::RATE_LIMITED, 'authentication failures', 'Too many failed authentication attempts.', [], [
@@ -156,69 +199,59 @@ final class Limiter
     // ---- login (5.3) ------------------------------------------------------------------
 
     /**
-     * Call before checking credentials: 10/min per IP, and the per-username lock.
+     * Call BEFORE checking credentials. Atomically consumes one attempt from the
+     * per-IP bucket (10/min) and from the per-username bucket (5 per 15 minutes; once
+     * spent the username is refused until the window ends, at most 15 minutes), so
+     * concurrent guesses cannot all pass before any failure is recorded.
      *
      * @param string $userId resolved player id as string, else UsernameFold::bucketId()
-     * @throws Problem 429 rate_limited, 503 unavailable
+     * @throws Problem 429 rate_limited, 503 unavailable (store down: fails closed)
      */
     public function loginGate(string $ip, string $userId): void
     {
         $this->refuseIf($this->hitMinute('login', self::ipBucketId($ip), Limits::LOGIN_IP_PER_MINUTE));
-        try {
-            $until = (int) $this->store->get('rl:login_lock:' . $userId);
-        } catch (\Throwable $e) {
-            $this->storeFailed('login_lock', $e);
-            return;
-        }
-        $left = $until - $this->now();
-        if ($left > 0) {
-            throw new Problem(429, ErrorCodes::RATE_LIMITED, 'login locked', 'Too many failed sign-in attempts.', [], ['Retry-After' => (string) $left]);
-        }
+        $now = $this->now();
+        $window = intdiv($now, Limits::LOGIN_USER_WINDOW);
+        $r = $this->hit(
+            'rl:login_user:' . $userId . ':' . $window,
+            'login_user',
+            Limits::LOGIN_USER_FAILURES,
+            1,
+            Limits::LOGIN_USER_WINDOW * 2,
+            ($window + 1) * Limits::LOGIN_USER_WINDOW - $now
+        );
+        $this->refuseIf($r);
     }
 
     /**
-     * Records a failed login. Past 5 failures in 15 minutes the username locks for
-     * 30 s, doubling per further failure, capped at 15 minutes.
+     * Records a failed login against the per-key (200/hour) and site-wide thresholds.
+     * The username attempt was already counted by loginGate.
      *
-     * @return array{locked_for: int, key_threshold: bool, site_threshold: bool}
+     * @return array{key_threshold: bool, site_threshold: bool} true once, as the line is crossed
      */
     public function loginFailed(string $userId, int $keyId): array
     {
-        $now = $this->now();
-        $lockedFor = 0;
+        $hour = gmdate('YmdH', $this->now());
         $keyHit = false;
         $siteHit = false;
-        $window = intdiv($now, Limits::LOGIN_USER_WINDOW);
-        $hour = gmdate('YmdH', $now);
-        try {
-            $n = $this->store->increment('rl:login_user:' . $userId . ':' . $window, 1, Limits::LOGIN_USER_WINDOW * 2);
-            if ($n > Limits::LOGIN_USER_FAILURES) {
-                $lockedFor = min(Limits::LOGIN_BACKOFF_CAP, Limits::LOGIN_BACKOFF_BASE * (2 ** min(10, $n - Limits::LOGIN_USER_FAILURES - 1)));
-                $this->store->set('rl:login_lock:' . $userId, $now + $lockedFor, $lockedFor);
-            }
-        } catch (\Throwable $e) {
-            $this->storeFailed('login_user', $e);
-            return ['locked_for' => 0, 'key_threshold' => false, 'site_threshold' => false];
-        }
         try {
             if ($keyId > 0) {
                 $k = $this->store->increment('rl:login_key:' . $keyId . ':' . $hour, 1, 7200);
-                $keyHit = $k === Limits::LOGIN_KEY_FAILURES_PER_HOUR; // fires once as the line is crossed
+                $keyHit = $k === Limits::LOGIN_KEY_FAILURES_PER_HOUR;
             }
             $s = $this->store->increment('rl:login_site:' . $hour, 1, 7200);
             $siteHit = $s === Limits::LOGIN_SITE_FAILURES_PER_HOUR;
         } catch (\Throwable $e) {
-            $this->storeFailed('login_site', $e);
+            $this->storeFailed('login_counters', $e); // fail-open counters
         }
-        return ['locked_for' => $lockedFor, 'key_threshold' => $keyHit, 'site_threshold' => $siteHit];
+        return ['key_threshold' => $keyHit, 'site_threshold' => $siteHit];
     }
 
-    /** Clears the username's failure window after a good login. */
+    /** Clears the username's attempt counter after a good login. */
     public function loginSucceeded(string $userId): void
     {
         try {
             $this->store->delete('rl:login_user:' . $userId . ':' . intdiv($this->now(), Limits::LOGIN_USER_WINDOW));
-            $this->store->delete('rl:login_lock:' . $userId);
         } catch (\Throwable $e) {
             // best effort
         }
@@ -243,16 +276,47 @@ final class Limiter
             if ($count > $limit) {
                 // Refund, so a blocked client does not push its own window further out.
                 $this->store->decrement($key, $cost);
-                return ['allowed' => false, 'limit' => $limit, 'remaining' => 0, 'reset' => $reset];
+                return ['allowed' => false, 'limit' => $limit, 'remaining' => 0, 'reset' => $reset, 'key' => null];
             }
-            return ['allowed' => true, 'limit' => $limit, 'remaining' => $limit - $count, 'reset' => $reset];
+            return ['allowed' => true, 'limit' => $limit, 'remaining' => $limit - $count, 'reset' => $reset, 'key' => $key];
         } catch (\Throwable $e) {
             $this->storeFailed($bucket, $e);
-            return ['allowed' => true, 'limit' => $limit, 'remaining' => $limit, 'reset' => $reset];
+            return ['allowed' => true, 'limit' => $limit, 'remaining' => $limit, 'reset' => $reset, 'key' => null];
         }
     }
 
-    private function peekFailClosed(string $bucket, string $id): int
+    /**
+     * Records a consumed bucket, or on refusal refunds the earlier ones and throws 429.
+     *
+     * @param array{allowed: bool, limit: int, remaining: int, reset: int, key?: ?string} $r
+     * @param string[] $consumed
+     * @return array{allowed: bool, limit: int, remaining: int, reset: int}
+     */
+    private function take(array $r, array &$consumed, int $cost): array
+    {
+        if (!$r['allowed']) {
+            $this->refund($consumed, $cost);
+            $this->refuseIf($r);
+        }
+        if (($r['key'] ?? null) !== null) {
+            $consumed[] = $r['key'];
+        }
+        return $r;
+    }
+
+    /** @param string[] $consumed */
+    private function refund(array $consumed, int $cost): void
+    {
+        foreach ($consumed as $k) {
+            try {
+                $this->store->decrement($k, $cost);
+            } catch (\Throwable $e) {
+                // the counter expires on its own
+            }
+        }
+    }
+
+    private function peekCount(string $bucket, string $id): int
     {
         try {
             return (int) $this->store->get('rl:' . $bucket . ':' . $id . ':' . intdiv($this->now(), 60));
@@ -272,8 +336,8 @@ final class Limiter
             throw new Problem(503, ErrorCodes::UNAVAILABLE, 'rate limit store unavailable', 'The service is temporarily unavailable.', [], ['Retry-After' => '5']);
         }
         $minute = intdiv($this->now(), 60);
-        if (self::$lastLogMinute !== $minute) {
-            self::$lastLogMinute = $minute;
+        if ($this->lastLogMinute !== $minute) {
+            $this->lastLogMinute = $minute;
             $line = 'ork api rate limiter store failure (failing open): ' . $e->getMessage();
             $this->logger !== null ? ($this->logger)($line) : error_log($line);
         }
@@ -304,7 +368,7 @@ final class Limiter
         if ($this->dailyCalls === null || $keyId <= 0) {
             return 0;
         }
-        $cacheKey = 'rl:quota:' . $keyId;
+        $cacheKey = 'rl:quota:' . $keyId . ':' . gmdate('Ymd', $this->now());
         try {
             $cached = $this->store->get($cacheKey);
             if ($cached !== null) {
@@ -316,7 +380,7 @@ final class Limiter
         try {
             $used = (int) ($this->dailyCalls)($keyId);
         } catch (\Throwable $e) {
-            $this->storeFailed('quota', $e);
+            $this->logQuotaFailure($e);
             return 0;
         }
         try {
@@ -325,6 +389,12 @@ final class Limiter
             // cache only
         }
         return $used;
+    }
+
+    private function logQuotaFailure(\Throwable $e): void
+    {
+        $line = 'ork api quota lookup failed (failing open): ' . $e->getMessage();
+        $this->logger !== null ? ($this->logger)($line) : error_log($line);
     }
 
     private function secondsToMidnight(int $now): int

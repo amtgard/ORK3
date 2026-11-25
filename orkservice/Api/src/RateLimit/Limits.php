@@ -37,7 +37,7 @@ final class Limits
     public const QUOTA_CACHE_TTL = 60;
 
     /** Buckets that answer 503 unavailable when the store is unreachable (overview 6.4). */
-    public const FAIL_CLOSED = ['login', 'login_user', 'login_lock', 'register', 'username_avail', 'auth_fail'];
+    public const FAIL_CLOSED = ['login', 'login_user', 'register', 'username_avail'];
 
     /** @return array{minute: int, day: int} tier defaults for a key type */
     public static function forKeyType(string $type): array

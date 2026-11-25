@@ -132,8 +132,9 @@ final class LimiterTest extends TestCase
             $l->enforce($p, '192.0.2.10');
         }
         $this->assertSame(429, $this->caught(fn () => $l->enforce($p, '192.0.2.10'))?->status);
-        // Another address inside the same key still passes; the key bucket itself is not spent.
-        $this->assertArrayHasKey('RateLimit-Limit', $l->enforce($p, '192.0.2.11'));
+        // The refused requests were refunded on the key bucket: 120 consumed, so another
+        // address sees 300 - 120 - 1 remaining, not less.
+        $this->assertSame('179', $l->enforce($p, '192.0.2.11')['RateLimit-Remaining']);
     }
 
     public function testPublishableKeyPerIpDailySubLimit(): void
@@ -195,13 +196,31 @@ final class LimiterTest extends TestCase
         $this->assertSame('bob', UsernameFold::fold(' BÖB '));
     }
 
-    public function testLoginBucketFailsClosedWhenStoreThrows(): void
+    public function testLoginRegisterAndUsernameBucketsFailClosedWhenStoreThrows(): void
     {
         $l = $this->limiter($this->brokenStore());
         $p = $this->caught(fn () => $l->loginGate('1.1.1.1', 'u1'));
         $this->assertSame(503, $p?->status);
         $this->assertSame('unavailable', $p->errorCode);
-        $this->assertSame(503, $this->caught(fn () => $l->authFailGate('1.1.1.1'))?->status);
+        $this->assertSame(503, $this->caught(fn () => $l->registerGate('1.1.1.1'))?->status);
+        $this->assertSame(503, $this->caught(fn () => $l->usernameAvailabilityGate('1.1.1.1', 5))?->status);
+    }
+
+    public function testAuthFailBucketFailsOpenWhenStoreThrows(): void
+    {
+        $l = $this->limiter($this->brokenStore());
+        $l->authFailGate('1.1.1.1');
+        $l->authFailed('1.1.1.1');
+        $this->assertNotEmpty($this->logs);
+
+        $guard = new AuthFailGuard($l);
+        foreach (['authorization' => 'Bearer x', 'x-ork-key' => 'k'] as $h => $v) {
+            $req = new Request('GET', '/v2/ping', [], [$h => $v], '', [], '1.1.1.1', '01ARZ3NDEKTSV4RRFFQ69G5FAV');
+            $this->assertSame(200, $guard->handle($req, fn () => new Response(200))->status);
+            $this->assertSame(401, $guard->handle($req, fn () => new Response(401))->status);
+        }
+        $keyless = new Request('GET', '/v2/ping', [], [], '', [], '1.1.1.1', '01ARZ3NDEKTSV4RRFFQ69G5FAV');
+        $this->assertSame(200, $guard->handle($keyless, fn () => new Response(200))->status);
     }
 
     public function testOtherBucketsFailOpenAndLogOncePerMinute(): void
@@ -215,20 +234,91 @@ final class LimiterTest extends TestCase
         $this->assertCount(2, $this->logs);
     }
 
-    public function testLoginLockAndBackoff(): void
+    public function testConcurrentLoginAttemptsCannotExceedUsernameLimit(): void
     {
         $l = $this->limiter();
-        for ($i = 0; $i < 5; $i++) {
-            $this->assertSame(0, $l->loginFailed('u1', 4)['locked_for']);
+        // 50 simultaneous attempts from distinct IPs: all reach the gate before any
+        // credential check (and so any loginFailed) has happened.
+        $passed = 0;
+        for ($i = 0; $i < 50; $i++) {
+            if ($this->caught(fn () => $l->loginGate('10.0.0.' . $i, 'u1')) === null) {
+                $passed++;
+            }
         }
-        $this->assertSame(30, $l->loginFailed('u1', 4)['locked_for']);
-        $this->assertSame(60, $l->loginFailed('u1', 4)['locked_for']);
-        $p = $this->caught(fn () => $l->loginGate('9.9.9.9', 'u1'));
+        $this->assertSame(Limits::LOGIN_USER_FAILURES, $passed);
+        $p = $this->caught(fn () => $l->loginGate('10.0.1.1', 'u1'));
         $this->assertSame('rate_limited', $p?->errorCode);
-        $this->assertSame('60', $p->headers['Retry-After']);
-        $this->now += 61;
-        $l->loginGate('9.9.9.9', 'u1'); // lock expired
-        $this->assertNull($this->caught(fn () => $l->loginGate('9.9.9.9', 'other')));
+        $this->assertLessThanOrEqual(900, (int) $p->headers['Retry-After']);
+        $this->assertNull($this->caught(fn () => $l->loginGate('10.0.1.2', 'other')));
+        $this->now += 900; // next window
+        $this->assertNull($this->caught(fn () => $l->loginGate('10.0.1.3', 'u1')));
+    }
+
+    public function testSuccessfulLoginClearsUsernameCounter(): void
+    {
+        $l = $this->limiter();
+        for ($i = 0; $i < 4; $i++) {
+            $l->loginGate('10.0.0.' . $i, 'u1');
+        }
+        $l->loginSucceeded('u1');
+        for ($i = 0; $i < 5; $i++) {
+            $l->loginGate('10.0.2.' . $i, 'u1');
+        }
+        $this->assertNotNull($this->caught(fn () => $l->loginGate('10.0.3.1', 'u1')));
+    }
+
+    public function testRefusalRefundsEarlierBucketsOnAnonymousPath(): void
+    {
+        $l = $this->limiter();
+        for ($i = 0; $i < Limits::ANON_PER_DAY; $i++) {
+            $this->now = 1800000000 + $i * 20;
+            $l->enforce(null, '198.51.100.1');
+        }
+        $this->now = 1800000000 + Limits::ANON_PER_DAY * 20;
+        $before = $this->store->get('rl:anon:198.51.100.1:' . intdiv($this->now, 60));
+        $this->assertNotNull($this->caught(fn () => $l->enforce(null, '198.51.100.1')));
+        $this->assertSame($before, $this->store->get('rl:anon:198.51.100.1:' . intdiv($this->now, 60)));
+    }
+
+    public function testQuotaRefusalRefundsKeyBucket(): void
+    {
+        $l = $this->limiter(null, fn (int $k): int => 100);
+        $p = $this->principal(3, 'secret', 0, 100);
+        $this->assertNotNull($this->caught(fn () => $l->enforce($p, '1.1.1.1')));
+        $this->assertSame(0, $this->store->get('rl:key:3:' . intdiv($this->now, 60)));
+    }
+
+    public function testRegisterHourWindow(): void
+    {
+        $l = $this->limiter();
+        for ($i = 0; $i < Limits::REGISTER_IP_PER_HOUR; $i++) {
+            $this->now = 1800000000 + $i * 300;
+            $l->registerGate('203.0.113.1');
+        }
+        $p = $this->caught(fn () => $l->registerGate('203.0.113.1'));
+        $this->assertSame('rate_limited', $p?->errorCode);
+        $this->assertNull($this->caught(fn () => $l->registerGate('203.0.113.2')));
+        $this->now = 1800000000 + 3600; // next hour
+        $this->assertNull($this->caught(fn () => $l->registerGate('203.0.113.1')));
+        $this->assertSame(1, $this->store->get('rl:register:203.0.113.1:h' . gmdate('YmdH', $this->now)));
+    }
+
+    public function testUsernameAvailabilityPerActorHourLimit(): void
+    {
+        $l = $this->limiter();
+        // Different IPs so the shared 5/hour per-IP bucket is not the one that binds.
+        for ($i = 0; $i < Limits::USERNAME_AVAILABILITY_ACTOR_PER_HOUR; $i++) {
+            $l->usernameAvailabilityGate('203.0.113.' . $i, 42);
+        }
+        $this->assertSame('rate_limited', $this->caught(fn () => $l->usernameAvailabilityGate('203.0.114.1', 42))?->errorCode);
+        $this->assertNull($this->caught(fn () => $l->usernameAvailabilityGate('203.0.114.2', 43)));
+        // The refused call refunded its IP slot.
+        $this->assertSame(0, $this->store->get('rl:register:203.0.114.1:h' . gmdate('YmdH', $this->now)));
+        // Per-IP: 5/hour, anonymous.
+        for ($i = 0; $i < 5; $i++) {
+            $l->usernameAvailabilityGate('203.0.115.1', 0);
+        }
+        $this->assertNotNull($this->caught(fn () => $l->usernameAvailabilityGate('203.0.115.1', 0)));
     }
 
     public function testLoginIpLimit(): void
@@ -289,6 +379,7 @@ final class LimiterTest extends TestCase
         $this->assertSame('60', $resp->headers['RateLimit-Limit']);
 
         $guard = new AuthFailGuard($this->limiter());
+        $req = new Request('GET', '/v2/ping', [], ['authorization' => 'Bearer x'], '', [], '203.0.113.50', '01ARZ3NDEKTSV4RRFFQ69G5FAV');
         for ($i = 0; $i < Limits::AUTH_FAIL_PER_MINUTE; $i++) {
             $i % 2 === 0
                 ? $guard->handle($req, fn () => new Response(401))
@@ -296,7 +387,7 @@ final class LimiterTest extends TestCase
         }
         $p = $this->caught(fn () => $guard->handle($req, fn () => new Response(200)));
         $this->assertSame(429, $p?->status);
-        $other = new Request('GET', '/v2/ping', [], [], '', [], '203.0.113.51', '01ARZ3NDEKTSV4RRFFQ69G5FAV');
+        $other = new Request('GET', '/v2/ping', [], ['authorization' => 'Bearer x'], '', [], '203.0.113.51', '01ARZ3NDEKTSV4RRFFQ69G5FAV');
         $this->assertSame(200, $guard->handle($other, fn () => new Response(200))->status);
     }
 

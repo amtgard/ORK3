@@ -23,6 +23,10 @@ final class AuthFailGuard implements Middleware
 
     public function handle(Request $request, callable $next): Response
     {
+        // A request without a credential cannot be guessing one: skip the bucket entirely.
+        if (($request->headers['authorization'] ?? '') === '' && ($request->headers['x-ork-key'] ?? '') === '') {
+            return $next($request);
+        }
         $this->limiter->authFailGate($request->clientIp);
         try {
             $response = $next($request);
