@@ -12,7 +12,8 @@ use Ork\Api\Policy\PolicySupport;
 /**
  * Authority over the target of an attendance write (same rule as AttendanceAuthority):
  * an existing row (`attendance`), else the first of `occurrence`, `event`, `park`,
- * `kingdom` that names a scope. Event scopes take edit authority on the event.
+ * `kingdom` that names a scope. An event scope takes edit authority on the event or a staff
+ * entry with can_attendance (EventPlanning::CanManageEventDetail 'attendance').
  */
 final class AttendanceScopePolicy extends ActorPolicy
 {
@@ -22,6 +23,7 @@ final class AttendanceScopePolicy extends ActorPolicy
     {
         $facts = PolicySupport::facts();
         $row = ['occurrence' => 0, 'event' => 0, 'park' => 0, 'kingdom' => 0];
+        $rowDetail = 0;
         if (PolicySupport::id($args, 'attendance') > 0) {
             $a = $facts->attendance_scope(PolicySupport::id($args, 'attendance'));
             if ($a === null) {
@@ -29,6 +31,7 @@ final class AttendanceScopePolicy extends ActorPolicy
             }
             // AttendanceAuthority checks a stored row by its event, park or kingdom, never its detail.
             $row = ['occurrence' => 0, 'event' => $a['event_id'], 'park' => $a['park_id'], 'kingdom' => $a['kingdom_id']];
+            $rowDetail = $a['occurrence_id'];
         } else {
             foreach (array_keys($row) as $k) {
                 $row[$k] = PolicySupport::id($args, $k);
@@ -45,7 +48,7 @@ final class AttendanceScopePolicy extends ActorPolicy
             if ($facts->event_scope($row['event']) === null) {
                 return Decision::notFound();
             }
-            return $this->eventScope($actor, $row['event'], 0);
+            return $this->eventScope($actor, $row['event'], $rowDetail);
         }
         if ($row['park'] > 0) {
             return $facts->park_scope($row['park']) === null
@@ -60,8 +63,11 @@ final class AttendanceScopePolicy extends ActorPolicy
         return Decision::notFound();
     }
 
-    protected function eventScope(int $actor, int $eventId, int $occurrence): Decision
+    private function eventScope(int $actor, int $eventId, int $occurrence): Decision
     {
-        return self::allowIf(PolicySupport::gate($actor, 'Event', $eventId, 'edit'));
+        return self::allowIf(
+            PolicySupport::gate($actor, 'Event', $eventId, 'edit')
+            || \Ork3::$Lib->eventplanning->CanManageEventDetail($actor, $eventId, $occurrence, 'attendance')
+        );
     }
 }

@@ -19,9 +19,6 @@ use PHPUnit\Framework\TestCase;
  */
 final class PolicyTest extends TestCase
 {
-    /** Names whose classes arrive with F-18.2. */
-    private const PENDING_F182 = ['unit.officer', 'event.cap', 'court.manage', 'court.scope', 'calendar_item.view', 'survey.manage', 'survey.create', 'survey.results', 'qualtest.manage', 'qualtest.attempt'];
-
     private ApiFactsFixture $fx;
     private PolicyEngine $engine;
     /** @var list<array> */
@@ -127,7 +124,7 @@ final class PolicyTest extends TestCase
     {
         $registry = new PolicyRegistry();
         $this->assertSame(PolicyRegistry::NAMES, $registry->names());
-        foreach (array_diff(PolicyRegistry::NAMES, self::PENDING_F182) as $name) {
+        foreach (PolicyRegistry::NAMES as $name) {
             $policy = $registry->get($name);
             $this->assertInstanceOf(Policy::class, $policy);
             $this->assertSame($name, $policy::NAME);
@@ -351,6 +348,153 @@ final class PolicyTest extends TestCase
         $this->assertSame(200, $this->http(['name' => 'admin'], $this->admin));
         $this->assertSame(403, $this->http(['name' => 'admin'], $this->offA), 'a kingdom officer is not an ORK admin');
         $this->assertSame(401, $this->http(['name' => 'admin'], 0));
+    }
+
+    // ---- policies that call a domain check (F-18.2) ---------------------------------------
+
+    public function testUnitOfficer(): void
+    {
+        $u = $this->fx->insert('unit', ['type' => 'Company', 'name' => 'PT roster unit']);
+        $this->fx->insert('unit_mundane', ['unit_id' => $u, 'mundane_id' => $this->plainA, 'active' => 'Active']);
+        $p = ['name' => 'unit.officer', 'id' => 'path.unit_id'];
+        $a = ['unit_id' => $u];
+        $this->assertSame(200, $this->http($p, $this->offA, $a));
+        $this->assertSame(200, $this->http($p, $this->offParkA, $a));
+        $this->assertSame(200, $this->http($p, $this->admin, $a));
+        $this->assertSame(403, $this->http($p, $this->offB, $a), 'officer of the other kingdom');
+        $this->assertSame(403, $this->http($p, $this->plainB, $a));
+        $this->assertSame(404, $this->http($p, $this->offA, ['unit_id' => 2147000000]));
+        $this->assertSame(401, $this->http($p, 0, $a));
+    }
+
+    public function testEventCap(): void
+    {
+        $e = $this->fx->insert('event', ['kingdom_id' => $this->kA, 'park_id' => $this->parkA, 'unit_id' => 0, 'mundane_id' => $this->offA, 'name' => 'PT event', 'status' => 'live']);
+        $o = $this->fx->insert('event_calendardetail', ['event_id' => $e]);
+        $other = $this->fx->insert('event', ['kingdom_id' => $this->kB, 'park_id' => $this->parkB, 'unit_id' => 0, 'mundane_id' => $this->offB, 'name' => 'PT event B', 'status' => 'live']);
+        $cap = fn (string $c) => ['name' => 'event.cap', 'event' => 'path.event_id', 'occurrence' => 'path.occurrence_id', 'cap' => $c];
+        $a = ['event_id' => $e, 'occurrence_id' => $o];
+        foreach (['manage', 'attendance', 'create', 'edit'] as $c) {
+            $this->assertSame(200, $this->http($cap($c), $this->offA, $a), $c);
+            $this->assertSame(403, $this->http($cap($c), $this->offB, $a), "$c cross-tenant");
+        }
+        $this->assertSame(403, $this->http($cap('schedule'), $this->plainB, $a));
+        // Staff with only can_attendance.
+        $staff = $this->plainA;
+        $this->fx->insert('event_staff', ['event_calendardetail_id' => $o, 'mundane_id' => $staff, 'can_attendance' => 1, 'can_manage' => 0, 'can_schedule' => 0, 'can_feast' => 0]);
+        $this->assertSame(200, $this->http($cap('attendance'), $staff, $a));
+        $this->assertSame(403, $this->http($cap('manage'), $staff, $a));
+        // An occurrence of another event under this event's path is 404; an unknown event is 404.
+        $this->assertSame(404, $this->http($cap('manage'), $this->offA, ['event_id' => $other, 'occurrence_id' => $o]));
+        $this->assertSame(404, $this->http($cap('manage'), $this->offA, ['event_id' => 2147000000, 'occurrence_id' => 0]));
+        // Occurrence only: the event is the occurrence's own.
+        $byOcc = ['name' => 'event.cap', 'occurrence' => 'path.occurrence_id', 'cap' => 'manage'];
+        $this->assertSame(200, $this->http($byOcc, $this->offA, ['occurrence_id' => $o]));
+        $this->assertSame(403, $this->http($byOcc, $this->offB, ['occurrence_id' => $o]));
+    }
+
+    public function testAttendanceScopeAllowsAttendanceStaff(): void
+    {
+        $e = $this->fx->insert('event', ['kingdom_id' => $this->kA, 'park_id' => $this->parkA, 'unit_id' => 0, 'mundane_id' => $this->offA, 'name' => 'PT event', 'status' => 'live']);
+        $o = $this->fx->insert('event_calendardetail', ['event_id' => $e]);
+        $this->fx->insert('event_staff', ['event_calendardetail_id' => $o, 'mundane_id' => $this->plainA, 'can_attendance' => 1, 'can_manage' => 0, 'can_schedule' => 0, 'can_feast' => 0]);
+        $p = ['name' => 'attendance.scope', 'occurrence' => 'body.occurrence_id'];
+        $this->assertSame(200, $this->http($p, $this->plainA, body: ['occurrence_id' => $o]));
+        $this->assertSame(403, $this->http($p, $this->plainB, body: ['occurrence_id' => $o]));
+        $row = $this->fx->insert('attendance', ['mundane_id' => $this->plainB, 'park_id' => 0, 'kingdom_id' => 0, 'event_id' => $e, 'event_calendardetail_id' => $o]);
+        $this->assertSame(200, $this->http(['name' => 'attendance.scope', 'attendance' => 'path.attendance_id'], $this->plainA, ['attendance_id' => $row]));
+    }
+
+    public function testCourtManageAndScope(): void
+    {
+        $court = $this->fx->insert('court', ['kingdom_id' => $this->kA, 'park_id' => $this->parkA, 'status' => 'draft']);
+        $other = $this->fx->insert('court', ['kingdom_id' => $this->kB, 'park_id' => 0, 'status' => 'draft']);
+        $line = $this->fx->insert('court_award', ['court_id' => $court]);
+        $manage = ['name' => 'court.manage', 'court' => 'path.court_id'];
+        $this->assertSame(200, $this->http($manage, $this->offA, ['court_id' => $court]));
+        $this->assertSame(200, $this->http($manage, $this->offParkA, ['court_id' => $court]));
+        $this->assertSame(403, $this->http($manage, $this->offB, ['court_id' => $court]), 'cross-tenant');
+        $this->assertSame(403, $this->http($manage, $this->offA, ['court_id' => $other]), 'cross-tenant, other direction');
+        $this->assertSame(404, $this->http($manage, $this->offA, ['court_id' => 2147000000]));
+        // A line resolved to its court through a fact reference.
+        $viaLine = ['name' => 'court.manage', 'court' => ['fact' => 'court_line', 'id' => 'path.line_id', 'field' => 'court_id', 'parent' => 'path.court_id']];
+        $this->assertSame(200, $this->http($viaLine, $this->offA, ['court_id' => $court, 'line_id' => $line]));
+        $this->assertSame(404, $this->http($viaLine, $this->offA, ['court_id' => $other, 'line_id' => $line]), 'line under another court');
+        $scope = ['name' => 'court.scope', 'kingdom' => 'path.kingdom_id', 'park' => 'query.park_id'];
+        $this->assertSame(200, $this->http($scope, $this->offA, ['kingdom_id' => $this->kA]));
+        $this->assertSame(200, $this->http($scope, $this->offParkA, ['kingdom_id' => $this->kA], query: ['park_id' => $this->parkA]));
+        $this->assertSame(403, $this->http($scope, $this->offParkA, ['kingdom_id' => $this->kA]), 'a park officer is not the kingdom');
+        $this->assertSame(403, $this->http($scope, $this->offB, ['kingdom_id' => $this->kA]));
+        $this->assertSame(404, $this->http($scope, $this->offA, ['kingdom_id' => $this->kA], query: ['park_id' => $this->parkB]), 'park of another kingdom');
+        $this->assertSame(404, $this->http($scope, $this->offA, ['kingdom_id' => 2147000000]));
+    }
+
+    public function testCalendarItemView(): void
+    {
+        $public = $this->fx->insert('calendar_item', ['kingdom_id' => $this->kA, 'park_id' => $this->parkA, 'is_officer_only' => 0, 'is_locals_only' => 0]);
+        $officers = $this->fx->insert('calendar_item', ['kingdom_id' => $this->kA, 'park_id' => $this->parkA, 'is_officer_only' => 1, 'is_locals_only' => 0]);
+        $locals = $this->fx->insert('calendar_item', ['kingdom_id' => $this->kA, 'park_id' => $this->parkA, 'is_officer_only' => 0, 'is_locals_only' => 1]);
+        $this->fx->insert('officer', ['kingdom_id' => $this->kA, 'park_id' => $this->parkA, 'mundane_id' => $this->plainA, 'role' => 'Monarch']);
+        $p = ['name' => 'calendar_item.view', 'item' => 'path.item_id'];
+        $this->assertSame(200, $this->http($p, 0, ['item_id' => $public], key: false));
+        $this->assertSame(404, $this->http($p, 0, ['item_id' => $officers]));
+        $this->assertSame(404, $this->http($p, 0, ['item_id' => $locals]));
+        $this->assertSame(200, $this->http($p, $this->plainA, ['item_id' => $officers]));
+        $this->assertSame(404, $this->http($p, $this->plainB, ['item_id' => $officers]), 'cross-tenant: hidden, not forbidden');
+        $this->assertSame(404, $this->http($p, $this->plainB, ['item_id' => $locals]));
+        $this->assertSame(200, $this->http($p, $this->plainB, ['item_id' => $public]));
+        $this->assertSame(404, $this->http($p, $this->offA, ['item_id' => 2147000000]));
+    }
+
+    public function testSurveyPolicies(): void
+    {
+        $survey = fn (string $type, int $id) => $this->fx->insert('survey', [
+            'scope_type' => $type, 'scope_id' => $id, 'title' => 'PT survey', 'slug' => 'pt' . bin2hex(random_bytes(6)),
+            'created_by' => $this->offA, 'created_at' => date('Y-m-d H:i:s'), 'updated_at' => date('Y-m-d H:i:s'),
+        ]);
+        $sA = $survey('kingdom', $this->kA);
+        $sB = $survey('kingdom', $this->kB);
+        $manage = ['name' => 'survey.manage', 'survey' => 'path.survey_id'];
+        $this->assertSame(200, $this->http($manage, $this->offA, ['survey_id' => $sA]));
+        $this->assertSame(200, $this->http($manage, $this->admin, ['survey_id' => $sA]));
+        $this->assertSame(403, $this->http($manage, $this->offA, ['survey_id' => $sB]), 'cross-tenant');
+        $this->assertSame(403, $this->http($manage, $this->plainA, ['survey_id' => $sA]));
+        $this->assertSame(404, $this->http($manage, $this->offA, ['survey_id' => 2147000000]));
+        $results = ['name' => 'survey.results', 'survey' => 'path.survey_id'];
+        $this->assertSame(200, $this->http($results, $this->offA, ['survey_id' => $sA]));
+        $this->assertSame(403, $this->http($results, $this->offA, ['survey_id' => $sB]));
+        $this->assertSame(403, $this->http($results, $this->plainA, ['survey_id' => $sA]));
+        $this->assertSame(404, $this->http($results, $this->offA, ['survey_id' => 2147000000]));
+        $create = ['name' => 'survey.create', 'scope_type' => 'body.scope_type', 'scope_id' => 'body.scope_id'];
+        $this->assertSame(200, $this->http($create, $this->offA, body: ['scope_type' => 'kingdom', 'scope_id' => $this->kA]));
+        $this->assertSame(403, $this->http($create, $this->offParkA, body: ['scope_type' => 'park', 'scope_id' => $this->parkA]), 'an edit grant is not create');
+        $this->grant($this->plainA, ['park_id' => $this->parkA], 'create');
+        $this->assertSame(200, $this->http($create, $this->plainA, body: ['scope_type' => 'park', 'scope_id' => $this->parkA]));
+        $this->assertSame(403, $this->http($create, $this->plainA, body: ['scope_type' => 'park', 'scope_id' => $this->parkB]));
+        $this->assertSame(403, $this->http($create, $this->offA, body: ['scope_type' => 'kingdom', 'scope_id' => $this->kB]));
+        $this->assertSame(403, $this->http($create, $this->offA, body: ['scope_type' => 'ork', 'scope_id' => 0]));
+        $this->assertSame(200, $this->http($create, $this->admin, body: ['scope_type' => 'ork', 'scope_id' => 0]));
+        $this->assertSame(404, $this->http($create, $this->offA, body: ['scope_type' => 'kingdom', 'scope_id' => 2147000000]));
+        $this->assertSame(404, $this->http($create, $this->offA, body: ['scope_type' => 'bogus', 'scope_id' => 1]));
+    }
+
+    public function testQualtestPolicies(): void
+    {
+        $attempt = $this->fx->insert('qual_attempt', ['player_id' => $this->plainA, 'kingdom_id' => $this->kA, 'test_type' => 'reeve']);
+        $manage = ['name' => 'qualtest.manage', 'kingdom' => 'path.kingdom_id'];
+        $this->assertSame(200, $this->http($manage, $this->offA, ['kingdom_id' => $this->kA]));
+        $this->assertSame(403, $this->http($manage, $this->offB, ['kingdom_id' => $this->kA]), 'cross-tenant');
+        $this->assertSame(403, $this->http($manage, $this->plainA, ['kingdom_id' => $this->kA]));
+        $this->assertSame(404, $this->http($manage, $this->offA, ['kingdom_id' => 2147000000]));
+        $viaAttempt = ['name' => 'qualtest.manage', 'kingdom' => ['fact' => 'qual_attempt', 'id' => 'path.attempt_id', 'field' => 'kingdom_id', 'parent' => 'path.kingdom_id']];
+        $this->assertSame(200, $this->http($viaAttempt, $this->offA, ['kingdom_id' => $this->kA, 'attempt_id' => $attempt]));
+        $this->assertSame(404, $this->http($viaAttempt, $this->offB, ['kingdom_id' => $this->kB, 'attempt_id' => $attempt]));
+        $own = ['name' => 'qualtest.attempt', 'attempt' => 'path.attempt_id'];
+        $this->assertSame(200, $this->http($own, $this->plainA, ['attempt_id' => $attempt]), 'owner');
+        $this->assertSame(200, $this->http($own, $this->offA, ['attempt_id' => $attempt]), 'manager of the attempt kingdom');
+        $this->assertSame(403, $this->http($own, $this->offB, ['attempt_id' => $attempt]), 'cross-tenant');
+        $this->assertSame(403, $this->http($own, $this->plainB, ['attempt_id' => $attempt]));
+        $this->assertSame(404, $this->http($own, $this->offA, ['attempt_id' => 2147000000]));
     }
 
     // ---- fact references ------------------------------------------------------------------
