@@ -17,17 +17,54 @@ final class PolicyRegistry
         'domain', 'link_token', 'admin',
     ];
 
+    /** Policy name => class (namespace Ork\Api\Policy\Policies). */
+    private const CLASSES = [
+        'public' => 'PublicPolicy',
+        'key' => 'KeyPolicy',
+        'authenticated' => 'AuthenticatedPolicy',
+        'self' => 'SelfPolicy',
+        'self_or_officer' => 'SelfOrOfficerPolicy',
+        'player.officer' => 'PlayerOfficerPolicy',
+        'park' => 'ParkPolicy',
+        'kingdom' => 'KingdomPolicy',
+        'event' => 'EventPolicy',
+        'unit' => 'UnitPolicy',
+        'org' => 'OrgPolicy',
+        'unit.officer' => 'UnitOfficerPolicy',
+        'event.cap' => 'EventCapPolicy',
+        'attendance.scope' => 'AttendanceScopePolicy',
+        'court.manage' => 'CourtManagePolicy',
+        'court.scope' => 'CourtScopePolicy',
+        'calendar_item.manage' => 'CalendarItemManagePolicy',
+        'calendar_item.view' => 'CalendarItemViewPolicy',
+        'survey.manage' => 'SurveyManagePolicy',
+        'survey.create' => 'SurveyCreatePolicy',
+        'survey.results' => 'SurveyResultsPolicy',
+        'qualtest.manage' => 'QualtestManagePolicy',
+        'qualtest.attempt' => 'QualtestAttemptPolicy',
+        'domain' => 'DomainPolicy',
+        'link_token' => 'LinkTokenPolicy',
+        'admin' => 'AdminPolicy',
+    ];
+
+    /** @var array<string,Policy> */
+    private array $instances = [];
+
     public function names(): array
     {
         return self::NAMES;
     }
 
-    /** F-18 maps names to classes; an unknown name throws \InvalidArgumentException. */
+    /** Unknown name -> \InvalidArgumentException. */
     public function get(string $name): Policy
     {
-        if (!in_array($name, self::NAMES, true)) {
+        if (!in_array($name, self::NAMES, true) || !isset(self::CLASSES[$name])) {
             throw new \InvalidArgumentException('Unknown policy: ' . $name);
         }
-        throw new \LogicException('not implemented');
+        if (!isset($this->instances[$name])) {
+            $class = __NAMESPACE__ . '\\Policies\\' . self::CLASSES[$name];
+            $this->instances[$name] = new $class();
+        }
+        return $this->instances[$name];
     }
 }

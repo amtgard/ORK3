@@ -358,6 +358,32 @@ Argument values are literals, references `path.<name>` (`$request->params`), `qu
 x: ['ork-policy' => ['name' => 'self_or_officer', 'player' => ['fact' => 'note', 'id' => 'path.note_id', 'field' => 'player_id', 'parent' => 'path.player_id']]]
 ```
 
+**Policy arguments (declared in each policy class as `ARGS`; `PolicyEngine` rejects others).** An unknown or missing argument, or a literal outside an enum, is a route-configuration error: `LogicException` in `DEV`/`TEST`, a denial in production (F-19 lints the same table). A value that comes from the request and is outside an enum is a plain denial (403), never an exception. The engine also resolves every fact reference that has a `parent`, in every leaf of the tree and before any branch is decided, so a mismatch is 404 even under `any` with an allowing sibling. `self` answers 404 (not 403) when its `player` is a fact reference and the row belongs to someone else.
+
+| Policy | Required | Optional |
+|---|---|---|
+| `public`, `authenticated`, `domain`, `admin` | none | none |
+| `key` | none | `player` |
+| `self`, `self_or_officer` | `player` | none |
+| `player.officer` | `player` | `role` (`edit`, `create`; default `edit`) |
+| `park`, `kingdom`, `event`, `unit` | `id` | `role` (`edit`, `create`, `admin`; default `edit`) |
+| `org` | `type` (`park`, `kingdom`, `event`, `unit`, `ork`), `id` (0 for `ork`) | `role` |
+| `unit.officer` | `id` | none |
+| `event.cap` | `cap` (`manage`, `attendance`, `schedule`, `feast`, `create`, `edit`) | `event`, `occurrence` (at least one) |
+| `attendance.scope` | none | `attendance`, `occurrence`, `event`, `park`, `kingdom` (first present wins in that order) |
+| `court.manage` | `court` | none |
+| `court.scope` | none | `kingdom`, `park` |
+| `calendar_item.manage` | none | `item`, `kingdom`, `park` |
+| `calendar_item.view` | `item` | none |
+| `survey.manage` | `survey` | none |
+| `survey.create` | `scope_type` (`ork`, `kingdom`, `park`), `scope_id` | none |
+| `survey.results` | `survey` | `context_type`, `context_id` |
+| `qualtest.manage` | `kingdom` | none |
+| `qualtest.attempt` | `attempt` | none |
+| `link_token` | `token` | none |
+
+`key` does not hide restricted players: the website hides only the given name, surname, email and name search of a restricted player, and the presenter's named rules (`player.given_name`, `player.surname`, `player.email`) carry that.
+
 ### 3.7 Error codes
 
 `bad_request`, `credentials_in_query`, `invalid_cursor`, `unsupported_media_type`, `payload_too_large`, `key_required`, `invalid_key`, `key_revoked`, `key_expired`, `key_suspended`, `origin_not_allowed`, `ip_not_allowed`, `invalid_token`, `token_expired`, `actor_required`, `invalid_credentials`, `account_restricted`, `insufficient_scope`, `forbidden`, `not_found`, `method_not_allowed`, `conflict`, `stale_resource`, `precondition_required`, `validation_failed`, `idempotency_key_required`, `idempotency_key_reuse`, `idempotency_in_progress`, `rate_limited`, `quota_exceeded`, `busy`, `timeout`, `internal_error`, `unavailable`, `gone`.
