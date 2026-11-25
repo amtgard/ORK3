@@ -33,7 +33,8 @@ final class Principal
 
     public function hasScope(string $scope): bool
     {
-        return in_array($scope, $this->scopes, true);
+        // `public` is implicit: every principal holds it (overview 5.4).
+        return $scope === 'public' || in_array($scope, $this->scopes, true);
     }
 
     /** 0 when there is no key. */

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ork\Api\Kernel\Middleware;
 
+use Ork\Api\Auth\OriginMatcher;
 use Ork\Api\Kernel\Middleware;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Response;
@@ -36,30 +37,46 @@ final class Cors implements Middleware
 
     private function decorate(Request $request, Response $response): void
     {
-        $origin = $this->decide($request);
+        $consulted = false;
+        $origin = $this->decide($request, $consulted);
         if ($origin === null) {
-            return;
-        }
-        $response->headers['Access-Control-Allow-Origin'] = $origin;
-        $response->headers['Access-Control-Expose-Headers'] = self::EXPOSE_HEADERS;
-        if ($origin !== '*') {
-            $vary = [];
-            foreach ($response->headers as $name => $value) {
-                if (strtolower((string) $name) === 'vary') {
-                    $vary[] = (string) $value;
+            // Decided none: a header set by a layer inside must not survive.
+            foreach (array_keys($response->headers) as $name) {
+                if (strcasecmp((string) $name, 'Access-Control-Allow-Origin') === 0) {
                     unset($response->headers[$name]);
                 }
             }
-            $joined = implode(', ', $vary);
-            if (stripos($joined, 'origin') === false) {
-                $joined = $joined === '' ? 'Origin' : $joined . ', Origin';
-            }
-            $response->headers['Vary'] = $joined;
+        } else {
+            $response->headers['Access-Control-Allow-Origin'] = $origin;
+            $response->headers['Access-Control-Expose-Headers'] = self::EXPOSE_HEADERS;
+        }
+        if ($consulted || ($origin !== null && $origin !== '*')) {
+            $this->addVaryOrigin($response);
         }
     }
 
-    /** The Access-Control-Allow-Origin value, or null for no header. */
-    private function decide(Request $request): ?string
+    private function addVaryOrigin(Response $response): void
+    {
+        $vary = [];
+        foreach ($response->headers as $name => $value) {
+            if (strtolower((string) $name) === 'vary') {
+                $vary[] = (string) $value;
+                unset($response->headers[$name]);
+            }
+        }
+        $joined = implode(', ', $vary);
+        if (stripos($joined, 'origin') === false) {
+            $joined = $joined === '' ? 'Origin' : $joined . ', Origin';
+        }
+        $response->headers['Vary'] = $joined;
+    }
+
+    /**
+     * The Access-Control-Allow-Origin value, or null for no header.
+     *
+     * @param bool $consulted set true when an origin allow-list was consulted (response varies by Origin)
+     */
+    private function decide(Request $request, bool &$consulted): ?string
     {
         $principal = $request->principal;
         if ($principal === null) {
@@ -75,24 +92,13 @@ final class Cors implements Middleware
         if (($key['key_type'] ?? '') !== 'publishable') {
             return null;
         }
-        $allowed = $key['allowed_origins'] ?? [];
-        if (is_string($allowed)) {
-            $decoded = json_decode($allowed, true);
-            $allowed = is_array($decoded) ? $decoded : [];
-        }
+        $allowed = OriginMatcher::allowList($key);
         if ($allowed === []) {
             return '*';
         }
+        $consulted = true;
         $origin = $request->headers['origin'] ?? '';
-        if ($origin === '') {
-            return null;
-        }
-        foreach ($allowed as $candidate) {
-            if (is_string($candidate) && strcasecmp(rtrim($candidate, '/'), $origin) === 0) {
-                return $origin;
-            }
-        }
-        return null;
+        return OriginMatcher::matches($origin, $allowed) ? $origin : null;
     }
 
     /** @return array{status:int, headers:array<string,string>} */
