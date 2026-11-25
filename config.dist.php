@@ -144,3 +144,28 @@ require_once(DIR_SYSTEMLIB . 'class.Log.php');
 define('DIR_CACHE', DIR_BASENAME . '');
 
 define('CACHE_ENABLED', false);
+
+// ---- API v2 (see orkservice/Api/ and the README table "API v2 settings") ----
+// The two non-secret dev defaults live in exactly one place.
+require_once __DIR__ . '/system/lib/ork3/api_dev_defaults.php';
+
+// HMAC pepper for API key hashes. Outside DEV/TEST an empty, short (< 32 bytes)
+// or dev-default value makes key verification answer 503 (fail closed).
+define('ORK_API_KEY_PEPPER', getenv('ORK_API_KEY_PEPPER') ?: ORK_API_DEV_PEPPER);
+// Integer version of the current pepper; rotate by moving the old pepper to
+// ORK_API_KEY_PEPPER_PREVIOUS, setting the new one and incrementing this.
+define('ORK_API_KEY_PEPPER_VERSION', (int) (getenv('ORK_API_KEY_PEPPER_VERSION') ?: 1));
+define('ORK_API_KEY_PEPPER_PREVIOUS', getenv('ORK_API_KEY_PEPPER_PREVIOUS') ?: '');
+// HMAC secret for pagination cursors; same fail-closed rule as the pepper.
+define('ORK_API_CURSOR_SECRET', getenv('ORK_API_CURSOR_SECRET') ?: ORK_API_DEV_CURSOR_SECRET);
+// Absolute session age accepted on v2, in days; 0 = off.
+define('ORK_API_SESSION_MAX_AGE_DAYS', (int) (getenv('ORK_API_SESSION_MAX_AGE_DAYS') ?: 180));
+// Site-wide daily caps on paid upstreams.
+define('ORK_API_GEOCODE_DAILY_GLOBAL', (int) (getenv('ORK_API_GEOCODE_DAILY_GLOBAL') ?: 500));
+define('ORK_API_WEATHER_ARCHIVE_DAILY_GLOBAL', (int) (getenv('ORK_API_WEATHER_ARCHIVE_DAILY_GLOBAL') ?: 1000));
+// Kill switch: 0 answers 503.
+define('ORK_API_V2_ENABLED', (int) (getenv('ORK_API_V2_ENABLED') ?: 1));
+// Publishable docs key shown to the explorer; empty = keyless Try-it for public calls.
+define('ORK_API_DOCS_KEY', getenv('ORK_API_DOCS_KEY') ?: '');
+// Phase 5 Deprecation header on v1; empty = header off.
+define('ORK_API_V1_DEPRECATION_DATE', getenv('ORK_API_V1_DEPRECATION_DATE') ?: '');

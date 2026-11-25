@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- DB-free v2 API unit suite: loads only orkservice/Api/autoload.php, never startup.php. -->
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="tests/Unit/Api/bootstrap.php"
+         colors="true"
+         executionOrder="default"
+         cacheDirectory="build/phpunit-cache"
+         failOnWarning="false"
+         failOnDeprecation="false">
+    <testsuites>
+        <testsuite name="api-unit">
+            <directory>tests/Unit/Api</directory>
+        </testsuite>
+    </testsuites>
+    <php>
+        <env name="ENVIRONMENT" value="TEST"/>
+    </php>
+</phpunit>

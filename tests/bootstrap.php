@@ -94,6 +94,14 @@ require_once DIR_UI . 'model/model.Award.php';
 require_once DIR_UI . 'controller/controller.PlayerAjax.php';
 require_once DIR_SERVICE . 'Common.definitions.php';
 
+// v2 API: autoloader only (startup.php is already loaded above, and
+// orkservice/Api/bootstrap.php must not replace this suite's handler).
+require_once ORK3_ROOT . '/orkservice/Api/autoload.php';
+// API fixtures and ApiTestCase added by later tasks register themselves here.
+foreach (glob(__DIR__ . '/Support/Api*.php') ?: [] as $f) {
+    require_once $f;
+}
+
 /**
  * Whether the configured test database (sandbox) accepts connections.
  */
