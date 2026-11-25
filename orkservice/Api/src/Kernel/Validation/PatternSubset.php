@@ -10,7 +10,8 @@ namespace Ork\Api\Kernel\Validation;
  * use `pattern` values that pass violation(); the spec linter (F-19) calls the
  * same method. No I/O, no framework dependencies.
  *
- * Rejected: lookbehind, possessive quantifiers, atomic groups, inline flags,
+ * Rejected: \\d \\w \\s \\b (and negations) and "." (Unicode-aware under /u, ASCII in ECMA-262: write
+ * [0-9], [A-Za-z0-9_] ...), nested unbounded quantifiers such as (a+)+, lookbehind, possessive quantifiers, atomic groups, inline flags,
  * named groups, \A \z \Z \G, \K \R \X \h \H \N \V \v \e \a \Q \E \p \P \u \g \k,
  * POSIX classes, a leading "]" inside a class and the "{,n}" quantifier.
  */
@@ -33,6 +34,8 @@ final class PatternSubset
         $n = strlen($pattern);
         $inClass = false;
         $lastQuant = false;
+        $groups = []; // stack: does the open group's body contain a quantifier
+        $closedHadQuant = false; // the group just closed contained a quantifier
         $i = 0;
         while ($i < $n) {
             $c = $pattern[$i];
@@ -42,7 +45,10 @@ final class PatternSubset
                 }
                 $e = $pattern[$i + 1];
                 if (ctype_alpha($e)) {
-                    if (strpos('dDwWsSbBtnrf', $e) !== false) {
+                    if (strpos('dDwWsSbB', $e) !== false) {
+                        return 'uses \\' . $e . ', which is Unicode-aware under PCRE /u but ASCII in ECMA-262; write an explicit class such as [0-9] or [A-Za-z0-9_]';
+                    }
+                    if (strpos('tnrf', $e) !== false) {
                         $i += 2;
                     } elseif ($e === 'x') {
                         if (preg_match('/\G[0-9A-Fa-f]{2}/', $pattern, $m, 0, $i + 2) !== 1) {
@@ -61,6 +67,7 @@ final class PatternSubset
                     $i += 2;
                 }
                 $lastQuant = false;
+                $closedHadQuant = false;
                 continue;
             }
             if ($inClass) {
@@ -95,13 +102,29 @@ final class PatternSubset
                     if ($k === ':' || $k === '=' || $k === '!') {
                         $i += 3;
                         $lastQuant = false;
+                        $closedHadQuant = false;
+                        $groups[] = false;
                         continue;
                     }
                     return 'uses a group form other than (?: (?= (?!';
                 }
                 $i++;
                 $lastQuant = false;
+                $closedHadQuant = false;
+                $groups[] = false;
                 continue;
+            }
+            if ($c === ')') {
+                $closedHadQuant = $groups !== [] ? array_pop($groups) : false;
+                if ($closedHadQuant && $groups !== []) {
+                    $groups[count($groups) - 1] = true;
+                }
+                $lastQuant = false;
+                $i++;
+                continue;
+            }
+            if ($c === '.') {
+                return 'uses ".", whose line-terminator and Unicode behaviour differs between PCRE and ECMA-262; use [^\\n] or an explicit class';
             }
             if ($c === '*' || $c === '+' || $c === '?') {
                 if ($lastQuant) {
@@ -114,6 +137,13 @@ final class PatternSubset
                         continue;
                     }
                 }
+                if ($closedHadQuant && $c !== '?') {
+                    return 'quantifies a group that already contains a quantifier (nested quantifiers)';
+                }
+                $closedHadQuant = false;
+                if ($groups !== []) {
+                    $groups[count($groups) - 1] = true;
+                }
                 $lastQuant = true;
                 $i++;
                 continue;
@@ -121,6 +151,13 @@ final class PatternSubset
             if ($c === '{') {
                 if (preg_match('/\G\{(\d+)(,(\d*))?\}/', $pattern, $m, 0, $i) === 1) {
                     $i += strlen($m[0]);
+                    if ($closedHadQuant && isset($m[2]) && ($m[3] ?? '') === '') {
+                        return 'quantifies a group that already contains a quantifier (nested quantifiers)';
+                    }
+                    $closedHadQuant = false;
+                    if ($groups !== []) {
+                        $groups[count($groups) - 1] = true;
+                    }
                     $lastQuant = true;
                     continue;
                 }
@@ -129,6 +166,7 @@ final class PatternSubset
                 }
             }
             $lastQuant = false;
+            $closedHadQuant = false;
             $i++;
         }
         if ($inClass) {

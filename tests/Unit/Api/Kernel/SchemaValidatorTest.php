@@ -290,7 +290,7 @@ final class SchemaValidatorTest extends TestCase
 
     public function testPatternSubsetAcceptsCommonPatterns(): void
     {
-        foreach (['^[a-z0-9_-]{3,20}$', '^(?:a|b)+$', '^\d{4}-\d{2}$', 'a+?b*?', '^(?=.*\d)\w+$', '\bfoo\b', '[\w.\-]+@[\w.\-]+', '^\x41$'] as $p) {
+        foreach (['^[a-z0-9_-]{3,20}$', '^(?:a|b)+$', '^[0-9]{4}-[0-9]{2}$', 'a+?b*?', '^(?=[0-9])[A-Za-z]+$', '[A-Za-z0-9.\-]+@[A-Za-z0-9.\-]+', '^\x41$', '^(a{2})+?$', '^(?:ab)+(?:cd)*$', '^(a+)?$', '^(a+){2}$'] as $p) {
             $this->assertNull(PatternSubset::violation($p), $p);
         }
     }
@@ -324,9 +324,38 @@ final class SchemaValidatorTest extends TestCase
             'leading ] in class' => ['[]a]'],
             'brace comma' => ['a{,3}'],
             'trailing backslash' => ['abc\\'],
+            '\\d' => ['^\\d+$'],
+            '\\D' => ['\\D'],
+            '\\w' => ['^\\w+$'],
+            '\\W' => ['\\W'],
+            '\\s' => ['a\\sb'],
+            '\\b' => ['\\bfoo\\b'],
+            '\\d in class' => ['[\\d-]'],
+            'dot' => ['^a.c$'],
+            'nested plus' => ['(a+)+'],
+            'nested star in group' => ['^(?:ab*)*$'],
+            'nested open brace' => ['(a+){2,}'],
+            'nested deep' => ['((a+)b)+'],
             'unterminated class' => ['[abc'],
             'does not compile' => ['(abc'],
         ];
+    }
+
+    public function testUnicodeDigitAndWordNeverReachTheMatcher(): void
+    {
+        // The pairs PCRE /u and ECMA-262 disagree on are rejected, so explicit ASCII classes are what authors write.
+        $this->assertNotNull(PatternSubset::violation('^\\d+$'));
+        $this->assertNotNull(PatternSubset::violation('^\\w+$'));
+        $this->assertTrue(PatternSubset::matches('^[0-9]+$', '123'));
+        $this->assertFalse(PatternSubset::matches('^[0-9]+$', "\u{663}"));
+        $this->assertFalse(PatternSubset::matches('^[A-Za-z0-9_]+$', "\u{e9}"));
+    }
+
+    public function testLengthFailureSkipsPatternCheck(): void
+    {
+        $n = self::n('string', ['maxLength' => 3, 'pattern' => '^[0-9]+$']);
+        $this->assertSame(['x:max_length'], $this->check('abcd', $n));
+        $this->assertSame(['x:pattern'], $this->check('ab', $n));
     }
 
     public function testPatternSubsetEscapedPlusIsNotPossessive(): void

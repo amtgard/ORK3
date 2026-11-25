@@ -189,20 +189,22 @@ final class SchemaValidator
 
     private function checkString(string $v, array $n, string $f, array &$errors): void
     {
-        $needsLen = isset($n['minLength']) || isset($n['maxLength']);
-        if ($needsLen) {
+        $lengthFailed = false;
+        if (isset($n['minLength']) || isset($n['maxLength'])) {
             $len = function_exists('mb_strlen') ? mb_strlen($v, 'UTF-8') : strlen($v);
             if (isset($n['minLength']) && $len < $n['minLength']) {
+                $lengthFailed = true;
                 $this->fail($errors, $f, 'min_length', 'Must be at least ' . $n['minLength'] . ' characters.');
             }
             if (isset($n['maxLength']) && $len > $n['maxLength']) {
+                $lengthFailed = true;
                 $this->fail($errors, $f, 'max_length', 'Must be at most ' . $n['maxLength'] . ' characters.');
             }
         }
         if (isset($n['format']) && !$this->formatOk($v, $n['format'])) {
             $this->fail($errors, $f, 'format', 'Must be a valid ' . $n['format'] . '.');
         }
-        if (isset($n['pattern']) && !PatternSubset::matches($n['pattern'], $v)) {
+        if (!$lengthFailed && isset($n['pattern']) && !PatternSubset::matches($n['pattern'], $v)) {
             $this->fail($errors, $f, 'pattern', 'Does not match the required pattern.');
         }
     }
