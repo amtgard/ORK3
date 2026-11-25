@@ -389,7 +389,8 @@ class Authorization extends Ork3
 						} else {
 							$this->persistVestigialToken($_sessionToken);
 							$response['Status'] = Success();
-							$response['Token'] = $this->mundane->token;
+							// The token minted by this call: the mirror now holds its digest.
+							$response['Token'] = $_sessionToken;
 							$response['UserId'] = $mundane_id;
 							$response['Timeout'] = $this->mundane->token_expires;
 							$response['PasswordExpires'] = $this->mundane->password_expires;
@@ -487,8 +488,10 @@ class Authorization extends Ork3
 			return $response;
 		}
 
+		// The row is stored by digest: ValidateSessionByToken above rewrote a
+		// transitional raw-form row to its digest when it found it.
 		$DB->Clear();
-		$DB->token = $token;
+		$DB->token = SessionTokenDigest::digest_token($token);
 		$rs = $DB->DataSet("SELECT expires, user_agent FROM " . DB_PREFIX . "session WHERE token = :token LIMIT 1");
 		$expires = '';
 		$client  = '';
@@ -559,7 +562,7 @@ class Authorization extends Ork3
 
 		return [
 			'Status' => Success(),
-			'Token' => $this->mundane->token,
+			'Token' => $_idpToken,
 			'UserId' => $this->mundane->mundane_id,
 			'UserName' => $this->mundane->username,
 			'Timeout' => $this->mundane->token_expires
@@ -617,7 +620,7 @@ class Authorization extends Ork3
 
 		return [
 			'Status' => Success(),
-			'Token' => $this->mundane->token,
+			'Token' => $_idpToken,
 			'UserId' => $this->mundane->mundane_id,
 			'UserName' => $this->mundane->username,
 			'Timeout' => $this->mundane->token_expires
@@ -1070,6 +1073,8 @@ class Authorization extends Ork3
 	 * Scope is a single PHP request, so cross-request revocation (logout,
 	 * eviction, suspension) still takes effect on the very next request.
 	 * Invalidated by DestroySession / DestroySessionsForUser / RotateSession.
+	 * Keyed by the token's digest (the stored form), so eviction, which only
+	 * sees stored values, can drop the entry too (memoKeyForStored).
 	 */
 	private static $token_memo = array();
 
@@ -1078,8 +1083,9 @@ class Authorization extends Ork3
 		logtrace("IsAuthorized_h($token)", null);
 		if (strlen($token) != self::TOKEN_LENGTH)
 			return 0;
-		if (isset(self::$token_memo[$token]))
-			return Legend::isLegend((int)self::$token_memo[$token]) ? 0 : self::$token_memo[$token];
+		$digest = SessionTokenDigest::digest_token($token);
+		if (isset(self::$token_memo[$digest]))
+			return Legend::isLegend((int)self::$token_memo[$digest]) ? 0 : self::$token_memo[$digest];
 		$mundane_id = $this->ValidateSessionByToken($token);
 		if ($mundane_id === 0) {
 			if (isset($_SESSION['is_authorized_mundane_id']))
@@ -1088,13 +1094,35 @@ class Authorization extends Ork3
 		}
 		$this->mundane->clear();
 		$this->mundane->mundane_id = $mundane_id;
-		if (!$this->mundane->find() || $this->mundane->penalty_box == 1 || $this->mundane->is_legend == 1) {
+		if (!$this->mundane->find() || $this->mundane->penalty_box == 1 || $this->mundane->is_legend == 1
+			|| self::isEffectivelySuspended($this->mundane->suspended, $this->mundane->suspended_until)) {
+			unset(self::$token_memo[$digest]);
 			return 0;
 		}
 		logtrace("IsAuthorized(): authorized", null);
 		$_SESSION['is_authorized_mundane_id'] = $mundane_id;
-		self::$token_memo[$token] = $mundane_id;
+		self::$token_memo[$digest] = $mundane_id;
 		return $mundane_id;
+	}
+
+	/**
+	 * Effective suspension, the token-check rule (API v2 overview 5.2): the
+	 * flag is set and suspended_until is empty, zero, or today or later. A
+	 * past date is a lapsed suspension not yet cleared (Player clears those
+	 * lazily), so an existing token keeps working. Deliberately NOT the login
+	 * rule: every login path refuses any suspended = 1 whatever the date.
+	 * active = 0 is not a restriction.
+	 */
+	private static function isEffectivelySuspended($suspended, $suspended_until)
+	{
+		if ((int)$suspended !== 1) {
+			return false;
+		}
+		$until = substr(trim((string)$suspended_until), 0, 10);
+		if ($until === '' || $until === '0000-00-00') {
+			return true;
+		}
+		return strcmp($until, date('Y-m-d')) >= 0;
 	}
 
 	public function IsAuthorized_app($token)
@@ -1197,18 +1225,20 @@ class Authorization extends Ork3
 		$ip = substr($ip, 0, 45);
 
 		for ($attempt = 0; $attempt < 2; $attempt++) {
+			// The caller gets the token; ork_session stores only its digest.
 			$token = md5(openssl_random_pseudo_bytes(16) . microtime());
+			$digest = SessionTokenDigest::digest_token($token);
 			$DB->Clear();
-			$DB->token = $token;
+			$DB->token = $digest;
 			$DB->user_agent = $user_agent;
 			$DB->ip = $ip;
 			$DB->Execute("INSERT INTO " . DB_PREFIX . "session (mundane_id, token, created, last_seen, expires, user_agent, ip) "
 				. "VALUES (" . $mundane_id . ", :token, '" . $now . "', '" . $now . "', '" . $exp . "', :user_agent, :ip)");
 			$DB->Clear();
-			$DB->token = $token;
+			$DB->token = $digest;
 			$rs = $DB->DataSet("SELECT session_id FROM " . DB_PREFIX . "session WHERE token = :token LIMIT 1");
 			if ($rs && $rs->Next()) {
-				$this->evictLruSessions($mundane_id, $token, $user_agent);
+				$this->evictLruSessions($mundane_id, $digest, $user_agent);
 				// Anonymous sign-in tally: one (day, client-bucket) counter,
 				// deliberately WITHOUT mundane_id/ip/token — per-player login
 				// tracking is an overreach; daily counts by client are the
@@ -1238,7 +1268,16 @@ class Authorization extends Ork3
 		return $label !== '' && stripos($label, 'Mozilla') !== 0;
 	}
 
-	private function evictLruSessions($mundane_id, $new_token = null, $new_label = null)
+	// Memo key for a value read from ork_session.token: the digest itself, or,
+	// for a raw-form row not yet hashed (transition), the digest of that token.
+	private static function memoKeyForStored($stored)
+	{
+		$stored = (string)$stored;
+		return strlen($stored) == self::TOKEN_LENGTH ? SessionTokenDigest::digest_token($stored) : $stored;
+	}
+
+	// $new_stored is the new session's STORED value (its digest), never a token.
+	private function evictLruSessions($mundane_id, $new_stored = null, $new_label = null)
 	{
 		global $DB;
 		$mundane_id = (int)$mundane_id;
@@ -1249,26 +1288,26 @@ class Authorization extends Ork3
 		// instead of whichever browser the player used least recently.
 		// Only when over the cap, so an app that signs in on two devices
 		// keeps both until the player is actually out of room.
-		if ($new_token !== null && self::isAppLabel($new_label)) {
+		if ($new_stored !== null && self::isAppLabel($new_label)) {
 			$DB->Clear();
 			$rs = $DB->DataSet("SELECT COUNT(*) AS c FROM " . DB_PREFIX . "session WHERE mundane_id = " . $mundane_id);
 			if ($rs && $rs->Next() && (int)$rs->c > $keep) {
 				$DB->Clear();
 				$DB->label = $new_label;
-				$DB->token = $new_token;
+				$DB->token = $new_stored;
 				$rs = $DB->DataSet("SELECT token FROM " . DB_PREFIX . "session "
 					. "WHERE mundane_id = " . $mundane_id . " AND user_agent = :label AND token <> :token");
 				$stale = array();
 				if ($rs) {
 					while ($rs->Next()) {
 						$stale[] = $rs->token;
-						unset(self::$token_memo[$rs->token]);
+						unset(self::$token_memo[self::memoKeyForStored($rs->token)]);
 					}
 				}
 				if (!empty($stale)) {
 					$DB->Clear();
 					$DB->label = $new_label;
-					$DB->token = $new_token;
+					$DB->token = $new_stored;
 					$DB->Execute("DELETE FROM " . DB_PREFIX . "session "
 						. "WHERE mundane_id = " . $mundane_id . " AND user_agent = :label AND token <> :token");
 					logtrace("evictLruSessions(): replaced same-app sessions", array('mundane_id' => $mundane_id, 'label' => $new_label, 'count' => count($stale)));
@@ -1292,7 +1331,7 @@ class Authorization extends Ork3
 		);
 		if ($rs) {
 			while ($rs->Next()) {
-				unset(self::$token_memo[$rs->token]);
+				unset(self::$token_memo[self::memoKeyForStored($rs->token)]);
 			}
 		}
 		// Delete this user's sessions that are NOT among the $keep most-recent
@@ -1319,16 +1358,13 @@ class Authorization extends Ork3
 		if (strlen($token) != self::TOKEN_LENGTH) {
 			return 0;
 		}
-		$DB->Clear();
-		$DB->token = $token;
-		$rs = $DB->DataSet("SELECT session_id, mundane_id, last_seen FROM " . DB_PREFIX . "session "
-			. "WHERE token = :token AND expires > NOW() LIMIT 1");
-		if (!$rs || !$rs->Next()) {
+		$row = $this->findLiveSession($token, true);
+		if ($row === null) {
 			return 0;
 		}
-		$session_id = (int)$rs->session_id;
-		$mundane_id = (int)$rs->mundane_id;
-		$last_seen  = strtotime($rs->last_seen);
+		$session_id = $row['session_id'];
+		$mundane_id = $row['mundane_id'];
+		$last_seen  = strtotime($row['last_seen']);
 
 		// Slide expiry, throttled to at most once per 60s per session so a
 		// page that fires many API calls doesn't cause a write storm.
@@ -1342,28 +1378,77 @@ class Authorization extends Ork3
 		return $mundane_id;
 	}
 
+	/**
+	 * The live ork_session row for a presented token, or null.
+	 *
+	 * Rows store SessionTokenDigest::digest_token($token). TRANSITION (remove
+	 * 30 days after the digest migration, the sliding session lifetime): rows
+	 * written before this code deployed still hold the 32-character token
+	 * itself until db-migrations/*-session-token-digest.sql hashes them, so a
+	 * stored value of exactly 32 characters that equals the presented token
+	 * byte for byte is accepted too, and with $rewrite that row is rewritten
+	 * to its digest on the hit. This is the only raw-form read in the code
+	 * base; every other reader binds the digest only.
+	 *
+	 * @return array{session_id:int, mundane_id:int, last_seen:string}|null
+	 */
+	private function findLiveSession($token, $rewrite)
+	{
+		global $DB;
+		$token = (string)$token;
+		$digest = SessionTokenDigest::digest_token($token);
+		$DB->Clear();
+		$DB->digest = $digest;
+		$DB->token = $token;
+		$rs = $DB->DataSet("SELECT session_id, mundane_id, last_seen, token FROM " . DB_PREFIX . "session "
+			. "WHERE (token = :digest OR (token = :token AND CHAR_LENGTH(token) = " . (int)self::TOKEN_LENGTH . ")) "
+			. "AND expires > NOW() ORDER BY CHAR_LENGTH(token) DESC LIMIT 1");
+		if (!$rs || !$rs->Next()) {
+			return null;
+		}
+		$row = array(
+			'session_id' => (int)$rs->session_id,
+			'mundane_id' => (int)$rs->mundane_id,
+			'last_seen'  => (string)$rs->last_seen,
+		);
+		$stored = (string)$rs->token;
+		if (strlen($stored) == self::TOKEN_LENGTH) {
+			// Raw-form row. The column's collation is case-insensitive; the
+			// token is not, so require the exact bytes, as the digest does.
+			if (!hash_equals($stored, $token)) {
+				return null;
+			}
+			if ($rewrite) {
+				$DB->Clear();
+				$DB->digest = $digest;
+				$DB->token = $token;
+				$DB->Execute("UPDATE " . DB_PREFIX . "session SET token = :digest "
+					. "WHERE session_id = " . $row['session_id'] . " AND token = :token");
+			}
+		}
+		return $row;
+	}
+
 	public function RotateSession($old_token)
 	{
 		global $DB;
 		if (strlen($old_token) != self::TOKEN_LENGTH) {
 			return '';
 		}
-		$DB->Clear();
-		$DB->token = $old_token;
-		$rs = $DB->DataSet("SELECT session_id FROM " . DB_PREFIX . "session "
-			. "WHERE token = :token AND expires > NOW() LIMIT 1");
-		if (!$rs || !$rs->Next()) {
+		// No rewrite on a raw-form hit: the row's token is replaced just below.
+		$row = $this->findLiveSession($old_token, false);
+		if ($row === null) {
 			return '';
 		}
-		$session_id = (int)$rs->session_id;
+		$session_id = $row['session_id'];
 		$new_token = md5(openssl_random_pseudo_bytes(16) . microtime());
 		$now = date('Y-m-d H:i:s');
 		$exp = date('Y-m-d H:i:s', time() + LOGIN_TIMEOUT);
 		$DB->Clear();
-		$DB->new_token = $new_token;
+		$DB->new_token = SessionTokenDigest::digest_token($new_token);
 		$DB->Execute("UPDATE " . DB_PREFIX . "session SET token = :new_token, last_seen = '" . $now . "', expires = '" . $exp . "' "
 			. "WHERE session_id = " . $session_id);
-		unset(self::$token_memo[$old_token]);
+		unset(self::$token_memo[SessionTokenDigest::digest_token($old_token)]);
 		return $new_token;
 	}
 
@@ -1374,16 +1459,23 @@ class Authorization extends Ork3
 		if (strlen($token) != self::TOKEN_LENGTH) {
 			return;
 		}
+		$digest = SessionTokenDigest::digest_token($token);
+		// The raw form too (TRANSITION, see findLiveSession): logout must kill a
+		// row not yet hashed, or the digest migration would revive it.
 		$DB->Clear();
+		$DB->digest = $digest;
 		$DB->token = $token;
-		$DB->Execute("DELETE FROM " . DB_PREFIX . "session WHERE token = :token");
+		$DB->Execute("DELETE FROM " . DB_PREFIX . "session WHERE token = :digest "
+			. "OR (token = :token AND CHAR_LENGTH(token) = " . (int)self::TOKEN_LENGTH . ")");
 		// Also clear the vestigial ork_mundane.token pointer if it matches this
 		// token, so the legacy SOAP re-auth path (Authorize_h else-branch, which
 		// finds the user by ork_mundane.token) can't revive a logged-out session.
 		$DB->Clear();
+		$DB->digest = $digest;
 		$DB->token = $token;
-		$DB->Execute("UPDATE " . DB_PREFIX . "mundane SET token = '' WHERE token = :token");
-		unset(self::$token_memo[$token]);
+		$DB->Execute("UPDATE " . DB_PREFIX . "mundane SET token = '' WHERE token = :digest "
+			. "OR (token = :token AND CHAR_LENGTH(token) = " . (int)self::TOKEN_LENGTH . ")");
+		unset(self::$token_memo[$digest]);
 	}
 
 	/**
@@ -1408,10 +1500,13 @@ class Authorization extends Ork3
 			return NoAuthorization();
 		}
 		if ($keep_current) {
+			// ValidateSessionByToken above rewrote a raw-form current row to its
+			// digest; the raw form is kept out of the delete too (TRANSITION).
 			$DB->Clear();
+			$DB->digest = SessionTokenDigest::digest_token($token);
 			$DB->token = $token;
 			$DB->Execute("DELETE FROM " . DB_PREFIX . "session "
-				. "WHERE mundane_id = " . (int)$mundane_id . " AND token <> :token");
+				. "WHERE mundane_id = " . (int)$mundane_id . " AND token <> :digest AND token <> :token");
 		} else {
 			// No bound params here — a stray binding on a placeholder-free
 			// query fails silently under ERRMODE_WARNING (yapo poison).
@@ -1455,6 +1550,10 @@ class Authorization extends Ork3
 			. "WHERE mundane_id = " . (int)$mundane_id . " AND expires > NOW() "
 			. "ORDER BY last_seen DESC, session_id DESC"
 		);
+		// The stored value is read only to mark the current row; it is never
+		// returned. ValidateSessionByToken above has already rewritten a
+		// raw-form current row to its digest.
+		$digest = SessionTokenDigest::digest_token((string)$token);
 		$sessions = array();
 		if ($rs) {
 			while ($rs->Next()) {
@@ -1464,17 +1563,19 @@ class Authorization extends Ork3
 					'last_seen'  => (string)$rs->last_seen,
 					'user_agent' => (string)$rs->user_agent,
 					'ip'         => (string)$rs->ip,
-					'current'    => ((string)$rs->token === (string)$token),
+					'current'    => hash_equals($digest, (string)$rs->token),
 				);
 			}
 		}
 		return $sessions;
 	}
 
-	// Writes the vestigial ork_mundane.token pointer (ork_session is authoritative).
+	// Writes the vestigial ork_mundane.token pointer (ork_session is authoritative):
+	// the token's digest, never the token, so the mirror holds nothing usable.
+	// token_expires is still written; the admin last-login report reads it.
 	private function persistVestigialToken($token)
 	{
-		$this->mundane->token = $token;
+		$this->mundane->token = SessionTokenDigest::digest_token((string)$token);
 		$this->mundane->token_expires = date('Y-m-d H:i:s', time() + LOGIN_TIMEOUT);
 		$this->mundane->save();
 	}
