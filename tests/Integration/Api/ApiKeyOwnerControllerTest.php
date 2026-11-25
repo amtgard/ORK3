@@ -230,7 +230,7 @@ final class ApiKeyOwnerControllerTest extends TestCase
         $this->assertSame('revoked', $this->row($id)['status']);
         $this->assertSame(1, $this->audit($id, 'key.revoked'));
         $detail = (string)$this->pdo->query('SELECT detail FROM ' . DB_PREFIX . 'api_audit WHERE api_key_id = ' . $id . " AND event = 'key.revoked'")->fetchColumn();
-        $this->assertStringContainsString('owner', $detail);
+        $this->assertStringContainsString('"revoked_by_role":"owner"', $detail);
         $this->assertSame('api_key_owner_revoked', $this->pdo->query('SELECT type FROM ' . DB_PREFIX . 'notification WHERE mundane_id = ' . $this->admin)->fetchColumn());
         $pending = $this->acting();
         $this->assertSame([1, 'conflict'], $this->pair($this->call("revoke/$pending")), 'a pending request is declined, not revoked');
@@ -251,7 +251,7 @@ final class ApiKeyOwnerControllerTest extends TestCase
     private function http(string $route, string $method, int $uid, ?string $csrfHeader, array $post = [], string $sessionCsrf = ''): array
     {
         $arg = json_encode(['route' => $route, 'method' => $method, 'uid' => $uid, 'csrf_session' => $sessionCsrf, 'csrf_header' => $csrfHeader, 'post' => $post]);
-        $cmd = [PHP_BINARY, __DIR__ . '/../../Support/api_key_owner_endpoint_driver.php', $arg];
+        $cmd = [PHP_BINARY, __DIR__ . '/../../Support/admin_api_endpoint_driver.php', $arg];
         $p = proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, ['ENVIRONMENT' => 'TEST', 'PATH' => (string)getenv('PATH')]);
         $out = stream_get_contents($pipes[1]);
         $err = stream_get_contents($pipes[2]);

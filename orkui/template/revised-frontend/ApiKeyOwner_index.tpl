@@ -106,7 +106,7 @@ html[data-theme="dark"] .ako-lapse-soon { color: #f6ad55; }
   </div>
 </div>
 
-<script type="text/javascript" src="<?= HTTP_TEMPLATE ?>revised-frontend/script/revised.js?v=<?= filemtime(__DIR__ . '/script/revised.js') ?>"></script>
+<?php /* orkConfirm comes from orkui.js, which the shell loads; revised.js is not loaded here (it can pull third-party scripts). */ ?>
 <script type="application/json" id="ako-boot"><?= $__boot ?></script>
 <script>
 (function () {
@@ -116,7 +116,7 @@ html[data-theme="dark"] .ako-lapse-soon { color: #f6ad55; }
   var csrf = boot.csrf, base = boot.ajax, keys = boot.keys;
   var tPending = null, tActive = null;
 
-  function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+  function esc(s) { return (s == null ? '' : String(s)).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
   function when(s) {
     if (!s) return '<span class="ako-empty">never</span>';
     var d = new Date(String(s).replace(' ', 'T') + 'Z');
@@ -227,13 +227,14 @@ html[data-theme="dark"] .ako-lapse-soon { color: #f6ad55; }
     okb.disabled = true;
     call(kind, id, body).then(function (j) {
       okb.disabled = false; body = null;
-      if (j.status !== 0) { askErr(j.detail || 'That did not work (' + (j.error || 'error') + ').'); if (j.csrf) askErr(j.detail); return; }
+      if (j.status === 5 && j.error === 'Not logged in.') { closeAsk(); sessionEnded(); return; }
+      if (j.status !== 0) { askErr(j.detail || 'That did not work (' + (j.error || 'error') + ').'); return; }
       closeAsk();
       if (kind === 'confirm') { reveal(j.key); banner('Key confirmed.', true); } else { banner('Request declined.', true); }
       reload();
     }).catch(function () { okb.disabled = false; closeAsk(); sessionEnded(); });
   };
-  ask.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') document.getElementById('ako-ask-ok').click(); if (e.key === 'Escape') closeAsk(); });
+  ask.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'ako-pw') document.getElementById('ako-ask-ok').click(); if (e.key === 'Escape') closeAsk(); });
 
   // ---- once-only reveal: the secret lives in one DOM node and one local, nowhere else ----
   var holder = { v: null };
@@ -263,12 +264,17 @@ html[data-theme="dark"] .ako-lapse-soon { color: #f6ad55; }
     var act = b.getAttribute('data-act'), id = parseInt(b.getAttribute('data-id'), 10);
     if (act === 'confirm' || act === 'decline') { openAsk(act, id); return; }
     if (act === 'revoke') {
-      orkConfirm('Revoke this key? Anything using it stops working at once.', function () {
-        call('revoke', id, {}).then(function (j) {
-          if (j.status !== 0) { banner(j.detail || 'Could not revoke the key (' + (j.error || 'error') + ').', false); return; }
-          banner('Key revoked.', true); reload();
-        }).catch(sessionEnded);
-      }, { title: 'Revoke key', okLabel: 'Revoke' });
+      orkConfirm({
+        title: 'Revoke key', body: 'Revoke this key? Anything using it stops working at once.',
+        confirmLabel: 'Revoke', danger: true,
+        onConfirm: function () {
+          call('revoke', id, {}).then(function (j) {
+            if (j.status === 5 && j.error === 'Not logged in.') { sessionEnded(); return; }
+            if (j.status !== 0) { banner(j.detail || 'Could not revoke the key (' + (j.error || 'error') + ').', false); return; }
+            banner('Key revoked.', true); reload();
+          }).catch(sessionEnded);
+        }
+      });
     }
   });
 

@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 /**
- * Runs one AdminApi request through the real controller constructor and the router's own
+ * Runs one key-page request (AdminApi/keysajax, ApiKeyOwner/ajax: any route) through the real controller constructor and the router's own
  * dispatch rule (orkui/index.php: segments past the second collapse into one argument),
- * against the test database. A child process, because keysajax() ends in exit().
+ * against the test database. A child process, because the ajax actions end in exit().
  *
  * argv[1] is JSON: {route, method, uid, csrf_session, csrf_header, post, get}.
  * uid 0 is logged out. csrf_session seeds the session's key-page token; csrf_header is
