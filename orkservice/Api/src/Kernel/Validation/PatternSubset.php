@@ -76,12 +76,14 @@ final class PatternSubset
                 }
                 if ($c === ']') {
                     $inClass = false;
+                    $closedHadQuant = false;
                 }
                 $i++;
                 continue;
             }
             if ($c === '[') {
                 $inClass = true;
+                $closedHadQuant = false;
                 $i++;
                 if ($i < $n && $pattern[$i] === '^') {
                     $i++;
