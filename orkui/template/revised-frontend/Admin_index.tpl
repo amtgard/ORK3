@@ -247,6 +247,11 @@ function _cp_trend($cur, $prev, $fmt = 'number') {
 					<div class="cp-action-label">Global Permissions</div>
 					<div class="cp-action-desc">Manage system admins &amp; kingdom access</div>
 				</a>
+				<a class="cp-action-card" href="<?= UIR ?>AdminApi/keys">
+					<div class="cp-action-icon cp-action-icon-blue"><i class="fas fa-key"></i></div>
+					<div class="cp-action-label">API Keys</div>
+					<div class="cp-action-desc">Issue, rotate &amp; revoke API v2 keys</div>
+				</a>
 				</div>
 		</div>
 
