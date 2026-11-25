@@ -84,7 +84,7 @@ class ApiActorSession extends Ork3
         unset($this->open_tokens[$token]);
         $this->db->Clear();
         $this->db->token = SessionTokenDigest::digest_token($token);
-        $this->db->Execute('DELETE FROM ' . DB_PREFIX . "session WHERE token = :token AND user_agent LIKE 'ApiKey/%'");
+        $this->db->Execute('DELETE FROM ' . DB_PREFIX . "session WHERE token = :token AND user_agent LIKE BINARY 'ApiKey/%'");
     }
 
     /** Removes actor rows left behind by crashed requests; returns the number deleted. */
@@ -94,7 +94,7 @@ class ApiActorSession extends Ork3
         // created-age as well as expires: v1's ValidateSessionByToken slides expires to 30 days
         // once a request outlives 60 s, so a crashed long request would otherwise survive the purge.
         $this->db->ttl = self::TTL_SECONDS;
-        $this->db->Execute('DELETE FROM ' . DB_PREFIX . "session WHERE user_agent LIKE 'ApiKey/%'"
+        $this->db->Execute('DELETE FROM ' . DB_PREFIX . "session WHERE user_agent LIKE BINARY 'ApiKey/%'"
             . ' AND (expires < NOW() OR created < NOW() - INTERVAL :ttl SECOND)');
         $this->db->Clear();
         $n = $this->db->DataSet('SELECT ROW_COUNT() AS n');
