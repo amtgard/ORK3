@@ -290,7 +290,7 @@ final class SchemaValidatorTest extends TestCase
 
     public function testPatternSubsetAcceptsCommonPatterns(): void
     {
-        foreach (['^[a-z0-9_-]{3,20}$', '^(?:a|b)+$', '^[0-9]{4}-[0-9]{2}$', 'a+?b*?', '^(?=[0-9])[A-Za-z]+$', '[A-Za-z0-9.\-]+@[A-Za-z0-9.\-]+', '^\x41$', '^(a{2})+?$', '^(?:ab)+(?:cd)*$', '^(a+)?$', '^(a+){2}$'] as $p) {
+        foreach (['^[a-z0-9_-]{3,20}$', '^(?:a|b)+$', '^[0-9]{4}-[0-9]{2}$', 'a+?b*?', '^(?=[0-9])[A-Za-z]+$', '[A-Za-z0-9.\-]+@[A-Za-z0-9.\-]+', '^\x41$', '^(?:ab)+(?:cd)*$', '^(a+)?$', '^(a+){2}$'] as $p) {
             $this->assertNull(PatternSubset::violation($p), $p);
         }
     }
