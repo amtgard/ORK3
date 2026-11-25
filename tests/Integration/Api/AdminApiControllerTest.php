@@ -28,6 +28,8 @@ final class AdminApiControllerTest extends TestCase
     private KpsFakeStore $store;
     /** @var list<int> */
     private array $madeKeyIds = [];
+    /** @var list<string> exact credential keys this test inserted */
+    private array $credentialKeys = [];
 
     protected function setUp(): void
     {
@@ -60,7 +62,10 @@ final class AdminApiControllerTest extends TestCase
         foreach ([$this->admin, $this->owner, $this->plain] as $p) {
             $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'notification WHERE mundane_id = ' . (int)$p);
         }
-        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . "credential WHERE `key` LIKE 'F22%'");
+        $del = $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'credential WHERE `key` = ?');
+        foreach ($this->credentialKeys as $k) {
+            $del->execute([$k]);
+        }
         $this->fx->cleanup();
     }
 
@@ -70,7 +75,9 @@ final class AdminApiControllerTest extends TestCase
         $user = (string)$this->pdo->query('SELECT username FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = ' . $id)->fetchColumn();
         $salt = bin2hex(random_bytes(8));
         $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'mundane SET password_salt = ? WHERE mundane_id = ?')->execute([$salt, $id]);
-        Authorization::SaltPassword($salt, strtoupper($user) . $password, date('Y-m-d H:i:s', time() + 86400));
+        $plain = strtoupper($user) . $password;
+        Authorization::SaltPassword($salt, $plain, date('Y-m-d H:i:s', time() + 86400));
+        $this->credentialKeys[] = Authorization::CryptStrip512(trim($salt) . trim($plain), $salt);
         return $id;
     }
 
@@ -284,6 +291,9 @@ final class AdminApiControllerTest extends TestCase
         $id = (int)$k['api_key_id'];
         $this->assertSame('suspended', $this->call("suspend/$id", 'POST', ['reason' => 'abuse'])['record']['status']);
         $this->assertSame('active', $this->call("resume/$id")['record']['status']);
+        $this->assertSame([1, 'validation_failed'], $this->pair($this->call("revoke/$id")), 'revoke needs a reason');
+        $this->assertSame([1, 'validation_failed'], $this->pair($this->call("revoke/$id", 'POST', ['reason' => '  '])));
+        $this->assertSame('active', $this->pdo->query('SELECT status FROM ' . DB_PREFIX . 'api_key WHERE api_key_id = ' . $id)->fetchColumn());
         $r = $this->call("revoke/$id", 'POST', ['reason' => 'gone']);
         $this->assertSame('revoked', $r['record']['status']);
         $this->assertSame([1, 'conflict'], $this->pair($this->call("resume/$id")));
@@ -315,5 +325,49 @@ final class AdminApiControllerTest extends TestCase
         $ids = array_map(fn ($row) => (int)($row['MundaneId'] ?? $row['mundane_id'] ?? 0), $r['results']);
         $this->assertContains($this->owner, $ids, json_encode($r['results']));
         $this->assertSame([], $this->call('ownersearch', 'GET', ['q' => 'a'])['results']);
+    }
+
+    // ---- through the real controller (child process, same dispatch rule as orkui/index.php) ----
+
+    /** @return array decoded JSON the controller echoed */
+    private function http(string $route, string $method, int $uid, ?string $csrfHeader, array $post = [], string $sessionCsrf = ''): array
+    {
+        $arg = json_encode(['route' => $route, 'method' => $method, 'uid' => $uid, 'csrf_session' => $sessionCsrf,
+            'csrf_header' => $csrfHeader, 'post' => $post]);
+        $cmd = [PHP_BINARY, __DIR__ . '/../../Support/admin_api_endpoint_driver.php', $arg];
+        $p = proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, ['ENVIRONMENT' => 'TEST', 'PATH' => (string)getenv('PATH')]);
+        $out = stream_get_contents($pipes[1]);
+        $err = stream_get_contents($pipes[2]);
+        proc_close($p);
+        $j = json_decode($out, true);
+        $this->assertIsArray($j, 'driver output: ' . $out . $err);
+        return $j;
+    }
+
+    public function testRealControllerCsrfHeaderRouteSplitAndGate(): void
+    {
+        $k = $this->keys->seedApiKey(['owner_mundane_id' => $this->owner])['row'];
+        $id = (int)$k['api_key_id'];
+        $token = bin2hex(random_bytes(32));
+        $route = "AdminApi/keysajax/update/$id";   // four segments: the router collapses "update/ID"
+        $post = ['description' => 'via real controller'];
+
+        $r = $this->http($route, 'POST', $this->admin, null, $post, $token);
+        $this->assertSame([5, 'csrf_invalid'], $this->pair($r), 'missing X-CSRF-Token');
+        $r = $this->http($route, 'POST', $this->admin, str_repeat('0', 64), $post, $token);
+        $this->assertSame([5, 'csrf_invalid'], $this->pair($r), 'wrong X-CSRF-Token');
+        $this->assertSame('', (string)$this->pdo->query('SELECT description FROM ' . DB_PREFIX . 'api_key WHERE api_key_id = ' . $id)->fetchColumn());
+
+        $r = $this->http($route, 'POST', $this->admin, $token, $post, $token);
+        $this->assertSame(0, $r['status'], json_encode($r));
+        $this->assertSame($id, $r['record']['api_key_id']);
+        $this->assertSame('via real controller', (string)$this->pdo->query('SELECT description FROM ' . DB_PREFIX . 'api_key WHERE api_key_id = ' . $id)->fetchColumn());
+
+        $r = $this->http($route, 'POST', $this->plain, $token, $post, $token);
+        $this->assertSame([5, 'Not authorized.'], $this->pair($r), 'non-admin session');
+        $r = $this->http($route, 'POST', 0, $token, $post, $token);
+        $this->assertSame([5, 'Not logged in.'], $this->pair($r));
+        $r = $this->http("AdminApi/keysajax/audit/$id", 'GET', $this->admin, null);
+        $this->assertSame(0, $r['status'], json_encode($r));
     }
 }

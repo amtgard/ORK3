@@ -17,6 +17,7 @@ class Model_KeyPageSecurity extends Model
     public const WINDOW_SECONDS = 900;
     private const CSRF_KEY = 'key_page_csrf';
     private const STEPUP_KEY = 'key_page_stepup_at';
+    private const STEPUP_UID_KEY = 'key_page_stepup_uid';
 
     /** @var object session-like object with magic __get/__set (the ORK Session) */
     private $sess;
@@ -68,6 +69,7 @@ class Model_KeyPageSecurity extends Model
         }
         if ($this->verify($player_id, $password)) {
             $this->forget_failures($player_id);
+            $this->sess->{self::STEPUP_UID_KEY} = $player_id;
             $this->sess->{self::STEPUP_KEY} = $this->now();
             return true;
         }
@@ -75,11 +77,14 @@ class Model_KeyPageSecurity extends Model
         return false;
     }
 
-    /** True when a step-up happened on this PHP session within $minutes. */
+    /** True when the logged-in player stepped up on this PHP session within $minutes. */
     public function step_up_fresh(int $minutes = 10): bool
     {
+        // The proof belongs to the player who gave the password, not to the browser session:
+        // a logout leaves the PHP session behind, so the next user must not inherit it.
+        $uid = (int)($this->sess->user_id ?? 0);
         $at = $this->sess->{self::STEPUP_KEY};
-        return is_int($at) && $at <= $this->now() && ($this->now() - $at) <= $minutes * 60;
+        return $uid > 0 && (int)$this->sess->{self::STEPUP_UID_KEY} === $uid && is_int($at) && $at <= $this->now() && ($this->now() - $at) <= $minutes * 60;
     }
 
     /** True when the player has used up the attempts, or the counter is unavailable (fail closed). */

@@ -294,7 +294,11 @@ class Controller_AdminApi extends Controller
             return ['status' => 1, 'error' => 'validation_failed', 'field' => 'id', 'detail' => 'A key id is required.'];
         }
         $to = ['suspend' => 'suspended', 'resume' => 'active', 'revoke' => 'revoked'][$action];
-        $r = $this->AdminApi->set_status($id, $to, is_string($in['reason'] ?? null) ? $in['reason'] : '', $uid);
+        $reason = is_string($in['reason'] ?? null) ? trim($in['reason']) : '';
+        if ($action === 'revoke' && $reason === '') {
+            return ['status' => 1, 'error' => 'validation_failed', 'field' => 'reason', 'detail' => 'A reason is required to revoke a key.'];
+        }
+        $r = $this->AdminApi->set_status($id, $to, $reason, $uid);
         return empty($r['ok']) ? $this->fail($r) : ['status' => 0, 'record' => $r['record']];
     }
 

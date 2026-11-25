@@ -66,8 +66,12 @@ final class KeyPageSecurityTest extends TestCase
 
     private function make(?KpsFakeSession $s = null, ?KpsFakeStore $store = null): Model_KeyPageSecurity
     {
+        if ($s === null) {
+            $s = new KpsFakeSession();
+            $s->user_id = 7;
+        }
         return new Model_KeyPageSecurity(
-            $s ?? new KpsFakeSession(),
+            $s,
             $store ?? new KpsFakeStore(),
             function (int $pid, string $pw): bool {
                 $this->calls++;
@@ -105,6 +109,21 @@ final class KeyPageSecurityTest extends TestCase
         $this->assertTrue($m->step_up_fresh(11));
     }
 
+    public function testStepUpDoesNotCarryToAnotherPlayerOnTheSameSession(): void
+    {
+        $s = new KpsFakeSession();
+        $s->user_id = 7;
+        $m = $this->make($s);
+        $this->assertTrue($m->step_up(7, 'right'));
+        $this->assertTrue($m->step_up_fresh());
+        $s->user_id = 8;   // logout leaves the PHP session; the next player logs in on it
+        $this->assertFalse($m->step_up_fresh());
+        $s->user_id = null;
+        $this->assertFalse($m->step_up_fresh());
+        $s->user_id = 7;
+        $this->assertTrue($m->step_up_fresh());
+    }
+
     public function testWrongPasswordIsNotFresh(): void
     {
         $m = $this->make();
@@ -129,11 +148,11 @@ final class KeyPageSecurityTest extends TestCase
     public function testCountSurvivesANewPhpSession(): void
     {
         $store = new KpsFakeStore();
-        $a = $this->make(new KpsFakeSession(), $store);
+        $a = $this->make(null, $store);
         for ($i = 0; $i < 5; $i++) {
             $a->step_up(7, 'wrong');
         }
-        $b = $this->make(new KpsFakeSession(), $store);
+        $b = $this->make(null, $store);
         $this->assertFalse($b->step_up(7, 'right'));
         $this->assertFalse($b->step_up_fresh());
     }
