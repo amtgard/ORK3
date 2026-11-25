@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Ork\ApiSpec;
 
+use Ork\Api\Kernel\ErrorCodes;
+
 /**
  * Turns the scanned document into the four build outputs, byte for byte
  * deterministic:
@@ -66,13 +68,231 @@ final class SpecWriter
         ];
     }
 
-    /** The published document: version forced to 3.1.0, stable order. */
+    /**
+     * The published document: version forced to 3.1.0, envelopes synthesised,
+     * the Problem code enum filled from ErrorCodes, the access line appended to
+     * every operation description, stable order.
+     */
     public function compose(\stdClass $spec): \stdClass
     {
         $doc = self::copy($spec);
         $doc->openapi = Scanner::OPENAPI_VERSION;
         self::fixSecurity($doc);
+        self::synthesiseEnvelopes($doc);
+        self::decorateProblem($doc);
+        self::appendAccessLines($doc);
         return self::order($doc);
+    }
+
+    // --------------------------------------------------------------- envelopes
+
+    /**
+     * Creates `<Name>Envelope` / `<Name>ListEnvelope` for every reference to one,
+     * from the data schema `<Name>` (shape: OpenApi::envelopeSchema). A
+     * hand-written envelope component is a build error.
+     */
+    private static function synthesiseEnvelopes(\stdClass $doc): void
+    {
+        $schemas = $doc->components->schemas ?? new \stdClass();
+        foreach (array_keys(get_object_vars($schemas)) as $name) {
+            if (SchemaCompiler::isEnvelope((string) $name)) {
+                throw new BuildError("components.schemas.$name: envelope schemas are synthesised by the build, never hand-written");
+            }
+        }
+        $wanted = [];
+        self::collectRefs($doc, $wanted);
+        ksort($wanted, SORT_STRING);
+        foreach (array_keys($wanted) as $envelope) {
+            preg_match(SchemaCompiler::ENVELOPE_PATTERN, $envelope, $m);
+            $data = $m['name'];
+            if (!property_exists($schemas, $data)) {
+                throw new BuildError("$envelope is referenced but its data schema '$data' does not exist");
+            }
+            $schemas->{$envelope} = json_decode(json_encode(self::envelopeSchema($data, ($m['list'] ?? '') === 'List'), self::JSON_FLAGS), false, 512, JSON_THROW_ON_ERROR);
+        }
+        if (!isset($doc->components)) {
+            $doc->components = new \stdClass();
+        }
+        $doc->components->schemas = $schemas;
+    }
+
+    /** @param array<string, true> $wanted */
+    private static function collectRefs(mixed $node, array &$wanted): void
+    {
+        if ($node instanceof \stdClass) {
+            $ref = $node->{'$ref'} ?? null;
+            if (is_string($ref) && preg_match('#^\#/components/schemas/([A-Za-z0-9]+)$#', $ref, $m) === 1 && SchemaCompiler::isEnvelope($m[1])) {
+                $wanted[$m[1]] = true;
+            }
+            foreach (get_object_vars($node) as $v) {
+                self::collectRefs($v, $wanted);
+            }
+        } elseif (is_array($node)) {
+            foreach ($node as $v) {
+                self::collectRefs($v, $wanted);
+            }
+        }
+    }
+
+    private static function envelopeSchema(string $data, bool $list): array
+    {
+        if (class_exists(\Ork\Api\V2\OpenApi::class)) {
+            return \Ork\Api\V2\OpenApi::envelopeSchema($data, $list);
+        }
+        throw new BuildError('Ork\\Api\\V2\\OpenApi is not loadable, so envelopes cannot be synthesised');
+    }
+
+    // ----------------------------------------------------------------- Problem
+
+    /** Problem.code gets the closed enum from ErrorCodes and the per-code title list. */
+    private static function decorateProblem(\stdClass $doc): void
+    {
+        $code = $doc->components->schemas->Problem->properties->code ?? null;
+        if (!$code instanceof \stdClass) {
+            return;
+        }
+        $codes = array_keys(ErrorCodes::TITLES);
+        $lines = [];
+        foreach (ErrorCodes::TITLES as $c => $title) {
+            $lines[] = "- `$c`: $title";
+        }
+        $out = new \stdClass();
+        foreach (get_object_vars($code) as $k => $v) {
+            $out->{$k} = $v;
+            if ($k === 'type') {
+                $out->enum = $codes;
+            }
+        }
+        $out->description = trim(($code->description ?? '') . "\n\nEach code has one fixed `title`:\n\n" . implode("\n", $lines));
+        $doc->components->schemas->Problem->properties->code = $out;
+    }
+
+    // ------------------------------------------------------------- access line
+
+    /** Appends the generated "Access: ..." line to every operation description. */
+    private static function appendAccessLines(\stdClass $doc): void
+    {
+        foreach ((array) ($doc->paths ?? []) as $item) {
+            foreach (Scanner::METHODS as $m) {
+                $op = $item->{$m} ?? null;
+                if (!$op instanceof \stdClass) {
+                    continue;
+                }
+                $line = self::accessLine(self::toArray($op), $m);
+                $desc = isset($op->description) && is_string($op->description) ? rtrim($op->description) : '';
+                $op->description = $desc === '' ? $line : $desc . "\n\n" . $line;
+            }
+        }
+    }
+
+    /** e.g. "Access: scope `players:sensitive`; policy officer with edit authority over the player's home park; cost 1." */
+    public static function accessLine(array $op, string $method): string
+    {
+        $scope = $op['x-ork-scope'] ?? null;
+        $parts = [];
+        $parts[] = $scope === 'public' || $scope === null ? 'no scope (public)' : 'scope `' . $scope . '`';
+        $parts[] = 'policy ' . (isset($op['x-ork-policy']) && is_array($op['x-ork-policy']) ? self::policyText($op['x-ork-policy']) : 'undeclared');
+        $parts[] = 'cost ' . (int) ($op['x-ork-cost'] ?? 1);
+        if (isset($op['x-ork-cache'])) {
+            $private = ($op['x-ork-policy']['name'] ?? '') === 'key';
+            $parts[] = 'cached ' . (int) $op['x-ork-cache'] . ' s without a login' . ($private ? ' (private cache only)' : '');
+        }
+        $idem = $op['x-ork-idempotent'] ?? null;
+        if ($idem === 'required' || $idem === 'optional') {
+            $parts[] = '`Idempotency-Key` ' . $idem;
+        }
+        if (($op['x-ork-if-match'] ?? false) === true) {
+            $parts[] = '`If-Match` required';
+        }
+        if (isset($op['x-ork-max-body'])) {
+            $parts[] = 'body at most ' . self::bytes((int) $op['x-ork-max-body']);
+        }
+        if (($op['deprecated'] ?? false) === true) {
+            $parts[] = 'deprecated' . (isset($op['x-ork-sunset']) ? ', sunset ' . $op['x-ork-sunset'] : '');
+        }
+        return 'Access: ' . implode('; ', $parts) . '.';
+    }
+
+    private static function bytes(int $n): string
+    {
+        if ($n >= 1048576 && $n % 1048576 === 0) {
+            return ($n / 1048576) . ' MiB';
+        }
+        if ($n >= 1024 && $n % 1024 === 0) {
+            return ($n / 1024) . ' KiB';
+        }
+        return $n . ' bytes';
+    }
+
+    /** Wording per policy name (plan 3.6), from the catalog section 0 semantics; `{role}` is the role argument. */
+    private const POLICY_TEXT = [
+        'public' => 'public, no credentials needed',
+        'key' => 'any valid application key, no signed-in user needed',
+        'authenticated' => 'any signed-in user',
+        'self' => 'the player themself',
+        'self_or_officer' => "the player themself, an officer with edit authority over the player's home park or kingdom, or an ORK admin",
+        'player.officer' => "officer with {role} authority over the player's home park or its kingdom, or an ORK admin",
+        'park' => '{role} authority over the park',
+        'kingdom' => '{role} authority over the kingdom',
+        'event' => '{role} authority over the event',
+        'unit' => '{role} authority over the unit',
+        'org' => '{role} authority over the organisation named by type and id',
+        'unit.officer' => 'an officer of the unit',
+        'event.cap' => 'an event planning capability on the event or occurrence',
+        'attendance.scope' => 'authority over the park, kingdom or event named in the body',
+        'court.manage' => 'a manager of the court',
+        'court.scope' => 'a court manager for the kingdom or park',
+        'calendar_item.manage' => "create authority on the calendar item's park or kingdom",
+        'calendar_item.view' => 'a viewer allowed to see the calendar item',
+        'survey.manage' => 'a manager of the survey',
+        'survey.create' => 'a user allowed to create surveys in the scope',
+        'survey.results' => "a user allowed to see the survey's results",
+        'qualtest.manage' => 'a qualification test manager of the kingdom',
+        'qualtest.attempt' => 'the owner of the attempt or a qualification test manager',
+        'domain' => 'a signed-in user; the domain method enforces its own rule',
+        'link_token' => 'holder of the link token in the path',
+        'admin' => 'an ORK admin',
+    ];
+
+    /** Readable rendering of an x-ork-policy value (names from plan 3.6, semantics from catalog section 0). */
+    public static function policyText(array $policy): string
+    {
+        foreach (['any' => ' or ', 'all' => ' and '] as $combinator => $glue) {
+            if (isset($policy[$combinator]) && is_array($policy[$combinator])) {
+                $items = array_map(static fn ($p): string => is_array($p) ? self::policyText($p) : '?', $policy[$combinator]);
+                return ($combinator === 'any' ? 'any of: ' : 'all of: ') . implode(';' . $glue, $items);
+            }
+        }
+        $name = (string) ($policy['name'] ?? '');
+        $role = isset($policy['role']) && is_string($policy['role']) ? $policy['role'] : null;
+        $phrase = self::POLICY_TEXT[$name] ?? null;
+        if (in_array($name, ['player.officer', 'park', 'kingdom', 'event', 'unit', 'org'], true)) {
+            $phrase = str_replace('{role}', $role ?? 'edit', (string) $phrase);
+        }
+        $args = [];
+        foreach ($policy as $k => $v) {
+            if ($k === 'name' || ($k === 'role' && $phrase !== null && str_contains((string) self::POLICY_TEXT[$name], '{role}'))) {
+                continue;
+            }
+            $args[] = $k . ' ' . self::argText($v);
+        }
+        $text = $phrase ?? ('`' . $name . '`');
+        return $text . ($args === [] ? '' : ' (' . implode(', ', $args) . ')');
+    }
+
+    private static function argText(mixed $v): string
+    {
+        if (is_array($v) && isset($v['fact'])) {
+            $t = (string) $v['fact'] . '.' . (string) ($v['field'] ?? '?') . ' of ' . self::argText($v['id'] ?? null);
+            return isset($v['parent']) ? $t . ', which must match ' . self::argText($v['parent']) : $t;
+        }
+        if (is_string($v)) {
+            return preg_match('/^(path|query|body)\.[A-Za-z0-9_.]+$/', $v) === 1 ? '`' . $v . '`' : $v;
+        }
+        if (is_scalar($v)) {
+            return var_export($v, true);
+        }
+        return $v === null ? '?' : (string) json_encode($v);
     }
 
     /** Deep copy of a decoded JSON tree. */

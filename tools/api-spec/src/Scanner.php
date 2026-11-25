@@ -24,6 +24,7 @@ use Psr\Log\AbstractLogger;
  *   removed, so a missing summary/description is never filled from a comment;
  * - OperationId is removed, so a missing operationId is a build error rather
  *   than a generated hash;
+ * - every declared tag is kept, used or not (swagger-php drops unused ones);
  * - a final processor keeps sibling keywords of a schema `$ref` (swagger-php
  *   keeps only summary/description there, which would drop `x-ork-visibility`).
  *   The ref travels as `x-ork-ref` through serialisation and is restored here.
@@ -100,6 +101,8 @@ final class Scanner
         $generator = new Generator($logger);
         $generator->setAnalyser(new ReflectionAnalyser([new AttributeAnnotationFactory()]));
         $generator->setVersion(self::OPENAPI_VERSION);
+        // Keep every declared tag (OpenApi.php declares the full family list before any operation uses it).
+        $generator->setConfig(['augmentTags.whitelist' => ['*']]);
         $generator->withProcessorPipeline(static function ($pipeline): void {
             $pipeline->remove(DocBlockDescriptions::class);
             $pipeline->remove(OperationId::class);

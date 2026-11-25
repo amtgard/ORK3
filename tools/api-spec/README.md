@@ -14,7 +14,8 @@ Tools come from `vendor/` (swagger-php, `composer install --ignore-platform-req=
 - `src/Scanner.php`: runs swagger-php (attributes only) and records each operation's handler from its source context.
 - `src/SchemaCompiler.php`: compiles schemas to the plan 3.13 node shape (`generated/schemas.v2.php`, route `params`/`query`/`body`).
 - `src/RouteCompiler.php`: compiles the plan 3.9 route table (`generated/routes.v2.php`) and `generated/v1-map.json`.
-- `src/SpecWriter.php`: writes `spec/openapi.v2.json` (OpenAPI 3.1.0, stable key order, trailing newline) and the PHP tables.
+- `src/SpecWriter.php`: writes `spec/openapi.v2.json` (OpenAPI 3.1.0, stable key order, trailing newline) and the PHP tables; synthesises every referenced `<Name>Envelope` / `<Name>ListEnvelope` from `OpenApi::envelopeSchema()`, fills the `Problem.code` enum and title list from `ErrorCodes::TITLES`, and appends the generated `Access: ...` line (scope, policy, cost, caching, idempotency, If-Match, body cap, deprecation) to every operation description.
+- `orkservice/Api/src/V2/OpenApi.php`: info, servers, tags, security schemes, shared parameters, shared problem responses and shared schemas. Complete on day one; fan-out tasks never edit it.
 
 Outputs are byte-for-byte deterministic. `orkservice/Api/generated/` is excluded from php-cs-fixer, so the pre-commit formatter never rewrites them.
 

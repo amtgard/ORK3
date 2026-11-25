@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Api\Spec;
 
+use Ork\Api\Kernel\ErrorCodes;
 use Ork\Api\Kernel\Middleware\BodyLimits;
 use Ork\Api\Kernel\Presenter;
 use Ork\Api\Kernel\Problem;
@@ -11,6 +12,8 @@ use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Response;
 use Ork\Api\Kernel\Router;
 use Ork\Api\Kernel\Validation\SchemaValidator;
+use Ork\Api\Policy\PolicyRegistry;
+use Ork\Api\V2\OpenApi;
 use Ork\ApiSpec\BuildError;
 use Ork\ApiSpec\RouteCompiler;
 use Ork\ApiSpec\SchemaCompiler;
@@ -31,13 +34,17 @@ final class CompilerTest extends TestCase
 {
     private const ROOT = __DIR__ . '/../../../..';
 
+    /** Compiled node of every shared integer id parameter (OpenApi.php). */
+    private const ID = ['type' => 'integer', 'nullable' => false, 'format' => 'int64', 'minimum' => 1, 'maximum' => 4294967295];
+
     /** @var array<string, string>|null */
     private static ?array $outputs = null;
 
     /** @return list<string> */
     public static function fixtureSources(): array
     {
-        return [self::ROOT . '/tests/fixtures/api-spec'];
+        // The real document root (info, shared parameters, problem responses) plus the fixture resources.
+        return [self::ROOT . '/orkservice/Api/src/V2/OpenApi.php', self::ROOT . '/tests/fixtures/api-spec'];
     }
 
     /** @return array<string, string> */
@@ -106,7 +113,7 @@ final class CompilerTest extends TestCase
             'body_types' => [],
             'params' => [
                 'type' => 'object', 'nullable' => false,
-                'properties' => ['player_id' => ['type' => 'integer', 'nullable' => false, 'minimum' => 1]],
+                'properties' => ['player_id' => self::ID],
                 'required' => ['player_id'],
             ],
             'query' => ['type' => 'object', 'nullable' => false, 'properties' => []],
@@ -190,7 +197,7 @@ final class CompilerTest extends TestCase
             'required' => ['award_id'],
         ];
         $schemas = self::schemas();
-        $this->assertSame(['FixtureAward', 'FixtureNoteInput', 'FixturePark', 'FixturePlayer'], array_keys($schemas));
+        $this->assertSame(['BatchItemResult', 'FixtureAward', 'FixtureNoteInput', 'FixturePark', 'FixturePlayer', 'Problem', 'ProblemFieldError'], array_keys($schemas));
         $this->assertSame($park, $schemas['FixturePark']);
         $this->assertSame($award, $schemas['FixtureAward']);
         $this->assertSame([
@@ -350,7 +357,7 @@ final class CompilerTest extends TestCase
         $bytes = self::outputs()[SpecWriter::SPEC_FILE];
         $this->assertStringEndsWith("}\n", $bytes);
         $spec = self::spec();
-        $this->assertSame('3.1.0', $spec['openapi']); // the fixture declares 3.0.0; the build forces 3.1.0
+        $this->assertSame('3.1.0', $spec['openapi']);
         $this->assertSame('openapi', array_key_first($spec));
         $paths = array_keys($spec['paths']);
         $sorted = $paths;
@@ -471,6 +478,184 @@ final class CompilerTest extends TestCase
         $this->assertStringContainsString('must reference a <Name>Envelope', self::routeError(['responses' => ['200' => ['description' => 'ok', 'content' => ['application/json' => ['schema' => ['$ref' => '#/components/schemas/X']]]]]]));
         $this->assertStringContainsString('declares no 2xx', self::routeError(['responses' => ['404' => ['description' => 'no']]]));
         $this->assertStringContainsString('x-ork-idempotent', self::routeError(['x-ork-idempotent' => 'always']));
+    }
+
+    // ------------------------------------------------------- F-16.2: envelopes
+
+    public function testEnvelopesAreSynthesisedFromTheDataSchema(): void
+    {
+        $schemas = self::spec()['components']['schemas'];
+        $expect = static fn (string $n, bool $l): array => json_decode(json_encode(OpenApi::envelopeSchema($n, $l)), true);
+        $this->assertSame($expect('FixturePlayer', false), $schemas['FixturePlayerEnvelope']);
+        $this->assertSame($expect('FixturePlayer', true), $schemas['FixturePlayerListEnvelope']);
+        $this->assertSame($expect('FixtureAward', false), $schemas['FixtureAwardEnvelope']);
+
+        $single = $schemas['FixturePlayerEnvelope'];
+        $this->assertSame(['data', 'links'], $single['required']);
+        $this->assertSame(['data', 'meta', 'links'], array_keys($single['properties']));
+        $this->assertSame(['self'], array_keys($single['properties']['links']['properties']));
+        $list = $schemas['FixturePlayerListEnvelope'];
+        $this->assertSame(['string', 'null'], $list['properties']['meta']['properties']['next_cursor']['type']);
+        $this->assertSame(['self', 'next'], $list['properties']['links']['required']);
+        $this->assertSame('#/components/schemas/FixturePlayer', $list['properties']['data']['items']['$ref']);
+
+        // only envelopes that are referenced exist, and none is compiled for the presenter
+        $this->assertArrayNotHasKey('FixtureParkEnvelope', $schemas);
+        foreach (array_keys(self::schemas()) as $name) {
+            $this->assertFalse(SchemaCompiler::isEnvelope($name), $name);
+        }
+    }
+
+    private static function composeError(array $schemas, string $ref): string
+    {
+        $doc = json_decode(json_encode([
+            'openapi' => '3.0.0',
+            'info' => ['title' => 't', 'version' => '2.0.0'],
+            'paths' => ['/v2/x' => ['get' => ['responses' => ['200' => ['description' => 'ok', 'content' => ['application/json' => ['schema' => ['$ref' => $ref]]]]]]]],
+            'components' => ['schemas' => $schemas],
+        ]), false);
+        try {
+            (new SpecWriter())->compose($doc);
+        } catch (BuildError $e) {
+            return $e->getMessage();
+        }
+        return '';
+    }
+
+    public function testEnvelopeErrors(): void
+    {
+        $x = ['type' => 'object', 'properties' => ['a' => ['type' => 'string']]];
+        $this->assertSame('', self::composeError(['X' => $x], '#/components/schemas/XEnvelope'));
+        $this->assertStringContainsString('never hand-written', self::composeError(['X' => $x, 'XEnvelope' => $x], '#/components/schemas/XEnvelope'));
+        $this->assertStringContainsString("data schema 'Y' does not exist", self::composeError(['X' => $x], '#/components/schemas/YListEnvelope'));
+    }
+
+    // ------------------------------------------------- F-16.2: Problem schema
+
+    public function testProblemCodeEnumAndTitlesComeFromErrorCodes(): void
+    {
+        $problem = self::spec()['components']['schemas']['Problem'];
+        $code = $problem['properties']['code'];
+        $this->assertSame(array_keys(ErrorCodes::TITLES), $code['enum']);
+        $keys = array_keys($code);
+        $this->assertSame('enum', $keys[array_search('type', $keys, true) + 1]); // enum sits right after type
+        foreach (ErrorCodes::TITLES as $c => $title) {
+            $this->assertStringContainsString("- `$c`: $title", $code['description']);
+        }
+        $this->assertSame(['type', 'title', 'status', 'code', 'request_id'], $problem['required']);
+        $this->assertStringContainsString(OpenApi::PROBLEM_TYPE_BASE . '<code>', $problem['properties']['type']['description']);
+        // the type URI the runtime emits is the documented one
+        $this->assertStringStartsWith(OpenApi::PROBLEM_TYPE_BASE, (new Problem(404, 'not_found', 'x'))->toArray('r')['type']);
+    }
+
+    // ---------------------------------------------------- F-16.2: OpenApi.php
+
+    public function testDocumentRoot(): void
+    {
+        $spec = self::spec();
+        $this->assertSame(OpenApi::VERSION, $spec['info']['version']);
+        $this->assertSame([['url' => 'https://ork.amtgard.com/api', 'description' => $spec['servers'][0]['description']]], $spec['servers']);
+        $this->assertSame([
+            'Meta', 'Reference', 'Sessions', 'Me', 'Account', 'Players', 'Player awards', 'Player records', 'Kingdoms', 'Parks',
+            'Units', 'Events', 'Calendar', 'Attendance', 'Recommendations', 'Courts', 'Media', 'Reports', 'Recap', 'Explorers',
+            'Search', 'Weather', 'Era Phoenice', 'Live', 'Surveys', 'Qualification tests', 'Bonus credits', 'IdP', 'Admin',
+        ], array_column($spec['tags'], 'name'));
+        foreach ($spec['tags'] as $tag) {
+            $this->assertGreaterThan(40, strlen($tag['description']), $tag['name']);
+        }
+        $this->assertSame(['type' => 'apiKey', 'name' => 'X-Ork-Key', 'in' => 'header'], array_intersect_key($spec['components']['securitySchemes']['orkKey'], ['type' => 1, 'name' => 1, 'in' => 1]));
+        $this->assertSame(['type' => 'http', 'scheme' => 'bearer'], array_intersect_key($spec['components']['securitySchemes']['bearer'], ['type' => 1, 'scheme' => 1]));
+
+        $responses = array_keys($spec['components']['responses']);
+        foreach ([400, 401, 403, 404, 405, 409, 410, 412, 413, 415, 422, 428, 429, 500, 503] as $status) {
+            $this->assertContains("Problem$status", $responses);
+            $this->assertSame('#/components/schemas/Problem', $spec['components']['responses']["Problem$status"]['content']['application/problem+json']['schema']['$ref']);
+        }
+        $this->assertSame(['id', 'status', 'code', 'detail'], array_keys($spec['components']['schemas']['BatchItemResult']['properties']));
+        $this->assertSame(['ok', 'noop', 'duplicate', 'error'], $spec['components']['schemas']['BatchItemResult']['properties']['status']['enum']);
+    }
+
+    public function testSharedParametersCoverTheCatalogNames(): void
+    {
+        $params = self::spec()['components']['parameters'];
+        $byName = [];
+        foreach ($params as $component => $p) {
+            $this->assertArrayNotHasKey($p['in'] . ':' . $p['name'], $byName, "$component duplicates a name");
+            $byName[$p['in'] . ':' . $p['name']] = $component;
+        }
+        $ids = ['player_id', 'kingdom_id', 'park_id', 'unit_id', 'event_id', 'court_id', 'line_id', 'artisan_id', 'milestone_id',
+            'dues_id', 'park_day_id', 'kingdom_award_id', 'award_id', 'notification_id', 'granter_id', 'second_id', 'staff_id',
+            'occurrence_id', 'recommendation_id', 'player_award_id', 'note_id', 'court_note_id', 'schedule_item_id',
+            'calendar_item_id', 'unit_member_id', 'authorization_id', 'attendance_link_id', 'survey_id', 'survey_page_id',
+            'survey_question_id', 'survey_image_id', 'qual_question_id', 'qual_set_id', 'qual_attempt_id',
+            'bonus_credit_category_id', 'bonus_credit_id'];
+        foreach ($ids as $name) {
+            $component = $byName["path:$name"] ?? null;
+            $this->assertNotNull($component, $name);
+            $this->assertSame(str_replace('_', '', ucwords($name, '_')), $component);
+            $this->assertEquals(['type' => 'integer', 'format' => 'int64', 'minimum' => 1, 'maximum' => 4294967295, 'example' => 12], $params[$component]['schema']);
+            $this->assertTrue($params[$component]['required']);
+        }
+        foreach (['link_token', 'role', 'type', 'kind', 'section', 'series', 'slug', 'username', 'key_prefix', 'week_start', 'date'] as $name) {
+            $component = $byName["path:$name"] ?? null;
+            $this->assertNotNull($component, $name);
+            $schema = $params[$component]['schema'];
+            $this->assertSame('string', $schema['type']);
+            $this->assertTrue(isset($schema['enum']) || isset($schema['pattern']), "$name is neither an enum nor pattern-bound");
+            if (isset($schema['pattern'])) {
+                $this->assertNull(\Ork\Api\Kernel\Validation\PatternSubset::violation($schema['pattern']), $name);
+            }
+        }
+        $this->assertSame('LinkToken', $byName['path:link_token']);
+        $this->assertEquals(['type' => 'integer', 'minimum' => 1, 'maximum' => 200, 'default' => 50, 'example' => 50], $params['Limit']['schema']);
+        $this->assertSame('query', $params['Cursor']['in']);
+        $this->assertSame(['Idempotency-Key', 'If-Match', 'If-None-Match'], [$params['IdempotencyKey']['name'], $params['IfMatch']['name'], $params['IfNoneMatch']['name']]);
+        foreach (['IdempotencyKey', 'IfMatch', 'IfNoneMatch'] as $h) {
+            $this->assertSame('header', $params[$h]['in']);
+        }
+    }
+
+    // -------------------------------------------------- F-16.2: access line
+
+    public function testAccessLineStatesTheEnforcedRule(): void
+    {
+        $paths = self::spec()['paths'];
+        $last = static fn (array $op): string => substr($op['description'], (int) strrpos($op['description'], "\n\n") + 2);
+        $this->assertStringStartsWith('Returns one fixture player', $paths['/v2/fixture-players/{player_id}']['get']['description']);
+        $this->assertSame(
+            'Access: no scope (public); policy public, no credentials needed; cost 1; cached 60 s without a login.',
+            $last($paths['/v2/fixture-players/{player_id}']['get'])
+        );
+        $this->assertSame(
+            'Access: scope `players:sensitive`; policy any of: the player themself (player `path.player_id`); or an ORK admin; cost 1; `Idempotency-Key` required; body at most 16 KiB.',
+            $last($paths['/v2/fixture-players/{player_id}/notes']['post'])
+        );
+        $this->assertSame(
+            'Access: scope `players:sensitive`; policy the player themself, an officer with edit authority over the player\'s home park or kingdom, or an ORK admin '
+            . '(player note.player_id of `path.note_id`, which must match `path.player_id`); cost 1; `If-Match` required; deprecated, sunset 2027-06-01.',
+            $last($paths['/v2/fixture-players/{player_id}/notes/{note_id}']['delete'])
+        );
+        $this->assertSame(
+            "Access: scope `players:sensitive`; policy officer with edit authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`); cost 1.",
+            SpecWriter::accessLine(['x-ork-scope' => 'players:sensitive', 'x-ork-policy' => ['name' => 'player.officer', 'player' => 'path.player_id', 'role' => 'edit'], 'x-ork-cost' => 1], 'get')
+        );
+        $this->assertStringContainsString('cached 300 s without a login (private cache only)', SpecWriter::accessLine(['x-ork-scope' => 'public', 'x-ork-policy' => ['name' => 'key'], 'x-ork-cache' => 300], 'get'));
+    }
+
+    public function testEveryPolicyNameHasWording(): void
+    {
+        foreach (PolicyRegistry::NAMES as $name) {
+            $this->assertStringStartsNotWith('`', SpecWriter::policyText(['name' => $name]), $name);
+        }
+    }
+
+    public function testRealSourcesBuildDeterministically(): void
+    {
+        $sources = [self::ROOT . '/orkservice/Api/src/V2'];
+        $a = SpecWriter::build($sources);
+        $b = SpecWriter::build($sources);
+        $this->assertSame($a, $b);
+        $this->assertSame('3.1.0', json_decode($a[SpecWriter::SPEC_FILE], true)['openapi']);
     }
 
     // ------------------------------------------------------------ runtime purity
