@@ -13,6 +13,9 @@ final class DomainPolicy extends ActorPolicy
 {
     public const NAME = 'domain';
 
+    /** Declared arguments (checked by PolicyEngine; see plan 3.6). */
+    public const ARGS = ['required' => [], 'optional' => []];
+
     protected function authorize(int $actor, array $args, Request $request): Decision
     {
         return Decision::allow();

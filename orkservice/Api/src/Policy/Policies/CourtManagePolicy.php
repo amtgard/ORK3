@@ -14,6 +14,9 @@ final class CourtManagePolicy extends ActorPolicy
 {
     public const NAME = 'court.manage';
 
+    /** Declared arguments (checked by PolicyEngine; see plan 3.6). */
+    public const ARGS = ['required' => ['court'], 'optional' => []];
+
     protected function authorize(int $actor, array $args, Request $request): Decision
     {
         $id = PolicySupport::id($args, 'court');

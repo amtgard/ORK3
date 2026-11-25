@@ -14,6 +14,9 @@ final class QualtestManagePolicy extends ActorPolicy
 {
     public const NAME = 'qualtest.manage';
 
+    /** Declared arguments (checked by PolicyEngine; see plan 3.6). */
+    public const ARGS = ['required' => ['kingdom'], 'optional' => []];
+
     protected function authorize(int $actor, array $args, Request $request): Decision
     {
         $kingdom = PolicySupport::id($args, 'kingdom');

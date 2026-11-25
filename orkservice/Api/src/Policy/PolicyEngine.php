@@ -11,9 +11,11 @@ use Ork\Api\Kernel\Request;
 
 /**
  * Evaluates a route's x-ork-policy (a policy, or an `all`/`any` tree of them) before
- * the handler. Fact references are resolved for every leaf first, so a child id that
- * does not belong to its path parent is a 404 whatever else the tree would allow
- * (BOLA defence); only then are the policies evaluated.
+ * the handler. Every fact reference that carries a `parent` is resolved first, in every
+ * leaf of the tree (including leaves that will be skipped for a missing or restricted
+ * actor), so a child id that does not belong to its path parent is a 404 whatever any
+ * branch would decide (BOLA defence). Leaves' remaining arguments are checked against the
+ * policy's declared ARGS and resolved only for leaves that will be evaluated.
  */
 final class PolicyEngine
 {
@@ -66,25 +68,76 @@ final class PolicyEngine
             throw new \InvalidArgumentException('A policy entry needs a name');
         }
         $policy = $this->registry->get($name);
-        // A caller who could not pass the leaf anyway learns nothing from a 404 on its facts.
-        $skip = null;
-        if ($policy instanceof ActorPolicy) {
+        $bad = $this->checkArgs($policy, $node);
+        // A caller who could not pass the leaf anyway learns nothing from a 404 on its plain facts
+        // (parent-bearing facts are still verified below).
+        $skip = $bad;
+        if ($skip === null && $policy instanceof ActorPolicy) {
             if (!$p->hasActor()) {
                 $skip = Decision::unauthenticated();
-            } elseif (PolicySupport::restricted($p->actorId) !== false) {
-                $skip = PolicySupport::restricted($p->actorId) === null
-                    ? Decision::unauthenticated() : Decision::deny('account_restricted');
-            }
-        }
-        $args = [];
-        if ($skip === null) {
-            foreach ($node as $k => $v) {
-                if ($k !== 'name') {
-                    $args[$k] = $this->resolve($v, $r);
+            } else {
+                $restricted = PolicySupport::restricted($p->actorId);
+                if ($restricted === null) {
+                    $skip = Decision::unauthenticated();
+                } elseif ($restricted) {
+                    $skip = Decision::deny('account_restricted');
                 }
             }
         }
+        $args = [];
+        $fromFact = [];
+        foreach ($node as $k => $v) {
+            if ($k === 'name') {
+                continue;
+            }
+            $isFact = is_array($v) && array_key_exists('fact', $v);
+            if ($skip === null || ($isFact && array_key_exists('parent', $v))) {
+                $args[$k] = $this->resolve($v, $r);
+                if ($isFact) {
+                    $fromFact[] = (string)$k;
+                }
+            }
+        }
+        if ($fromFact !== []) {
+            $args['_facts'] = $fromFact;
+        }
         return ['op' => 'leaf', 'policy' => $policy, 'args' => $args, 'skip' => $skip];
+    }
+
+    /**
+     * Checks a leaf against the policy's declared ARGS (required, optional, enum). An unknown or
+     * missing argument, or a literal outside an enum, is a route-configuration error: LogicException
+     * in DEV/TEST, a denial in production. Values that come from the request are not checked here;
+     * the policy denies a value outside its enum.
+     */
+    private function checkArgs(Policy $policy, array $node): ?Decision
+    {
+        $spec = defined($policy::class . '::ARGS') ? $policy::ARGS : ['required' => [], 'optional' => []];
+        $given = array_diff(array_keys($node), ['name']);
+        $problem = null;
+        $unknown = array_diff($given, $spec['required'], $spec['optional']);
+        $missing = array_diff($spec['required'], $given);
+        if ($unknown !== []) {
+            $problem = 'unknown argument(s) ' . implode(', ', $unknown);
+        } elseif ($missing !== []) {
+            $problem = 'missing argument(s) ' . implode(', ', $missing);
+        } else {
+            foreach ($spec['enum'] ?? [] as $arg => $allowed) {
+                $v = $node[$arg] ?? null;
+                $literal = $v !== null && !is_array($v) && !(is_string($v) && preg_match(self::REF, $v) === 1);
+                if ($literal && !in_array($v, $allowed, true)) {
+                    $problem = "argument {$arg} must be one of " . implode('|', $allowed);
+                }
+            }
+        }
+        if ($problem === null) {
+            return null;
+        }
+        $env = getenv('ENVIRONMENT');
+        if ($env === 'DEV' || $env === 'TEST') {
+            throw new \LogicException('Policy ' . $policy::NAME . ': ' . $problem);
+        }
+        return Decision::deny();
     }
 
     private function evaluate(array $n, Principal $p, Request $r): Decision

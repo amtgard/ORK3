@@ -11,6 +11,9 @@ final class OrgPolicy extends ScopeAuthorityPolicy
 {
     public const NAME = 'org';
 
+    /** Declared arguments (checked by PolicyEngine; see plan 3.6). */
+    public const ARGS = ['required' => ['type', 'id'], 'optional' => ['role'], 'enum' => ['type' => ['park', 'kingdom', 'event', 'unit', 'ork'], 'role' => ['edit', 'create', 'admin']]];
+
     private const TYPES = [
         'park' => ['Park', 'park_scope'],
         'kingdom' => ['Kingdom', 'kingdom_scope'],
@@ -19,12 +22,9 @@ final class OrgPolicy extends ScopeAuthorityPolicy
         'ork' => ['ork', ''],
     ];
 
-    protected function target(array $args): array
+    protected function target(array $args): ?array
     {
-        $type = PolicySupport::str($args, 'type');
-        if (!isset(self::TYPES[$type])) {
-            throw new \LogicException('Policy org: unknown type ' . $type);
-        }
-        return self::TYPES[$type];
+        // A type that came from the request and is not listed is a denial, not an error.
+        return self::TYPES[PolicySupport::str($args, 'type')] ?? null;
     }
 }

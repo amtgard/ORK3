@@ -18,6 +18,9 @@ final class LinkTokenPolicy implements Policy
 {
     public const NAME = 'link_token';
 
+    /** Declared arguments (checked by PolicyEngine; see plan 3.6). */
+    public const ARGS = ['required' => ['token'], 'optional' => []];
+
     public function decide(Principal $principal, array $args, Request $request): Decision
     {
         $token = $args['token'] ?? null;

@@ -14,6 +14,9 @@ final class PublicPolicy implements Policy
 {
     public const NAME = 'public';
 
+    /** Declared arguments (checked by PolicyEngine; see plan 3.6). */
+    public const ARGS = ['required' => [], 'optional' => []];
+
     public function decide(Principal $principal, array $args, Request $request): Decision
     {
         return Decision::allow();

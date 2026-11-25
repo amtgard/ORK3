@@ -18,6 +18,9 @@ final class CalendarItemViewPolicy implements Policy
 {
     public const NAME = 'calendar_item.view';
 
+    /** Declared arguments (checked by PolicyEngine; see plan 3.6). */
+    public const ARGS = ['required' => ['item'], 'optional' => []];
+
     public function decide(Principal $principal, array $args, Request $request): Decision
     {
         $id = PolicySupport::id($args, 'item');

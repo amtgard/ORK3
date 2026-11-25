@@ -14,6 +14,9 @@ final class SurveyManagePolicy extends ActorPolicy
 {
     public const NAME = 'survey.manage';
 
+    /** Declared arguments (checked by PolicyEngine; see plan 3.6). */
+    public const ARGS = ['required' => ['survey'], 'optional' => []];
+
     protected function authorize(int $actor, array $args, Request $request): Decision
     {
         $row = \Ork3::$Lib->survey->getRow(PolicySupport::id($args, 'survey'));

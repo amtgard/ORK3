@@ -63,14 +63,11 @@ final class PolicySupport
         return is_string($v) ? $v : $default;
     }
 
-    /** @param list<string> $allowed */
+    /** The `role` argument, or '' when it is not one of $allowed (a request-derived value: the policy denies, never throws). @param list<string> $allowed */
     public static function role(array $args, array $allowed = self::ROLES): string
     {
         $role = self::str($args, 'role', 'edit');
-        if (!in_array($role, $allowed, true)) {
-            throw new \LogicException('Policy argument role must be one of ' . implode('|', $allowed));
-        }
-        return $role;
+        return in_array($role, $allowed, true) ? $role : '';
     }
 
     /**

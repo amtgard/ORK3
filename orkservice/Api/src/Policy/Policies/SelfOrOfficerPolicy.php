@@ -14,6 +14,9 @@ final class SelfOrOfficerPolicy extends ActorPolicy
 {
     public const NAME = 'self_or_officer';
 
+    /** Declared arguments (checked by PolicyEngine; see plan 3.6). */
+    public const ARGS = ['required' => ['player'], 'optional' => []];
+
     protected function authorize(int $actor, array $args, Request $request): Decision
     {
         $player = PolicySupport::id($args, 'player');

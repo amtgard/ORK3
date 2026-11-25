@@ -160,7 +160,7 @@ final class PolicyTest extends TestCase
         $this->assertSame(200, $this->http(['name' => 'public'], 0, key: false));
     }
 
-    public function testKeyRequiresKeyAndHidesRestrictedPlayers(): void
+    public function testKeyRequiresKeyAndDoesNotHideRestrictedPlayers(): void
     {
         $this->assertSame(401, $this->http(['name' => 'key'], 0, key: false));
         $this->assertSame('key_required', $this->code(['name' => 'key'], 0, key: false));
@@ -168,15 +168,10 @@ final class PolicyTest extends TestCase
         $policy = ['name' => 'key', 'player' => 'path.player_id'];
         $this->assertSame(200, $this->http($policy, 0, ['player_id' => $this->plainA]));
         $this->assertSame(404, $this->http($policy, 0, ['player_id' => 2147000000]));
+        // Website parity: `restricted` hides names and email (presenter rules), never the profile.
         $restricted = $this->fx->player(['kingdom_id' => $this->kA, 'park_id' => $this->parkA, 'restricted' => 1]);
-        $this->assertSame(404, $this->http($policy, 0, ['player_id' => $restricted]));
-        $this->assertSame(404, $this->http($policy, $this->plainB, ['player_id' => $restricted]));
-        $this->assertSame(404, $this->http($policy, $this->offB, ['player_id' => $restricted]));
-        $this->assertSame(200, $this->http($policy, $restricted, ['player_id' => $restricted]));
-        $this->assertSame(200, $this->http($policy, $this->offA, ['player_id' => $restricted]));
-        // A restricted actor is treated as logged out.
-        $box = $this->fx->player(['kingdom_id' => $this->kA, 'park_id' => $this->parkA, 'penalty_box' => 1]);
-        $this->assertSame(404, $this->http($policy, $box, ['player_id' => $restricted]));
+        $this->assertSame(200, $this->http($policy, 0, ['player_id' => $restricted]));
+        $this->assertSame(200, $this->http($policy, $this->plainB, ['player_id' => $restricted]));
     }
 
     public function testAuthenticatedAndRestrictedActors(): void
@@ -527,7 +522,7 @@ final class PolicyTest extends TestCase
         $row = $this->fx->insert('attendance', ['mundane_id' => $this->plainA, 'park_id' => $this->parkA, 'kingdom_id' => $this->kA]);
         $policy = ['name' => 'self', 'player' => ['fact' => 'attendance', 'id' => 'path.attendance_id', 'field' => 'player_id']];
         $this->assertSame(200, $this->http($policy, $this->plainA, ['attendance_id' => $row]));
-        $this->assertSame(403, $this->http($policy, $this->plainB, ['attendance_id' => $row]));
+        $this->assertSame(404, $this->http($policy, $this->plainB, ['attendance_id' => $row]), 'someone else\'s row is 404');
         $this->assertSame(404, $this->http($policy, $this->plainB, ['attendance_id' => 2147000000]));
         // An unauthenticated caller gets 401, not a 404 that would reveal whether the row exists.
         $this->assertSame(401, $this->http($policy, 0, ['attendance_id' => 2147000000]));
@@ -540,10 +535,88 @@ final class PolicyTest extends TestCase
         $exists = $this->fx->insert('park', ['park_id' => $parkId, 'kingdom_id' => $this->kB, 'name' => 'PT collide', 'abbreviation' => 'PC', 'active' => 'Active']);
         $this->assertSame($parkId, $exists, 'a park with the same numeric id as the kingdom');
         $grant = $this->grant($this->plainB, ['park_id' => $parkId], 'edit');
-        $under = fn (string $parent, string $field) => ['name' => 'authenticated', 'x' => ['fact' => 'grant', 'id' => 'path.grant_id', 'field' => $field, 'parent' => "path.$parent"]];
+        $under = fn (string $parent, string $field) => ['name' => 'park', 'role' => 'edit', 'id' => ['fact' => 'grant', 'id' => 'path.grant_id', 'field' => $field, 'parent' => "path.$parent"]];
         $ids = ['grant_id' => $grant, 'park_id' => $parkId, 'kingdom_id' => $parkId];
-        $this->assertSame(200, $this->http($under('park_id', 'park_id'), $this->plainA, $ids));
-        $this->assertSame(404, $this->http($under('kingdom_id', 'kingdom_id'), $this->plainA, $ids), 'park 7 grant under /kingdoms/7');
+        $this->assertSame(200, $this->http($under('park_id', 'park_id'), $this->offB, $ids));
+        $this->assertSame(404, $this->http($under('kingdom_id', 'kingdom_id'), $this->offB, $ids), 'park 7 grant under /kingdoms/7');
+    }
+
+    public function testParentFactsOfSkippedLeavesAreStillVerified(): void
+    {
+        $note = $this->fx->insert('mundane_note', ['mundane_id' => $this->plainA, 'note' => 'n']);
+        $fact = ['fact' => 'note', 'id' => 'path.note_id', 'field' => 'player_id', 'parent' => 'path.player_id'];
+        $policy = ['any' => [['name' => 'key'], ['name' => 'self_or_officer', 'player' => $fact]]];
+        // Key only, no actor: the officer leaf is skipped, yet a mismatched child is still 404.
+        $this->assertSame(404, $this->http($policy, 0, ['player_id' => $this->plainB, 'note_id' => $note]));
+        $this->assertSame(200, $this->http($policy, 0, ['player_id' => $this->plainA, 'note_id' => $note]));
+        $public = ['any' => [['name' => 'public'], ['name' => 'self', 'player' => $fact]]];
+        $this->assertSame(404, $this->http($public, 0, ['player_id' => $this->plainB, 'note_id' => $note], key: false));
+        // A restricted actor's leaf is skipped too.
+        $box = $this->fx->player(['penalty_box' => 1]);
+        $this->assertSame(404, $this->http($policy, $box, ['player_id' => $this->plainB, 'note_id' => $note]));
+        $this->assertSame(404, $this->http($policy, 0, ['player_id' => $this->plainA, 'note_id' => 2147000000]));
+    }
+
+    public function testRequestDerivedEnumValuesDenyInsteadOfThrowing(): void
+    {
+        $org = ['name' => 'org', 'type' => 'body.type', 'id' => 'body.id', 'role' => 'edit'];
+        $this->assertSame(403, $this->http($org, $this->offA, body: ['type' => 'personal', 'id' => 1]));
+        $this->assertSame(403, $this->http($org, $this->offA, body: []));
+        $this->assertSame(200, $this->http($org, $this->offA, body: ['type' => 'kingdom', 'id' => $this->kA]));
+        // Inside `any` the bad value does not stop a later sibling.
+        $any = ['any' => [$org, ['name' => 'self', 'player' => 'path.player_id']]];
+        $this->assertSame(200, $this->http($any, $this->plainA, ['player_id' => $this->plainA], body: ['type' => 'personal', 'id' => 1]));
+        $this->assertSame(403, $this->http(['name' => 'park', 'id' => $this->parkA, 'role' => 'query.role'], $this->offA, query: ['role' => 'root']));
+        $this->assertSame(200, $this->http(['name' => 'park', 'id' => $this->parkA, 'role' => 'query.role'], $this->offA, query: ['role' => 'edit']));
+        $this->assertSame(403, $this->http(['name' => 'player.officer', 'player' => $this->plainA, 'role' => 'query.role'], $this->offA, query: ['role' => 'root']));
+        $cap = ['name' => 'event.cap', 'event' => 1, 'cap' => 'query.cap'];
+        $this->assertSame(403, $this->http($cap, $this->offA, query: ['cap' => 'everything']));
+    }
+
+    public function testRouteConfigurationErrorsThrowInTestAndDenyInProduction(): void
+    {
+        $bad = [
+            'unknown argument (a misspelt player)' => ['name' => 'key', 'player_id' => 'path.player_id'],
+            'missing required argument' => ['name' => 'self'],
+            'literal outside an enum' => ['name' => 'park', 'id' => $this->parkA, 'role' => 'root'],
+            'unknown name in a leaf of any' => ['any' => [['name' => 'public', 'x' => 1]]],
+        ];
+        foreach ($bad as $label => $policy) {
+            try {
+                $this->http($policy, $this->offA, ['player_id' => $this->plainA]);
+                $this->fail("$label should throw in TEST");
+            } catch (LogicException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+        putenv('ENVIRONMENT=PROD');
+        try {
+            foreach ($bad as $label => $policy) {
+                $this->assertSame(403, $this->http($policy, $this->offA, ['player_id' => $this->plainA]), $label);
+            }
+        } finally {
+            putenv('ENVIRONMENT=TEST');
+        }
+    }
+
+    public function testEveryPolicyDeclaresArgs(): void
+    {
+        $registry = new PolicyRegistry();
+        foreach (PolicyRegistry::NAMES as $name) {
+            $class = $registry->get($name)::class;
+            $this->assertTrue(defined($class . '::ARGS'), $name);
+            $this->assertArrayHasKey('required', $class::ARGS);
+            $this->assertArrayHasKey('optional', $class::ARGS);
+        }
+    }
+
+    public function testAnyReportsNotFoundBeforeDenyAndAccountGoneIs401(): void
+    {
+        $any = ['any' => [['name' => 'admin'], ['name' => 'kingdom', 'id' => 2147000000, 'role' => 'edit']]];
+        $this->assertSame(404, $this->http($any, $this->offA));
+        $gone = $this->fx->player();
+        $this->fx->updatePlayer($gone, ['penalty_box' => 0]);
+        $this->assertSame(401, $this->http(['name' => 'authenticated'], 2147000001));
     }
 
     // ---- combinators and denial accounting ------------------------------------------------
@@ -562,7 +635,7 @@ final class PolicyTest extends TestCase
         $this->assertSame(403, $this->http(['all' => [['name' => 'authenticated'], ['name' => 'admin']]], $this->plainA));
     }
 
-    public function testMalformedPolicyThrowsLogicRatherThanAllowing(): void
+    public function testMalformedCombinatorThrowsRatherThanAllowing(): void
     {
         $this->expectException(InvalidArgumentException::class);
         $this->http(['any' => []], $this->admin);

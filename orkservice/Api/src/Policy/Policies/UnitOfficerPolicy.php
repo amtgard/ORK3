@@ -14,6 +14,9 @@ final class UnitOfficerPolicy extends ActorPolicy
 {
     public const NAME = 'unit.officer';
 
+    /** Declared arguments (checked by PolicyEngine; see plan 3.6). */
+    public const ARGS = ['required' => ['id'], 'optional' => []];
+
     protected function authorize(int $actor, array $args, Request $request): Decision
     {
         $unit = PolicySupport::id($args, 'id');

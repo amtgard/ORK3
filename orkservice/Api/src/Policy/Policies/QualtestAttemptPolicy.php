@@ -14,6 +14,9 @@ final class QualtestAttemptPolicy extends ActorPolicy
 {
     public const NAME = 'qualtest.attempt';
 
+    /** Declared arguments (checked by PolicyEngine; see plan 3.6). */
+    public const ARGS = ['required' => ['attempt'], 'optional' => []];
+
     protected function authorize(int $actor, array $args, Request $request): Decision
     {
         $id = PolicySupport::id($args, 'attempt');

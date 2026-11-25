@@ -18,6 +18,9 @@ final class CalendarItemManagePolicy extends ActorPolicy
 {
     public const NAME = 'calendar_item.manage';
 
+    /** Declared arguments (checked by PolicyEngine; see plan 3.6). */
+    public const ARGS = ['required' => [], 'optional' => ['item', 'kingdom', 'park']];
+
     protected function authorize(int $actor, array $args, Request $request): Decision
     {
         $facts = PolicySupport::facts();

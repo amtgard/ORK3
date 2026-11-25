@@ -14,6 +14,9 @@ final class SurveyCreatePolicy extends ActorPolicy
 {
     public const NAME = 'survey.create';
 
+    /** Declared arguments (checked by PolicyEngine; see plan 3.6). */
+    public const ARGS = ['required' => ['scope_type', 'scope_id'], 'optional' => [], 'enum' => ['scope_type' => ['ork', 'kingdom', 'park']]];
+
     protected function authorize(int $actor, array $args, Request $request): Decision
     {
         $type = PolicySupport::str($args, 'scope_type');

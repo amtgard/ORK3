@@ -9,6 +9,9 @@ final class UnitPolicy extends ScopeAuthorityPolicy
 {
     public const NAME = 'unit';
 
+    /** Declared arguments (checked by PolicyEngine; see plan 3.6). */
+    public const ARGS = ['required' => ['id'], 'optional' => ['role'], 'enum' => ['role' => ['edit', 'create', 'admin']]];
+
     protected function target(array $args): array
     {
         return ['Unit', 'unit_scope'];

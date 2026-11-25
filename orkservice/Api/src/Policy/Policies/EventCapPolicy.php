@@ -18,13 +18,16 @@ final class EventCapPolicy extends ActorPolicy
 {
     public const NAME = 'event.cap';
 
+    /** Declared arguments (checked by PolicyEngine; see plan 3.6). */
+    public const ARGS = ['required' => ['cap'], 'optional' => ['event', 'occurrence'], 'enum' => ['cap' => ['manage', 'attendance', 'schedule', 'feast', 'create', 'edit']]];
+
     private const CAPS = ['manage', 'attendance', 'schedule', 'feast', 'create', 'edit'];
 
     protected function authorize(int $actor, array $args, Request $request): Decision
     {
         $cap = PolicySupport::str($args, 'cap');
         if (!in_array($cap, self::CAPS, true)) {
-            throw new \LogicException('Policy event.cap: unknown cap ' . $cap);
+            return Decision::deny();
         }
         $facts = PolicySupport::facts();
         $event = PolicySupport::id($args, 'event');

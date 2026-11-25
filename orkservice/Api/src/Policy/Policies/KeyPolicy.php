@@ -11,14 +11,17 @@ use Ork\Api\Policy\Policy;
 use Ork\Api\Policy\PolicySupport;
 
 /**
- * Any valid app key, no actor needed. When the arguments name a player (`player`), a
- * restricted player is 404 where the website hides that player from logged-out
- * visitors (overview 6.2). The one exception is the player themself or an officer of
- * the player's home scope, who is signed in and may see the profile on the site.
+ * Any valid app key, no actor needed. The website hides nothing about a restricted player except
+ * the given name, surname, email and name search, so `key` does not hide the profile: field
+ * visibility is the presenter's named rules (player.given_name, player.surname, player.email).
+ * When `player` is named it must exist (404).
  */
 final class KeyPolicy implements Policy
 {
     public const NAME = 'key';
+
+    /** Declared arguments (checked by PolicyEngine; see plan 3.6). */
+    public const ARGS = ['required' => [], 'optional' => ['player']];
 
     public function decide(Principal $principal, array $args, Request $request): Decision
     {
@@ -29,18 +32,6 @@ final class KeyPolicy implements Policy
             return Decision::allow();
         }
         $player = PolicySupport::id($args, 'player');
-        $scope = $player > 0 ? PolicySupport::facts()->player_scope($player) : null;
-        if ($scope === null) {
-            return Decision::notFound();
-        }
-        if (!$scope['restricted']) {
-            return Decision::allow();
-        }
-        $actor = $principal->actorId;
-        if ($actor > 0 && PolicySupport::restricted($actor) === false
-            && ($actor === $player || PolicySupport::overHome($actor, $scope, 'edit'))) {
-            return Decision::allow();
-        }
-        return Decision::notFound();
+        return $player > 0 && PolicySupport::facts()->player_scope($player) !== null ? Decision::allow() : Decision::notFound();
     }
 }

@@ -16,14 +16,18 @@ use Ork\Api\Policy\PolicySupport;
  */
 abstract class ScopeAuthorityPolicy extends ActorPolicy
 {
-    /** @return array{0:string,1:string} gate type and ApiFacts method */
-    abstract protected function target(array $args): array;
+    /** @return array{0:string,1:string}|null gate type and ApiFacts method; null when the scope type is not usable */
+    abstract protected function target(array $args): ?array;
 
     final protected function authorize(int $actor, array $args, Request $request): Decision
     {
-        [$type, $factMethod] = $this->target($args);
-        $id = PolicySupport::id($args, 'id');
+        $target = $this->target($args);
         $role = PolicySupport::role($args);
+        if ($target === null || $role === '') {
+            return Decision::deny();
+        }
+        [$type, $factMethod] = $target;
+        $id = PolicySupport::id($args, 'id');
         if ($type === 'ork') {
             return self::allowIf(PolicySupport::isAdmin($actor));
         }

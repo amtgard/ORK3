@@ -14,6 +14,9 @@ final class CourtScopePolicy extends ActorPolicy
 {
     public const NAME = 'court.scope';
 
+    /** Declared arguments (checked by PolicyEngine; see plan 3.6). */
+    public const ARGS = ['required' => [], 'optional' => ['kingdom', 'park']];
+
     protected function authorize(int $actor, array $args, Request $request): Decision
     {
         $facts = PolicySupport::facts();

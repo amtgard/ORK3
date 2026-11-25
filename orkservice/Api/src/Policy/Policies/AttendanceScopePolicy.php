@@ -19,6 +19,9 @@ final class AttendanceScopePolicy extends ActorPolicy
 {
     public const NAME = 'attendance.scope';
 
+    /** Declared arguments (checked by PolicyEngine; see plan 3.6). */
+    public const ARGS = ['required' => [], 'optional' => ['attendance', 'occurrence', 'event', 'park', 'kingdom']];
+
     protected function authorize(int $actor, array $args, Request $request): Decision
     {
         $facts = PolicySupport::facts();
@@ -29,7 +32,7 @@ final class AttendanceScopePolicy extends ActorPolicy
             if ($a === null) {
                 return Decision::notFound();
             }
-            // AttendanceAuthority checks a stored row by its event, park or kingdom, never its detail.
+            // A stored row is judged by its event, park or kingdom; its occurrence only feeds the staff check (narrower than v1, which accepts staff of any occurrence).
             $row = ['occurrence' => 0, 'event' => $a['event_id'], 'park' => $a['park_id'], 'kingdom' => $a['kingdom_id']];
             $rowDetail = $a['occurrence_id'];
         } else {
