@@ -6,6 +6,7 @@ namespace Ork\Api\Kernel\Visibility;
 
 use Ork\Api\Kernel\Visibility\Rules\PlayerEmail;
 use Ork\Api\Kernel\Visibility\Rules\PlayerRealName;
+use Ork\Api\Kernel\Visibility\Rules\PlayerSelfOrOfficer;
 
 /** Named visibility rules (the x-ork-visibility values that are not tier names). */
 final class RuleRegistry
@@ -17,7 +18,9 @@ final class RuleRegistry
     public function __construct(array $extra = [])
     {
         $this->rules = [
-            PlayerRealName::NAME => [PlayerRealName::class, 'allows'],
+            PlayerRealName::GIVEN => [PlayerRealName::class, 'given'],
+            PlayerRealName::SURNAME => [PlayerRealName::class, 'surname'],
+            PlayerSelfOrOfficer::NAME => [PlayerSelfOrOfficer::class, 'allows'],
             PlayerEmail::NAME => [PlayerEmail::class, 'allows'],
         ] + $extra;
     }

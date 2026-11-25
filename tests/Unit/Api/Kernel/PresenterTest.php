@@ -10,12 +10,12 @@ use PHPUnit\Framework\TestCase;
 
 final class PresenterTest extends TestCase
 {
-    private function p(array $props, array $required = null): Presenter
+    private function p(array $props): Presenter
     {
         return new Presenter(['T' => [
             'type' => 'object', 'nullable' => false,
             'properties' => $props,
-            'required' => $required ?? array_keys($props),
+            'required' => array_keys($props),
         ]]);
     }
 
@@ -32,7 +32,9 @@ final class PresenterTest extends TestCase
             'phone' => self::s('self'),
             'notes' => self::s('officer'),
             'internal' => self::s('admin'),
-            'given' => self::s('player.real_name'),
+            'given' => self::s('player.given_name'),
+            'surname' => self::s('player.surname'),
+            'other' => self::s('player.self_or_officer'),
             'email' => self::s('player.email'),
         ]);
     }
@@ -41,7 +43,7 @@ final class PresenterTest extends TestCase
     {
         return [
             'player_id' => '12', 'persona' => 'Bob', 'phone' => '555', 'notes' => 'n', 'internal' => 'i',
-            'given' => 'Robert', 'email' => 'b@x.org',
+            'given' => 'Robert', 'surname' => 'Smith', 'other' => 'Rob', 'email' => 'b@x.org',
             'password_salt' => 'SALT', 'token' => 'TOK', 'UserName' => 'bob',
         ];
     }
@@ -77,19 +79,131 @@ final class PresenterTest extends TestCase
         $this->assertSame(['player_id' => 12, 'persona' => 'Bob'], $out);
     }
 
-    public function testNamedRules(): void
+    public function testAnonymousNeverSeesRealNamesOrEmail(): void
     {
-        $anon = $this->player()->present($this->row(), 'T', ['public'], ['show_given' => true, 'show_email' => true]);
-        $this->assertArrayHasKey('given', $anon);
-        $this->assertArrayNotHasKey('email', $anon);
-        $auth = $this->player()->present($this->row(), 'T', ['public', 'authenticated'], ['show_email' => true]);
-        $this->assertArrayHasKey('email', $auth);
-        $this->assertArrayNotHasKey('given', $auth);
-        $restricted = $this->player()->present($this->row(), 'T', ['public', 'authenticated'], ['show_given' => true, 'show_email' => true, 'restricted' => true]);
-        $this->assertArrayNotHasKey('given', $restricted);
-        $this->assertArrayNotHasKey('email', $restricted);
-        $self = $this->player()->present($this->row(), 'T', ['public', 'self']);
+        $facts = ['show_given' => true, 'show_surname' => true, 'show_email' => true];
+        $out = $this->player()->present($this->row(), 'T', ['public'], $facts);
+        foreach (['given', 'surname', 'email', 'other'] as $k) {
+            $this->assertArrayNotHasKey($k, $out);
+        }
+    }
+
+    public function testAuthenticatedStrangerOptInCombinations(): void
+    {
+        $t = ['public', 'authenticated'];
+        $none = $this->player()->present($this->row(), 'T', $t, []);
+        $this->assertArrayNotHasKey('given', $none);
+        $this->assertArrayNotHasKey('surname', $none);
+        $this->assertArrayNotHasKey('email', $none);
+        $g = $this->player()->present($this->row(), 'T', $t, ['show_given' => true]);
+        $this->assertArrayHasKey('given', $g);
+        $this->assertArrayNotHasKey('surname', $g);
+        $sn = $this->player()->present($this->row(), 'T', $t, ['show_surname' => true]);
+        $this->assertArrayHasKey('surname', $sn);
+        $this->assertArrayNotHasKey('given', $sn);
+        $both = $this->player()->present($this->row(), 'T', $t, ['show_given' => true, 'show_surname' => true, 'show_email' => true]);
+        $this->assertArrayHasKey('given', $both);
+        $this->assertArrayHasKey('surname', $both);
+        $this->assertArrayHasKey('email', $both);
+        $this->assertArrayNotHasKey('other', $both);
+    }
+
+    public function testRestrictedPlayerHidesNamesAndEmailFromStranger(): void
+    {
+        $f = ['show_given' => true, 'show_surname' => true, 'show_email' => true, 'restricted' => true];
+        $out = $this->player()->present($this->row(), 'T', ['public', 'authenticated'], $f);
+        foreach (['given', 'surname', 'email'] as $k) {
+            $this->assertArrayNotHasKey($k, $out);
+        }
+        $self = $this->player()->present($this->row(), 'T', ['public', 'authenticated', 'self'], $f);
         $this->assertArrayHasKey('given', $self);
+        $this->assertArrayHasKey('surname', $self);
+    }
+
+    public function testSelfOfficerAdminSeeNamesWithoutOptIn(): void
+    {
+        foreach (['self', 'officer', 'admin'] as $t) {
+            $out = $this->player()->present($this->row(), 'T', ['public', 'authenticated', $t], []);
+            $this->assertArrayHasKey('given', $out, $t);
+            $this->assertArrayHasKey('surname', $out, $t);
+            $this->assertArrayHasKey('email', $out, $t);
+        }
+    }
+
+    public function testSelfOrOfficerRule(): void
+    {
+        foreach (['self', 'officer', 'admin'] as $t) {
+            $this->assertArrayHasKey('other', $this->player()->present($this->row(), 'T', ['public', 'authenticated', $t]), $t);
+        }
+        $this->assertArrayNotHasKey('other', $this->player()->present($this->row(), 'T', ['public', 'authenticated']));
+        $this->assertArrayNotHasKey('other', $this->player()->present($this->row(), 'T', ['public']));
+    }
+
+    public function testOldRealNameRuleIsGone(): void
+    {
+        $p = $this->p(['x' => self::s('player.real_name')]);
+        $this->assertSame([], $p->present(['x' => 'a'], 'T', ['public', 'authenticated', 'self', 'admin']));
+    }
+
+    public function testMissingVisibilityIsContractBug(): void
+    {
+        $p = $this->p(['x' => ['type' => 'string', 'nullable' => false]]);
+        $this->expectException(\LogicException::class);
+        $p->present(['x' => 'a'], 'T', ['public', 'admin']);
+    }
+
+    public function testMissingVisibilityOmittedInProduction(): void
+    {
+        $this->inProduction(function (): void {
+            $p = $this->p(['x' => ['type' => 'string', 'nullable' => false], 'y' => self::s()]);
+            $this->assertSame(['y' => 'b'], $p->present(['x' => 'a', 'y' => 'b'], 'T', ['public', 'admin']));
+        });
+    }
+
+    public function testObjectWithoutPropertiesAndArrayWithoutItems(): void
+    {
+        $o = $this->p(['o' => ['type' => 'object', 'nullable' => false, 'visibility' => 'public']]);
+        try {
+            $o->present(['o' => ['password_salt' => 'S']], 'T', ['public']);
+            $this->fail('expected LogicException');
+        } catch (\LogicException $e) {
+            $this->assertStringContainsString('without declared properties', $e->getMessage());
+        }
+        $a = $this->p(['a' => ['type' => 'array', 'nullable' => false, 'visibility' => 'public']]);
+        try {
+            $a->present(['a' => []], 'T', ['public']);
+            $this->fail('expected LogicException');
+        } catch (\LogicException $e) {
+            $this->assertStringContainsString('without declared items', $e->getMessage());
+        }
+        $this->inProduction(function () use ($o, $a): void {
+            $this->assertSame([], $o->present(['o' => ['password_salt' => 'S']], 'T', ['public']));
+            $this->assertSame([], $a->present(['a' => [['password_salt' => 'S']]], 'T', ['public']));
+        });
+    }
+
+    public function testEmptyAndZeroDatesArePresentedAsNull(): void
+    {
+        $p = $this->p([
+            'at' => self::s('public', ['format' => 'date-time', 'nullable' => true]),
+            'd' => self::s('public', ['format' => 'date', 'nullable' => true]),
+        ]);
+        foreach (['', '0000-00-00 00:00:00', '0000-00-00', null] as $z) {
+            $this->assertSame(['at' => null, 'd' => null], $p->present(['at' => $z, 'd' => $z], 'T', ['public']), var_export($z, true));
+        }
+    }
+
+    private function inProduction(callable $fn): void
+    {
+        $prev = getenv('ENVIRONMENT');
+        putenv('ENVIRONMENT=PROD');
+        $log = ini_set('error_log', '/dev/null');
+        try {
+            $fn();
+        } finally {
+            putenv($prev === false ? 'ENVIRONMENT' : 'ENVIRONMENT=' . $prev);
+            ini_set('error_log', (string) $log);
+        }
     }
 
     public function testUnknownRuleFailsClosed(): void

@@ -34,8 +34,10 @@ final class Presenter
 
     private function visible(array $node, array $tiers, array $facts): bool
     {
-        $vis = $node['visibility'] ?? Tier::PUBLIC;
+        $vis = $node['visibility'] ?? null;
         if (!is_string($vis)) {
+            // Every response property must declare visibility (lint SC-02); never default to visible.
+            $this->bug('a property has no visibility');
             return false;
         }
         if (str_contains($vis, '.')) {
@@ -61,7 +63,7 @@ final class Presenter
                     return $this->bug("$path must be an object");
                 }
                 if (!isset($node['properties'])) {
-                    return $value; // free-form object: nothing declared to filter
+                    return $this->bug("$path is an object without declared properties");
                 }
                 $out = [];
                 foreach ($node['properties'] as $name => $prop) {
@@ -86,11 +88,12 @@ final class Presenter
                 if (!is_array($value)) {
                     return $this->bug("$path must be an array");
                 }
+                if (!isset($node['items'])) {
+                    return $this->bug("$path is an array without declared items");
+                }
                 $out = [];
                 foreach (array_values($value) as $i => $item) {
-                    $v = isset($node['items'])
-                        ? $this->node($node['items'], $item, "$path.$i", $tiers, $facts)
-                        : $item;
+                    $v = $this->node($node['items'], $item, "$path.$i", $tiers, $facts);
                     if ($v !== self::SKIP) {
                         $out[] = $v;
                     }
@@ -120,7 +123,15 @@ final class Presenter
 
     private function string(array $node, mixed $value, string $path): mixed
     {
-        if (($node['format'] ?? null) === 'date-time') {
+        $format = $node['format'] ?? null;
+        if ($format === 'date-time' || $format === 'date') {
+            $str = $value instanceof \DateTimeInterface ? '1' : trim((string) $value);
+            if ($str === '' || preg_match('/^0000-00-00/', $str) === 1) {
+                // legacy empty and zero dates mean "no value"
+                return null;
+            }
+        }
+        if ($format === 'date-time') {
             try {
                 $dt = $value instanceof \DateTimeInterface
                     ? \DateTimeImmutable::createFromInterface($value)
