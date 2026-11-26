@@ -45,7 +45,7 @@ final class Present implements Middleware
     private function build(Request $request, Context $ctx, Result $result): Response
     {
         $note = ['person' => false, 'privileged' => false];
-        $headers = $result->etag !== null ? ['ETag' => $result->etag] : [];
+        $headers = ($result->etag !== null ? ['ETag' => $result->etag] : []) + $result->headers;
 
         switch ($result->kind) {
             case 'noContent':

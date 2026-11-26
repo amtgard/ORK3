@@ -80,7 +80,7 @@ $buildAndLint = static function () use ($root, $sources): array {
     $scan = (new \Ork\ApiSpec\Scanner($sources === [] ? [$root . '/orkservice/Api/src/V2'] : $sources))->scan();
     $outputs = (new \Ork\ApiSpec\SpecWriter())->outputs($scan['spec'], $scan['handlers']);
     $doc = json_decode($outputs[\Ork\ApiSpec\SpecWriter::SPEC_FILE], true, 512, JSON_THROW_ON_ERROR);
-    $violations = \Ork\ApiSpec\Linter::lint($doc, $scan['handlers'], $root . '/orkservice/Api/src/V2/Resources');
+    $violations = \Ork\ApiSpec\Linter::lint($doc, $scan['handlers'], $sources === [] ? $root . '/orkservice/Api/src/V2/Resources' : null); // DOC-01 only knows the real resource classes
     return [$outputs, $violations];
 };
 

@@ -42,11 +42,13 @@ final class Linter
 
     /**
      * PA-03 reviewed exceptions: `<Schema>.<property>` (a body property reached through that component)
-     * or `<operationId>.<parameter>` => reason. Empty until a reviewed case exists.
+     * or `<operationId>.<parameter>` => reason.
      *
      * @var array<string, string>
      */
-    public const PARAM_EXCEPTIONS = [];
+    public const PARAM_EXCEPTIONS = [
+        'SessionCreate.password' => 'the password is the credential POST /v2/sessions exchanges for a token; never logged or echoed',
+    ];
 
     /** SC-03 deny list (exact names). */
     public const RESPONSE_DENY = [
@@ -269,7 +271,8 @@ final class Linter
 
     private function opPath(string $where, string $path): void
     {
-        if (preg_match('#^/v2/[a-z0-9{}_./-]+$#', $path) !== 1 || substr($path, -1) === '/') {
+        // `/v2` itself is the API root (F-24); every other path is /v2/<something>, never with a trailing slash.
+        if ($path !== '/v2' && (preg_match('#^/v2/[a-z0-9{}_./-]+$#', $path) !== 1 || substr($path, -1) === '/')) {
             $this->add('OP-11', $where, 'path must match ^/v2/[a-z0-9{}_./-]+$ and have no trailing slash');
         }
         foreach (explode('/', $path) as $segment) {
