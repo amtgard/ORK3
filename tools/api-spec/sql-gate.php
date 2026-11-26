@@ -144,7 +144,7 @@ function sql_gate_functions(array $tokens): array
         }
         $name = '';
         $j = $i + 1;
-        if ($j < $n && $tokens[$j][0] === null && $tokens[$j][1] === '&') {
+        if ($j < $n && $tokens[$j][1] === '&') {
             $j++;
         }
         if ($j < $n && $tokens[$j][0] === T_STRING) {
@@ -200,8 +200,10 @@ final class SqlGate
     private array $tokens;
     /** @var list<array<string, mixed>> */
     private array $functions;
-    /** @var array<int, array{0: int, 1: string}> target code line => [comment line, reason] of a valid escape */
+    /** @var array<int, array{0: int, 1: string, 2: bool}> target code line => [comment line, reason, own-line] of a valid escape */
     private array $escapeTargets = [];
+    /** @var array<int, int> code line => index of its first token */
+    private array $firstTokenOfLine = [];
     /** @var array<string, true> variables whose writes were audited (scope start + name) */
     private array $audited = [];
     /** @var array<string, true> things being resolved (cycle guard) */
@@ -228,8 +230,9 @@ final class SqlGate
         $this->tokens = sql_gate_tokens($code);
         $this->functions = sql_gate_functions($this->tokens);
         $codeLines = [];
-        foreach ($this->tokens as $tok) {
+        foreach ($this->tokens as $index => $tok) {
             $codeLines[$tok[2]] = true;
+            $this->firstTokenOfLine[$tok[2]] ??= $index;
         }
         foreach (token_get_all($code) as $tok) {
             if (!is_array($tok) || $tok[0] !== T_COMMENT || (strncmp($tok[1], '//', 2) !== 0 && $tok[1][0] !== '#') || strpos($tok[1], 'sql-gate:') === false) {
@@ -238,7 +241,7 @@ final class SqlGate
             $text = rtrim($tok[1]);
             if (preg_match('~^(?://|#)\s*sql-gate:\s*ok\s*(?:\x{2014}|\x{2013}|--|-)\s*(\S.*)$~u', $text, $m) && mb_strlen(trim($m[1])) >= 10) {
                 $target = isset($codeLines[$tok[2]]) ? $tok[2] : $tok[2] + 1;
-                $this->escapeTargets[$target] = [$tok[2], trim($m[1])];
+                $this->escapeTargets[$target] = [$tok[2], trim($m[1]), !isset($codeLines[$tok[2]])];
                 $this->escapes[] = [$tok[2], trim($m[1])];
             } else {
                 $this->findings[] = [$tok[2], 'SQL-04', 'malformed sql-gate escape: write `// sql-gate: ok - <reason of at least 10 characters>`'];
@@ -255,7 +258,11 @@ final class SqlGate
             $start--;
         }
         for ($line = $t[$start][2]; $line <= $t[$i][2]; $line++) {
-            if (isset($this->escapeTargets[$line])) {
+            if (!isset($this->escapeTargets[$line])) {
+                continue;
+            }
+            // a trailing escape covers its line; an own-line escape only the statement that starts the next line
+            if (!$this->escapeTargets[$line][2] || $this->firstTokenOfLine[$line] === $start) {
                 return true;
             }
         }
@@ -534,7 +541,7 @@ final class SqlGate
                 continue;
             }
             $why = null;
-            if ($prev[0] === null && $prev[1] === '&') {
+            if ($prev[1] === '&') { // text, not id: since PHP 8.1 `&` before a variable is T_AMPERSAND_FOLLOWED_BY_VAR_OR_VARARG
                 $why = 'it is taken by reference (&)';
             } elseif (in_array($prev[0], [T_INC, T_DEC], true)) {
                 $why = 'it is modified in place (++/--)';
@@ -560,6 +567,29 @@ final class SqlGate
         }
     }
 
+    /** Walks outward through nested array literals / list(): a target of `... = ...` or a foreach destructuring at any depth. */
+    private function destructuringProblem(int $o, int $floor): ?string
+    {
+        $t = $this->tokens;
+        for ($cur = $o; $cur !== null; $cur = $this->enclosingOpener($cur, $floor)) {
+            $tok = $t[$cur];
+            $before = $cur > 0 ? $t[$cur - 1] : [null, '', 0];
+            $isLiteral = $tok[1] === '[' && !($before[0] === T_VARIABLE || $before[0] === T_STRING || ($before[0] === null && in_array($before[1], [']', ')', '}'], true)));
+            $isList = $tok[1] === '(' && $before[0] === T_LIST;
+            if (!$isLiteral && !$isList) {
+                return null;
+            }
+            $after = $t[sql_gate_close($t, $cur) + 1] ?? [null, '', 0];
+            if ($after[0] === null && $after[1] === '=') {
+                return 'it is a destructuring target (nested [...] = or list())';
+            }
+            if ($isLiteral && ($before[0] === T_AS || $before[0] === T_DOUBLE_ARROW)) {
+                return 'it is a foreach destructuring target';
+            }
+        }
+        return null;
+    }
+
     /** Problems that come from the bracket around a variable use: destructuring, closure parameters, call arguments. */
     private function enclosingUseProblem(int $i, int $afterIndex, int $scopeStart): ?string
     {
@@ -569,38 +599,32 @@ final class SqlGate
             return null;
         }
         $open = $t[$o];
-        $close = sql_gate_close($t, $o);
-        $after = $t[$close + 1] ?? [null, '', 0];
         $before = $o > 0 ? $t[$o - 1] : [null, '', 0];
-        if ($open[0] === null && $open[1] === '[') {
-            if ($before[0] === T_VARIABLE || $before[0] === T_STRING || ($before[0] === null && in_array($before[1], [']', ')', '}'], true))) {
-                return null; // an index ($a[$x]), not an array literal
-            }
-            if ($after[0] === null && $after[1] === '=') {
-                return 'it is a destructuring target ([...] =)';
-            }
-            if ($before[0] === T_AS || ($before[0] === T_DOUBLE_ARROW)) {
-                return 'it is a foreach destructuring target';
-            }
-            return null;
+        $destructuring = $this->destructuringProblem($o, $scopeStart);
+        if ($destructuring !== null) {
+            return $destructuring;
+        }
+        if ($open[1] === '[') {
+            return null; // an index ($a[$x]) or an array literal that is only read
         }
         if ($open[0] !== null || $open[1] !== '(') {
             return null;
         }
-        if ($before[0] === T_LIST && $after[0] === null && $after[1] === '=') {
-            return 'it is a list() destructuring target';
-        }
+        $close = sql_gate_close($t, $o);
         if ($before[0] === T_FN || ($before[0] === T_FUNCTION && $o - 1 !== $scopeStart)) {
             return 'a closure or arrow-function parameter shadows it';
         }
         if ($before[0] === T_USE) {
             return null; // `use ($x)` copies by value; `use (&$x)` was caught by the & rule
         }
-        if ($before[0] !== T_STRING) {
+        // A call whose callee is not a plain identifier ($f($x), $this->$m($x), $a['k']($x), (fn)($x)) is unknown:
+        // a tracked variable passed to it may be taken by reference.
+        $unknownCallee = $before[0] === T_VARIABLE || ($before[0] === null && in_array($before[1], [')', ']'], true));
+        if ($before[0] !== T_STRING && !$unknownCallee) {
             return null;
         }
         $beforeBefore = $t[$o - 2] ?? [null, '', 0];
-        if ($beforeBefore[0] === T_FUNCTION || ($beforeBefore[0] === null && $beforeBefore[1] === '&' && ($t[$o - 3][0] ?? 0) === T_FUNCTION)) {
+        if (!$unknownCallee && ($beforeBefore[0] === T_FUNCTION || ($beforeBefore[1] === '&' && ($t[$o - 3][0] ?? 0) === T_FUNCTION))) {
             return null; // the enclosing function's own parameter list
         }
         // a bare argument of a call: the callee must be unable to modify it
@@ -616,6 +640,9 @@ final class SqlGate
         }
         if ($index === null) {
             return null;
+        }
+        if ($unknownCallee) {
+            return 'it is passed to a call whose callee is not a plain identifier (variable callable), which may take it by reference';
         }
         $name = strtolower($before[1]);
         if (in_array($name, self::READ_ONLY_CALLS, true)) {

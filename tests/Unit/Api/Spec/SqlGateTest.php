@@ -44,6 +44,10 @@ final class SqlGateTest extends TestCase
             'c destructuring' => ['probe-c-destructuring-fail.php'],
             'd arrow-function parameter shadowing' => ['probe-d-arrow-fn-fail.php'],
             'e reassignment after use in a loop' => ['probe-e-loop-fail.php'],
+            'f reference alias (&)' => ['probe-f-ref-alias-fail.php'],
+            'g reference to an array element' => ['probe-g-array-element-ref-fail.php'],
+            'h variable callable' => ['probe-h-variable-callable-fail.php'],
+            'i nested destructuring' => ['probe-i-nested-destructuring-fail.php'],
         ];
     }
 
@@ -53,6 +57,14 @@ final class SqlGateTest extends TestCase
         [$code, $out] = $this->gate(self::FIXTURES . '/' . $file);
         $this->assertSame(1, $code, $out);
         $this->assertStringContainsString('SQL-03', $out);
+    }
+
+    public function testOwnLineEscapeCoversOnlyTheNextStatement(): void
+    {
+        [$code, $out] = $this->gate(self::FIXTURES . '/probe-j-escape-scope-fail.php');
+        $this->assertSame(1, $code, $out);
+        $this->assertStringContainsString('SQL-03', $out);
+        $this->assertSame(1, substr_count($out, 'SQL-03'), 'only the second query is reported');
     }
 
     public function testEscapesAreListedWithTheirReason(): void

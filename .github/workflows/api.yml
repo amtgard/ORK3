@@ -23,7 +23,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: api-${{ github.ref }}
+  # pull requests share a group per ref; every master push gets its own, so quick merges cannot cancel each other
+  group: api-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   # only superseded pull request runs are cancelled; every push to master keeps its result
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
