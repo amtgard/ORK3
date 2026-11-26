@@ -6,6 +6,8 @@ use PHPUnit\Framework\TestCase;
 
 final class ApiDataAccountTest extends TestCase
 {
+    use ApiReleasesConnections;
+
     private ApiFactsFixture $fx;
     private PDO $pdo;
 

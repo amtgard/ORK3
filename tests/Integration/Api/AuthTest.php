@@ -15,6 +15,8 @@ use PHPUnit\Framework\TestCase;
 /** F-17 against the ork_test sandbox: the real domain classes, fixtures for keys, players and sessions. */
 final class AuthTest extends TestCase
 {
+    use ApiReleasesConnections;
+
     private ApiKeyFixture $keys;
     private ApiSessionFixture $sessions;
     private ApiFactsFixture $players;
