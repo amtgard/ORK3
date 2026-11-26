@@ -28,3 +28,12 @@ Compiler conventions (beyond plan 3.9/3.13):
 - A multipart-only body compiles to `body => null` with `body_types => ['multipart/form-data']`.
 - A 2xx response without content (204) compiles to `response => ['schema' => null, 'collection' => false]`.
 - `x-ork-scope` and `x-ork-policy` are required by the compiler itself (fail closed); a `$ref` cycle, a composition keyword, a keyword the node shape cannot carry, or a response property without `x-ork-visibility` fails the build.
+
+## Hooks, gates and CI (F-27)
+
+- `sh tools/api-spec/gates.sh`: the five grep, syntax and SQL gates (04-standards section 3). `ORK_API_GATES_LINT=host` forces gate 4 onto the host PHP.
+- `php tools/api-spec/sql-gate.php system/lib/ork3/class.Api*.php`: gate 5. A call may carry `// sql-gate: ok <reason>` on its line or the line above when a reviewer has accepted a fragment the gate cannot prove.
+- `sh tools/api-spec/check-rapidoc.sh`: RapiDoc integrity (template comment, integrity attribute, vendored file); passes with a notice until F-26 lands.
+- `.githooks/pre-commit` step 1c runs the gates, the build and `redocly lint`, then stages the four generated files unless `ORK_API_SPEC_STAGE=0`. `.githooks/pre-push` runs `build.php --check` (lint only under `ORK_API_SPEC_STAGE=0`). Both warn loudly and let the commit or push through when php, swagger-php or redocly cannot be found; CI is the enforcing gate.
+- `.github/workflows/api.yml`: jobs `spec`, `php81`, `unit`, `breaking`. Install with `npm ci --ignore-scripts` (the `postinstall` rewrites vendored FullCalendar files) and `composer install --ignore-platform-req=ext-redis`.
+

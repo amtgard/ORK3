@@ -917,6 +917,7 @@ class ApiKey extends Ork3
 
     private function prefixed_columns(string $alias): string
     {
+        // sql-gate: ok -- self::COLUMNS is a class constant; $alias is always a literal at the call sites
         return implode(', ', array_map(fn ($c) => $alias . '.' . trim($c), explode(',', self::COLUMNS)));
     }
 
