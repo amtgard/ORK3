@@ -9,6 +9,15 @@ final class Response
     /** Streaming emitter (set by stream()); the body stays null and Emitter calls this. */
     public mixed $emit = null;
 
+    /**
+     * Kernel-internal notes that never reach the wire (Emitter ignores them): the handler's Result
+     * ('result', set by the Kernel terminal), and what Present learned ('person', 'privileged').
+     * Read by Present and WriteAudit.
+     *
+     * @var array<string,mixed>
+     */
+    public array $internal = [];
+
     public function __construct(public int $status, public array $headers = [], public ?string $body = null)
     {
     }

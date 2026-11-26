@@ -189,11 +189,15 @@ final class RouteCompiler
         if (!is_int($maxBody) || $maxBody < 0) {
             throw new BuildError("$where: x-ork-max-body must be a non-negative integer (bytes)");
         }
+        $personLevel = $op['x-ork-person-level'] ?? null;
+        if ($personLevel !== null && !is_bool($personLevel)) {
+            throw new BuildError("$where: x-ork-person-level must be a boolean");
+        }
         if ($sunset !== null && !is_string($sunset)) {
             throw new BuildError("$where: x-ork-sunset must be a date string");
         }
 
-        return [
+        $entry = [
             'id' => $id,
             'handler' => [$handlers[$id][0], $handlers[$id][1]],
             'scope' => $op['x-ork-scope'],
@@ -216,6 +220,12 @@ final class RouteCompiler
             '_regex' => $this->regex($path, $params),
             '_names' => $names,
         ];
+        // Emitted only when declared (the linter, OP-13, requires it on every `key` route); the kernel treats a
+        // `key` route without it as person-level (fail closed).
+        if ($personLevel !== null) {
+            $entry['person_level'] = $personLevel;
+        }
+        return $entry;
     }
 
     /** @return array{0: array, 1: array, 2: list<string>} params node, query node, path param names in path order */

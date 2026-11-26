@@ -12,13 +12,21 @@ use Ork\Api\RateLimit\Limiter;
 /** Per-principal rate limits and RateLimit-* headers (3.10 position 12; runs after KeyAuth/BearerAuth). */
 final class RateLimit implements Middleware
 {
-    public function __construct(private readonly Limiter $limiter)
+    /** @var callable|null fn(Request $request, int $routeCost): int  the cost actually charged */
+    private $costFor;
+
+    /** @param callable|null $costFor lets the kernel raise the cost (anonymous person-level reads, R-44) */
+    public function __construct(private readonly Limiter $limiter, ?callable $costFor = null)
     {
+        $this->costFor = $costFor;
     }
 
     public function handle(Request $request, callable $next): Response
     {
         $cost = (int) ($request->route['cost'] ?? 1);
+        if ($this->costFor !== null) {
+            $cost = (int) ($this->costFor)($request, $cost);
+        }
         $headers = $this->limiter->enforce($request->principal, $request->clientIp, $cost);
         $response = $next($request);
         foreach ($headers as $name => $value) {

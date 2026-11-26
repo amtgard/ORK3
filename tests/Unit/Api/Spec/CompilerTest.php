@@ -168,6 +168,14 @@ final class CompilerTest extends TestCase
         $this->assertSame(['stream' => 'text/csv'], self::op('getFixturePageCsv')['response']);
     }
 
+    public function testPersonLevelFlagIsEmittedOnlyWhenDeclared(): void
+    {
+        $this->assertTrue($list = self::op('listFixturePlayers')['person_level']);
+        $this->assertFalse(self::op('getFixturePageCsv')['person_level']);
+        $this->assertArrayNotHasKey('person_level', self::op('getFixturePlayer'));
+        $this->assertStringContainsString('x-ork-person-level must be a boolean', self::routeError(['x-ork-person-level' => 'yes']));
+    }
+
     public function testHeaderParametersAreNotInput(): void
     {
         $create = self::op('createFixturePlayerNote');

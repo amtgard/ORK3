@@ -4,27 +4,47 @@ declare(strict_types=1);
 
 namespace Ork\Api\Kernel;
 
+use Ork\Api\Policy\PolicySupport;
+
 final class Context
 {
+    /** @var array<string,array> memoised officer answers per (actor, scope); one authority check per distinct home park */
+    private array $officerMemo = [];
+    private ?bool $admin = null;
+    /** @var array<int,?array> player_scope rows, shared by tierFor and Present's rule facts */
+    private array $playerScopes = [];
+
     public function __construct(public readonly Request $request, public readonly \Ork\Api\Auth\Principal $principal)
     {
     }
 
     public function actorId(): int
     {
-        throw new \LogicException('not implemented');
+        return $this->principal->actorId;
     }
 
     /** Session token to hand to domain methods; '' if none. */
     public function token(): string
     {
-        throw new \LogicException('not implemented');
+        return (string) ($this->principal->sessionToken ?? '');
     }
 
     /** new $class() for a system/lib/ork3 class. */
     public function domain(string $class): object
     {
-        throw new \LogicException('not implemented');
+        if ($class === '' || str_contains($class, '\\') || !class_exists($class)) {
+            throw new \InvalidArgumentException('not a system/lib/ork3 class: ' . $class);
+        }
+        return new $class();
+    }
+
+    /** ApiFacts::player_scope for the player, memoised for the request. */
+    public function playerScope(int $playerId): ?array
+    {
+        if (!array_key_exists($playerId, $this->playerScopes)) {
+            $this->playerScopes[$playerId] = $playerId > 0 ? PolicySupport::facts()->player_scope($playerId) : null;
+        }
+        return $this->playerScopes[$playerId];
     }
 
     /**
@@ -34,6 +54,60 @@ final class Context
      */
     public function tierFor(Subject $subject): array
     {
-        throw new \LogicException('not implemented');
+        $actor = $this->principal->actorId;
+        if ($actor <= 0) {
+            return [Tier::PUBLIC];
+        }
+        $held = [Tier::PUBLIC => true, Tier::AUTHENTICATED => true];
+
+        if ($this->isAdmin($actor)) {
+            return [Tier::PUBLIC, Tier::AUTHENTICATED, Tier::SELF, Tier::OFFICER, Tier::ADMIN];
+        }
+        if ($subject->kind === 'player' && $subject->id === $actor) {
+            $held[Tier::SELF] = true;
+        }
+        if ($this->isOfficer($actor, $subject)) {
+            $held[Tier::OFFICER] = true;
+        }
+        $out = [];
+        foreach ([Tier::PUBLIC, Tier::AUTHENTICATED, Tier::SELF, Tier::OFFICER] as $t) {
+            if (isset($held[$t])) {
+                $out[] = $t;
+            }
+        }
+        return $out;
+    }
+
+    private function isAdmin(int $actor): bool
+    {
+        return $this->admin ??= PolicySupport::isAdmin($actor);
+    }
+
+    private function isOfficer(int $actor, Subject $subject): bool
+    {
+        switch ($subject->kind) {
+            case 'player':
+                $scope = $this->playerScope($subject->id);
+                if ($scope === null) {
+                    return false;
+                }
+                $memo = 'home:' . $scope['park_id'] . ':' . $scope['kingdom_id'];
+                return $this->officerMemo[$memo] ??= PolicySupport::overHome($actor, $scope, 'edit');
+            case 'park':
+                $type = 'Park';
+                break;
+            case 'kingdom':
+                $type = 'Kingdom';
+                break;
+            case 'event':
+                $type = 'Event';
+                break;
+            case 'unit':
+                $type = 'Unit';
+                break;
+            default:
+                return false;
+        }
+        return $this->officerMemo[$type . ':' . $subject->id] ??= PolicySupport::gate($actor, $type, $subject->id, 'edit');
     }
 }

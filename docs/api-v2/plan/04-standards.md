@@ -50,6 +50,7 @@ Never read identity or privilege from the request: the actor is `$ctx->actorId()
    - `x-ork-scope`: one scope from `Ork\Api\Auth\Scopes::ALL`, or `public`.
    - `x-ork-policy`: a policy from the registry with its arguments, or `any`/`all` of several.
    - `x-ork-cost`: 1, 5 or 25.
+   - `x-ork-person-level`: `true` or `false`, required on every operation whose `x-ork-policy` includes `key` (OP-13). `true` where the response exposes where and when named people play, their awards, rosters or profiles (attendance by park or occurrence, recent attendees, player profiles, award and dues lists); the compiler emits `person_level` and the kernel then charges such a route at least cost 5 while the caller has no actor (overview 6.4).
    - `x-ork-cache`: seconds, only on `GET` routes whose response is identical for every viewer without a token.
    - `x-ork-idempotent`: `required` or `optional`, on retry-prone writes.
    - `x-ork-if-match`: `true` where the resource carries a version.
@@ -134,6 +135,7 @@ Each rule has an id, used in error output and in the linter's tests. All are err
 | OP-10 | Non-GET operations: no `x-ork-cache`; scope is not `public` unless policy is `link_token` |
 | OP-11 | Path matches `^/v2/[a-z0-9{}_./-]+$`, parameters are snake_case, no trailing slash, no verbs from a deny list (`get`, `list`, `create`, `update`, `delete`, `set`, `do`) as a path segment |
 | OP-12 | Handler method exists, is public, and has the signature `(Request, Context): Result` |
+| OP-13 | Every operation whose `x-ork-policy` tree includes `key` declares `x-ork-person-level` as a boolean (a declared value on any other operation must also be a boolean) |
 | PA-01 | Every parameter has `description` and `schema`; path parameters are `required` and typed integer or a pattern-bound string |
 | PA-02 | Numeric query parameters have `minimum` and `maximum`; string query parameters have `maxLength` or `enum`; `limit` parameters cap at 200 |
 | PA-03 | No parameter or body property is named (case- and separator-insensitive) `token`, `key`, `api_key`, `session`, `password_salt`, `requested_by`, `caller_user_id`, `caller_id`, `viewer_id`, `actor_id`, `user_id`, `by_whom_id`, `created_by`, `entered_by`, `suspended_by_id`, `owner_player_id`, `is_admin`, `admin`, `include_drafts`, `include_hidden`, `as_user`, `impersonate`, `mundane_id` (deny list held in the linter). Reviewed exceptions are listed in the linter with a reason, the same way as SC-03 (for example `password` and `current_password` on the credentials and login inputs, `given_by_id` on award inputs, where it is a real attribute and not the actor) |

@@ -190,6 +190,7 @@ final class Linter
         $top = is_array($policy) ? ($policy['name'] ?? null) : null;
         $scope = $op['x-ork-scope'] ?? null;
         $this->opAccess($where, $method, $op, $policy, $leaves, $top, $scope);
+        $this->opPersonLevel($where, $op, $leaves);
 
         $params = $this->parameters($where, $op, $item);
         $this->opParameters($where, $params);
@@ -373,6 +374,17 @@ final class Linter
         }
         if ($method !== 'GET' && $scope === 'public' && $top !== 'link_token') {
             $this->add('OP-10', $where, 'a non-GET operation cannot have scope public unless its policy is link_token');
+        }
+    }
+
+    /** OP-13: every operation whose policy tree includes `key` declares x-ork-person-level (boolean). */
+    private function opPersonLevel(string $where, array $op, array $leaves): void
+    {
+        $declared = array_key_exists('x-ork-person-level', $op);
+        if ($declared && !is_bool($op['x-ork-person-level'])) {
+            $this->add('OP-13', $where, 'x-ork-person-level must be true or false');
+        } elseif (!$declared && in_array('key', $leaves, true)) {
+            $this->add('OP-13', $where, 'operations whose policy includes key declare x-ork-person-level: true|false (anonymous cost 5 on person-level routes)');
         }
     }
 
