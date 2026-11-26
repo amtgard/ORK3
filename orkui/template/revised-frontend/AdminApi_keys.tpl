@@ -59,9 +59,8 @@ html[data-theme="dark"] .ak-btn-primary { color: #1a202c; }
 .ak-act[data-tip]:hover::after, .ak-act[data-tip]:focus-visible::after {
     content: attr(data-tip); position: absolute; right: 0; left: auto; bottom: 100%; margin-bottom: 4px; width: max-content; max-width: 220px;
     white-space: normal; text-align: left; line-height: 1.3; font-size: 11px; font-weight: 400; padding: 6px 8px; border-radius: 4px;
-    background: #2d3748; color: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.25); z-index: 5; pointer-events: none;
+    background: var(--ork-bg-dark); color: var(--ork-text-light); box-shadow: 0 2px 6px rgba(0,0,0,.25); z-index: 5; pointer-events: none;
 }
-html[data-theme="dark"] .ak-act[data-tip]:hover::after, html[data-theme="dark"] .ak-act[data-tip]:focus-visible::after { background: #e2e8f0; color: #1a202c; }
 #ak-table_wrapper .dataTables_filter, #ak-table_wrapper .dataTables_length, #ak-table_wrapper .dataTables_info,
 #ak-table_wrapper .dataTables_paginate { color: var(--ork-text-secondary); }
 #ak-table_wrapper .dataTables_filter input, #ak-table_wrapper .dataTables_length select {
@@ -206,7 +205,7 @@ html[data-theme="dark"] .flatpickr-calendar.arrowTop:before, html[data-theme="da
         <div class="ak-field"><label for="ak-desc">Description</label><input type="text" id="ak-desc" maxlength="500"><div class="ak-err" data-ak-err="description"></div></div>
         <div class="ak-row">
             <div class="ak-field"><label for="ak-email">Contact email</label><input type="email" id="ak-email" maxlength="165"><div class="ak-err" data-ak-err="contact_email"></div></div>
-            <div class="ak-field"><label for="ak-expires">Expires</label><input type="text" id="ak-expires" class="ak-fp" placeholder="Never"><div class="ak-hint" id="ak-expires-hint">Leave empty for a key that does not expire.</div><div class="ak-err" data-ak-err="expires_at"></div></div>
+            <div class="ak-field"><label for="ak-expires">Expires</label><input type="text" id="ak-expires" class="ak-fp" placeholder="Never"><button type="button" class="ak-btn" id="ak-expires-clear" style="margin-top:6px">No expiry</button><div class="ak-hint" id="ak-expires-hint"></div><div class="ak-err" data-ak-err="expires_at"></div></div>
         </div>
         <div class="ak-row">
             <div class="ak-field"><label for="ak-type">Key type</label>
@@ -272,7 +271,7 @@ html[data-theme="dark"] .flatpickr-calendar.arrowTop:before, html[data-theme="da
 
 <!-- Suspend / revoke / rotate confirmation -->
 <div class="ak-overlay" id="ak-action-overlay" aria-hidden="true">
-  <div class="ak-modal ak-modal-sm" role="alertdialog" aria-modal="true" aria-labelledby="ak-action-title">
+  <div class="ak-modal ak-modal-sm" role="alertdialog" aria-modal="true" aria-labelledby="ak-action-title" aria-describedby="ak-action-msg">
     <div class="ak-modal-hd"><h2 class="ak-modal-title" id="ak-action-title"></h2></div>
     <div class="ak-modal-bd">
       <p id="ak-action-msg" style="font-size:13px;margin:0 0 12px;color:var(--ork-text)"></p>
@@ -339,6 +338,7 @@ function send(action, method, body) {
     }
     return fetch(url, opts).then(function (res) {
         var ct = res.headers.get('Content-Type') || '';
+        if (res.status >= 500) return { status: 1, error: 'server_error', detail: 'The server returned an error (' + res.status + '). Try again.' };
         if (res.type === 'opaqueredirect' || (res.status >= 300 && res.status < 400) || ct.indexOf('json') < 0) return { status: 5, error: 'session_ended' };
         return res.json().catch(function () { return { status: 5, error: 'session_ended' }; });
     }, function () { return { status: 1, error: 'network', detail: 'Could not reach the server.' }; })
@@ -354,8 +354,7 @@ function askStepUp() {
     return new Promise(function (resolve) {
         stepResolve = resolve;
         $('ak-stepup-pw').value = ''; $('ak-stepup-err').textContent = '';
-        openModal('ak-stepup-overlay');
-        setTimeout(function () { $('ak-stepup-pw').focus(); }, 30);
+        openModal('ak-stepup-overlay', $('ak-stepup-pw'));
     });
 }
 function stepDone(ok) {
@@ -372,7 +371,6 @@ function stepSubmit() {
         $('ak-stepup-pw').value = '';
         if (r.error === 'session_ended') return stepDone(false);
         $('ak-stepup-err').textContent = r.detail || 'That password is not right.';
-        if (r.error === 'step_up_locked') $('ak-stepup-ok').disabled = true;
     });
 }
 /** send() plus: a step_up_required answer asks for the password, then repeats the call once. */
@@ -387,7 +385,7 @@ function callWithStepUp(action, method, body) {
 var api = { call: callWithStepUp };
 
 // ---------------------------------------------------------------- once-only key reveal
-var reveal = null;
+var reveal = null, revealTrap = null;
 function copyFromNode(text) {
     if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return false; });
     var n = $('ak-reveal-key'), sel = window.getSelection(), rg = document.createRange();
@@ -399,39 +397,41 @@ function copyFromNode(text) {
 function initReveal() {
     reveal = ApiKeyReveal.create(
         { key: $('ak-reveal-key'), stored: $('ak-reveal-stored'), close: $('ak-reveal-close'), copy: $('ak-reveal-copy'), dialog: $('ak-reveal-overlay') },
-        { copy: copyFromNode, onClosed: function () { $('ak-copy-msg').textContent = ''; load(); } }
+        { copy: copyFromNode, onClosed: function () { $('ak-copy-msg').textContent = ''; if (revealTrap) { revealTrap(); revealTrap = null; } load(); } }
     );
     $('ak-reveal-copy').addEventListener('click', function () {
         reveal.copy().then(function (ok) { $('ak-copy-msg').textContent = ok ? 'Copied.' : 'Copy failed: select the key and copy it by hand.'; });
     });
     $('ak-reveal-stored').addEventListener('change', reveal.storedChanged);
     $('ak-reveal-close').addEventListener('click', function () { reveal.close(); });
-    window.addEventListener('beforeunload', function (e) { if (reveal.isOpen()) { e.preventDefault(); e.returnValue = ''; } });
 }
 /** Takes the response, moves the key into the reveal module and removes it from the object. */
 function showKey(r) {
     var k = r.key; delete r.key;
     reveal.open(k); k = null;
+    if (revealTrap) revealTrap();
+    revealTrap = orkDialogTrap($('ak-reveal-overlay'), { onEscape: function () {}, initialFocus: $('ak-reveal-copy') });   // Escape never closes the reveal
 }
 
 // ---------------------------------------------------------------- suspend / revoke / rotate / resume
 var pendingAction = null;
 function askAction(act, k) {
     pendingAction = { act: act, id: k.api_key_id, name: k.name };
-    var t = { suspend: 'Suspend key', revoke: 'Revoke key', rotate: 'Rotate key' }[act];
+    var pend = k.state === 'pending';
+    var t = { suspend: 'Suspend key', revoke: pend ? 'Cancel request' : 'Revoke key', rotate: 'Rotate key' }[act];
     $('ak-action-title').textContent = t + ': ' + k.name;
     $('ak-action-msg').textContent = {
         suspend: 'A suspended key is refused on every call until you resume it.',
-        revoke: 'Revoking is permanent: the key stops working now and cannot be restored. Apps using it will fail.',
+        revoke: pend ? 'The owner will no longer be asked to confirm this key. The request cannot be reopened.' : 'Revoking is permanent: the key stops working now and cannot be restored. Apps using it will fail.',
         rotate: k.acts_as_owner ? 'A new key is requested and the owner must confirm it with their password. You will not see the new key.' : 'A new key is issued and shown to you once. The old key keeps working for the grace period.'
     }[act];
     $('ak-action-reason-wrap').style.display = act === 'rotate' ? 'none' : '';
     $('ak-action-reason-lbl').textContent = act === 'revoke' ? 'Reason (required)' : 'Reason (optional)';
     $('ak-action-grace-wrap').style.display = act === 'rotate' ? '' : 'none';
     $('ak-action-reason').value = ''; $('ak-action-err').textContent = '';
-    $('ak-action-ok').textContent = t.split(' ')[0];
+    $('ak-action-ok').textContent = pend && act === 'revoke' ? 'Cancel request' : t.split(' ')[0];
     $('ak-action-ok').className = 'ak-btn ' + (act === 'revoke' ? 'ak-btn-danger' : 'ak-btn-primary');
-    openModal('ak-action-overlay');
+    openModal('ak-action-overlay', act === 'rotate' ? $('ak-action-grace') : $('ak-action-reason'));
 }
 function runAction() {
     var a = pendingAction; if (!a) return;
@@ -452,12 +452,14 @@ function runAction() {
     });
 }
 function resumeKey(k) {
-    orkConfirm('Resume ' + k.name + '? It will accept calls again straight away.', function () {
+    // orkConfirm(opts) -> Promise<boolean> is the orkui.js form; this page does not load revised.js.
+    orkConfirm({ title: 'Resume key', body: 'Resume ' + k.name + '? It will accept calls again straight away.', confirmLabel: 'Resume', danger: false }).then(function (ok) {
+        if (!ok) return;
         api.call('resume/' + k.api_key_id, 'POST', {}).then(function (r) {
             if (r.status !== 0) { if (r.error !== 'session_ended') notice('Could not resume: ' + (r.detail || r.error)); return; }
             notice('Key resumed.'); load();
         });
-    }, { title: 'Resume key', okLabel: 'Resume', danger: false });
+    });
 }
 
 
@@ -527,8 +529,16 @@ function load() {
 function byId(id) { for (var i = 0; i < keys.length; i++) if (keys[i].api_key_id === id) return keys[i]; return null; }
 
 // ---------------------------------------------------------------- modal plumbing
-function openModal(id) { var o = $(id); o.classList.add('ak-open'); o.setAttribute('aria-hidden', 'false'); }
-function closeModal(id) { var o = $(id); o.classList.remove('ak-open'); o.setAttribute('aria-hidden', 'true'); }
+var traps = {};   // overlay id -> release() of its orkDialogTrap (Escape, Tab wrap, focus restore; orkui.js)
+function openModal(id, focusEl) {
+    var o = $(id); o.classList.add('ak-open'); o.setAttribute('aria-hidden', 'false');
+    if (traps[id]) traps[id]();
+    traps[id] = orkDialogTrap(o, { onEscape: id === 'ak-stepup-overlay' ? function () { stepDone(false); } : function () { closeModal(id); }, initialFocus: focusEl || null });
+}
+function closeModal(id) {
+    var o = $(id); o.classList.remove('ak-open'); o.setAttribute('aria-hidden', 'true');
+    if (traps[id]) { traps[id](); delete traps[id]; }
+}
 document.addEventListener('click', function (e) {
     var c = e.target.closest ? e.target.closest('[data-ak-close]') : null;
     if (c) closeModal(c.getAttribute('data-ak-close'));
@@ -562,10 +572,15 @@ function applyActsRules() {
     $('ak-type').disabled = !!editing || acts;
     if (!editing) $('ak-form-save').textContent = acts ? 'Send request' : 'Issue key';
     $('ak-ips-label').textContent = acts ? 'Allowed IP ranges (required)' : 'Allowed IP ranges';
-    $('ak-expires-hint').textContent = acts ? 'Required, within 365 days from today.' : (editing ? 'Clear the field for a key that does not expire.' : 'Leave empty for a key that does not expire.');
+    $('ak-expires-hint').textContent = acts ? 'Required, within 365 days from today.' : (editing && editing.acts_as_owner ? 'Can only be shortened, never extended.' : 'Pick a date, or use No expiry for a key that does not expire.');
     if (fp) {
-        fp.set('maxDate', acts && !editing ? new Date(Date.now() + ACTING_MAX_DAYS * 86400000) : null);
+        // An acting key's expiry may only move earlier (ceiling = its current expiry); a new acting key gets 365 days.
+        var ceiling = editing ? (editing.acts_as_owner && editing.expires_at ? utc(editing.expires_at) : null)
+                              : (acts ? new Date(Date.now() + ACTING_MAX_DAYS * 86400000) : null);
+        fp.set('maxDate', ceiling);
+        fp.set('minDate', 'today');
     }
+    $('ak-expires-clear').style.display = acts ? 'none' : '';
     applyScopeRules();
 }
 
@@ -579,6 +594,37 @@ function initPicker() {
 function expiryValue() {
     var d = fp.selectedDates[0];
     return d ? d.toISOString() : '';
+}
+
+// ---------------------------------------------------------------- fixed dropdown positioner
+/* Page-local copy of tnPositionAcFixed / tnFixedFrame from revised-frontend/script/revised.js (~line 119):
+   this page does not load revised.js (it can pull third-party scripts), so the same logic lives here.
+   Clamps the list to the viewport, flips it above the input when there is no room below, and caps its height. */
+function akFixedFrame(el) {
+    for (var p = el.parentElement; p; p = p.parentElement) {
+        var cs = window.getComputedStyle(p);
+        if (cs.transform !== 'none' || cs.perspective !== 'none' || cs.filter !== 'none') {
+            var r = p.getBoundingClientRect();
+            return { left: r.left + p.clientLeft, top: r.top + p.clientTop, bottom: r.top + p.clientTop + p.clientHeight };
+        }
+    }
+    return { left: 0, top: 0, bottom: window.innerHeight };
+}
+function akPositionAc(inputEl, el) {
+    if (!inputEl || !el) return;
+    var rect = inputEl.getBoundingClientRect(), vw = window.innerWidth, frame = akFixedFrame(el);
+    var w = Math.min(rect.width || 300, vw - 16);
+    el.style.width = w + 'px';
+    el.style.left = (Math.max(8, Math.min(rect.left, vw - w - 8)) - frame.left) + 'px';
+    el.style.right = 'auto';
+    var vv = window.visualViewport;
+    var viewTop = vv ? vv.offsetTop : 0, viewBottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+    var spaceBelow = viewBottom - rect.bottom, spaceAbove = rect.top - viewTop;
+    var flipAbove = spaceBelow < 200 && spaceAbove > spaceBelow, avail = flipAbove ? spaceAbove : spaceBelow;
+    if (flipAbove) { el.style.top = 'auto'; el.style.bottom = (frame.bottom - rect.top + 2) + 'px'; }
+    else { el.style.bottom = 'auto'; el.style.top = (rect.bottom + 2 - frame.top) + 'px'; }
+    el.style.maxHeight = Math.max(140, avail - 12) + 'px';
+    el.style.overflowY = 'auto';
 }
 
 // ---------------------------------------------------------------- owner picker (global search; a deliberate exception)
@@ -596,7 +642,7 @@ function ownerRender(rows) {
         return '<div class="ak-ac-item" role="option" data-i="' + i + '">' + esc(p.Persona) + ' <span class="ak-prefix">' + esc((p.KAbbr || '') + (p.PAbbr ? ':' + p.PAbbr : '')) + (p.Legend ? ' &middot; Legend' : '') + '</span></div>';
     }).join('') : '<div class="ak-ac-none">No players found.</div>';
     r.classList.add('kn-ac-open');
-    tnPositionAcFixed($('ak-owner-q'), r);
+    akPositionAc($('ak-owner-q'), r);
 }
 function initOwnerPicker() {
     var q = $('ak-owner-q'), r = $('ak-owner-results');
@@ -626,8 +672,8 @@ function initOwnerPicker() {
         e.preventDefault(); ownerPick(ownerItems[+it.getAttribute('data-i')]);
     });
     document.addEventListener('click', function (e) { if (e.target !== q && !r.contains(e.target)) ownerClose(); });
-    $('ak-form-overlay').querySelector('.ak-modal-bd').addEventListener('scroll', function () { if (r.classList.contains('kn-ac-open')) tnPositionAcFixed(q, r); });
-    window.addEventListener('resize', function () { if (r.classList.contains('kn-ac-open')) tnPositionAcFixed(q, r); });
+    $('ak-form-overlay').querySelector('.ak-modal-bd').addEventListener('scroll', function () { if (r.classList.contains('kn-ac-open')) akPositionAc(q, r); });
+    window.addEventListener('resize', function () { if (r.classList.contains('kn-ac-open')) akPositionAc(q, r); });
 }
 
 // ---------------------------------------------------------------- issue / edit form
@@ -650,6 +696,7 @@ function openForm(rec) {
     $('ak-acts-wrap').style.display = rec && !rec.acts_as_owner ? 'none' : '';
     $('ak-acts').disabled = !!rec;
     $('ak-acts').checked = !!(rec && rec.acts_as_owner);
+    var narrowing = !!(rec && rec.acts_as_owner);
     $('ak-owner-id').value = rec ? rec.owner_mundane_id : ''; $('ak-owner-q').value = ''; $('ak-owner-chosen').textContent = '';
     $('ak-name').value = rec ? rec.name : '';
     $('ak-desc').value = rec ? rec.description : '';
@@ -661,19 +708,16 @@ function openForm(rec) {
     $('ak-rate').value = rec ? rec.rate_per_minute : 0;
     $('ak-quota').value = rec ? rec.quota_per_day : 0;
     scopeBoxes().forEach(function (b) { b.checked = rec ? rec.scopes.indexOf(b.value) >= 0 : false; b.disabled = false; });
-    fp.clear(); fp.set('minDate', rec && rec.expires_at ? null : 'today');
+    fp.clear();
     if (rec && rec.expires_at) fp.setDate(utc(rec.expires_at), false);
-    var narrowing = rec && rec.acts_as_owner && rec.state === 'active';
     if (narrowing) {
         // Narrowing only: no scope may be added, the lists may only shrink, and the expiry may only move earlier.
         scopeBoxes().forEach(function (b) { if (!b.checked) b.disabled = true; });
-        fp.set('maxDate', utc(rec.expires_at));
     }
-    $('ak-scopes-hint').textContent = narrowing ? 'This acting key is active: you can remove scopes, origins and IP ranges and shorten the expiry, not add or lift them.' : '';
+    $('ak-scopes-hint').textContent = narrowing ? 'This acting key accepts narrowing only: you can remove scopes, origins and IP ranges and shorten the expiry, not add or lift them.' : '';
     applyActsRules();
-    if (narrowing) $('ak-scopes-hint').textContent = 'This acting key is active: you can remove scopes, origins and IP ranges and shorten the expiry, not add or lift them.';
-    openModal('ak-form-overlay');
-    setTimeout(function () { (rec ? $('ak-name') : $('ak-owner-q')).focus(); }, 30);
+    if (narrowing) $('ak-scopes-hint').textContent = 'This acting key accepts narrowing only: you can remove scopes, origins and IP ranges and shorten the expiry, not add or lift them.';
+    openModal('ak-form-overlay', rec ? $('ak-name') : $('ak-owner-q'));
 }
 function formPayload() {
     var p = {
@@ -697,10 +741,17 @@ function validateLocally(p) {
         if (!p.expires_at) return bad('expires_at', 'An acting key needs an expiry within 365 days.');
         if (new Date(p.expires_at).getTime() > Date.now() + ACTING_MAX_DAYS * 86400000) return bad('expires_at', 'The expiry must be within 365 days.');
     }
-    if (editing && editing.acts_as_owner && editing.state === 'active') {
+    if (editing && editing.acts_as_owner) {
+        // Same rule as ApiKey::widening: narrowing only.
         var sub = function (a, b) { return a.every(function (x) { return b.indexOf(x) >= 0; }); };
-        if (!sub(p.allowed_origins, editing.allowed_origins) || (editing.allowed_origins.length && !p.allowed_origins.length)) return bad('allowed_origins', 'An acting key only accepts narrowing: remove origins, do not add them.');
-        if (!sub(p.allowed_ips, editing.allowed_ips) || !p.allowed_ips.length) return bad('allowed_ips', 'An acting key only accepts narrowing: remove IP ranges, do not add them, and keep at least one.');
+        var eo = editing.allowed_origins;
+        if (eo.length && (!p.allowed_origins.length || !sub(p.allowed_origins, eo))) return bad('allowed_origins', 'An acting key only accepts narrowing: remove origins, do not add them or lift the restriction.');
+        if (!p.allowed_ips.length || !sub(p.allowed_ips, editing.allowed_ips)) return bad('allowed_ips', 'An acting key only accepts narrowing: remove IP ranges, do not add them, and keep at least one.');
+        if (!sub(p.scopes, editing.scopes)) return bad('scopes', 'An acting key only accepts narrowing: scopes cannot be added.');
+        if (!p.expires_at) return bad('expires_at', 'An acting key must keep an expiry.');
+        var ne = new Date(p.expires_at).getTime(), oe = utc(editing.expires_at);
+        if (oe && ne > oe.getTime() + 999) return bad('expires_at', 'An acting key can only get an earlier expiry.');
+        if (ne <= Date.now()) return bad('expires_at', 'The expiry must be in the future.');
     }
     return null;
 }
@@ -774,6 +825,7 @@ function boot() {
     $('ak-action-ok').addEventListener('click', runAction);
     $('ak-type').addEventListener('change', applyActsRules);
     $('ak-acts').addEventListener('change', applyActsRules);
+    $('ak-expires-clear').addEventListener('click', function () { fp.clear(); });
     $('ak-new').addEventListener('click', function () { openForm(null); });
     $('ak-form-save').addEventListener('click', submitForm);
     document.querySelector('#ak-table tbody').addEventListener('click', function (e) {
