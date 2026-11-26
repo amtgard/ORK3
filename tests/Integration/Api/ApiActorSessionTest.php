@@ -6,6 +6,8 @@ use PHPUnit\Framework\TestCase;
 
 final class ApiActorSessionTest extends TestCase
 {
+    use ApiReleasesConnections;
+
     private ApiFactsFixture $fx;
     private ApiSessionFixture $sessions;
     private PDO $pdo;

@@ -6,6 +6,8 @@ use PHPUnit\Framework\TestCase;
 
 final class ApiFactsTest extends TestCase
 {
+    use ApiReleasesConnections;
+
     private const MISS = 2147000000;
 
     private ApiFactsFixture $fx;

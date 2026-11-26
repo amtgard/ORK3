@@ -15,6 +15,8 @@ require_once DIR_UI . 'model/model.KeyPageSecurity.php';
  */
 final class ApiKeyOwnerControllerTest extends TestCase
 {
+    use ApiReleasesConnections;
+
     private ApiFactsFixture $fx;
     private ApiKeyFixture $keys;
     private PDO $pdo;
