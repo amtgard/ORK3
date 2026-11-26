@@ -44,6 +44,7 @@ final class Kernel
         } catch (\Throwable $e) {
             $this->log($request, $e);
             $response = $this->problem($request, 500, ErrorCodes::INTERNAL_ERROR);
+            $response->headers['Access-Control-Allow-Origin'] = '*';
         }
         try {
             return $this->finalize($request, $response);

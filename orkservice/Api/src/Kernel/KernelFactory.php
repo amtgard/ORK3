@@ -86,7 +86,7 @@ final class KernelFactory
             $o['store'] ?? self::defaultStore(),
             static fn (int $keyId): int => (new \ApiUsage())->calls_today($keyId)
         );
-        $personLevel = new PersonLevel($schemas);
+        $personLevel = new PersonLevel();
         // R-44 (overview 6.4): a person-level route costs 5 when the caller has no actor.
         $costFor = static function (Request $r, int $cost) use ($personLevel): int {
             $actor = $r->principal !== null && $r->principal->hasActor();

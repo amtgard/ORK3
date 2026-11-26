@@ -38,6 +38,9 @@ set_error_handler(static function (int $severity, string $message, string $file,
     if (!(error_reporting() & $severity)) {
         return false;
     }
+    if (($severity & (E_USER_ERROR | E_RECOVERABLE_ERROR)) !== 0) {
+        throw new ErrorException($message, 0, $severity, $file, $line);
+    }
     if (($severity & (E_DEPRECATED | E_USER_DEPRECATED)) === 0) {
         error_log(sprintf('api v2 php error %d: %s in %s:%d', $severity, $message, $file, $line));
     }

@@ -110,7 +110,7 @@ final class LinterTest extends TestCase
                             ['name' => 'q', 'in' => 'query', 'description' => 'Search.', 'schema' => ['type' => 'string', 'maxLength' => 50, 'pattern' => '^[a-z]+$']],
                         ],
                         'responses' => ['200' => ['description' => 'CSV', 'content' => ['text/csv' => ['schema' => ['type' => 'string']]]], '401' => $err(401), '403' => $err(403)],
-                        'x-ork-scope' => 'reports:read', 'x-ork-policy' => ['name' => 'key'], 'x-ork-cost' => 25, 'x-ork-stream' => true,
+                        'x-ork-scope' => 'reports:read', 'x-ork-policy' => ['name' => 'key'], 'x-ork-cost' => 25, 'x-ork-person-level' => false, 'x-ork-stream' => true,
                     ],
                 ],
             ],
@@ -246,6 +246,14 @@ final class LinterTest extends TestCase
             'OP-09 cache on a user policy GET' => ['OP-09', $op($set('x-ork-policy', ['name' => 'authenticated']))],
             'OP-10 cache on POST' => ['OP-10', $op($set('x-ork-cache', 30), $post, 'post')],
             'OP-10 public scope on POST' => ['OP-10', $op($set('x-ork-scope', 'public'), $post, 'post')],
+            'OP-13 key route without the flag' => ['OP-13', static function (array $d): array {
+                unset($d['paths']['/v2/things.csv']['get']['x-ork-person-level']);
+                return $d;
+            }],
+            'OP-13 flag is not a boolean' => ['OP-13', static function (array $d): array {
+                $d['paths']['/v2/things.csv']['get']['x-ork-person-level'] = 'yes';
+                return $d;
+            }],
             'OP-11 verb segment' => ['OP-11', static function (array $d): array {
                 $d['paths']['/v2/things/get'] = $d['paths']['/v2/things.csv'];
                 $d['paths']['/v2/things/get']['get']['operationId'] = 'getThingsGet';

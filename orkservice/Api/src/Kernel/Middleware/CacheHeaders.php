@@ -90,8 +90,10 @@ final class CacheHeaders implements Middleware
                 $response->headers['Sunset'] = gmdate('D, d M Y H:i:s', $ts) . ' GMT';
             }
         }
-        $successor = is_string($route['successor'] ?? null) && $route['successor'] !== '' ? $route['successor'] : '/api/v2/docs';
-        $link = '<' . $successor . '>; rel="successor-version"';
+        if (!is_string($route['successor'] ?? null) || $route['successor'] === '') {
+            return; // no known successor: no Link rather than a wrong one
+        }
+        $link = '<' . $route['successor'] . '>; rel="successor-version"';
         $existing = self::header($response, 'Link');
         $response->headers = self::without($response->headers, 'Link');
         $response->headers['Link'] = $existing === '' ? $link : $existing . ', ' . $link;

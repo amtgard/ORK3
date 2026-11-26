@@ -23,18 +23,16 @@ final class KernelFactoryTest extends TestCase
         ], $short);
     }
 
-    public function testPersonLevelDetection(): void
+    public function testPersonLevelNeedsAKeyPolicyAndTheDeclaredFlag(): void
     {
-        $schemas = [
-            'Player' => ['type' => 'object', 'properties' => ['id' => ['type' => 'integer', 'visibility' => 'public'], 'email' => ['type' => 'string', 'visibility' => 'player.email']]],
-            'Park' => ['type' => 'object', 'properties' => ['id' => ['type' => 'integer', 'visibility' => 'public']]],
-        ];
-        $p = new PersonLevel($schemas);
-        $this->assertTrue($p->isPersonLevel(['id' => 'a', 'params' => ['properties' => ['player_id' => []]], 'policy' => ['name' => 'public']]));
-        $this->assertTrue($p->isPersonLevel(['id' => 'b', 'policy' => ['any' => [['name' => 'admin'], ['name' => 'self', 'player' => 'path.x']]]]));
-        $this->assertTrue($p->isPersonLevel(['id' => 'c', 'policy' => ['name' => 'key'], 'response' => ['schema' => 'Player', 'collection' => true]]));
-        $this->assertFalse($p->isPersonLevel(['id' => 'd', 'policy' => ['name' => 'key'], 'response' => ['schema' => 'Park']]));
-        $this->assertFalse($p->isPersonLevel(['id' => 'e', 'policy' => ['name' => 'public'], 'response' => ['schema' => null]]));
+        $p = new PersonLevel();
+        $key = ['name' => 'key'];
+        $this->assertTrue($p->isPersonLevel(['policy' => $key, 'person_level' => true]));
+        $this->assertFalse($p->isPersonLevel(['policy' => $key, 'person_level' => false]));
+        $this->assertTrue($p->isPersonLevel(['policy' => $key]), 'a key route without the flag fails closed');
+        $this->assertTrue($p->isPersonLevel(['policy' => ['any' => [['name' => 'admin'], ['all' => [$key]]]], 'person_level' => true]));
+        $this->assertFalse($p->isPersonLevel(['policy' => ['name' => 'public'], 'person_level' => true]));
+        $this->assertFalse($p->isPersonLevel(['policy' => ['name' => 'self', 'player' => 'path.player_id'], 'person_level' => true]));
         $this->assertFalse($p->isPersonLevel(null));
     }
 

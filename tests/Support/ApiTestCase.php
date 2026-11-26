@@ -31,6 +31,7 @@ if (!class_exists(TestCase::class)) {
  *   actor    int     a player id: a session is seeded for it and sent as a Bearer token (needs a key)
  *   ip       string  client address (default 127.0.0.1)
  *
+ * A subclass that overrides tearDown() must call parent::tearDown() (it releases the fixtures' connections).
  * Everything the test seeds, the usage rows of its client label and the audit rows of its requests are removed
  * in tearDown.
  */
@@ -59,14 +60,15 @@ abstract class ApiTestCase extends TestCase
             $this->markTestSkipped('Test database is not available.');
         }
         $this->store = new ArrayStore();
-        $this->keys = ApiKeyFixture::create();
-        $this->sessions = ApiSessionFixture::create();
+        // one connection for the test and every fixture (the whole API suite is near the server's limit)
         $this->pdo = new PDO(
             sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8', DB_HOSTNAME, DB_PORT, DB_DATABASE),
             DB_USERNAME,
             DB_PASSWORD,
             [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
         );
+        $this->keys = new ApiKeyFixture($this->pdo);
+        $this->sessions = new ApiSessionFixture($this->pdo);
         $this->client = 'ktest-' . bin2hex(random_bytes(6));
         $this->kernelOverrides = [];
         $this->requestIds = [];
@@ -180,7 +182,8 @@ abstract class ApiTestCase extends TestCase
         $body = $this->json($r);
         $this->assertArrayHasKey('data', $body, 'response has no data member');
         $data = $body['data'];
-        $items = is_array($data) && array_is_list($data) && $data !== [] ? $data : [$data];
+        $isList = isset($body['meta']) && is_array($data); // the list envelope: an empty page is still a list
+        $items = $isList || (is_array($data) && array_is_list($data) && $data !== []) ? $data : [$data];
         $validator = new SchemaValidator();
         foreach ($items as $i => $item) {
             [, $errors] = $validator->validateBody($item, $schemas[$schema]);

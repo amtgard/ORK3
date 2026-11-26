@@ -36,7 +36,7 @@ final class KernelTest extends ApiTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->fx = ApiFactsFixture::create();
+        $this->fx = new ApiFactsFixture($this->pdo);
         $tag = bin2hex(random_bytes(2));
         $this->kingdom = $this->fx->insert('kingdom', ['name' => "KT$tag", 'abbreviation' => 'KT', 'parent_kingdom_id' => 0, 'active' => 'Active']);
         $this->park = $this->fx->insert('park', ['kingdom_id' => $this->kingdom, 'name' => "KTpark$tag", 'abbreviation' => 'KP', 'active' => 'Active']);
@@ -103,7 +103,12 @@ final class KernelTest extends ApiTestCase
 
     private function op(string $id, string $handler, array $over = []): array
     {
-        return $over + [
+        $isKey = ($over['policy']['name'] ?? '') === 'key';
+        if (array_key_exists('person_level', $over) && $over['person_level'] === null) {
+            unset($over['person_level']);
+            $isKey = false;
+        }
+        return $over + ($isKey ? ['person_level' => false] : []) + [
             'id' => $id, 'handler' => ['Fx', $handler], 'scope' => 'public', 'policy' => ['name' => 'public'], 'cost' => 1,
             'cache' => null, 'idempotency' => 'none', 'if_match' => false, 'max_body' => 65536, 'body_types' => [],
             'params' => ['type' => 'object', 'nullable' => false, 'properties' => []],
@@ -125,15 +130,19 @@ final class KernelTest extends ApiTestCase
                 'scope' => 'players:write', 'policy' => ['name' => 'key'], 'body_types' => ['application/json'],
                 'body' => ['type' => 'object', 'nullable' => false, 'properties' => ['name' => ['type' => 'string', 'nullable' => false, 'minLength' => 1, 'maxLength' => 40]], 'required' => ['name'], 'additionalProperties' => false],
             ]),
-            5 => $this->op('fxPlayer', 'player', ['scope' => 'players:read', 'policy' => ['name' => 'key'], 'params' => $playerParams, 'response' => ['schema' => 'FxPlayer', 'collection' => false]]),
+            5 => $this->op('fxPlayer', 'player', ['scope' => 'players:read', 'policy' => ['name' => 'key'], 'person_level' => true, 'params' => $playerParams, 'response' => ['schema' => 'FxPlayer', 'collection' => false]]),
             6 => $this->op('fxPublicPlayer', 'publicPlayer', ['params' => $playerParams, 'response' => ['schema' => 'FxPlayer', 'collection' => false]]),
-            7 => $this->op('fxPlayers', 'players', ['scope' => 'players:read', 'policy' => ['name' => 'key'], 'response' => ['schema' => 'FxPlayer', 'collection' => true]]),
+            7 => $this->op('fxPlayers', 'players', ['scope' => 'players:read', 'policy' => ['name' => 'key'], 'person_level' => true, 'response' => ['schema' => 'FxPlayer', 'collection' => true]]),
             8 => $this->op('fxEcho', 'echo', ['query' => ['type' => 'object', 'nullable' => false, 'properties' => ['limit' => ['type' => 'integer', 'nullable' => false]]]]),
             9 => $this->op('fxSession', 'session', ['scope' => 'players:read', 'policy' => ['name' => 'key']]),
             10 => $this->op('fxSessionBoom', 'sessionBoom', ['scope' => 'players:read', 'policy' => ['name' => 'key']]),
-            11 => $this->op('fxOld', 'old', ['deprecated' => true, 'sunset' => '2027-06-30']),
+            11 => $this->op('fxOld', 'old', ['deprecated' => true, 'sunset' => '2027-06-30', 'successor' => '/api/v2/_t/ping']),
             12 => $this->op('fxNothing', 'nothing', ['response' => ['schema' => null, 'collection' => false]]),
             13 => $this->op('fxPlain', 'ping', []),
+            15 => $this->op('fxUnflagged', 'keyed', ['scope' => 'players:read', 'policy' => ['name' => 'key'], 'person_level' => null]),
+            16 => $this->op('fxOldNoLink', 'old', ['deprecated' => true, 'sunset' => '2027-06-30']),
+            17 => $this->op('fxCreateBoom', 'boom', ['scope' => 'players:write', 'policy' => ['name' => 'key'], 'body_types' => ['application/json']]),
+            18 => $this->op('fxMixed', 'keyed', ['scope' => 'players:read', 'policy' => ['any' => [['name' => 'key'], ['name' => 'admin']]], 'person_level' => true]),
             14 => $this->op('fxCreateIdem', 'create', [
                 'scope' => 'players:write', 'policy' => ['name' => 'key'], 'body_types' => ['application/json'], 'idempotency' => 'optional',
                 'body' => ['type' => 'object', 'nullable' => false, 'properties' => ['name' => ['type' => 'string', 'nullable' => false]], 'required' => ['name'], 'additionalProperties' => false],
@@ -143,7 +152,7 @@ final class KernelTest extends ApiTestCase
             'api_version' => '2.0.0',
             'static' => [
                 'GET /v2/_t/ping' => 0, 'GET /v2/_t/keyed' => 1, 'GET /v2/_t/sensitive' => 2, 'GET /v2/_t/boom' => 3,
-                'POST /v2/_t/things' => 4, 'POST /v2/_t/things-idem' => 14, 'GET /v2/_t/players' => 7, 'GET /v2/_t/echo' => 8, 'GET /v2/_t/session' => 9,
+                'POST /v2/_t/things' => 4, 'GET /v2/_t/unflagged' => 15, 'GET /v2/_t/old-nolink' => 16, 'POST /v2/_t/things-boom' => 17, 'GET /v2/_t/mixed' => 18, 'POST /v2/_t/things-idem' => 14, 'GET /v2/_t/players' => 7, 'GET /v2/_t/echo' => 8, 'GET /v2/_t/session' => 9,
                 'GET /v2/_t/session-boom' => 10, 'GET /v2/_t/old' => 11, 'GET /v2/_t/nothing' => 12, 'GET /v2/_t/plain' => 13,
             ],
             'dynamic' => ['GET' => [
@@ -263,7 +272,10 @@ final class KernelTest extends ApiTestCase
         $this->assertProblem($r, 422, 'validation_failed');
         $this->assertSame('body.name', $this->json($r)['errors'][0]['field']);
         $this->assertSame(1, $this->usage('fxCreate')['errors_4xx']);
-        $this->assertSame([], $this->auditRows($this->lastRequest->requestId), 'a failed write is not audited as request.write');
+        $rows = $this->auditRows($this->lastRequest->requestId);
+        $this->assertCount(1, $rows, 'a failed write is audited with its final status');
+        $this->assertSame('request.write', $rows[0]['event']);
+        $this->assertSame(422, (int) $rows[0]['status']);
     }
 
     public function testRateLimit429CountsSeparatelyFromClientErrors(): void
@@ -315,7 +327,10 @@ final class KernelTest extends ApiTestCase
         $r = $this->call('GET', '/v2/_t/old');
         $this->assertSame('true', $this->header($r, 'Deprecation'));
         $this->assertSame('Wed, 30 Jun 2027 00:00:00 GMT', $this->header($r, 'Sunset'));
-        $this->assertStringContainsString('rel="successor-version"', $this->header($r, 'Link'));
+        $this->assertSame('</api/v2/_t/ping>; rel="successor-version"', $this->header($r, 'Link'));
+        $none = $this->call('GET', '/v2/_t/old-nolink');
+        $this->assertSame('true', $this->header($none, 'Deprecation'));
+        $this->assertSame('', $this->header($none, 'Link'), 'no known successor, no Link');
     }
 
     public function testCollectionEnvelopeAndNoContent(): void
@@ -355,23 +370,22 @@ final class KernelTest extends ApiTestCase
         $this->assertSame($this->lastRequest->requestId, $p->getValue());
     }
 
-    public function testAnonymousPersonLevelRoutesCostFive(): void
+    public function testPersonLevelCostFollowsTheDeclaredFlagOnKeyRoutesOnly(): void
     {
-        $cheap = $this->call('GET', '/v2/_t/ping');
-        $this->assertSame('59', $this->header($cheap, 'RateLimit-Remaining'));
-
-        $this->store = new ArrayStore();
-        $person = $this->call('GET', '/v2/_t/public-players/' . $this->target);
-        $this->assertSame(200, $person->status);
-        $this->assertSame('55', $this->header($person, 'RateLimit-Remaining'), 'a path naming a player is person-level');
-
-        $this->store = new ArrayStore();
-        $list = $this->call('GET', '/v2/_t/players', ['key' => $this->key()]);
-        $this->assertSame('595', $this->header($list, 'RateLimit-Remaining'), 'a response schema with a player rule is person-level; no actor => cost 5');
-
-        $this->store = new ArrayStore();
-        $withActor = $this->call('GET', '/v2/_t/players', ['key' => $this->key(), 'actor' => $this->stranger]);
-        $this->assertSame('599', $this->header($withActor, 'RateLimit-Remaining'), 'with an actor the route costs its own 1');
+        $remaining = function (string $path, array $opts = []): string {
+            $this->store = new ArrayStore();
+            $r = $this->call('GET', $path, $opts);
+            $this->assertSame(200, $r->status, (string) $r->body);
+            return $this->header($r, 'RateLimit-Remaining');
+        };
+        $key = $this->key();
+        $this->assertSame('59', $remaining('/v2/_t/ping'), 'anonymous public route: cost 1');
+        $this->assertSame('59', $remaining('/v2/_t/public-players/' . $this->target), 'a public policy is never person-level, whatever its path');
+        $this->assertSame('599', $remaining('/v2/_t/keyed', ['key' => $key]), 'key route declared person_level false: cost 1');
+        $this->assertSame('595', $remaining('/v2/_t/players', ['key' => $key]), 'key route declared person_level true, no actor: cost 5');
+        $this->assertSame('595', $remaining('/v2/_t/mixed', ['key' => $key]), 'key inside any/all counts');
+        $this->assertSame('595', $remaining('/v2/_t/unflagged', ['key' => $key]), 'a key route without the flag fails closed');
+        $this->assertSame('599', $remaining('/v2/_t/players', ['key' => $key, 'actor' => $this->stranger]), 'with an actor the route costs its own 1');
     }
 
     // ---- write audit ----------------------------------------------------------------------------------
@@ -391,6 +405,26 @@ final class KernelTest extends ApiTestCase
         $dump = json_encode($rows);
         $this->assertStringNotContainsString('Zebediah', $dump);
         $this->assertStringNotContainsString($seed['key'], $dump);
+    }
+
+    public function testFailedWritesAreAuditedWithTheirFinalStatus(): void
+    {
+        $seed = $this->seedKey($this->key());
+        $boom = $this->call('POST', '/v2/_t/things-boom', ['key' => $seed['key'], 'body' => ['name' => 'secret-value-123']]);
+        $this->assertProblem($boom, 500, 'internal_error');
+        $rows = $this->auditRows($this->lastRequest->requestId);
+        $this->assertCount(1, $rows);
+        $this->assertSame([500, 'request.write', 'fxCreateBoom'], [(int) $rows[0]['status'], $rows[0]['event'], $rows[0]['operation']]);
+        $this->assertStringNotContainsString('secret-value-123', json_encode($rows));
+
+        $anon = $this->call('POST', '/v2/_t/things', ['body' => ['name' => 'x']]);
+        $this->assertProblem($anon, 401, 'key_required');
+        $rows = $this->auditRows($this->lastRequest->requestId);
+        $this->assertCount(1, $rows);
+        $this->assertSame([401, 0], [(int) $rows[0]['status'], (int) $rows[0]['api_key_id']]);
+
+        $get = $this->call('GET', '/v2/_t/boom', ['key' => $seed['key']]);
+        $this->assertSame([], $this->auditRows($this->lastRequest->requestId), 'a failed non-sensitive read writes nothing');
     }
 
     public function testReplayedWriteIsNotAuditedAgain(): void
@@ -424,6 +458,13 @@ final class KernelTest extends ApiTestCase
         $this->assertSame('request.read_sensitive', $rows[0]['event']);
         $this->assertSame($this->officer, (int) $rows[0]['actor_mundane_id']);
         $this->assertSame('player_id=' . $this->target, $rows[0]['target']);
+
+        $etag = $this->header($r, 'ETag');
+        $again = $this->call('GET', $path, ['key' => $key, 'actor' => $this->officer, 'headers' => ['If-None-Match' => $etag]]);
+        $this->assertSame(304, $again->status);
+        $rows304 = $this->auditRows($this->lastRequest->requestId);
+        $this->assertCount(1, $rows304, 'an officer revalidating a player read is still audited');
+        $this->assertSame(304, (int) $rows304[0]['status']);
 
         $anon = $this->call('GET', $path, ['key' => $key]);
         $this->assertSame(200, $anon->status);
