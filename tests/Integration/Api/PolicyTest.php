@@ -19,6 +19,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class PolicyTest extends TestCase
 {
+    use ApiReleasesConnections;
+
     private ApiFactsFixture $fx;
     private PolicyEngine $engine;
     /** @var list<array> */

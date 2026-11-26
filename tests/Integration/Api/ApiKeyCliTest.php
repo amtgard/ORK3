@@ -9,6 +9,8 @@ require_once dirname(__DIR__, 3) . '/bin/api-key';
 /** bin/api-key (F-21), driven in-process through api_key_cli_run. */
 final class ApiKeyCliTest extends TestCase
 {
+    use ApiReleasesConnections;
+
     private ApiFactsFixture $pf;
     private PDO $pdo;
     private int $owner;

@@ -21,6 +21,8 @@ final class ApiKeyFaultInjecting extends ApiKey
 
 final class ApiKeyTest extends TestCase
 {
+    use ApiReleasesConnections;
+
     private ApiKeyFixture $kf;
     private ApiFactsFixture $pf;
     private PDO $pdo;
