@@ -206,6 +206,34 @@ final class PresenterTest extends TestCase
         }
     }
 
+    public function testZeroDateOnNonNullablePropertyIsContractBug(): void
+    {
+        foreach (['0000-00-00', ''] as $z) {
+            try {
+                $this->p(['d' => self::s('public', ['format' => 'date'])])->present(['d' => $z], 'T', ['public']);
+                $this->fail('a zero date on a non-nullable property must throw in TEST: ' . var_export($z, true));
+            } catch (\LogicException $e) {
+                $this->assertStringContainsString('not nullable', $e->getMessage());
+            }
+        }
+        $this->expectException(\LogicException::class);
+        $this->p(['at' => self::s('public', ['format' => 'date-time'])])->present(['at' => '0000-00-00 00:00:00'], 'T', ['public']);
+    }
+
+    public function testNullOnNonNullablePropertyIsNullInProduction(): void
+    {
+        $this->inProduction(function (): void {
+            $p = $this->p(['d' => self::s('public', ['format' => 'date']), 'x' => self::s()]);
+            $this->assertSame(['d' => null, 'x' => null], $p->present(['d' => '0000-00-00', 'x' => null], 'T', ['public']));
+        });
+    }
+
+    public function testNullInputOnNonNullablePropertyThrowsInTest(): void
+    {
+        $this->expectException(\LogicException::class);
+        $this->p(['x' => self::s()])->present(['x' => null], 'T', ['public']);
+    }
+
     public function testUnknownRuleFailsClosed(): void
     {
         $p = $this->p(['x' => self::s('nope.rule')]);

@@ -21,7 +21,7 @@ use OpenApi\Attributes as OA;
     ],
     properties: [
         new OA\Property(property: 'attendance_id', type: 'integer', format: 'int64', description: 'Attendance record id.', example: 1203344, x: ['ork-visibility' => 'public']),
-        new OA\Property(property: 'date', type: 'string', format: 'date', description: 'Date of the sign-in (local to the park or event).', example: '2026-11-21', x: ['ork-visibility' => 'public']),
+        new OA\Property(property: 'date', type: ['string', 'null'], format: 'date', description: 'Date of the sign-in (local to the park or event); null for a legacy record stored without a date.', example: '2026-11-21', x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'park_id', type: ['integer', 'null'], format: 'int64', description: 'Park credited; for an event sign-in without one, the event\'s park. Null when neither is known.', example: 7, x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'park_name', type: ['string', 'null'], description: 'Name of that park.', example: 'Mists of Avalon', x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'kingdom_id', type: ['integer', 'null'], format: 'int64', description: 'Kingdom credited; for an event sign-in without one, the event\'s kingdom. Null when neither is known.', example: 3, x: ['ork-visibility' => 'public']),

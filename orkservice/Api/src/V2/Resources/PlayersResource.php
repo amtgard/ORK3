@@ -31,7 +31,7 @@ use Ork\Api\Kernel\Subject;
  */
 final class PlayersResource
 {
-    /** Page size when the client sends no `limit` (the shared Limit parameter's default). */
+    /** Fallback only: the validator already applies the shared Limit parameter's default (OpenApi.php) and its 1..200 bounds. */
     private const DEFAULT_LIMIT = 50;
 
     #[OA\Get(
@@ -368,7 +368,11 @@ final class PlayersResource
         return $notes;
     }
 
-    /** One note of the player; the policy has already proved it exists and belongs to them (404 otherwise). */
+    /**
+     * One note of the player; the policy has already proved it exists and belongs to them (404 otherwise).
+     * Reading one row by listing them all is acceptable ONLY because a player's notes are few (75 at most today) and
+     * Player::GetNotes is the domain read; for any larger table, read one row by id through an ApiData* method.
+     */
     private function noteOf(Context $ctx, int $playerId, int $noteId): array
     {
         foreach ($this->notesOf($ctx, $playerId) as $note) {
@@ -394,7 +398,7 @@ final class PlayersResource
     /** A stored date to send back to the domain unchanged: '' for none or a legacy zero date. */
     private static function storedDate(?string $d): ?string
     {
-        return $d === null || preg_match('/^(0000-00-00|1969-12-31)/', $d) === 1 ? null : substr($d, 0, 10);
+        return $d === null || str_starts_with($d, '0000-00-00') ? null : substr($d, 0, 10);
     }
 
     // ---- output mapping (domain keys -> schema properties; values the schema calls nullable become null) ----------

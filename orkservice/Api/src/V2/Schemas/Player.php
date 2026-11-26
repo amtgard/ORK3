@@ -15,7 +15,7 @@ use OpenApi\Attributes as OA;
  *   - the real names and the email use the named rules `player.given_name`, `player.surname` and `player.email`:
  *     self, an officer over the player's home park or kingdom, and an admin always see them; any other signed-in
  *     viewer sees each one only when the player opted in to it and is not restricted; a viewer without an actor
- *     never does (website parity, Playernew_index.tpl:140-143).
+ *     never does (website parity, Playernew_index.tpl:140-143). A Legend's email is never shown to other viewers.
  *   - `player.self_or_officer` covers what the catalog keeps from strangers (other name, waiver flag, restriction,
  *     suspension detail).
  *   A property above `public` is never in `required`: the presenter omits it when the viewer's tiers hide it.
@@ -46,7 +46,7 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'image_url', type: ['string', 'null'], description: 'Absolute URL of the player\'s profile photo; null when none was uploaded.', example: 'https://ork.amtgard.com/assets/players/000012.jpg?1700000000', x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'given_name', type: ['string', 'null'], description: 'Real given name. Rule `player.given_name`: self, officer or admin; any other signed-in viewer only when the player opted in and is not restricted.', example: 'Robert', x: ['ork-visibility' => 'player.given_name']),
         new OA\Property(property: 'surname', type: ['string', 'null'], description: 'Real surname. Rule `player.surname`: as `given_name`, with its own opt-in.', example: 'Smith', x: ['ork-visibility' => 'player.surname']),
-        new OA\Property(property: 'email', type: ['string', 'null'], description: 'Email address. Rule `player.email`: self, officer or admin; any other signed-in viewer only when the player opted in and is not restricted.', example: 'bob@example.org', x: ['ork-visibility' => 'player.email']),
+        new OA\Property(property: 'email', type: ['string', 'null'], description: 'Email address. Rule `player.email`: self, officer or admin; any other signed-in viewer only when the player opted in, is not restricted and is not a Legend.', example: 'bob@example.org', x: ['ork-visibility' => 'player.email']),
         new OA\Property(property: 'other_name', type: ['string', 'null'], description: 'Other (alternate) name on file. Self, officer or admin only.', example: null, x: ['ork-visibility' => 'player.self_or_officer']),
         new OA\Property(property: 'waivered', type: 'boolean', description: 'True when a waiver is on file. Self, officer or admin only; the waiver image itself is never exposed.', example: true, x: ['ork-visibility' => 'player.self_or_officer']),
         new OA\Property(property: 'restricted', type: 'boolean', description: 'True when the player restricted the visibility of their real name and email. Self, officer or admin only.', example: false, x: ['ork-visibility' => 'player.self_or_officer']),

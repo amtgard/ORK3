@@ -70,7 +70,7 @@ class ApiFacts extends Ork3
     public function player_scope(int $player_id): ?array
     {
         $r = $this->fetch(
-            'SELECT m.park_id, m.kingdom_id, m.restricted, d.show_mundane_first, d.show_mundane_last, d.show_email FROM '
+            'SELECT m.park_id, m.kingdom_id, m.restricted, m.is_legend, d.show_mundane_first, d.show_mundane_last, d.show_email FROM '
             . DB_PREFIX . 'mundane m LEFT JOIN ' . DB_PREFIX . 'mundane_design d ON d.mundane_id = m.mundane_id WHERE m.mundane_id = :id',
             ['id' => $player_id]
         );
@@ -81,6 +81,7 @@ class ApiFacts extends Ork3
             'park_id' => (int)$r['park_id'],
             'kingdom_id' => (int)$r['kingdom_id'],
             'restricted' => (int)$r['restricted'] === 1,
+            'is_legend' => (int)$r['is_legend'] === 1,
             'show_given' => (int)$r['show_mundane_first'] === 1,
             'show_surname' => (int)$r['show_mundane_last'] === 1,
             'show_email' => (int)$r['show_email'] === 1,

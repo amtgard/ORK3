@@ -71,6 +71,9 @@ final class PlayersTest extends ApiTestCase
             $this->attendance[] = $this->signIn($date, $class, "n$i");
         }
         $this->attendance = array_reverse($this->attendance); // newest first: the 17th, then the 10th (higher id first)
+        // A legacy row stored without a date (383 such rows in the production copy): it sorts last and presents date null.
+        $this->pdo->exec("SET SESSION sql_mode = REPLACE(REPLACE(@@sql_mode, 'NO_ZERO_DATE', ''), 'NO_ZERO_IN_DATE', '')");
+        $this->attendance[] = $this->signIn('0000-00-00', $class, 'zero');
 
         $note = fn (int $p, string $title) => $this->fx->insert('mundane_note', [
             'mundane_id' => $p, 'note' => $title, 'description' => 'seeded', 'given_by' => (string) $this->officer, 'date' => '2026-09-01', 'date_complete' => '0000-00-00',
@@ -193,6 +196,22 @@ final class PlayersTest extends ApiTestCase
         $this->assertTrue($d['restricted']);
     }
 
+    public function testALegendsEmailIsHiddenFromEveryoneButSelfOfficerAndAdmin(): void
+    {
+        // Website parity: no public mailto on a memorial (Playernew_index.tpl:143), even when the player opted in.
+        $this->fx->updatePlayer($this->target, ['is_legend' => 1, 'legend_year' => 2025]);
+        $d = $this->profile($this->stranger);
+        $this->assertArrayNotHasKey('email', $d);
+        $this->assertSame('Given', $d['given_name'], 'the name opt-ins are unaffected');
+        $this->assertTrue($d['is_legend']);
+        $this->assertSame(2025, $d['legend_year']);
+        $this->assertArrayNotHasKey('email', $this->profile($this->farOfficer));
+        // (No self case: a Legend's own session is refused at sign-in, restricted_now includes Legends.)
+        foreach ([$this->officer, $this->admin] as $actor) {
+            $this->assertSame('target@example.org', $this->profile($actor)['email'] ?? null, "actor $actor");
+        }
+    }
+
     public function testTheProfileNeverCarriesAWaiverUrlOrAccountDetails(): void
     {
         $this->fx->updatePlayer($this->target, ['waiver_ext' => 'jpg']);
@@ -247,7 +266,7 @@ final class PlayersTest extends ApiTestCase
         $this->fx->updatePlayer($this->target, ['restricted' => 1]);
         $r = $this->call('GET', "/v2/players/{$this->target}/attendance", ['key' => self::KEY]);
         $this->assertSame(200, $r->status);
-        $this->assertCount(4, $this->json($r)['data']);
+        $this->assertCount(5, $this->json($r)['data']);
     }
 
     public function testAttendancePagesAreStableAcrossAnInsertBetweenPages(): void
@@ -267,8 +286,21 @@ final class PlayersTest extends ApiTestCase
 
         $two = $page($one['meta']['next_cursor']);
         $this->assertSame(array_slice($this->attendance, 2, 2), array_column($two['data'], 'attendance_id'), 'no row repeated or skipped');
-        $this->assertNull($two['meta']['next_cursor']);
-        $this->assertNull($two['links']['next']);
+
+        $three = $page($two['meta']['next_cursor']);
+        $this->assertSame(array_slice($this->attendance, 4), array_column($three['data'], 'attendance_id'), 'the zero-date row comes last');
+        $this->assertNull($three['meta']['next_cursor']);
+        $this->assertNull($three['links']['next']);
+    }
+
+    public function testALegacyAttendanceRowWithoutADatePresentsNull(): void
+    {
+        $r = $this->call('GET', "/v2/players/{$this->target}/attendance", ['key' => self::KEY]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'PlayerAttendanceEntry');
+        $last = $this->json($r)['data'][4];
+        $this->assertSame(end($this->attendance), $last['attendance_id']);
+        $this->assertNull($last['date']);
     }
 
     public function testACursorIsBoundToItsPlayerAndCannotBeTamperedWith(): void
@@ -381,6 +413,7 @@ final class PlayersTest extends ApiTestCase
         $path = $this->notesPath($note['note_id']);
         $r = $this->call('PATCH', $path, ['key' => self::KEY, 'actor' => $this->officer, 'body' => ['date_complete' => '2026-11-20']]);
         $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame(['request.write'], array_column($this->auditRows($this->lastRequest->requestId), 'event'));
         $after = $this->json($r)['data'];
         $this->assertSame('2026-11-20', $after['date_complete']);
         $this->assertSame(['title' => $note['title'], 'description' => $note['description'], 'date' => $note['date']], array_intersect_key($after, array_flip(['title', 'description', 'date'])), 'absent properties are unchanged');
@@ -388,7 +421,14 @@ final class PlayersTest extends ApiTestCase
         $this->assertNull($this->json($r)['data']['date_complete'], 'null clears');
 
         $this->assertSame(204, $this->call('DELETE', $path, ['key' => self::KEY, 'actor' => $this->officer])->status);
+        $this->assertSame(['request.write'], array_column($this->auditRows($this->lastRequest->requestId), 'event'));
         $this->assertSame(1, $this->noteCount($this->target));
+
+        $this->assertSame(204, $this->call('DELETE', $this->notesPath(), ['key' => self::KEY, 'actor' => $this->officer])->status);
+        $audit = $this->auditRows($this->lastRequest->requestId);
+        $this->assertSame(['request.write'], array_column($audit, 'event'));
+        $this->assertSame('204', (string) $audit[0]['status']);
+        $this->assertSame(0, $this->noteCount($this->target));
     }
 
     public function testANoteOfAnotherPlayerIs404UnderThisPlayersPath(): void

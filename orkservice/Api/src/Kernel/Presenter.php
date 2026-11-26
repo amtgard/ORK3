@@ -51,10 +51,7 @@ final class Presenter
     private function node(array $node, mixed $value, string $path, array $tiers, array $facts): mixed
     {
         if ($value === null) {
-            if (!empty($node['nullable'])) {
-                return null;
-            }
-            return $this->bug("$path is null but not nullable");
+            return !empty($node['nullable']) ? null : $this->nullBug("$path is null but not nullable");
         }
         $type = $node['type'] ?? 'string';
         switch ($type) {
@@ -127,8 +124,8 @@ final class Presenter
         if ($format === 'date-time' || $format === 'date') {
             $str = $value instanceof \DateTimeInterface ? '1' : trim((string) $value);
             if ($str === '' || preg_match('/^0000-00-00/', $str) === 1) {
-                // legacy empty and zero dates mean "no value"
-                return null;
+                // legacy empty and zero dates mean "no value": the property must be declared nullable
+                return !empty($node['nullable']) ? null : $this->nullBug("$path is an empty or zero date but not nullable");
             }
         }
         if ($format === 'date-time') {
@@ -150,6 +147,23 @@ final class Presenter
     /** A contract bug: throw in DEV/TEST, log and omit in production. */
     private function bug(string $message): string
     {
+        $this->report($message);
+        return self::SKIP;
+    }
+
+    /**
+     * A null value on a property declared non-nullable (a null input, or a legacy empty/zero date): throw in
+     * DEV/TEST so the schema gets fixed, log and emit null in production (the value really is absent; omitting
+     * a required property would break clients more than a null does).
+     */
+    private function nullBug(string $message): ?string
+    {
+        $this->report($message);
+        return null;
+    }
+
+    private function report(string $message): void
+    {
         $env = getenv('ENVIRONMENT');
         if ($env === false || $env === '') {
             $env = $_SERVER['ENVIRONMENT'] ?? $_ENV['ENVIRONMENT'] ?? '';
@@ -158,6 +172,5 @@ final class Presenter
             throw new \LogicException('Presenter contract bug: ' . $message);
         }
         error_log('Presenter contract bug: ' . $message);
-        return self::SKIP;
     }
 }

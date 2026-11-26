@@ -28,7 +28,7 @@ class ApiDataPlayers extends Ork3
      */
     public function attendance_page(int $player_id, int $limit, ?array $after): array
     {
-        $limit = max(1, min(200, $limit));
+        $limit = max(1, min(200, $limit)); // defensive; the API validates `limit` against the shared Limit parameter (1..200)
         if ($after !== null && (!isset($after['date'], $after['id']) || preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$after['date']) !== 1)) {
             throw new \InvalidArgumentException('attendance_page: malformed position');
         }
