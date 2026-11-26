@@ -533,7 +533,15 @@ var traps = {};   // overlay id -> release() of its orkDialogTrap (Escape, Tab w
 function openModal(id, focusEl) {
     var o = $(id); o.classList.add('ak-open'); o.setAttribute('aria-hidden', 'false');
     if (traps[id]) traps[id]();
-    traps[id] = orkDialogTrap(o, { onEscape: id === 'ak-stepup-overlay' ? function () { stepDone(false); } : function () { closeModal(id); }, initialFocus: focusEl || null });
+    traps[id] = orkDialogTrap(o, { onEscape: function () {
+        if (id === 'ak-stepup-overlay') return stepDone(false);
+        // Escape closes the innermost thing first: the owner list, then an open calendar, then the dialog.
+        if (id === 'ak-form-overlay') {
+            if ($('ak-owner-results').classList.contains('kn-ac-open')) return ownerClose();
+            if (fp && fp.isOpen) return fp.close();
+        }
+        closeModal(id);
+    }, initialFocus: focusEl || null });
 }
 function closeModal(id) {
     var o = $(id); o.classList.remove('ak-open'); o.setAttribute('aria-hidden', 'true');
@@ -578,7 +586,10 @@ function applyActsRules() {
         var ceiling = editing ? (editing.acts_as_owner && editing.expires_at ? utc(editing.expires_at) : null)
                               : (acts ? new Date(Date.now() + ACTING_MAX_DAYS * 86400000) : null);
         fp.set('maxDate', ceiling);
-        fp.set('minDate', 'today');
+        // Today is the floor, unless the key already has an expiry that has passed (a suspended key can):
+        // Flatpickr drops a selected date before minDate, which would silently turn that expiry into "none".
+        var cur = editing && editing.expires_at ? utc(editing.expires_at) : null;
+        fp.set('minDate', cur && cur.getTime() <= Date.now() ? null : 'today');
     }
     $('ak-expires-clear').style.display = acts ? 'none' : '';
     applyScopeRules();
@@ -593,7 +604,11 @@ function initPicker() {
 }
 function expiryValue() {
     var d = fp.selectedDates[0];
-    return d ? d.toISOString() : '';
+    if (!d) return '';
+    // An expiry left as it was goes back exactly as stored (the picker shows minutes only).
+    var old = editing && editing.expires_at ? utc(editing.expires_at) : null;
+    if (old && Math.floor(d.getTime() / 60000) === Math.floor(old.getTime() / 60000)) return old.toISOString();
+    return d.toISOString();
 }
 
 // ---------------------------------------------------------------- fixed dropdown positioner
@@ -709,13 +724,13 @@ function openForm(rec) {
     $('ak-quota').value = rec ? rec.quota_per_day : 0;
     scopeBoxes().forEach(function (b) { b.checked = rec ? rec.scopes.indexOf(b.value) >= 0 : false; b.disabled = false; });
     fp.clear();
-    if (rec && rec.expires_at) fp.setDate(utc(rec.expires_at), false);
     if (narrowing) {
         // Narrowing only: no scope may be added, the lists may only shrink, and the expiry may only move earlier.
         scopeBoxes().forEach(function (b) { if (!b.checked) b.disabled = true; });
     }
     $('ak-scopes-hint').textContent = narrowing ? 'This acting key accepts narrowing only: you can remove scopes, origins and IP ranges and shorten the expiry, not add or lift them.' : '';
     applyActsRules();
+    if (rec && rec.expires_at) fp.setDate(utc(rec.expires_at), false);   // after minDate is set, so a past expiry survives
     if (narrowing) $('ak-scopes-hint').textContent = 'This acting key accepts narrowing only: you can remove scopes, origins and IP ranges and shorten the expiry, not add or lift them.';
     openModal('ak-form-overlay', rec ? $('ak-name') : $('ak-owner-q'));
 }
@@ -751,7 +766,7 @@ function validateLocally(p) {
         if (!p.expires_at) return bad('expires_at', 'An acting key must keep an expiry.');
         var ne = new Date(p.expires_at).getTime(), oe = utc(editing.expires_at);
         if (oe && ne > oe.getTime() + 999) return bad('expires_at', 'An acting key can only get an earlier expiry.');
-        if (ne <= Date.now()) return bad('expires_at', 'The expiry must be in the future.');
+        if (ne !== (oe ? oe.getTime() : NaN) && ne <= Date.now()) return bad('expires_at', 'The expiry must be in the future.');
     }
     return null;
 }
