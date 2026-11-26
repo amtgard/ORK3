@@ -209,6 +209,92 @@ abstract class ApiTestCase extends TestCase
         return '';
     }
 
+    /**
+     * The generic boundary cases of one compiled route, in one call (F-28). Fan-out tasks call it once per route
+     * instead of hand-writing these; the route's own tests then cover tiers, policy outcomes and data.
+     *
+     *   1. no key                                                  -> 401 key_required        (skipped for public routes)
+     *   2. a key without the route's scope                         -> 403 insufficient_scope  (skipped for scope public)
+     *   3. a key with the scope but no actor, where the policy needs one -> 401 actor_required
+     *   4. a credential in the query string                        -> 400 credentials_in_query
+     *   5. an unknown body property                                -> 422 validation_failed   (routes that take a JSON body)
+     *
+     * The method and path template come from the built spec (orkservice/Api/spec/openapi.v2.json), scope, policy
+     * and body from the compiled route table, so the cases follow the attributes. $pathParams fill the template's
+     * {names} and must be valid (an existing player, a note that belongs to that player): case 3 runs the policy,
+     * and a child id that does not belong to its parent is a 404 before any actor check. $body must be a VALID body
+     * for the route; case 5 adds one unknown property to it.
+     */
+    protected function assertBoundary(string $operationId, array $pathParams, ?array $body = null): void
+    {
+        [$method, $path] = $this->operationPath($operationId, $pathParams);
+        $route = $this->compiledRoute($operationId);
+        $scope = (string) $route['scope'];
+        $isPublic = ($route['policy']['name'] ?? null) === 'public';
+        $opts = $body !== null ? ['body' => $body] : [];
+        $withScope = ['key_type' => 'secret', 'scopes' => $scope === 'public' ? ['players:read'] : [$scope]];
+
+        if (!$isPublic) {
+            $this->assertProblem($this->call($method, $path, $opts), 401, 'key_required');
+        }
+        if ($scope !== 'public') {
+            $other = array_values(array_diff(['players:read', 'account'], [$scope]))[0];
+            $this->assertProblem($this->call($method, $path, $opts + ['key' => ['key_type' => 'secret', 'scopes' => [$other]]]), 403, 'insufficient_scope');
+        }
+        if (self::policyNeedsActor($route['policy'])) {
+            $this->assertProblem($this->call($method, $path, $opts + ['key' => $withScope]), 401, 'actor_required');
+        }
+        $this->assertProblem($this->call($method, $path, $opts + ['key' => $withScope, 'query' => ['key' => 'ork_sk_in_the_url']]), 400, 'credentials_in_query');
+        if (is_array($route['body'] ?? null) && in_array('application/json', $route['body_types'] ?? [], true)) {
+            $r = $this->call($method, $path, ['key' => $withScope, 'body' => ($body ?? []) + ['zz_not_a_property' => 1]]);
+            $this->assertProblem($r, 422, 'validation_failed');
+            $this->assertContains('body.zz_not_a_property', array_column($this->json($r)['errors'] ?? [], 'field'), (string) $r->body);
+        }
+    }
+
+    /** [METHOD, concrete path] of an operation in the built spec, with $pathParams substituted. */
+    protected function operationPath(string $operationId, array $pathParams): array
+    {
+        static $spec = null;
+        $spec ??= json_decode((string) file_get_contents(dirname(__DIR__, 2) . '/orkservice/Api/spec/openapi.v2.json'), true);
+        foreach ($spec['paths'] ?? [] as $template => $ops) {
+            foreach ($ops as $method => $op) {
+                if (is_array($op) && ($op['operationId'] ?? null) === $operationId) {
+                    $path = preg_replace_callback('/\{([a-z0-9_]+)\}/', function (array $m) use ($pathParams, $operationId) {
+                        $this->assertArrayHasKey($m[1], $pathParams, "$operationId needs path parameter {$m[1]}");
+                        return rawurlencode((string) $pathParams[$m[1]]);
+                    }, (string) $template);
+                    return [strtoupper((string) $method), $path];
+                }
+            }
+        }
+        $this->fail("operation $operationId is not in the built spec (run php tools/api-spec/build.php)");
+    }
+
+    /** The compiled route-table entry (plan 3.9) of an operation. */
+    protected function compiledRoute(string $operationId): array
+    {
+        $routes = $this->kernelOverrides['routes'] ?? require dirname(__DIR__, 2) . '/orkservice/Api/generated/routes.v2.php';
+        foreach ($routes['ops'] as $op) {
+            if (($op['id'] ?? null) === $operationId) {
+                return $op;
+            }
+        }
+        $this->fail("operation $operationId is not compiled (run php tools/api-spec/build.php)");
+    }
+
+    /** True when no branch of the policy tree can pass without an actor (public, key and link_token can). */
+    private static function policyNeedsActor(array $node): bool
+    {
+        if (isset($node['all'])) {
+            return array_filter($node['all'], self::policyNeedsActor(...)) !== [];
+        }
+        if (isset($node['any'])) {
+            return count(array_filter($node['any'], self::policyNeedsActor(...))) === count($node['any']);
+        }
+        return !in_array($node['name'] ?? '', ['public', 'key', 'link_token'], true);
+    }
+
     /** Usage rows of this test's client for an endpoint, summed. @return array<string,int> */
     protected function usage(string $endpoint): array
     {

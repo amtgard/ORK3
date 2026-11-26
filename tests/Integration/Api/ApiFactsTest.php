@@ -100,12 +100,13 @@ final class ApiFactsTest extends TestCase
         $id = $this->player(['restricted' => 1]);
         $this->fx->insert('mundane_design', ['mundane_id' => $id, 'show_mundane_first' => 1, 'show_email' => 1]);
         $this->assertSame(
-            ['park_id' => $this->park, 'kingdom_id' => $this->kingdom, 'restricted' => true,
+            ['park_id' => $this->park, 'kingdom_id' => $this->kingdom, 'restricted' => true, 'is_legend' => false,
                 'show_given' => true, 'show_surname' => false, 'show_email' => true],
             $this->facts->player_scope($id)
         );
         $plain = $this->facts->player_scope($this->player());
         $this->assertFalse($plain['show_given']);
+        $this->assertTrue($this->facts->player_scope($this->player(['is_legend' => 1]))['is_legend']);
         $this->assertNull($this->facts->player_scope(self::MISS));
     }
 
