@@ -16,6 +16,8 @@ require_once DIR_UI . 'model/model.Authorization.php';
  */
 final class AdminApiControllerTest extends TestCase
 {
+    use ApiReleasesConnections;
+
     private ApiFactsFixture $fx;
     private ApiKeyFixture $keys;
     private PDO $pdo;
