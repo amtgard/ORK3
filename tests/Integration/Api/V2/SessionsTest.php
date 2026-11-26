@@ -1,0 +1,196 @@
+<?php
+
+declare(strict_types=1);
+
+use Ork\Api\Kernel\Response;
+
+/**
+ * F-24.2: login, rotate and logout through the real kernel. Run in a clean worktree: the main checkout may carry
+ * the local password bypass in class.Authorization.php, which would make every login succeed.
+ */
+final class SessionsTest extends ApiTestCase
+{
+    private ?ApiFactsFixture $fx = null;
+    /** @var list<int> */
+    private array $players = [];
+    /** @var list<string> */
+    private array $credentialKeys = [];
+
+    protected function tearDown(): void
+    {
+        if (isset($this->pdo)) {
+            foreach ($this->players as $id) {
+                $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'session WHERE mundane_id = ?')->execute([$id]);
+            }
+            foreach ($this->credentialKeys as $k) {
+                $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'credential WHERE `key` = ?')->execute([$k]);
+            }
+        }
+        $this->fx?->cleanup();
+        $this->fx = null;
+        parent::tearDown();
+    }
+
+    /** @return array{0:int,1:string} player id, username */
+    private function player(string $password, bool $legacy = false, array $overrides = []): array
+    {
+        $this->fx ??= new ApiFactsFixture($this->pdo);
+        $id = $this->fx->player($overrides);
+        $this->players[] = $id;
+        $user = (string) $this->pdo->query('SELECT username FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = ' . $id)->fetchColumn();
+        $salt = bin2hex(random_bytes(8));
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'mundane SET password_salt = ? WHERE mundane_id = ?')->execute([$salt, $id]);
+        $plain = $legacy ? $password : strtoupper($user) . $password;
+        Authorization::SaltPassword($salt, $plain, date('Y-m-d H:i:s', time() + 86400));
+        $this->credentialKeys[] = Authorization::CryptStrip512(trim($salt) . trim($plain), $salt);
+        return [$id, $user];
+    }
+
+    private function login(array $body, array $opts = []): Response
+    {
+        return $this->call('POST', '/v2/sessions', $opts + ['key' => ['scopes' => ['account']], 'body' => $body]);
+    }
+
+    private function sessionCount(int $id): int
+    {
+        return (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'session WHERE mundane_id = ' . $id)->fetchColumn();
+    }
+
+    /** @return array<string,mixed> the problem body without the per-request id */
+    private function stable(Response $r): array
+    {
+        $b = $this->json($r);
+        unset($b['request_id']);
+        return $b;
+    }
+
+    public function testLoginSucceedsAndReturnsTheTokenOnceWithNoStore(): void
+    {
+        [$id, $user] = $this->player('Correct horse 1');
+        $r = $this->login(['username' => $user, 'password' => 'Correct horse 1', 'client' => 'ork-cli 1.2']);
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $this->assertSame('/api/v2/me/sessions/current', $this->header($r, 'Location'));
+        $this->assertSame('no-store', $this->header($r, 'Cache-Control'));
+        $this->assertMatchesSchema($r, 'Session');
+        $data = $this->json($r)['data'];
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{32}$/', $data['token']);
+        $this->assertSame($id, $data['player_id']);
+        $this->assertNotNull($data['absolute_expires_at']);
+
+        $row = $this->pdo->query('SELECT token, user_agent FROM ' . DB_PREFIX . 'session WHERE mundane_id = ' . $id)->fetch(PDO::FETCH_ASSOC);
+        $this->assertSame(SessionTokenDigest::digest_token($data['token']), $row['token'], 'stored by digest only');
+        $this->assertMatchesRegularExpression('/^ork-cli 1\.2 via [A-Za-z0-9]{12}$/', $row['user_agent']);
+        // the token works on the very next call
+        $this->assertSame(200, $this->call('POST', '/v2/me/sessions/current/rotate', [
+            'key' => ['scopes' => ['account']], 'headers' => ['Authorization' => 'Bearer ' . $data['token']],
+        ])->status);
+    }
+
+    public function testLegacyPasswordFormLogsIn(): void
+    {
+        [, $user] = $this->player('Legacy pass 2', true);
+        $this->assertSame(201, $this->login(['username' => '  ' . $user . ' ', 'password' => ' Legacy pass 2'])->status);
+    }
+
+    public function testEveryFailureIsTheSameGeneric401(): void
+    {
+        [, $user] = $this->player('Right pass 3');
+        [$susp, $suspUser] = $this->player('Right pass 3', false, ['suspended' => 1]);
+        [, $boxUser] = $this->player('Right pass 3', false, ['penalty_box' => 1]);
+        $started = microtime(true);
+        $unknown = $this->login(['username' => 'no-such-user-' . bin2hex(random_bytes(4)), 'password' => 'Right pass 3']);
+        $this->assertGreaterThanOrEqual(0.29, microtime(true) - $started, 'padded to the 300 ms floor');
+        $wrong = $this->login(['username' => $user, 'password' => 'Wrong pass']);
+        $restricted = $this->login(['username' => $suspUser, 'password' => 'Right pass 3']);
+        $boxed = $this->login(['username' => $boxUser, 'password' => 'Right pass 3']);
+        foreach ([$unknown, $wrong, $restricted, $boxed] as $r) {
+            $this->assertProblem($r, 401, 'invalid_credentials');
+        }
+        $this->assertSame($this->stable($unknown), $this->stable($wrong));
+        $this->assertSame($this->stable($unknown), $this->stable($restricted));
+        $this->assertSame($this->stable($unknown), $this->stable($boxed));
+        $this->assertSame(0, $this->sessionCount($susp), 'a restricted account never gets a session');
+        $this->assertStringNotContainsString('Right pass 3', (string) $restricted->body);
+    }
+
+    public function testLockoutAfterFiveFailuresWithUsernameVariants(): void
+    {
+        [$id, $user] = $this->player('Right pass 4');
+        for ($i = 0; $i < 5; $i++) {
+            $this->assertProblem($this->login(['username' => $user, 'password' => 'nope ' . $i]), 401, 'invalid_credentials');
+        }
+        $before = $this->sessionCount($id);
+        $locked = $this->login(['username' => $user, 'password' => 'Right pass 4']);
+        $this->assertProblem($locked, 429, 'rate_limited');
+        $this->assertNotSame('', $this->header($locked, 'Retry-After'));
+        // case and whitespace variants resolve to the same player, so the same bucket
+        $this->assertProblem($this->login(['username' => '  ' . strtolower($user) . '  ', 'password' => 'Right pass 4']), 429, 'rate_limited');
+        $this->assertProblem($this->login(['username' => strtoupper($user), 'password' => 'Right pass 4']), 429, 'rate_limited');
+        $this->assertSame($before, $this->sessionCount($id), 'a refused attempt never reaches the credential check');
+    }
+
+    public function testUnknownUsernameVariantsShareOneBucket(): void
+    {
+        $name = 'ghost-' . bin2hex(random_bytes(4));
+        for ($i = 0; $i < 5; $i++) {
+            $this->assertProblem($this->login(['username' => ($i % 2 ? strtoupper($name) : $name) . ($i > 2 ? ' ' : ''), 'password' => 'x' . $i]), 401, 'invalid_credentials');
+        }
+        $this->assertProblem($this->login(['username' => ucfirst($name), 'password' => 'x']), 429, 'rate_limited');
+    }
+
+    public function testReservedClientLabelIs422(): void
+    {
+        [, $user] = $this->player('Right pass 5');
+        $r = $this->login(['username' => $user, 'password' => 'Right pass 5', 'client' => 'ApiKey/abcd']);
+        $this->assertProblem($r, 422, 'validation_failed');
+        $this->assertSame('body.client', $this->json($r)['errors'][0]['field']);
+    }
+
+    public function testLoginNeedsKeyAndAccountScopeAndAStrictBody(): void
+    {
+        $body = ['username' => 'someone', 'password' => 'x'];
+        $this->assertProblem($this->call('POST', '/v2/sessions', ['body' => $body]), 401, 'key_required');
+        $this->assertProblem($this->call('POST', '/v2/sessions', ['key' => ['scopes' => ['players:read']], 'body' => $body]), 403, 'insufficient_scope');
+        $this->assertProblem($this->login($body + ['extra' => 1]), 422, 'validation_failed');
+        $this->assertProblem($this->login(['username' => 'someone']), 422, 'validation_failed');
+    }
+
+    public function testRotateReplacesTheTokenAndKeepsTheSessionAge(): void
+    {
+        [$id, $user] = $this->player('Right pass 6');
+        $old = $this->json($this->login(['username' => $user, 'password' => 'Right pass 6']))['data'];
+        $key = ['scopes' => ['account']];
+        $r = $this->call('POST', '/v2/me/sessions/current/rotate', ['key' => $key, 'headers' => ['Authorization' => 'Bearer ' . $old['token']]]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertStringContainsString('no-store', $this->header($r, 'Cache-Control'));
+        $new = $this->json($r)['data'];
+        $this->assertNotSame($old['token'], $new['token']);
+        $this->assertSame($old['absolute_expires_at'], $new['absolute_expires_at']);
+        $this->assertSame($id, $new['player_id']);
+        $this->assertProblem($this->call('POST', '/v2/me/sessions/current/rotate', ['key' => $key, 'headers' => ['Authorization' => 'Bearer ' . $old['token']]]), 401, 'invalid_token');
+        $this->assertSame(1, $this->sessionCount($id));
+    }
+
+    public function testRotateAndLogoutNeedActorAndScope(): void
+    {
+        $this->assertProblem($this->call('POST', '/v2/me/sessions/current/rotate', ['key' => ['scopes' => ['account']]]), 401, 'actor_required');
+        $this->assertProblem($this->call('DELETE', '/v2/me/sessions/current', ['key' => ['scopes' => ['account']]]), 401, 'actor_required');
+        $this->fx ??= new ApiFactsFixture($this->pdo);
+        $p = $this->fx->player();
+        $this->assertProblem($this->call('POST', '/v2/me/sessions/current/rotate', ['key' => ['scopes' => ['players:read']], 'actor' => $p]), 403, 'insufficient_scope');
+        $this->assertProblem($this->call('DELETE', '/v2/me/sessions/current', ['key' => ['scopes' => ['players:read']], 'actor' => $p]), 403, 'insufficient_scope');
+    }
+
+    public function testLogoutEndsOnlyTheCurrentSession(): void
+    {
+        [$id, $user] = $this->player('Right pass 7');
+        $a = $this->json($this->login(['username' => $user, 'password' => 'Right pass 7', 'client' => 'device a']))['data']['token'];
+        $b = $this->json($this->login(['username' => $user, 'password' => 'Right pass 7', 'client' => 'device b']))['data']['token'];
+        $key = ['scopes' => ['account']];
+        $r = $this->call('DELETE', '/v2/me/sessions/current', ['key' => $key, 'headers' => ['Authorization' => 'Bearer ' . $a]]);
+        $this->assertSame(204, $r->status);
+        $this->assertProblem($this->call('DELETE', '/v2/me/sessions/current', ['key' => $key, 'headers' => ['Authorization' => 'Bearer ' . $a]]), 401, 'invalid_token');
+        $this->assertSame(204, $this->call('DELETE', '/v2/me/sessions/current', ['key' => $key, 'headers' => ['Authorization' => 'Bearer ' . $b]])->status);
+        $this->assertSame(0, $this->sessionCount($id));
+    }
+}

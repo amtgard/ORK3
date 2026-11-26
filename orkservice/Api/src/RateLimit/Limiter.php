@@ -89,19 +89,21 @@ final class Limiter
     }
 
     /**
-     * Username availability: shares the 5/hour per IP bucket with self-registration and
-     * adds 30/hour per actor when there is one. Fails closed.
+     * Username availability: its own 5/hour per IP bucket (a name probe must not spend the
+     * self-registration allowance of the same address) and 30/hour per actor when there is one.
+     * Fails closed.
      *
      * @throws Problem 429 rate_limited, 503 unavailable
      */
     public function usernameAvailabilityGate(string $ip, int $actorId): void
     {
-        $ipHit = $this->hitHour('register', self::ipBucketId($ip), Limits::REGISTER_IP_PER_HOUR);
+        $ipId = self::ipBucketId($ip);
+        $ipHit = $this->hitHour('username_avail_ip', $ipId, Limits::USERNAME_AVAILABILITY_IP_PER_HOUR);
         $this->refuseIf($ipHit);
         if ($actorId > 0) {
             $actorHit = $this->hitHour('username_avail', (string) $actorId, Limits::USERNAME_AVAILABILITY_ACTOR_PER_HOUR);
             if (!$actorHit['allowed']) {
-                $this->store->decrement('rl:register:' . self::ipBucketId($ip) . ':h' . gmdate('YmdH', $this->now()), 1);
+                $this->store->decrement('rl:username_avail_ip:' . $ipId . ':h' . gmdate('YmdH', $this->now()), 1);
                 $this->refuseIf($actorHit);
             }
         }

@@ -25,6 +25,7 @@ final class Limits
     /** Site-wide circuit breaker; overview 5.3 gives no number, this is the starting value. */
     public const LOGIN_SITE_FAILURES_PER_HOUR = 2000;
     public const REGISTER_IP_PER_HOUR = 5;
+    public const USERNAME_AVAILABILITY_IP_PER_HOUR = 5;
     public const USERNAME_AVAILABILITY_ACTOR_PER_HOUR = 30;
     public const AUTH_FAIL_PER_MINUTE = 30;
 
@@ -37,7 +38,7 @@ final class Limits
     public const QUOTA_CACHE_TTL = 60;
 
     /** Buckets that answer 503 unavailable when the store is unreachable (overview 6.4). */
-    public const FAIL_CLOSED = ['login', 'login_user', 'register', 'username_avail'];
+    public const FAIL_CLOSED = ['login', 'login_user', 'register', 'username_avail', 'username_avail_ip'];
 
     /** @return array{minute: int, day: int} tier defaults for a key type */
     public static function forKeyType(string $type): array
