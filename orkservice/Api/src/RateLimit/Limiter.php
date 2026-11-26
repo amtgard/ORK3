@@ -206,12 +206,24 @@ final class Limiter
      * spent the username is refused until the window ends, at most 15 minutes), so
      * concurrent guesses cannot all pass before any failure is recorded.
      *
-     * @param string $userId resolved player id as string, else UsernameFold::bucketId()
+     * @param string $userId the username bucket id: any stable id that is the same for names the database treats as equal (F-24 uses the collation weight)
      * @throws Problem 429 rate_limited, 503 unavailable (store down: fails closed)
      */
     public function loginGate(string $ip, string $userId): void
     {
+        $this->loginIpGate($ip);
+        $this->loginUserGate($userId);
+    }
+
+    /** The per-IP half of loginGate (10/min); callers use it first so a refused address costs no lookup. @throws Problem */
+    public function loginIpGate(string $ip): void
+    {
         $this->refuseIf($this->hitMinute('login', self::ipBucketId($ip), Limits::LOGIN_IP_PER_MINUTE));
+    }
+
+    /** The per-username half of loginGate (5 per 15 minutes, flat until the window ends). @throws Problem */
+    public function loginUserGate(string $userId): void
+    {
         $now = $this->now();
         $window = intdiv($now, Limits::LOGIN_USER_WINDOW);
         $r = $this->hit(

@@ -193,4 +193,62 @@ final class SessionsTest extends ApiTestCase
         $this->assertSame(204, $this->call('DELETE', '/v2/me/sessions/current', ['key' => $key, 'headers' => ['Authorization' => 'Bearer ' . $b]])->status);
         $this->assertSame(0, $this->sessionCount($id));
     }
+
+    /** Sends five failed logins as $name, then returns the status of one more with a correct-or-not password as $probe. */
+    private function lockThenProbe(string $name, string $probe): int
+    {
+        $ip = '198.51.100.' . random_int(1, 250); // each scenario its own address: the per-IP bucket must not bind
+        for ($i = 0; $i < 5; $i++) {
+            $this->login(['username' => $name, 'password' => 'nope ' . $i], ['ip' => $ip]);
+        }
+        return $this->login(['username' => $probe, 'password' => 'nope probe'], ['ip' => $ip])->status;
+    }
+
+    public function testLockoutKeyDoesNotRevealWhetherAnAccountExists(): void
+    {
+        $tag = bin2hex(random_bytes(3));
+        [$id] = $this->player('Right pass 8');
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'mundane SET username = ? WHERE mundane_id = ?')->execute(["O'Brien$tag", $id]);
+        // the old fold keyed "o~brien" and "O'Brien" together for an unknown name but not for a real one
+        $existing = $this->lockThenProbe("o~brien$tag", "O'Brien$tag");
+        $ghost = $this->lockThenProbe("g~host$tag", "G'host$tag");
+        $this->assertSame($existing, $ghost, 'the same answer whether or not the account exists');
+        $this->assertSame(401, $existing, 'the database treats the quote and the tilde as different names');
+    }
+
+    public function testNamesTheDatabaseTreatsAsOneShareABucket(): void
+    {
+        $tag = bin2hex(random_bytes(3));
+        [$id] = $this->player('Right pass 9');
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'mundane SET username = ? WHERE mundane_id = ?')->execute(["Zo\u{e9}$tag", $id]);
+        $this->assertSame(429, $this->lockThenProbe("ZOE$tag", "zo\u{e9}$tag "), 'case and accents fold in the collation');
+        // and the same for a name that does not exist
+        $this->assertSame(429, $this->lockThenProbe("Nob\u{e9}$tag", "NOBE$tag"));
+    }
+
+    public function testBlankUsernameIs422AndNeverReachesTheDomain(): void
+    {
+        $r = $this->login(['username' => "   \t", 'password' => 'x']);
+        $this->assertProblem($r, 422, 'validation_failed');
+        $this->assertSame('body.username', $this->json($r)['errors'][0]['field']);
+    }
+
+    public function testAddressRefusalIsIndependentOfTheUsername(): void
+    {
+        $ip = '203.0.113.' . random_int(1, 250);
+        for ($i = 0; $i < 10; $i++) {
+            $this->login(['username' => 'spray' . $i . bin2hex(random_bytes(2)), 'password' => 'x'], ['ip' => $ip]);
+        }
+        // an eleventh attempt from the address is refused whatever the name; another address is untouched
+        $this->assertProblem($this->login(['username' => 'spray-final', 'password' => 'x'], ['ip' => $ip]), 429, 'rate_limited');
+        $this->assertProblem($this->login(['username' => 'spray-final', 'password' => 'x'], ['ip' => '198.51.100.9']), 401, 'invalid_credentials');
+    }
+
+    public function testAnActingKeyCannotRotateOrLogOut(): void
+    {
+        [$owner] = $this->player('Right pass 10');
+        $acting = ['key_type' => 'secret', 'acts_as_owner' => 1, 'owner_mundane_id' => $owner, 'scopes' => ['account']];
+        $this->assertProblem($this->call('POST', '/v2/me/sessions/current/rotate', ['key' => $acting]), 403, 'forbidden');
+        $this->assertProblem($this->call('DELETE', '/v2/me/sessions/current', ['key' => $acting]), 403, 'forbidden');
+    }
 }

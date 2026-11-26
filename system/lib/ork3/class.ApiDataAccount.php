@@ -37,19 +37,17 @@ class ApiDataAccount extends Ork3
     }
 
     /**
-     * The player a login username resolves to, 0 when none. Same match as the login lookup
-     * (trimmed, exact comparison under the column collation, so case and trailing spaces fold).
+     * The collation weight of a login username, hex. Two names the database treats as the same username
+     * (ork_mundane.username is utf8mb4_unicode_ci: case, accents and the like fold) have the same weight, and
+     * the result does not depend on whether such an account exists, so a throttle bucket keyed on it cannot
+     * tell a caller whether a name is registered. Trimmed like the login lookup.
      */
-    public function find_login_player(string $username): int
+    public function username_weight(string $username): string
     {
-        $username = trim($username);
-        if ($username === '') {
-            return 0;
-        }
         $this->db->Clear();
-        $this->db->username = $username;
-        $rs = $this->db->DataSet('SELECT mundane_id FROM ' . DB_PREFIX . 'mundane WHERE username = :username LIMIT 1');
-        return ($rs && $rs->Next()) ? (int)$rs->mundane_id : 0;
+        $this->db->username = trim($username);
+        $rs = $this->db->DataSet("SELECT HEX(WEIGHT_STRING(CAST(:username AS CHAR CHARACTER SET utf8mb4) COLLATE utf8mb4_unicode_ci)) AS w");
+        return ($rs && $rs->Next()) ? (string)$rs->w : '';
     }
 
     /**

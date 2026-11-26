@@ -14,7 +14,7 @@
 class ApiAudit extends Ork3
 {
     public const BURST_EVENTS = [
-        'auth.denied_burst', 'auth.login_failed', 'auth.login_locked',
+        'auth.denied_burst', 'auth.login_failed', 'auth.login_locked', 'auth.login_ip_limited',
         'authz.denied_burst', 'origin.denied', 'key.secret_in_browser',
     ];
 

@@ -46,9 +46,7 @@ final class Linter
      *
      * @var array<string, string>
      */
-    public const PARAM_EXCEPTIONS = [
-        'SessionCreate.password' => 'the password is the credential POST /v2/sessions exchanges for a token; never logged or echoed',
-    ];
+    public const PARAM_EXCEPTIONS = [];
 
     /** SC-03 deny list (exact names). */
     public const RESPONSE_DENY = [

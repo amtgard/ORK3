@@ -140,6 +140,8 @@ final class Context
     public function actorId(): int;
     public function token(): string;                       // session token to hand to domain methods; '' if none
     public function domain(string $class): object;         // new $class() for a system/lib/ork3 class
+    public static function useLimiter(?\Ork\Api\RateLimit\Limiter $limiter): void; // F-24: KernelFactory::middleware wires the kernel's limiter
+    public function limiter(): \Ork\Api\RateLimit\Limiter; // F-24: for handlers that own a bucket (login); LogicException when none is wired
     public function tierFor(Subject $subject): array;      // every Tier the principal holds for the subject, lower ones included (a set: `self` and `officer`
                                                            // never imply each other; an admin's set holds all five), e.g. ['public','authenticated','self'];
                                                            // resolves a player's home park/kingdom through ApiFacts (F-20)
@@ -174,6 +176,7 @@ final class Result
     public static function noContent(): self;
     public static function stream(string $contentType, callable $emit, string $filename = ''): self;
     public function withEtag(string $etag): self;          // returns a copy
+    public function withHeader(string $name, string $value): self; // F-24: returns a copy carrying an extra response header (Present merges it; e.g. X-Robots-Tag on the spec)
     /* Read by Present, CacheHeaders, Idempotency and WriteAudit (bodies written by F-02):
        public readonly string $kind;       // ok | collection | created | noContent | stream
        public readonly ?array $data;       // ok/created payload, or the list of items for a collection
@@ -183,7 +186,8 @@ final class Result
        public readonly ?string $nextCursor; public readonly array $meta;
        public readonly ?string $location;  // created
        public readonly ?string $etag;
-       public readonly ?string $contentType; public readonly mixed $emit; public readonly string $filename; // stream */
+       public readonly ?string $contentType; public readonly mixed $emit; public readonly string $filename; // stream
+       public readonly array $headers;      // F-24: extra response headers set with withHeader, all kinds */
 }
 
 final class Presenter
@@ -527,7 +531,7 @@ CREATE TABLE IF NOT EXISTS ork_api_idempotency (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 ```
 
-Audit events: `key.issued`, `key.requested` (acts_as_owner request created), `key.owner_confirmed`, `key.owner_declined`, `key.request_expired`, `key.rotated`, `key.updated`, `key.suspended`, `key.resumed`, `key.revoked` (detail records whether the admin or the owner revoked), `key.secret_in_browser`, `request.write`, `request.read_sensitive`, `auth.denied_burst`, `auth.login_failed`, `auth.login_locked`, `authz.denied_burst`, `origin.denied`, `quota.upstream_exhausted`. Burst and failure events are aggregated per minute per (event, key, IP or username bucket), not written per request.
+Audit events: `key.issued`, `key.requested` (acts_as_owner request created), `key.owner_confirmed`, `key.owner_declined`, `key.request_expired`, `key.rotated`, `key.updated`, `key.suspended`, `key.resumed`, `key.revoked` (detail records whether the admin or the owner revoked), `key.secret_in_browser`, `request.write`, `request.read_sensitive`, `auth.denied_burst`, `auth.login_failed`, `auth.login_locked` (a username bucket refused), `auth.login_ip_limited` (the per-IP login bucket refused), `authz.denied_burst`, `origin.denied`, `quota.upstream_exhausted`. Burst and failure events are aggregated per minute per (event, key, IP or username bucket), not written per request.
 
 Responses that carry a credential (`POST /sessions`, `POST /me/sessions/current/rotate`) are never stored in `ork_api_idempotency`, and a stored body is capped at 64 KiB (for a larger response only the status and the `Location`/`ETag` headers are stored, and a replay answers with that status, those headers and an empty body). Database copies leaving production clear this table (overview 6.7).
 

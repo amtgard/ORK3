@@ -13,7 +13,7 @@ use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\RateLimit\Limits;
-use Ork\Api\RateLimit\UsernameFold;
+use Ork\Api\RateLimit\Limiter;
 use Ork\Api\V2\Support\SessionGuard;
 
 /**
@@ -80,15 +80,28 @@ final class SessionsResource
         $prefix = (string) ($ctx->principal->key['key_prefix'] ?? '');
         $label = substr($prefix === '' ? $client : $client . ' via ' . $prefix, 0, self::LABEL_MAX);
 
-        // The username bucket is the player when the name resolves (the column collation folds case, accents and
-        // trailing spaces), else the folded name, so changing case never opens a fresh allowance.
-        $account = $ctx->domain(\ApiDataAccount::class);
-        $playerId = $account->find_login_player($username);
-        $bucket = $playerId > 0 ? (string) $playerId : UsernameFold::bucketId($username);
+        if ($username === '') {
+            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'blank username', null, [
+                ['field' => 'body.username', 'code' => 'required', 'message' => 'The username cannot be blank.'],
+            ]);
+        }
 
+        // The address bucket first, so a refused address costs no lookup. Then the username bucket, keyed on the
+        // collation weight of the trimmed name for every attempt: names the database treats as one username share
+        // a bucket, and the key never depends on whether the account exists, so a lockout reveals nothing.
         $limiter = $ctx->limiter();
         try {
-            $limiter->loginGate($request->clientIp, $bucket);
+            $limiter->loginIpGate($request->clientIp);
+        } catch (Problem $p) {
+            if ($p->status === 429) {
+                $this->audit($ctx, $request, 'auth.login_ip_limited', Limiter::ipBucketId($request->clientIp));
+            }
+            throw $p;
+        }
+        $weight = $ctx->domain(\ApiDataAccount::class)->username_weight($username);
+        $bucket = hash('sha256', $weight !== '' ? $weight : 'w:' . $username);
+        try {
+            $limiter->loginUserGate($bucket);
         } catch (Problem $p) {
             if ($p->status === 429) {
                 $this->audit($ctx, $request, 'auth.login_locked', $bucket);
@@ -212,7 +225,7 @@ final class SessionsResource
             'operation' => 'createSession',
             'request_id' => $request->requestId,
             'ip' => $request->clientIp,
-            'status' => $event === 'auth.login_locked' ? 429 : 401,
+            'status' => $event === 'auth.login_failed' ? 401 : 429,
             'bucket' => $bucket,
             'detail' => ['bucket' => $bucket] + $detail,
         ]);
