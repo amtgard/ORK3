@@ -20,7 +20,7 @@ warn() {
     {
         echo "⚠️  ================================================================"
         for line in "$@"; do echo "⚠️  $line"; done
-        echo "⚠️  The push continues, but the API spec was NOT checked: CI is the enforcing gate."
+        echo "⚠️  The push continues; what is named above was NOT checked locally. CI is the enforcing gate."
         echo "⚠️  ================================================================"
     } >&2
 }
@@ -62,7 +62,9 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     else
         range="$remote_sha..$local_sha"
     fi
-    if git diff --name-only "$range" 2>/dev/null | grep -qE "$TRIGGER"; then
+    if ! CHANGED=$(git diff --name-only "$range" 2>/dev/null); then
+        TOUCHED=1 # the range cannot be diffed (remote commit not fetched, forced push): assume the worst
+    elif printf '%s\n' "$CHANGED" | grep -qE "$TRIGGER"; then
         TOUCHED=1
     fi
 done

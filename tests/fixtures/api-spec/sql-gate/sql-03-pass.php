@@ -36,7 +36,7 @@ final class Sql03Pass
         $DB->DataSet($sql . ($parts ? ' WHERE ' . implode(' AND ', $parts) : '') . ' LIMIT ' . $limit);
         $this->viaCallers('SELECT 2 FROM ' . DB_PREFIX . 'c', []);
         $DB->query($this->fragment() . self::COLUMNS);
-        // sql-gate: ok -- fixed list assembled elsewhere and reviewed
+        // sql-gate: ok - fixed list assembled elsewhere and reviewed
         $DB->query($filters['raw']);
     }
 

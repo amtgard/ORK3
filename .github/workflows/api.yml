@@ -2,6 +2,8 @@
 # CI is the enforcing gate for drift and validation; the pre-commit and pre-push hooks are local early warnings.
 #
 # Required checks on the default branch (set by the repository admins): spec, php81, unit, breaking.
+# No `paths:` filters: a required check must report on every pull request. `breaking` runs on pull requests only
+# (the approval label exists only there; a push to master cannot be red because of an approved break).
 # Hardening: read-only token, no secrets, no pull_request_target, every action pinned by commit SHA,
 # installs from the committed composer.lock and package-lock.json (never an update).
 # `npm ci --ignore-scripts`: the package.json postinstall copies FullCalendar into tracked vendored files
@@ -14,47 +16,16 @@ name: api
 on:
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
-    paths:
-      - 'orkservice/Api/**'
-      - 'tools/api-spec/**'
-      - 'system/lib/ork3/class.Api*.php'
-      - 'tests/Unit/Api/**'
-      - 'tests/fixtures/api-spec/**'
-      - 'tests/fixtures/api-spec-lint/**'
-      - 'phpunit.api-unit.xml.dist'
-      - 'redocly.yaml'
-      - 'composer.json'
-      - 'composer.lock'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'orkui/template/revised-frontend/ApiDocs_index.tpl'
-      - 'orkui/template/revised-frontend/script/vendor/rapidoc-*'
-      - '.github/workflows/api.yml'
   push:
     branches: [master]
-    paths:
-      - 'orkservice/Api/**'
-      - 'tools/api-spec/**'
-      - 'system/lib/ork3/class.Api*.php'
-      - 'tests/Unit/Api/**'
-      - 'tests/fixtures/api-spec/**'
-      - 'tests/fixtures/api-spec-lint/**'
-      - 'phpunit.api-unit.xml.dist'
-      - 'redocly.yaml'
-      - 'composer.json'
-      - 'composer.lock'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'orkui/template/revised-frontend/ApiDocs_index.tpl'
-      - 'orkui/template/revised-frontend/script/vendor/rapidoc-*'
-      - '.github/workflows/api.yml'
 
 permissions:
   contents: read
 
 concurrency:
   group: api-${{ github.ref }}
-  cancel-in-progress: true
+  # only superseded pull request runs are cancelled; every push to master keeps its result
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   spec:
@@ -79,12 +50,16 @@ jobs:
       - name: Spec build, lint rules and drift check
         run: php tools/api-spec/build.php --check
       - name: Redocly lint
+        if: ${{ !cancelled() }}
         run: npx --no-install redocly lint orkservice/Api/spec/openapi.v2.json
       - name: Gates 1 to 5 (gate 4 re-runs under PHP 8.1 in the php81 job)
+        if: ${{ !cancelled() }}
         run: sh tools/api-spec/gates.sh
       - name: RapiDoc integrity (template comment vs vendored file vs integrity attribute)
+        if: ${{ !cancelled() }}
         run: sh tools/api-spec/check-rapidoc.sh
       - name: Codegen smoke (openapi-typescript)
+        if: ${{ !cancelled() }}
         run: |
           npx --no-install openapi-typescript orkservice/Api/spec/openapi.v2.json -o "$RUNNER_TEMP/api.d.ts"
           if [ -x node_modules/.bin/tsc ]; then node_modules/.bin/tsc --noEmit --strict --skipLibCheck "$RUNNER_TEMP/api.d.ts"; fi
@@ -125,6 +100,7 @@ jobs:
       - run: ENVIRONMENT=TEST php vendor/bin/phpunit -c phpunit.api-unit.xml.dist --no-coverage
 
   breaking:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -133,8 +109,8 @@ jobs:
       OASDIFF_SHA256: 'dba65661f6d0f178a3e4884c309f19527a849388bb9df0e81545db76dbb697d6'
       SPEC: orkservice/Api/spec/openapi.v2.json
       # Not interpolated into scripts: an env value cannot inject shell.
-      BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
-      APPROVED: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'api-breaking-approved') }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'api-breaking-approved') }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:

@@ -25,12 +25,24 @@ declare(strict_types=1);
  *     argument in that position (so `rows($sql)` is proven by its callers).
  * A variable with no assignment that none of those covers (a public method's string parameter, a foreach
  * value) cannot be proven and fails. Identifiers that must vary (sort columns) come from a `match` over an
- * enum assigned to a class constant, not from a request value. As a last resort a call carries the comment
- * `// sql-gate: ok <reason>` on its own line or the line above; reviewers see it in the diff.
+ * enum assigned to a class constant, not from a request value.
+ *
+ * The gate fails CLOSED. Every write to a variable that flows into SQL must be provable, wherever it sits in the
+ * function (earlier, later, inside a loop): a variable that is also taken by reference (`&$x`, an out-parameter,
+ * a call to anything but a known read-only function or an in-file method with a by-value parameter), appended with
+ * array_push() and friends, modified in place (`+=`, `++`), destructured (`[$x] = ...`, `list()`), iterated by
+ * reference, declared global or static, or shadowed by a closure or arrow-function parameter, is a violation.
+ *
+ * Escape (last resort, reported by every run): the exact comment
+ *     // sql-gate: ok - <reason of at least 10 characters>      (an ASCII `-`, `--` or a dash)
+ * on its own line directly above the statement, or trailing it. Only `//` and `#` comments count; mentions in
+ * docblocks or block comments do not. A malformed or reasonless escape is itself a violation (SQL-04). Every honoured
+ * escape is printed as `escape <file>:<line>: <reason>` so CI and the hook list them.
  *
  *   php tools/api-spec/sql-gate.php system/lib/ork3/class.Api*.php
  *
- * Rules: SQL-01 operand not allowed; SQL-02 interpolated string or heredoc; SQL-03 variable cannot be proven.
+ * Rules: SQL-01 operand not allowed; SQL-02 interpolated string or heredoc; SQL-03 variable cannot be proven;
+ * SQL-04 malformed or reasonless escape.
  * Exit 0 clean, 1 findings, 2 usage or unreadable file.
  */
 
@@ -188,22 +200,66 @@ final class SqlGate
     private array $tokens;
     /** @var list<array<string, mixed>> */
     private array $functions;
-    /** @var array<int, true> lines carrying `sql-gate: ok` */
-    private array $okLines = [];
+    /** @var array<int, array{0: int, 1: string}> target code line => [comment line, reason] of a valid escape */
+    private array $escapeTargets = [];
+    /** @var array<string, true> variables whose writes were audited (scope start + name) */
+    private array $audited = [];
     /** @var array<string, true> things being resolved (cycle guard) */
     private array $resolving = [];
     /** @var list<array{int, string, string}> line, rule, message */
     public array $findings = [];
+    /** @var list<array{int, string}> line, reason of every valid escape */
+    public array $escapes = [];
+
+    /** Callees that cannot modify a variable passed to them (no by-reference parameter). */
+    private const READ_ONLY_CALLS = [
+        'implode', 'count', 'strlen', 'intval', 'in_array', 'array_key_exists', 'is_array', 'is_string', 'is_int', 'is_null',
+        'trim', 'rtrim', 'ltrim', 'strtolower', 'strtoupper', 'substr', 'sprintf', 'json_encode', 'array_keys', 'array_values',
+        'array_map', 'array_filter', 'max', 'min', 'abs', 'round', 'floor', 'ceil', 'intdiv', 'explode', 'str_replace',
+        'dataset', 'execute', 'query', 'prepare',
+    ];
+    private const MODIFY_OPS = [
+        T_PLUS_EQUAL, T_MINUS_EQUAL, T_MUL_EQUAL, T_DIV_EQUAL, T_MOD_EQUAL, T_POW_EQUAL, T_COALESCE_EQUAL,
+        T_AND_EQUAL, T_OR_EQUAL, T_XOR_EQUAL, T_SL_EQUAL, T_SR_EQUAL, T_INC, T_DEC,
+    ];
 
     public function __construct(string $code)
     {
         $this->tokens = sql_gate_tokens($code);
         $this->functions = sql_gate_functions($this->tokens);
+        $codeLines = [];
+        foreach ($this->tokens as $tok) {
+            $codeLines[$tok[2]] = true;
+        }
         foreach (token_get_all($code) as $tok) {
-            if (is_array($tok) && in_array($tok[0], [T_COMMENT, T_DOC_COMMENT], true) && strpos($tok[1], 'sql-gate: ok') !== false) {
-                $this->okLines[$tok[2]] = true;
+            if (!is_array($tok) || $tok[0] !== T_COMMENT || (strncmp($tok[1], '//', 2) !== 0 && $tok[1][0] !== '#') || strpos($tok[1], 'sql-gate:') === false) {
+                continue;
+            }
+            $text = rtrim($tok[1]);
+            if (preg_match('~^(?://|#)\s*sql-gate:\s*ok\s*(?:\x{2014}|\x{2013}|--|-)\s*(\S.*)$~u', $text, $m) && mb_strlen(trim($m[1])) >= 10) {
+                $target = isset($codeLines[$tok[2]]) ? $tok[2] : $tok[2] + 1;
+                $this->escapeTargets[$target] = [$tok[2], trim($m[1])];
+                $this->escapes[] = [$tok[2], trim($m[1])];
+            } else {
+                $this->findings[] = [$tok[2], 'SQL-04', 'malformed sql-gate escape: write `// sql-gate: ok - <reason of at least 10 characters>`'];
             }
         }
+    }
+
+    /** True when the statement holding token $i is covered by a valid escape (own line directly above, or trailing). */
+    private function escaped(int $i): bool
+    {
+        $t = $this->tokens;
+        $start = $i;
+        while ($start > 0 && !($t[$start - 1][0] === null && in_array($t[$start - 1][1], [';', '{', '}'], true))) {
+            $start--;
+        }
+        for ($line = $t[$start][2]; $line <= $t[$i][2]; $line++) {
+            if (isset($this->escapeTargets[$line])) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public function run(): void
@@ -216,7 +272,7 @@ final class SqlGate
             if (!in_array($t[$i - 1][0], [T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON], true)) {
                 continue;
             }
-            if (isset($this->okLines[$t[$i][2]]) || isset($this->okLines[$t[$i][2] - 1])) {
+            if ($this->escaped($i)) {
                 continue;
             }
             $close = sql_gate_close($t, $i + 1);
@@ -404,7 +460,7 @@ final class SqlGate
                     continue;
                 }
                 $found = true;
-                if (isset($this->okLines[$this->tokens[$i][2]]) || isset($this->okLines[$this->tokens[$i][2] - 1])) {
+                if ($this->escaped($i)) {
                     continue;
                 }
                 $end = $this->statementEnd($i + 1);
@@ -442,6 +498,141 @@ final class SqlGate
         return $n;
     }
 
+    /** Index of the bracket that encloses token $i (searching back to $floor), or null. */
+    private function enclosingOpener(int $i, int $floor): ?int
+    {
+        $depth = 0;
+        for ($k = $i - 1; $k >= $floor; $k--) {
+            $tok = $this->tokens[$k];
+            if ($tok[0] === null && in_array($tok[1], [')', ']', '}'], true)) {
+                $depth++;
+            } elseif (sql_gate_opens($tok)) {
+                if ($depth === 0) {
+                    return $k;
+                }
+                $depth--;
+            }
+        }
+        return null;
+    }
+
+    /** Fail closed: reports every use of $name in the scope that writes it in a way the gate cannot follow. */
+    private function auditWrites(string $name, int $scopeStart, int $scopeEnd): void
+    {
+        $key = $scopeStart . $name;
+        if (isset($this->audited[$key])) {
+            return;
+        }
+        $this->audited[$key] = true;
+        $t = $this->tokens;
+        for ($i = $scopeStart; $i <= $scopeEnd && $i < count($t); $i++) {
+            if ($t[$i][0] !== T_VARIABLE || $t[$i][1] !== $name) {
+                continue;
+            }
+            $prev = $i > 0 ? $t[$i - 1] : [null, '', 0];
+            if (in_array($prev[0], [T_OBJECT_OPERATOR, T_DOUBLE_COLON, T_NULLSAFE_OBJECT_OPERATOR], true)) {
+                continue;
+            }
+            $why = null;
+            if ($prev[0] === null && $prev[1] === '&') {
+                $why = 'it is taken by reference (&)';
+            } elseif (in_array($prev[0], [T_INC, T_DEC], true)) {
+                $why = 'it is modified in place (++/--)';
+            } elseif (in_array($prev[0], [T_GLOBAL, T_STATIC], true)) {
+                $why = 'it is declared global or static';
+            } else {
+                $j = $i + 1;
+                while (isset($t[$j]) && $t[$j][0] === null && $t[$j][1] === '[') {
+                    $j = sql_gate_close($t, $j) + 1;
+                }
+                $next = $t[$j] ?? [null, '', 0];
+                if (in_array($next[0], self::MODIFY_OPS, true)) {
+                    $why = 'it is modified in place (' . $next[1] . ')';
+                } elseif ($next[0] === T_AS && ($t[$j + 1][1] ?? '') === '&') {
+                    $why = 'it is iterated by reference';
+                } else {
+                    $why = $this->enclosingUseProblem($i, $j, $scopeStart);
+                }
+            }
+            if ($why !== null) {
+                $this->add($i, 'SQL-03', "cannot prove $name is a safe SQL fragment: $why");
+            }
+        }
+    }
+
+    /** Problems that come from the bracket around a variable use: destructuring, closure parameters, call arguments. */
+    private function enclosingUseProblem(int $i, int $afterIndex, int $scopeStart): ?string
+    {
+        $t = $this->tokens;
+        $o = $this->enclosingOpener($i, $scopeStart);
+        if ($o === null) {
+            return null;
+        }
+        $open = $t[$o];
+        $close = sql_gate_close($t, $o);
+        $after = $t[$close + 1] ?? [null, '', 0];
+        $before = $o > 0 ? $t[$o - 1] : [null, '', 0];
+        if ($open[0] === null && $open[1] === '[') {
+            if ($before[0] === T_VARIABLE || $before[0] === T_STRING || ($before[0] === null && in_array($before[1], [']', ')', '}'], true))) {
+                return null; // an index ($a[$x]), not an array literal
+            }
+            if ($after[0] === null && $after[1] === '=') {
+                return 'it is a destructuring target ([...] =)';
+            }
+            if ($before[0] === T_AS || ($before[0] === T_DOUBLE_ARROW)) {
+                return 'it is a foreach destructuring target';
+            }
+            return null;
+        }
+        if ($open[0] !== null || $open[1] !== '(') {
+            return null;
+        }
+        if ($before[0] === T_LIST && $after[0] === null && $after[1] === '=') {
+            return 'it is a list() destructuring target';
+        }
+        if ($before[0] === T_FN || ($before[0] === T_FUNCTION && $o - 1 !== $scopeStart)) {
+            return 'a closure or arrow-function parameter shadows it';
+        }
+        if ($before[0] === T_USE) {
+            return null; // `use ($x)` copies by value; `use (&$x)` was caught by the & rule
+        }
+        if ($before[0] !== T_STRING) {
+            return null;
+        }
+        $beforeBefore = $t[$o - 2] ?? [null, '', 0];
+        if ($beforeBefore[0] === T_FUNCTION || ($beforeBefore[0] === null && $beforeBefore[1] === '&' && ($t[$o - 3][0] ?? 0) === T_FUNCTION)) {
+            return null; // the enclosing function's own parameter list
+        }
+        // a bare argument of a call: the callee must be unable to modify it
+        $args = sql_gate_split($t, $o + 1, $close, ',');
+        $index = null;
+        foreach ($args as $n => [$as, $ae]) {
+            if ($as <= $i && $i < $ae) {
+                $index = $n;
+                if ($ae - $as !== $afterIndex - $i + 0 && $afterIndex !== $ae) {
+                    return null; // not the whole argument: `foo($x . 'a')`, `foo($x + 1)`
+                }
+            }
+        }
+        if ($index === null) {
+            return null;
+        }
+        $name = strtolower($before[1]);
+        if (in_array($name, self::READ_ONLY_CALLS, true)) {
+            return null;
+        }
+        foreach ($this->functions as $f) {
+            if (strtolower($f['name']) === $name) {
+                $param = $f['order'][$index] ?? null;
+                if ($param !== null && strpos($f['params'][$param], '&') === false) {
+                    return null;
+                }
+                return 'it is passed to ' . $before[1] . '(), which takes that argument by reference';
+            }
+        }
+        return 'it is passed to ' . $before[1] . '(), which may modify it by reference (only read-only functions and in-file methods with by-value parameters are followed)';
+    }
+
     private function checkVariable(string $name, int $useIndex): void
     {
         $fn = $this->functionAt($useIndex);
@@ -455,8 +646,11 @@ final class SqlGate
             return;
         }
         $t = $this->tokens;
+        $scopeEnd = $fn['end'] ?? count($t) - 1;
+        $this->auditWrites($name, $scopeStart, $scopeEnd);
         $assignments = [];
-        for ($i = $scopeStart; $i < $useIndex; $i++) {
+        // every assignment in the scope counts, before or after the use (a loop carries a later write back to the use)
+        for ($i = $scopeStart; $i <= $scopeEnd; $i++) {
             if ($t[$i][0] !== T_VARIABLE || $t[$i][1] !== $name || !isset($t[$i + 1])) {
                 continue;
             }
@@ -586,7 +780,8 @@ final class SqlGate
                     continue;
                 }
                 $arrow = sql_gate_split($t, $es, $ee, '=>');
-                $this->checkExpr(...($arrow ? array_slice([$arrow[count($arrow) - 1][0], $arrow[count($arrow) - 1][1]], 0, 2) : [$es, $ee]));
+                $last = $arrow[count($arrow) - 1];
+                $this->checkExpr($last[0], $last[1]);
             }
             return;
         }
@@ -636,7 +831,12 @@ foreach ($files as $file) {
     }
     $gate = new SqlGate($code);
     $gate->run();
-    foreach ($gate->findings as [$line, $rule, $message]) {
+    foreach ($gate->escapes as [$line, $reason]) {
+        fwrite(STDOUT, "escape $file:$line: $reason\n");
+    }
+    $findings = $gate->findings;
+    usort($findings, static fn (array $a, array $b): int => $a[0] <=> $b[0]);
+    foreach ($findings as [$line, $rule, $message]) {
         fwrite(STDOUT, "$file:$line: $rule $message\n");
         $failed++;
     }

@@ -54,7 +54,7 @@ else
 fi
 
 # -- gate 2 ---------------------------------------------------------------------------------------------
-HITS=$( { api_domain_files | xargs grep -n 'mysql_real_escape_string' 2>/dev/null; have_dir orkservice/Api && grep -rn 'mysql_real_escape_string' orkservice/Api; } 2>/dev/null)
+HITS=$( { api_domain_files | xargs grep -Hn 'mysql_real_escape_string' 2>/dev/null; have_dir orkservice/Api && grep -rn 'mysql_real_escape_string' orkservice/Api; } 2>/dev/null)
 if [ -n "$HITS" ]; then
     printf '%s\n' "$HITS"
     fail 2 "mysql_real_escape_string is a no-op shim (startup.php): bind parameters or cast with (int)"
@@ -65,7 +65,7 @@ fi
 # -- gate 3 ---------------------------------------------------------------------------------------------
 G3_PATTERN='file_get_contents\(\s*\$|curl_init|fopen\(\s*\$|Common::url_exists|exif_imagetype\(\s*\$'
 HITS=$( { have_dir orkservice/Api/src && grep -rnE "$G3_PATTERN" orkservice/Api/src; api_domain_files \
-    | grep -vE '/class\.Api(DataGeocode|DataWeather)\.php$' | xargs grep -nE "$G3_PATTERN" 2>/dev/null; } 2>/dev/null)
+    | grep -vE '/class\.Api(DataGeocode|DataWeather)\.php$' | xargs grep -HnE "$G3_PATTERN" 2>/dev/null; } 2>/dev/null)
 if [ -n "$HITS" ]; then
     printf '%s\n' "$HITS"
     fail 3 "outbound fetch with a caller-controlled target (only class.ApiDataGeocode.php and class.ApiDataWeather.php may call fixed upstream hosts)"
@@ -125,11 +125,19 @@ else
         echo "WARN gate 5: php not found on PATH; sql-gate NOT run"
     else
         G5_OUT=$(printf '%s\n' "$G5_FILES" | tr '\n' '\0' | xargs -0 "$PHP_BIN" "$SCRIPT_DIR/sql-gate.php" 2>&1)
-        if [ "$?" -ne 0 ]; then
-            printf '%s\n' "$G5_OUT"
+        G5_RC=$?
+        G5_ESCAPES=$(printf '%s\n' "$G5_OUT" | grep '^escape ')
+        G5_REST=$(printf '%s\n' "$G5_OUT" | grep -v '^escape ')
+        if [ "$G5_RC" -ne 0 ]; then
+            printf '%s\n' "$G5_REST"
             fail 5 "string-built SQL in class.Api*.php (sql-gate.php)"
         else
             echo "ok   gate 5: no string-built SQL"
+        fi
+        # Every honoured escape is listed, so reviewers and CI logs see what the gate was told to skip.
+        if [ -n "$G5_ESCAPES" ]; then
+            echo "info gate 5: $(printf '%s\n' "$G5_ESCAPES" | wc -l | tr -d ' ') sql-gate escape(s) in force:"
+            printf '%s\n' "$G5_ESCAPES" | sed 's/^/       /'
         fi
     fi
 fi

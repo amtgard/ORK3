@@ -31,7 +31,7 @@
 # rewritten files are re-staged automatically.
 #
 # It never blocks a commit because of formatting (missing tools / errors only warn); only
-# failing JS unit tests (1b) block one.
+# failing JS unit tests (1b) and the API spec checks (1c) block one.
 
 REPO_ROOT=$(git rev-parse --show-toplevel)
 cd "$REPO_ROOT" || exit 0
@@ -103,7 +103,7 @@ api_spec_warn() {
     {
         echo "⚠️  ================================================================"
         for line in "$@"; do echo "⚠️  $line"; done
-        echo "⚠️  The commit continues, but NOTHING was checked: CI is the enforcing gate."
+        echo "⚠️  The commit continues; what is named above was NOT checked locally. CI is the enforcing gate."
         echo "⚠️  ================================================================"
     } >&2
 }
@@ -142,6 +142,7 @@ run_api_spec() {
         return 1
     fi
     echo "✅ API v2 gates pass."
+    printf '%s\n' "$GATE_OUT" | grep -E '^(info gate 5|       escape )'
 
     if ! api_spec_find_tool vendor/zircote/swagger-php >/dev/null || ! api_spec_find_tool vendor/autoload.php >/dev/null; then
         api_spec_warn "API spec build SKIPPED: vendor/zircote/swagger-php not found in ORK_API_TOOLS_ROOT, this checkout or the main checkout." \

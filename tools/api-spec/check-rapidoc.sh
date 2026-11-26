@@ -40,17 +40,23 @@ fi
 ACTUAL_B64=$(openssl dgst -sha384 -binary "$JS" | openssl base64 -A)
 ACTUAL_HEX=$(openssl dgst -sha384 -binary "$JS" | od -An -vtx1 | tr -d ' \n')
 REC=${RECORDED#sha384-}
+REC_LOWER=$(printf '%s' "$REC" | tr 'A-F' 'a-f')
 case "$REC" in
-    "$ACTUAL_B64" | "$ACTUAL_HEX") ;;
-    *)
-        echo "FAIL rapidoc: the vendored file's SHA-384 does not match the template comment."
-        echo "  file:    sha384-$ACTUAL_B64"
-        echo "  comment: $RECORDED"
-        exit 1
-        ;;
+    "$ACTUAL_B64") ;;
+    *) [ "$REC_LOWER" = "$ACTUAL_HEX" ] || REC=mismatch ;;
 esac
+if [ "$REC" = "mismatch" ]; then
+    echo "FAIL rapidoc: the vendored file's SHA-384 does not match the template comment."
+    echo "  file:    sha384-$ACTUAL_B64"
+    echo "  comment: $RECORDED"
+    exit 1
+fi
 
-INTEGRITY=$(sed -n 's/.*integrity="\(sha384-[^"]*\)".*/\1/p' "$TPL" | head -n 1)
+# the attribute of the script tag that loads the vendored file (a template may carry other integrity attributes)
+INTEGRITY=$(grep 'rapidoc-12.3.0-min.js' "$TPL" | sed -n 's/.*integrity="\(sha384-[^"]*\)".*/\1/p' | head -n 1)
+if [ -z "$INTEGRITY" ]; then
+    INTEGRITY=$(sed -n 's/.*integrity="\(sha384-[^"]*\)".*/\1/p' "$TPL" | head -n 1)
+fi
 if [ -z "$INTEGRITY" ]; then
     echo "FAIL rapidoc: ApiDocs_index.tpl has no integrity=\"sha384-...\" attribute."
     exit 1
