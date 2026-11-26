@@ -40,7 +40,7 @@ class Controller_AdminApi extends Controller
         if (!$this->require_login('AdminApi/keys')) {
             return;
         }
-        $this->template = 'AdminApi_keys.tpl';
+        $this->template = '../revised-frontend/AdminApi_keys.tpl';
         $this->data['page_title'] = 'API Keys';
         // The key pages load no third-party script (spec U18): the shell drops its tag-manager
         // and analytics blocks, and the CSP below refuses anything not served from this host.

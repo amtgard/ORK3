@@ -327,6 +327,30 @@ final class AdminApiControllerTest extends TestCase
         $this->assertSame([], $this->call('ownersearch', 'GET', ['q' => 'a'])['results']);
     }
 
+    /** The JSON-body branch of read_input (F-22 carry-over): php://input swapped for a fixed body, then a real dispatch. */
+    public function testJsonBodyPostIsReadAndDispatched(): void
+    {
+        $body = json_encode(['name' => 'json body key', 'description' => 'sent as JSON']);
+        JsonInputWrapper::$body = $body;
+        stream_wrapper_unregister('php');
+        stream_wrapper_register('php', JsonInputWrapper::class);
+        $oldServer = $_SERVER;
+        try {
+            $_SERVER['REQUEST_METHOD'] = 'POST';
+            $_SERVER['CONTENT_TYPE'] = 'application/json; charset=utf-8';
+            $in = (new ReflectionMethod(Controller_AdminApi::class, 'read_input'))->invoke($this->ctl);
+        } finally {
+            stream_wrapper_restore('php');
+            $_SERVER = $oldServer;
+        }
+        $this->assertSame(['name' => 'json body key', 'description' => 'sent as JSON'], $in);
+
+        $k = $this->keys->seedApiKey(['owner_mundane_id' => $this->owner])['row'];
+        $r = $this->call('update/' . (int)$k['api_key_id'], 'POST', $in);
+        $this->assertSame(0, $r['status'], json_encode($r));
+        $this->assertSame('json body key', $r['record']['name']);
+    }
+
     // ---- through the real controller (child process, same dispatch rule as orkui/index.php) ----
 
     /** @return array decoded JSON the controller echoed */
@@ -369,5 +393,31 @@ final class AdminApiControllerTest extends TestCase
         $this->assertSame([5, 'Not logged in.'], $this->pair($r));
         $r = $this->http("AdminApi/keysajax/audit/$id", 'GET', $this->admin, null);
         $this->assertSame(0, $r['status'], json_encode($r));
+    }
+}
+
+/** Stand-in for the php:// stream wrapper that answers php://input with a fixed body. */
+final class JsonInputWrapper
+{
+    public static string $body = '';
+    private int $pos = 0;
+    public $context;
+    public function stream_open(string $path, string $mode, int $options, ?string &$opened): bool
+    {
+        return $path === 'php://input';
+    }
+    public function stream_read(int $count): string
+    {
+        $chunk = substr(self::$body, $this->pos, $count);
+        $this->pos += strlen($chunk);
+        return $chunk;
+    }
+    public function stream_eof(): bool
+    {
+        return $this->pos >= strlen(self::$body);
+    }
+    public function stream_stat(): array
+    {
+        return [];
     }
 }
