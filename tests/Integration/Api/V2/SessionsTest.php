@@ -251,4 +251,28 @@ final class SessionsTest extends ApiTestCase
         $this->assertProblem($this->call('POST', '/v2/me/sessions/current/rotate', ['key' => $acting]), 403, 'forbidden');
         $this->assertProblem($this->call('DELETE', '/v2/me/sessions/current', ['key' => $acting]), 403, 'forbidden');
     }
+
+    public function testTrailingSpaceVariantsOfOneNameShareABucket(): void
+    {
+        $tag = bin2hex(random_bytes(3));
+        [$id] = $this->player('Right pass 11');
+        $name = "Space$tag";
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'mundane SET username = ? WHERE mundane_id = ?')->execute([$name, $id]);
+        $ip = '198.51.100.' . random_int(1, 250);
+        $variants = [$name, $name . "\u{a0}", $name . "\u{3000}\u{3000}", $name . ' '];
+        foreach ([0, 1, 2, 3, 0] as $i => $v) {
+            $this->assertSame(401, $this->login(['username' => $variants[$v], 'password' => 'nope ' . $i], ['ip' => $ip])->status);
+        }
+        // five attempts spent across the variants: every spelling is now locked
+        foreach ($variants as $v) {
+            $this->assertSame(429, $this->login(['username' => $v, 'password' => 'Right pass 11'], ['ip' => '203.0.113.' . random_int(1, 250)])->status);
+        }
+    }
+
+    public function testInvisibleOnlyUsernameIs422(): void
+    {
+        foreach (["\u{200b}", "\u{200b}\u{200b}", "\x01", "\u{a0}", "\u{3000}"] as $name) {
+            $this->assertProblem($this->login(['username' => $name, 'password' => 'x']), 422, 'validation_failed');
+        }
+    }
 }

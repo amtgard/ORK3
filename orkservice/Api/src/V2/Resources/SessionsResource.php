@@ -99,7 +99,16 @@ final class SessionsResource
             throw $p;
         }
         $weight = $ctx->domain(\ApiDataAccount::class)->username_weight($username);
-        $bucket = hash('sha256', $weight !== '' ? $weight : 'w:' . $username);
+        if ($weight === null) {
+            // cannot key the throttle: refuse rather than guess a bucket
+            throw new Problem(503, ErrorCodes::UNAVAILABLE, 'login bucket unavailable', 'The service is temporarily unavailable.', [], ['Retry-After' => '5']);
+        }
+        if ($weight === '') {
+            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'blank username', null, [
+                ['field' => 'body.username', 'code' => 'required', 'message' => 'The username cannot be blank.'],
+            ]);
+        }
+        $bucket = hash('sha256', $weight);
         try {
             $limiter->loginUserGate($bucket);
         } catch (Problem $p) {

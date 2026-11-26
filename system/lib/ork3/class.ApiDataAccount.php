@@ -36,18 +36,60 @@ class ApiDataAccount extends Ork3
             || Authorization::KeyExists($salt, $password);
     }
 
+    /** The collation ork_mundane.username must have for username_weight to mean what the login lookup compares. */
+    private const USERNAME_COLLATION = 'utf8mb4_unicode_ci';
+
+    /** @var array{collation_ok:bool,space:string}|null */
+    private static ?array $username_probe = null;
+
     /**
-     * The collation weight of a login username, hex. Two names the database treats as the same username
-     * (ork_mundane.username is utf8mb4_unicode_ci: case, accents and the like fold) have the same weight, and
-     * the result does not depend on whether such an account exists, so a throttle bucket keyed on it cannot
-     * tell a caller whether a name is registered. Trimmed like the login lookup.
+     * The collation weight of a login username, hex, normalised to what the login lookup's `=` compares:
+     * the column collation (PAD SPACE) ignores trailing spaces of any width (U+0020, U+00A0, U+3000, ...), so the
+     * trailing space-weight groups are stripped. Names the database treats as one username have one weight, and
+     * the value does not depend on whether such an account exists, so a throttle bucket keyed on it cannot reveal
+     * whether a name is registered. An empty string means the name has no comparable characters (blank or
+     * invisible only). Returns null when the weight cannot be computed or the column's collation is not the one
+     * this method was written for: the caller must then refuse (fail closed), never fall back to another key.
      */
-    public function username_weight(string $username): string
+    public function username_weight(string $username): ?string
     {
+        $probe = $this->username_probe();
+        if ($probe === null || !$probe['collation_ok']) {
+            return null;
+        }
         $this->db->Clear();
         $this->db->username = trim($username);
         $rs = $this->db->DataSet("SELECT HEX(WEIGHT_STRING(CAST(:username AS CHAR CHARACTER SET utf8mb4) COLLATE utf8mb4_unicode_ci)) AS w");
-        return ($rs && $rs->Next()) ? (string)$rs->w : '';
+        if (!$rs || !$rs->Next() || $rs->w === null) {
+            return null;
+        }
+        $w = (string)$rs->w;
+        $space = $probe['space'];
+        while ($space !== '' && strlen($w) >= strlen($space) && substr($w, -strlen($space)) === $space) {
+            $w = substr($w, 0, -strlen($space));
+        }
+        return $w;
+    }
+
+    /** Reads (once per process) the username column's real collation and the weight of one space under it. */
+    private function username_probe(): ?array
+    {
+        if (self::$username_probe !== null) {
+            return self::$username_probe;
+        }
+        $this->db->Clear();
+        $this->db->tbl = DB_PREFIX . 'mundane';
+        $rs = $this->db->DataSet("SELECT COLLATION_NAME AS c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :tbl AND COLUMN_NAME = 'username'");
+        if (!$rs || !$rs->Next()) {
+            return null;
+        }
+        $ok = (string)$rs->c === self::USERNAME_COLLATION;
+        $this->db->Clear();
+        $rs = $this->db->DataSet("SELECT HEX(WEIGHT_STRING(CAST(' ' AS CHAR CHARACTER SET utf8mb4) COLLATE utf8mb4_unicode_ci)) AS w");
+        if (!$rs || !$rs->Next() || (string)$rs->w === '') {
+            return null;
+        }
+        return self::$username_probe = ['collation_ok' => $ok, 'space' => (string)$rs->w];
     }
 
     /**

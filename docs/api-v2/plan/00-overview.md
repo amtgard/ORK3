@@ -236,7 +236,7 @@ Because the token table is shared, a token minted by v1 `Authorize` works on v2 
 
 Login hardening (task F-24, tested in H-05):
 
-- The per-username bucket is keyed on the resolved player id when the username exists, otherwise on the username trimmed and case- and accent-folded. The column collation is case- and accent-insensitive and ignores trailing spaces, so a bucket keyed on the raw string could be bypassed by changing case.
+- The per-username bucket is keyed on the database collation weight of the trimmed username (`WEIGHT_STRING(... COLLATE utf8mb4_unicode_ci)`, trailing space weights stripped), for every attempt whether or not the account exists. The column collation is case- and accent-insensitive and ignores trailing spaces of any width, so names the login lookup treats as one username share one bucket, and the bucket never reveals whether a name is registered. A name with no comparable characters is `422`; if the weight cannot be computed (or the column's collation is not the expected one) login is refused `503`, never keyed another way.
 - A correct password on a restricted account answers the same generic `401 invalid_credentials` as a wrong one (the website's distinct message confirms the password).
 - Besides per IP and per username, failures are also counted per app key (an extracted publishable key is the usual stuffing vehicle) and site-wide (circuit breaker); both raise a needs-attention item (H-07).
 - The login, reset and self-registration buckets fail **closed** (`503 unavailable`) if the limiter store is unreachable; other buckets fail open.
