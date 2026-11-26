@@ -34,6 +34,8 @@ final class PlayersTest extends ApiTestCase
     private int $admin;
     /** @var list<int> attendance ids of $target, newest first */
     private array $attendance = [];
+    private int $note;        // a note on $target
+    private int $otherNote;   // a note on $stranger (a child id under the wrong parent)
     /** @var list<int> mundane_design rows to remove (the table has no auto-increment key, so the fixture cannot track them) */
     private array $designs = [];
 
@@ -69,6 +71,12 @@ final class PlayersTest extends ApiTestCase
             $this->attendance[] = $this->signIn($date, $class, "n$i");
         }
         $this->attendance = array_reverse($this->attendance); // newest first: the 17th, then the 10th (higher id first)
+
+        $note = fn (int $p, string $title) => $this->fx->insert('mundane_note', [
+            'mundane_id' => $p, 'note' => $title, 'description' => 'seeded', 'given_by' => (string) $this->officer, 'date' => '2026-09-01', 'date_complete' => '0000-00-00',
+        ]);
+        $this->note = $note($this->target, 'Seeded note');
+        $this->otherNote = $note($this->stranger, 'Someone else\'s note');
     }
 
     protected function tearDown(): void
@@ -275,5 +283,139 @@ final class PlayersTest extends ApiTestCase
     {
         $this->assertProblem($this->call('GET', "/v2/players/{$this->target}/attendance", ['key' => self::KEY, 'query' => ['limit' => 201]]), 422, 'validation_failed');
         $this->assertProblem($this->call('GET', '/v2/players/2147000000/attendance', ['key' => self::KEY]), 404, 'not_found');
+    }
+
+    // ---- notes: officer-only sub-resource --------------------------------------------------------------------
+
+    private const NOTE = ['title' => 'Completed reeve training', 'description' => 'Shadowed two tournaments.', 'date' => '2026-11-01', 'date_complete' => null];
+
+    private function notesPath(?int $note = null, ?int $player = null): string
+    {
+        return '/v2/players/' . ($player ?? $this->target) . '/notes' . ($note !== null ? "/$note" : '');
+    }
+
+    private function noteCount(int $player): int
+    {
+        $st = $this->pdo->prepare('SELECT COUNT(*) FROM ' . DB_PREFIX . 'mundane_note WHERE mundane_id = ?');
+        $st->execute([$player]);
+        return (int) $st->fetchColumn();
+    }
+
+    public function testNotesBoundaryCases(): void
+    {
+        $p = ['player_id' => $this->target];
+        $n = $p + ['note_id' => $this->note];
+        $this->assertBoundary('listPlayerNotes', $p);
+        $this->assertBoundary('createPlayerNote', $p, self::NOTE);
+        $this->assertBoundary('updatePlayerNote', $n, ['title' => 'x']);
+        $this->assertBoundary('deletePlayerNote', $n);
+        $this->assertBoundary('deletePlayerNotes', $p);
+        $this->assertSame(1, $this->noteCount($this->target), 'no boundary case reached a handler');
+    }
+
+    /** Every notes route answers each principal the same way; only the home-park officer and the admin get through. */
+    public function testNotesRoutesPerPrincipal(): void
+    {
+        $routes = [
+            ['GET', $this->notesPath(), null, 200],
+            ['POST', $this->notesPath(), self::NOTE, 201],
+            ['PATCH', $this->notesPath($this->note), ['date_complete' => '2026-11-20'], 200],
+            ['DELETE', $this->notesPath($this->note), null, 204],
+            ['DELETE', $this->notesPath(), null, 204],
+        ];
+        $noScope = ['key_type' => 'secret', 'scopes' => ['players:read']];
+        foreach ($routes as [$method, $path, $body, $ok]) {
+            $o = $body !== null ? ['body' => $body] : [];
+            // the scope check runs before the policy: an officer with a key lacking the scope is still refused
+            $this->assertProblem($this->call($method, $path, $o + ['key' => $noScope, 'actor' => $this->officer]), 403, 'insufficient_scope');
+            $this->assertProblem($this->call($method, $path, $o + ['key' => self::KEY]), 401, 'actor_required');
+            foreach ([$this->stranger, $this->target, $this->farOfficer] as $actor) {
+                $this->assertProblem($this->call($method, $path, $o + ['key' => self::KEY, 'actor' => $actor]), 403, 'forbidden');
+            }
+            $unknown = str_replace("/players/{$this->target}/", '/players/2147000000/', $path);
+            $this->assertProblem($this->call($method, $unknown, $o + ['key' => self::KEY, 'actor' => $this->admin]), 404, 'not_found');
+        }
+        $this->assertSame(1, $this->noteCount($this->target), 'no refused request changed anything');
+
+        // the home-park officer, then the admin (the note is re-seeded after the deletes)
+        foreach ([$this->officer, $this->admin] as $actor) {
+            foreach ($routes as [$method, $path, $body, $ok]) {
+                $r = $this->call($method, $path, ($body !== null ? ['body' => $body] : []) + ['key' => self::KEY, 'actor' => $actor]);
+                $this->assertSame($ok, $r->status, "$method $path as $actor: " . $r->body);
+            }
+            $this->note = $this->fx->insert('mundane_note', ['mundane_id' => $this->target, 'note' => 'again', 'description' => '', 'given_by' => '', 'date' => '2026-09-02', 'date_complete' => '0000-00-00']);
+            $routes[2][1] = $routes[3][1] = $this->notesPath($this->note);
+        }
+    }
+
+    public function testListNotesIsOfficerDataAndAudited(): void
+    {
+        $r = $this->call('GET', $this->notesPath(), ['key' => self::KEY, 'actor' => $this->officer]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'PlayerNote');
+        $body = $this->json($r);
+        $this->assertSame(1, $body['meta']['count']);
+        $this->assertSame([
+            'note_id' => $this->note, 'title' => 'Seeded note', 'description' => 'seeded', 'given_by' => (string) $this->officer,
+            'date' => '2026-09-01', 'date_complete' => null,
+        ], $body['data'][0]);
+        $rows = $this->auditRows($this->lastRequest->requestId);
+        $this->assertCount(1, $rows, 'one request.read_sensitive row per read');
+        $this->assertSame('request.read_sensitive', $rows[0]['event']);
+    }
+
+    public function testCreateUpdateDeleteANote(): void
+    {
+        $r = $this->call('POST', $this->notesPath(), ['key' => self::KEY, 'actor' => $this->officer, 'body' => self::NOTE]);
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'PlayerNote');
+        $note = $this->json($r)['data'];
+        $this->assertSame('/api/v2/players/' . $this->target . '/notes/' . $note['note_id'], $this->header($r, 'Location'));
+        $this->assertSame('Completed reeve training', $note['title']);
+        $this->assertSame((string) $this->officer, $note['given_by'], 'the author is the actor');
+        $this->assertNull($note['date_complete']);
+        $audit = $this->auditRows($this->lastRequest->requestId);
+        $this->assertSame(['request.write'], array_column($audit, 'event'));
+        $this->assertSame('201', (string) $audit[0]['status']);
+
+        $path = $this->notesPath($note['note_id']);
+        $r = $this->call('PATCH', $path, ['key' => self::KEY, 'actor' => $this->officer, 'body' => ['date_complete' => '2026-11-20']]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $after = $this->json($r)['data'];
+        $this->assertSame('2026-11-20', $after['date_complete']);
+        $this->assertSame(['title' => $note['title'], 'description' => $note['description'], 'date' => $note['date']], array_intersect_key($after, array_flip(['title', 'description', 'date'])), 'absent properties are unchanged');
+        $r = $this->call('PATCH', $path, ['key' => self::KEY, 'actor' => $this->officer, 'body' => ['date_complete' => null]]);
+        $this->assertNull($this->json($r)['data']['date_complete'], 'null clears');
+
+        $this->assertSame(204, $this->call('DELETE', $path, ['key' => self::KEY, 'actor' => $this->officer])->status);
+        $this->assertSame(1, $this->noteCount($this->target));
+    }
+
+    public function testANoteOfAnotherPlayerIs404UnderThisPlayersPath(): void
+    {
+        foreach ([['PATCH', ['title' => 'hijack']], ['DELETE', null]] as [$method, $body]) {
+            $r = $this->call($method, $this->notesPath($this->otherNote), ['key' => self::KEY, 'actor' => $this->admin] + ($body !== null ? ['body' => $body] : []));
+            $this->assertProblem($r, 404, 'not_found');
+        }
+        $this->assertSame(1, $this->noteCount($this->stranger));
+    }
+
+    public function testInvalidNoteBodyIs422(): void
+    {
+        $r = $this->call('POST', $this->notesPath(), ['key' => self::KEY, 'actor' => $this->officer, 'body' => ['title' => '', 'date' => '2026-13-40']]);
+        $this->assertProblem($r, 422, 'validation_failed');
+        $this->assertEqualsCanonicalizing(['body.title', 'body.date'], array_column($this->json($r)['errors'], 'field'));
+    }
+
+    public function testADomainRefusalMapsThroughTheFlatStatus(): void
+    {
+        // A Legend's record is editable by kingdom officers and admins only (Legend::blocksEdit). The park officer passes
+        // the route's policy, and Player::AddNote refuses with a flat NoAuthorization (Status 5) -> 403 forbidden.
+        $this->fx->updatePlayer($this->target, ['is_legend' => 1, 'legend_year' => 2025]);
+        $this->assertSame(200, $this->call('GET', $this->notesPath(), ['key' => self::KEY, 'actor' => $this->officer])->status, 'the policy allows the officer');
+        $this->assertProblem($this->call('POST', $this->notesPath(), ['key' => self::KEY, 'actor' => $this->officer, 'body' => self::NOTE]), 403, 'forbidden');
+        $this->assertProblem($this->call('DELETE', $this->notesPath($this->note), ['key' => self::KEY, 'actor' => $this->officer]), 403, 'forbidden');
+        $this->assertSame(1, $this->noteCount($this->target));
+        $this->assertSame(201, $this->call('POST', $this->notesPath(), ['key' => self::KEY, 'actor' => $this->admin, 'body' => self::NOTE])->status);
     }
 }

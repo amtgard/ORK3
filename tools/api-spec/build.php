@@ -77,10 +77,20 @@ fwrite(STDOUT, sprintf("api-spec: PHP %s, swagger-php %s, autoloader %s\n", PHP_
  * @return array{0: array<string, string>, 1: list<array{rule: string, where: string, message: string}>}
  */
 $buildAndLint = static function () use ($root, $sources): array {
-    $scan = (new \Ork\ApiSpec\Scanner($sources === [] ? [$root . '/orkservice/Api/src/V2'] : $sources))->scan();
+    $scanned = $sources === [] ? [$root . '/orkservice/Api/src/V2'] : $sources;
+    $scan = (new \Ork\ApiSpec\Scanner($scanned))->scan();
     $outputs = (new \Ork\ApiSpec\SpecWriter())->outputs($scan['spec'], $scan['handlers']);
     $doc = json_decode($outputs[\Ork\ApiSpec\SpecWriter::SPEC_FILE], true, 512, JSON_THROW_ON_ERROR);
-    $violations = \Ork\ApiSpec\Linter::lint($doc, $scan['handlers'], $root . '/orkservice/Api/src/V2/Resources');
+    // DOC-01 checks the real resource classes only when this build scans them: a --src build of fixtures must not
+    // report the real resources' public methods as undocumented (their attributes were not scanned).
+    $resourcesDir = $root . '/orkservice/Api/src/V2/Resources';
+    $doc01 = null;
+    foreach ($scanned as $source) {
+        if (str_starts_with($resourcesDir . '/', rtrim($source, '/') . '/')) {
+            $doc01 = $resourcesDir;
+        }
+    }
+    $violations = \Ork\ApiSpec\Linter::lint($doc, $scan['handlers'], $doc01);
     return [$outputs, $violations];
 };
 
