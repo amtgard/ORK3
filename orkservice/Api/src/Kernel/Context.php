@@ -8,6 +8,9 @@ use Ork\Api\Policy\PolicySupport;
 
 final class Context
 {
+    /** The limiter the running kernel was built with (KernelFactory), for handlers that own a bucket (login). */
+    private static ?\Ork\Api\RateLimit\Limiter $limiter = null;
+
     /** @var array<string,array> memoised officer answers per (actor, scope); one authority check per distinct home park */
     private array $officerMemo = [];
     private ?bool $admin = null;
@@ -16,6 +19,21 @@ final class Context
 
     public function __construct(public readonly Request $request, public readonly \Ork\Api\Auth\Principal $principal)
     {
+    }
+
+    /** Wired by KernelFactory::middleware; null in a kernel built by hand. */
+    public static function useLimiter(?\Ork\Api\RateLimit\Limiter $limiter): void
+    {
+        self::$limiter = $limiter;
+    }
+
+    /** The kernel's rate limiter (same store as the middleware), so a handler's buckets share its state. */
+    public function limiter(): \Ork\Api\RateLimit\Limiter
+    {
+        if (self::$limiter === null) {
+            throw new \LogicException('no rate limiter is wired: build the kernel with KernelFactory');
+        }
+        return self::$limiter;
     }
 
     public function actorId(): int

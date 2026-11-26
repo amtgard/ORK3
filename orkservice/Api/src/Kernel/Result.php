@@ -18,7 +18,8 @@ final class Result
         public readonly ?string $etag = null,
         public readonly ?string $contentType = null,
         public readonly mixed $emit = null,
-        public readonly string $filename = ''
+        public readonly string $filename = '',
+        public readonly array $headers = []
     ) {
     }
 
@@ -66,7 +67,31 @@ final class Result
             $etag,
             $this->contentType,
             $this->emit,
-            $this->filename
+            $this->filename,
+            $this->headers
+        );
+    }
+
+    /**
+     * Returns a copy that adds a response header (Present merges it in). For headers a route needs
+     * beyond what the kernel derives, such as `X-Robots-Tag` on the spec; never for credentials.
+     */
+    public function withHeader(string $name, string $value): self
+    {
+        return new self(
+            $this->kind,
+            $this->data,
+            $this->schema,
+            $this->subject,
+            $this->subjectOf,
+            $this->nextCursor,
+            $this->meta,
+            $this->location,
+            $this->etag,
+            $this->contentType,
+            $this->emit,
+            $this->filename,
+            [$name => $value] + $this->headers
         );
     }
 }

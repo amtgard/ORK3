@@ -51,15 +51,17 @@ final class CacheHeaders implements Middleware
         $response->headers = self::without($response->headers, 'Vary');
         $response->headers['Vary'] = self::VARY;
 
-        $isJsonGet = ($request->method === 'GET' || $request->method === 'HEAD')
-            && $response->status === 200 && $response->emit === null && $response->body !== null
+        $safeRead = ($request->method === 'GET' || $request->method === 'HEAD') && $response->status === 200;
+        $isJsonGet = $safeRead && $response->emit === null && $response->body !== null
             && stripos(self::header($response, 'Content-Type'), 'application/json') === 0;
-        if (!$isJsonGet) {
+        // A stream carries the ETag its handler computed (the spec file); it is never hashed here.
+        $isEtaggedStream = $safeRead && $response->emit !== null && self::header($response, 'ETag') !== '';
+        if (!$isJsonGet && !$isEtaggedStream) {
             return $response;
         }
         $etag = self::header($response, 'ETag');
         if ($etag === '') {
-            $etag = 'W/"' . sha1($response->body) . '"';
+            $etag = 'W/"' . sha1((string) $response->body) . '"';
             $response->headers['ETag'] = $etag;
         }
         $ifNoneMatch = $request->header('if-none-match');

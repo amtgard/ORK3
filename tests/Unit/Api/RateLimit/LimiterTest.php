@@ -306,15 +306,16 @@ final class LimiterTest extends TestCase
     public function testUsernameAvailabilityPerActorHourLimit(): void
     {
         $l = $this->limiter();
-        // Different IPs so the shared 5/hour per-IP bucket is not the one that binds.
+        // Different IPs so the 5/hour per-IP username-availability bucket is not the one that binds.
         for ($i = 0; $i < Limits::USERNAME_AVAILABILITY_ACTOR_PER_HOUR; $i++) {
             $l->usernameAvailabilityGate('203.0.113.' . $i, 42);
         }
         $this->assertSame('rate_limited', $this->caught(fn () => $l->usernameAvailabilityGate('203.0.114.1', 42))?->errorCode);
         $this->assertNull($this->caught(fn () => $l->usernameAvailabilityGate('203.0.114.2', 43)));
         // The refused call refunded its IP slot.
-        $this->assertSame(0, $this->store->get('rl:register:203.0.114.1:h' . gmdate('YmdH', $this->now)));
-        // Per-IP: 5/hour, anonymous.
+        $this->assertSame(0, $this->store->get('rl:username_avail_ip:203.0.114.1:h' . gmdate('YmdH', $this->now)));
+        // Per-IP: 5/hour, anonymous; its own bucket, so registration keeps its allowance.
+        $this->assertNull($this->caught(fn () => $l->registerGate('203.0.115.1')));
         for ($i = 0; $i < 5; $i++) {
             $l->usernameAvailabilityGate('203.0.115.1', 0);
         }
