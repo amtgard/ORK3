@@ -165,7 +165,8 @@ html[data-theme="dark"] .ko-avatar i { color: #7d8aa5; }
 .pe-more:hover,
 .ke-more:hover,
 .bf-more:hover,
-.kp-more:hover { text-decoration: underline; }
+.kp-more:hover,
+.fdb-finder-name a:hover { text-decoration: underline; }
 .pm-map i { font-size: 11px; }
 .pm-directions { margin-top: 18px; padding: 14px 16px; background: #f6f8fc; border-radius: 10px; }
 .pm-directions-h { font-weight: 700; font-size: 14px; color: var(--fd-text); margin-bottom: 6px; }
@@ -1519,7 +1520,8 @@ html[data-theme="dark"] .cms-preview-banner .cms-preview-publish:hover {
     line-height: 1.2;
     overflow-wrap: anywhere;
 }
-.fdb-cmodal-subtitle { color: var(--fd-text-muted); font-size: 14px; }
+.fdb-cmodal-subtitle,
+.fdb-finder-or { color: var(--fd-text-muted); font-size: 14px; }
 .fdb-cmodal-price { font-size: 24px; font-weight: 800; }
 .fdb-cmodal-desc {
     width: 100%;
@@ -1558,7 +1560,9 @@ html[data-theme="dark"] .cms-preview-banner .cms-preview-publish:hover {
 .fdb-cmodal-step:hover { background: var(--fd-surface); }
 .fdb-cmodal-close:focus-visible,
 .fdb-cmodal-strip button:focus-visible,
-.fdb-cmodal-step:focus-visible { outline: 2px solid var(--fd-accent); outline-offset: 2px; }
+.fdb-cmodal-step:focus-visible,
+.fdb-finder-btn:focus-visible,
+.fdb-finder-input:focus-visible { outline: 2px solid var(--fd-accent); outline-offset: 2px; }
 .fdb-cmodal-count { font-size: 12px; color: var(--fd-text-muted); }
 
 @media (max-width: 720px) {
@@ -1570,4 +1574,151 @@ html[data-theme="dark"] .cms-preview-banner .cms-preview-publish:hover {
     .fdb-cmodal-card .fdb-cmodal-title { font-size: 22px; }
     .fdb-cmodal-cta,
     .fdb-cmodal-soldout { align-self: stretch; justify-content: center; }
+}
+
+/* ---- park_finder: "Find Amtgard near you" ----------------------------------
+   A search row (use my location, or a typed place) and the nearest parks as
+   cards, built by frontdoor.js. Every colour is a token, so it follows the
+   org's theme and dark mode with no rules of its own. */
+.fdb-finder-intro {
+    max-width: 62ch;
+    margin: 10px 0 0;
+    color: var(--fd-text-muted);
+    font-size: 16px;
+    line-height: 1.55;
+}
+
+.fdb-finder-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 22px;
+}
+
+.fdb-finder-btn {
+    min-height: 44px;
+    padding: 0 20px;
+    border: 1px solid var(--pk-line);
+    border-radius: 8px;
+    background: var(--fd-card-bg, var(--fd-bg));
+    color: var(--fd-text);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.fdb-finder-locate {
+    border-color: var(--gold);
+    background: var(--gold);
+    color: #1a1205;
+}
+
+.fdb-finder-btn:disabled {
+    opacity: .6;
+    cursor: progress;
+}
+
+.fdb-finder-input {
+    flex: 1 1 220px;
+    min-width: 0;
+    max-width: 360px;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 1px solid var(--pk-line);
+    border-radius: 8px;
+    background: var(--fd-card-bg, var(--fd-bg));
+    color: var(--fd-text);
+    font: inherit;
+}
+
+.fdb-finder-status {
+    min-height: 1.5em;
+    margin: 14px 0 0;
+    color: var(--fd-text-muted);
+    font-size: 15px;
+}
+
+.fdb-finder-status.is-error { color: var(--fd-text); font-weight: 700; }
+
+.fdb-finder-results {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 14px;
+    margin-top: 6px;
+}
+
+.fdb-finder-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 16px 18px;
+    border: 1px solid var(--pk-line);
+    border-radius: 10px;
+    background: var(--fd-card-bg, var(--fd-bg));
+    overflow-wrap: anywhere;
+}
+
+.fdb-finder-head {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.fdb-finder-crest {
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    object-fit: contain;
+}
+
+.fdb-finder-name {
+    margin: 0;
+    font-family: var(--fd-font-heading);
+    font-size: 19px;
+    line-height: 1.25;
+    color: var(--fd-text);
+}
+
+.fdb-finder-name a {
+    color: inherit;
+    text-decoration-line: none;
+}
+
+.fdb-finder-sub,
+.fdb-finder-wx {
+    color: var(--fd-text-muted);
+    font-size: 13.5px;
+    line-height: 1.45;
+}
+
+.fdb-finder-when {
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.fdb-finder-where {
+    font-size: 14px;
+    line-height: 1.45;
+}
+
+.fdb-finder-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin-top: auto;
+    padding-top: 6px;
+    font-size: 14px;
+}
+
+.fdb-finder-more {
+    margin: 18px 0 0;
+    font-size: 15px;
+}
+
+@media (max-width: 600px) {
+    .fdb-finder-form { align-items: stretch; flex-direction: column; }
+    .fdb-finder-or { text-align: center; }
+    .fdb-finder-input { flex-basis: auto; max-width: none; }
 }

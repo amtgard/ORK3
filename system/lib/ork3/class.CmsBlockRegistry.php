@@ -158,6 +158,17 @@ class CmsBlockRegistry
                 'scopes'         => null,
                 'starter_fields' => array('kicker' => '', 'heading' => '', 'limit' => 12, 'more_href' => '', 'show_provinces' => 0),
             ),
+            'park_finder' => array(
+                'label'          => 'Park Finder',
+                'group'          => 'Dynamic',
+                'dynamic'        => true,
+                'icon'           => 'fa-location-arrow',
+                'description'    => 'Lets a visitor find the parks nearest them, from their own location or a place they type, with each park\'s next meeting and forecast.',
+                'addable'        => true,
+                'scopes'         => null,
+                // Ships with real copy so a new block reads as a finished section.
+                'starter_fields' => array('kicker' => '', 'heading' => 'Find Amtgard near you', 'intro' => 'Amtgard parks meet every week all over North America and beyond. See who plays closest to you.', 'miles' => 100, 'limit' => 12),
+            ),
             'cta_band' => array(
                 'label'          => 'Call-to-Action Band',
                 'group'          => 'Content',
@@ -643,7 +654,7 @@ class CmsBlockRegistry
                 // events_feed blocks still render and stay editable (the chooser
                 // list never governs what already sits on a page).
                 'extra_blocks' => array(
-                    'kingdoms_teaser', 'blog_feed',
+                    'kingdoms_teaser', 'park_finder', 'blog_feed',
                     'kingdom_officers', 'kingdom_parks', 'kingdom_parks_map', 'kingdom_events',
                     'park_meeting', 'park_officers', 'park_events',
                     'member_bar', 'card_grid', 'cta_band',

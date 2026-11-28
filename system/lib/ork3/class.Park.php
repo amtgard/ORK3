@@ -923,8 +923,21 @@ class Park extends Ork3
             }
         }
 
-        $city_bits = array_filter([ $city, $prov ]);
-        $line      = implode(', ', array_filter([ $street, implode(', ', $city_bits), $post ]));
+        // Many rows hold the whole postal address in the street field ("600 Hog's
+        // Back Rd, Ottawa, ON K1V 1H8, Canada") AND the city, province and postal
+        // code in their own columns; joining them all printed the city twice. When
+        // the street already names the city or the postal code it IS the full
+        // address, and is used as it stands.
+        $inStreet = static function ($part) use ($street) {
+            return '' !== $part && '' !== $street
+                && (bool) preg_match('/(^|[^\p{L}\p{N}])' . preg_quote($part, '/') . '($|[^\p{L}\p{N}])/iu', $street);
+        };
+        if ($inStreet($city) || $inStreet($post)) {
+            $line = $street;
+        } else {
+            $city_bits = array_filter([ $city, $prov ]);
+            $line      = implode(', ', array_filter([ $street, implode(', ', $city_bits), $post ]));
+        }
 
         $map = trim((string) ($d[ 'MapUrl' ] ?? ''));
         if ('' === $map) {
@@ -940,6 +953,190 @@ class Park extends Ork3
         }
 
         return [ 'VenueName' => $name, 'AddressLine' => $line, 'MapUrl' => $map ];
+    }
+
+    /**
+     * A park's own website field as a link that is safe to publish, or ''.
+     *
+     * The field is free text typed by officers: most hold a full address, some
+     * leave the scheme off ("www.golden-plains.com", "linktr.ee/Seaside_Keep").
+     * A bare host gets https://; anything that is then not a plain http(s) URL
+     * with a real-looking host is dropped, so a stored "javascript:" or stray
+     * note never becomes an href.
+     */
+    public static function PublicWebsiteUrl($raw)
+    {
+        $url = trim((string) $raw);
+        if ('' === $url || strlen($url) > 300 || preg_match('/[\s<>"\'`]/', $url)) {
+            return '';
+        }
+        if (!preg_match('#^[a-z][a-z0-9+.-]*:#i', $url)) {
+            $url = 'https://' . ltrim($url, '/');
+        }
+        if (!preg_match('#^https?://#i', $url) || false === filter_var($url, FILTER_VALIDATE_URL)) {
+            return '';
+        }
+        $host = (string) parse_url($url, PHP_URL_HOST);
+        return preg_match('/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i', $host) ? $url : '';
+    }
+
+    /** Miles a "parks near here" search may reach, and how many parks it may return. */
+    public const NEARBY_DISTANCE_DEFAULT = 100;
+    public const NEARBY_DISTANCE_MAX     = 500;
+    public const NEARBY_LIMIT_DEFAULT    = 12;
+    public const NEARBY_LIMIT_MAX        = 24;
+
+    /**
+     * Active parks near a point, nearest first, each with what a newcomer needs
+     * to turn up: where it is, how far, when it next meets and where, and the
+     * forecast for that day when one is on file. Public data; no token.
+     *
+     * One row per PARK (PlayAmtgard, the older call, returns one per park DAY
+     * and assumes every day is weekly). The next meeting honours the real
+     * recurrence through ork_parkday_next_occurrences(), and the place through
+     * MeetingPlace(), so this agrees with the park's own page.
+     *
+     * Request: latitude, longitude (required, numeric, on the globe),
+     *          distance (miles, default 100, 1..500), limit (default 12, 1..24).
+     * Returns: Status, Parks[] of ParkId, ParkName, KingdomId, KingdomName, City,
+     *          Province, Latitude, Longitude, DistanceMiles, HeraldryUrl, Website
+     *          (the park's own site or social page, '' when none is usable),
+     *          Next (null, or Date, TimeLabel, Purpose, VenueName, AddressLine,
+     *          MapUrl, Online) and Weather (null, or HighF, LowF, PrecipPct).
+     *
+     * Every request value is forced to a bounded number before it reaches SQL.
+     */
+    public function NearbyParks($request)
+    {
+        foreach ([ 'latitude', 'longitude' ] as $coord) {
+            if (!isset($request[ $coord ]) || !is_numeric($request[ $coord ])) {
+                return [ 'Status' => InvalidParameter('A numeric latitude and longitude are required.'), 'Parks' => [ ] ];
+            }
+        }
+        $lat = (float) $request[ 'latitude' ];
+        $lng = (float) $request[ 'longitude' ];
+        if ($lat < -90 || $lat > 90 || $lng < -180 || $lng > 180) {
+            return [ 'Status' => InvalidParameter('Latitude or longitude is out of range.'), 'Parks' => [ ] ];
+        }
+        foreach ([ 'distance', 'limit' ] as $num) {
+            if (isset($request[ $num ]) && !is_numeric($request[ $num ])) {
+                return [ 'Status' => InvalidParameter('Distance and limit must be numbers.'), 'Parks' => [ ] ];
+            }
+        }
+        $distance = min(self::NEARBY_DISTANCE_MAX, max(1, (int) ($request[ 'distance' ] ?? self::NEARBY_DISTANCE_DEFAULT)));
+        $limit    = min(self::NEARBY_LIMIT_MAX, max(1, (int) ($request[ 'limit' ] ?? self::NEARBY_LIMIT_DEFAULT)));
+        // Fixed-point text so no locale or exponent form can reach the query.
+        $latSql = number_format($lat, 6, '.', '');
+        $lngSql = number_format($lng, 6, '.', '');
+
+        // LEAST(1, ...) keeps acos() in its domain when rounding pushes the
+        // cosine of a zero distance a hair over 1 (acos(1.0000001) is NULL).
+        $sql = "SELECT * FROM (
+                    SELECT p.park_id, p.name, p.kingdom_id, k.name AS kingdom_name, p.city, p.province,
+                           p.latitude, p.longitude, p.has_heraldry, p.url,
+                           3959 * ACOS(LEAST(1, COS(RADIANS($latSql)) * COS(RADIANS(p.latitude))
+                               * COS(RADIANS(p.longitude) - RADIANS($lngSql))
+                               + SIN(RADIANS($latSql)) * SIN(RADIANS(p.latitude)))) AS distance_mi
+                      FROM " . DB_PREFIX . "park p
+                      LEFT JOIN " . DB_PREFIX . "kingdom k ON k.kingdom_id = p.kingdom_id
+                     WHERE p.active = 'Active' AND p.latitude <> 0 AND p.longitude <> 0
+                ) near
+                WHERE distance_mi <= $distance
+                ORDER BY distance_mi ASC, park_id ASC
+                LIMIT $limit";
+        $this->db->Clear();
+        $rs = $this->db->query($sql);
+        $rows = [ ];
+        if ($rs !== false && $rs->size() > 0) {
+            while ($rs->next()) {
+                $rows[] = [
+                    'ParkId'        => (int) $rs->park_id,
+                    'ParkName'      => (string) $rs->name,
+                    'KingdomId'     => (int) $rs->kingdom_id,
+                    'KingdomName'   => (string) $rs->kingdom_name,
+                    'City'          => trim((string) $rs->city),
+                    'Province'      => trim((string) $rs->province),
+                    'Latitude'      => (float) $rs->latitude,
+                    'Longitude'     => (float) $rs->longitude,
+                    'DistanceMiles' => round((float) $rs->distance_mi, 1),
+                    'HasHeraldry'   => (int) $rs->has_heraldry === 1,
+                    'Website'       => self::PublicWebsiteUrl($rs->url),
+                ];
+            }
+        }
+
+        $ids = array_column($rows, 'ParkId');
+        $weather = [ ];
+        if (!empty($ids)) {
+            try {
+                $weather = (new Weather())->stored_for_parks($ids);
+            } catch (\Throwable $e) {
+                $weather = [ ];
+            }
+        }
+        $today    = date('Y-m-d');
+        $freshAt  = time() - 6 * 3600;
+
+        $parks = [ ];
+        foreach ($rows as $row) {
+            $parkId = $row[ 'ParkId' ];
+
+            $row[ 'HeraldryUrl' ] = '';
+            if ($row[ 'HasHeraldry' ]) {
+                $h = Ork3::$Lib->heraldry->GetHeraldryUrl([ 'Type' => 'Park', 'Id' => $parkId ]);
+                $row[ 'HeraldryUrl' ] = is_array($h) ? (string) ($h[ 'Url' ] ?? '') : '';
+            }
+            unset($row[ 'HasHeraldry' ]);
+
+            // The soonest upcoming meeting across the park's days.
+            $row[ 'Next' ] = null;
+            $days = $this->GetParkDays([ 'ParkId' => $parkId ]);
+            $soonest = null;
+            foreach ((array) ($days[ 'ParkDays' ] ?? [ ]) as $day) {
+                if (!is_array($day)) {
+                    continue;
+                }
+                $dates = ork_parkday_next_occurrences($day, $today, 1);
+                if (empty($dates)) {
+                    continue;
+                }
+                $key = $dates[ 0 ] . ' ' . (string) ($day[ 'Time' ] ?? '');
+                if ($soonest === null || $key < $soonest[ 'key' ]) {
+                    $soonest = [ 'key' => $key, 'date' => $dates[ 0 ], 'day' => $day ];
+                }
+            }
+            if ($soonest !== null) {
+                $details = $this->GetParkDetails([ 'ParkId' => $parkId ]);
+                $place   = self::MeetingPlace($soonest[ 'day' ], is_array($details) ? $details : [ ]);
+                $row[ 'Next' ] = [
+                    'Date'        => $soonest[ 'date' ],
+                    'TimeLabel'   => self::MeetingTimeLabel($soonest[ 'day' ][ 'Time' ] ?? ''),
+                    'Purpose'     => trim((string) ($soonest[ 'day' ][ 'Purpose' ] ?? '')),
+                    'VenueName'   => $place[ 'VenueName' ],
+                    'AddressLine' => $place[ 'AddressLine' ],
+                    'MapUrl'      => $place[ 'MapUrl' ],
+                    'Online'      => !empty($soonest[ 'day' ][ 'Online' ]),
+                ];
+            }
+
+            // The forecast for that day, when a recent one is on file.
+            $row[ 'Weather' ] = null;
+            $wxRow = $weather[ $parkId ] ?? null;
+            if ($row[ 'Next' ] !== null && is_array($wxRow) && strtotime((string) ($wxRow[ 'fetched_at' ] ?? '')) >= $freshAt) {
+                $f = Weather::forecast_from_row($wxRow, $row[ 'Next' ][ 'Date' ]);
+                if (is_array($f) && $f[ 'hi_f' ] !== null) {
+                    $row[ 'Weather' ] = [
+                        'HighF'     => (int) round($f[ 'hi_f' ]),
+                        'LowF'      => $f[ 'lo_f' ] !== null ? (int) round($f[ 'lo_f' ]) : null,
+                        'PrecipPct' => $f[ 'precip_pct' ],
+                    ];
+                }
+            }
+
+            $parks[] = $row;
+        }
+
+        return [ 'Status' => Success(), 'Parks' => $parks ];
     }
 
     /**

@@ -14,6 +14,61 @@ class Map extends Ork3
 
     }
 
+    /**
+     * A typed place ("Ottawa", "K1V 1H8", "Austin, TX") to a point on the map,
+     * for the front door's park finder. Public; no token.
+     *
+     * Each lookup that reaches Google is billed, so: the text is bounded, an
+     * answer (or the lack of one) is cached under the normalized text, and one
+     * address may ask for 30 uncached places an hour on top of Common::Geocode's
+     * own daily ceiling.
+     *
+     * @param array $request [ 'place' => string ]
+     * @return array Status, plus Latitude, Longitude and Label when found
+     */
+    public function LocatePlace($request)
+    {
+        $place = trim(preg_replace('/[\x00-\x1F\x7F]+/', ' ', (string) ($request['place'] ?? '')));
+        $place = trim(preg_replace('/\s+/', ' ', $place));
+        if (strlen($place) < 2 || strlen($place) > 120) {
+            return array('Status' => InvalidParameter('Enter a city, region or postal code.'));
+        }
+
+        $cache = isset(Ork3::$Lib->ghettocache) ? Ork3::$Lib->ghettocache : null;
+        $key   = md5(strtolower($place));
+        if ($cache !== null) {
+            $hit = $cache->get(__CLASS__ . '.' . __FUNCTION__, $key, 7 * 86400);
+            if (is_array($hit)) {
+                return $hit;
+            }
+        }
+
+        if (!Common::RateLimit('finder-place', 30, '+1 hour')) {
+            return array('Status' => InvalidParameter('Too many searches from here just now. Please try again later.'));
+        }
+
+        $found = Common::Geocode($place, '', '', '');
+        $geometry = is_array($found) && !empty($found['Location']) ? json_decode((string) $found['Location'], true) : null;
+        $lat = $geometry['location']['lat'] ?? null;
+        $lng = $geometry['location']['lng'] ?? null;
+        if (!is_numeric($lat) || !is_numeric($lng)) {
+            $response = array('Status' => InvalidParameter('We could not find that place. Try a city and state or province.'));
+        } else {
+            $response = array(
+                'Status'    => Success(),
+                'Latitude'  => (float) $lat,
+                'Longitude' => (float) $lng,
+                'Label'     => (string) ($found['Address'] ?? $place),
+            );
+        }
+        if ($cache !== null) {
+            // Re-arm the lifetime for this key: a miss is remembered for an hour only.
+            $cache->get(__CLASS__ . '.' . __FUNCTION__, $key, isset($response['Latitude']) ? 7 * 86400 : 3600);
+            $cache->cache(__CLASS__ . '.' . __FUNCTION__, $key, $response);
+        }
+        return $response;
+    }
+
     private function _geocode_thunk($geocode)
     {
         $geocode[ 'Geocode' ] = json_decode($geocode[ 'Geocode' ]);

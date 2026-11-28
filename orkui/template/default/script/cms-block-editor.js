@@ -241,6 +241,7 @@ window.CmsBlockEditor = (function () {
             case 'marketing_nav':
                 return (f.cta && f.cta.label) ? strip(f.cta.label) : 'logo + buttons';
             case 'kingdoms_teaser':
+            case 'park_finder':
             case 'events_feed':
             case 'blog_feed': {
                 var hd = strip(f.heading || '');
@@ -1399,6 +1400,16 @@ window.CmsBlockEditor = (function () {
         ],
         raw_html: [
             { key: 'html', type: 'mono', label: 'HTML', help: 'Sanitized on save — unsafe tags/attributes are stripped.' }
+        ],
+        park_finder: [
+            { key: 'heading', type: 'text', label: 'Heading' },
+            { key: 'kicker', type: 'text', label: 'Kicker', placeholder: 'Small label above heading' },
+            { key: 'intro', type: 'textarea', label: 'Introduction',
+              help: 'A sentence or two above the search. Leave blank for none.' },
+            { key: 'miles', type: 'number', label: 'Search distance (miles)', placeholder: '100',
+              help: 'How far from the visitor to look. Up to 500.' },
+            { key: 'limit', type: 'number', label: 'Max parks shown', placeholder: '12',
+              help: 'Nearest first. Up to 24.' }
         ],
         kingdoms_teaser: [
             { key: 'heading', type: 'text', label: 'Heading' },

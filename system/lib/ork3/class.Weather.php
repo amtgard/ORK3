@@ -438,6 +438,25 @@ class Weather extends Ork3
         return $rows;
     }
 
+    /**
+     * The stored forecast rows for these parks, exactly as they sit in the
+     * table: no staleness check and NO refresh. for_park() / for_parks() fetch
+     * from Open-Meteo when a row is stale, which is right for an officer's page
+     * and wrong for an anonymous public search that can name any dozen parks;
+     * the half-hourly cron keeps the rows fresh. The caller decides how old is
+     * too old ('fetched_at' is on each row).
+     *
+     * @param int[] $park_ids
+     * @return array<int, array<string, mixed>> park id => row
+     */
+    public function stored_for_parks(array $park_ids)
+    {
+        $ids = array_values(array_filter(array_map('intval', $park_ids), function ($i) {
+            return $i > 0;
+        }));
+        return empty($ids) ? array() : $this->read_rows($ids);
+    }
+
     private function is_active_park($park_id)
     {
         $cutoff = date('Y-m-d', time() - self::ACTIVE_DAYS * 86400);
