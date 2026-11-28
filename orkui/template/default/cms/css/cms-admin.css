@@ -599,6 +599,7 @@ html[data-theme="dark"] .cms-modal [data-tip]:focus-visible::after {
 .cms-linkpick-opt:hover,
 .cms-recent-item:hover,
 .cms-block-collapsible > .cms-block-head:hover,
+.cms-media-list tbody tr:hover { background: var(--ork-bg-tertiary); }
 .cms-btn:disabled,
 .cms-btn[disabled] { opacity: .5; cursor: not-allowed; }
 .cms-btn-primary {
@@ -1899,7 +1900,6 @@ html[data-theme="dark"] {
     border-bottom: 1px solid var(--ork-border);
     vertical-align: middle;
 }
-.cms-media-list tbody tr:hover { background: var(--ork-bg-tertiary); }
 .cms-media-list td.cms-ta-r {
     text-align: right;
     color: var(--ork-text-secondary);
