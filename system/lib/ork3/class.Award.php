@@ -758,4 +758,19 @@ class Award extends Ork3
             : '';
         return 'GREATEST(COALESCE(' . $ka . '.is_ladder, 0), COALESCE(' . $a . '.is_ladder, 0)' . $pseudo . ')';
     }
+
+    /**
+     * Read-through cache for a shaped award-option list (the Court Planner pickers).
+     * The caller names the entry and gives the request it varies by; a miss is false.
+     * Pairs with cacheOptionGroups(): GhettoCache arms the write's lifetime on the read.
+     */
+    public function cachedOptionGroups(string $call, array $request, int $ttl)
+    {
+        return Ork3::$Lib->ghettocache->get($call, Ork3::$Lib->ghettocache->key($request), $ttl);
+    }
+
+    public function cacheOptionGroups(string $call, array $request, $groups)
+    {
+        return Ork3::$Lib->ghettocache->cache($call, Ork3::$Lib->ghettocache->key($request), $groups);
+    }
 }

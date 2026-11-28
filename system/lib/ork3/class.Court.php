@@ -3977,4 +3977,18 @@ class Court
         return $sent;
     }
 
+    /**
+     * Presence roster cache (S5). GhettoCache's lifetime API is inverted: the TTL
+     * is captured on the matching get(), which arms the following cache() write,
+     * so the two are always used as a pair.
+     */
+    public function presenceGet($call, $key, $ttl)
+    {
+        return Ork3::$Lib->ghettocache->get($call, $key, $ttl);
+    }
+
+    public function presencePut($call, $key, $value)
+    {
+        return Ork3::$Lib->ghettocache->cache($call, $key, $value);
+    }
 }
