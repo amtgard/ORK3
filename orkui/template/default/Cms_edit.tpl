@@ -276,6 +276,7 @@ include __DIR__ . '/cms/_shell_top.tpl';
 
     /* ================= meta form helpers ================= */
     var titleInput = document.getElementById('cmsTitle');
+    if (titleInput) { titleInput.addEventListener('input', function () { titleInput.classList.remove('cms-needs-value'); }); }
     var slugInput  = document.getElementById('cmsSlug');
     var typeInput  = document.getElementById('cmsType');
     var metaInput  = document.getElementById('cmsMeta');
@@ -367,7 +368,15 @@ include __DIR__ . '/cms/_shell_top.tpl';
         if (saving || !STATE.canEdit || !BE) { return; }
         var title = titleInput.value.trim();
         if (title === '') {
-            if (!isAuto) { toast('A page title is required.', 'error'); }
+            if (!isAuto) {
+                // The Title box sits in the settings rail on the left, away from the
+                // Save button, and the big heading above is not it. Say where it is
+                // and take the author there.
+                toast('Give this page a title first. The Title box is under Page settings, on the left.', 'error');
+                titleInput.classList.add('cms-needs-value');
+                if (titleInput.scrollIntoView) { titleInput.scrollIntoView({ block: 'center' }); }
+                titleInput.focus();
+            }
             return;
         }
         // a JSON-fallback block with broken JSON blocks save

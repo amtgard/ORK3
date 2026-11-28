@@ -242,6 +242,7 @@ include __DIR__ . '/cms/_shell_top.tpl';
 
     /* ================= meta form ================= */
     var titleInput = document.getElementById('cmsTitle');
+    if (titleInput) { titleInput.addEventListener('input', function () { titleInput.classList.remove('cms-needs-value'); }); }
     var slugInput  = document.getElementById('cmsSlug');
     var excerptInput = document.getElementById('cmsExcerpt');
     var tagsInput  = document.getElementById('cmsTags');
@@ -324,7 +325,15 @@ include __DIR__ . '/cms/_shell_top.tpl';
         if (saving || !STATE.canEdit || !BE) { return; }
         var title = titleInput.value.trim();
         if (title === '') {
-            if (!isAuto) { toast('A post title is required.', 'error'); }
+            if (!isAuto) {
+                // The Title box sits in the settings rail on the left, away from the
+                // Save button, and the big heading above is not it. Say where it is
+                // and take the author there.
+                toast('Give this post a title first. The Title box is under Post settings, on the left.', 'error');
+                titleInput.classList.add('cms-needs-value');
+                if (titleInput.scrollIntoView) { titleInput.scrollIntoView({ block: 'center' }); }
+                titleInput.focus();
+            }
             return;
         }
         if (BE.hasJsonError()) {

@@ -1132,6 +1132,11 @@ a.cms-btn-primary:hover { color: #1a1205 !important; }
     color: var(--cms-gold, #f0b429);
     background: transparent; border: none; border-radius: 0; text-shadow: none;
 }
+/* A required box the author tried to save without (the page / post Title). */
+.cms-input.cms-needs-value {
+    border-color: var(--ork-badge-red-text, #c0392b);
+    box-shadow: 0 0 0 3px rgba(192, 57, 43, .4);
+}
 .cms-rail-settings .cms-field { margin-bottom: 9px; }
 .cms-rail-settings .cms-input,
 .cms-rail-settings .cms-select,
