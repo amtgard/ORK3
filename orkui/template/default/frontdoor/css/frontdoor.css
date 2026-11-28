@@ -761,10 +761,15 @@ html[data-theme="dark"] .fd-ev-date { color: #e0b64d; }
 
 /* ---- Wayfinding breadcrumbs (CMS Page_view) ---------------- */
 .fd-breadcrumbs {
-    max-width: 1100px;
-    margin: 0 auto;
-    padding: 14px 44px 0;
-    font-size: 12.5px;
+    /* A bar of its own under the nav, edge to edge, starting where the logo
+       does (the nav's 24px gutter). It used to be a centred 1100px strip with no
+       background and no room beneath it, so the trail floated on the page ground
+       at a different left edge on every page and sat flush on whatever came
+       next. */
+    padding: 9px 24px;
+    background: var(--pk-vellum);
+    border-bottom: 1px solid var(--pk-line);
+    font-size: 13px;
     color: var(--fd-text-muted);
     display: flex;
     flex-wrap: wrap;
@@ -804,12 +809,8 @@ html[data-theme="dark"] .fd-crumb-current {
     color: #dce3f3;
 }
 
-@media (max-width: 900px) {
-    .fd-breadcrumbs { padding: 12px 24px 0; }
-}
-
 @media (max-width: 680px) {
-    .fd-breadcrumbs { padding: 10px 16px 0; }
+    .fd-breadcrumbs { padding-top: 8px; padding-bottom: 8px; }
 }
 
 /* ============================================================
