@@ -139,6 +139,23 @@ class HostSplit
         return ['action' => self::SERVE];
     }
 
+    /**
+     * A front-door nav link as it should read on $host. On the app host the
+     * site root is the Kingdoms Directory, so a link meant for the landing page
+     * (the nav's "Home") has to name it: ...index.php?Route= becomes
+     * ...index.php?Route=Home. Everything else, and every other host, is
+     * returned untouched.
+     */
+    public static function navHref(string $href, string $host, string $appHost, string $frontHost): string
+    {
+        $appHost   = self::normalize($appHost);
+        $frontHost = self::normalize($frontHost);
+        if ($appHost === '' || $frontHost === '' || $appHost === $frontHost || self::normalize($host) !== $appHost) {
+            return $href;
+        }
+        return substr($href, -16) === 'index.php?Route=' ? $href . self::HOME_ROUTE : $href;
+    }
+
     private static function isNeutral(string $controller): bool
     {
         return in_array($controller, self::NEUTRAL, true) || substr($controller, -4) === 'ajax';

@@ -124,6 +124,21 @@ final class HostSplitTest extends TestCase
         $this->assertSame(['action' => HostSplit::REDIRECT, 'host' => 'ork.example.org:19080', 'route' => 'Login'], $r);
     }
 
+    public function testTheNavHomeLinkNamesTheLandingPageOnTheAppHostOnly(): void
+    {
+        $nav = static fn (string $href, string $host): string => HostSplit::navHref($href, $host, self::APP, self::FRONT);
+
+        $this->assertSame('index.php?Route=Home', $nav('index.php?Route=', self::APP));
+        $this->assertSame('/orkui/index.php?Route=Home', $nav('/orkui/index.php?Route=', self::APP . ':443'));
+        $this->assertSame('https://ork.example.org/orkui/index.php?Route=Home', $nav('https://ork.example.org/orkui/index.php?Route=', self::APP));
+        // Other links are left alone, and so is everything on the front-door host or an unknown one.
+        $this->assertSame('index.php?Route=Page/view/about', $nav('index.php?Route=Page/view/about', self::APP));
+        $this->assertSame('https://shop.example.com/', $nav('https://shop.example.com/', self::APP));
+        $this->assertSame('index.php?Route=', $nav('index.php?Route=', self::FRONT));
+        $this->assertSame('index.php?Route=', $nav('index.php?Route=', 'localhost:19080'));
+        $this->assertSame('index.php?Route=', HostSplit::navHref('index.php?Route=', self::APP, '', ''));
+    }
+
     public function testRedirectKeepsThePathAndQuery(): void
     {
         $this->assertSame(

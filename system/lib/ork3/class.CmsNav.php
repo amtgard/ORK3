@@ -121,7 +121,13 @@ class CmsNav extends CmsBase
             // Skip caching entirely when no version is available (no memcache) so
             // we can't pin a tree under a bogus key.
             if ($ver !== null) {
-                $ckey   = $menuName . '.' . $normScope . '.' . $scopeId . '.v' . $ver;
+                // The resolved hrefs are absolute and carry the request's host
+                // (UIR), while both hosts of a split deployment share one
+                // memcached prefix (class.HostSplit.php): without the host in
+                // the key, whichever hostname filled the cache decided where
+                // every nav link pointed on BOTH of them. The version is shared,
+                // so one write still retires every host's entry.
+                $ckey   = $menuName . '.' . $normScope . '.' . $scopeId . '.h' . substr(md5($this->_uir()), 0, 8) . '.v' . $ver;
                 $cached = $cache->get(__CLASS__ . '.GetMenu', $ckey, 1800);
                 // Memcached returns the stored payload on a hit, or false on a
                 // miss. isset($cached['items']) distinguishes a genuinely empty
