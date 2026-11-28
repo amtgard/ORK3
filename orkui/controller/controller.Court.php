@@ -229,7 +229,8 @@ class Controller_Court extends Controller
         // Same awards grouped by slug, so the Grant modal can tell the officer when
         // the recipient already holds the equivalent ladder in another kingdom --
         // informational only, it changes no default. See Award::pseudoLadderSiblings.
-        $this->data['PseudoLadderSiblings'] = (new Award())->pseudoLadderSiblings();
+        $this->load_model('Award');
+        $this->data['PseudoLadderSiblings'] = $this->Award->pseudo_ladder_siblings();
         $this->data['StatusFlow']   = $statusFlow;
         $this->data['CanManage']    = $canManage;
         $this->data['Uid']          = $uid;

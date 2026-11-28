@@ -255,21 +255,21 @@ class Model_Player extends Model
     // Officer level for the Add Rec modal's Monarchy Only checkbox: 2 kingdom, 1 park, 0 none.
     public function monarchy_only_level($uid, $kingdom_id, $park_id)
     {
-        return (int) Ork3::$Lib->recommendationvisibility->officerLevel((int)$uid, (int)$kingdom_id, (int)$park_id);
+        return (int) $this->_recommendation_visibility()->officerLevel((int)$uid, (int)$kingdom_id, (int)$park_id);
     }
 
     // Kingdom page Add Rec modal: offer the Monarchy Only checkbox to an officer of the
     // kingdom or of any park in it. The recipient check is monarchy_only_level_for().
     public function monarchy_only_eligible_in_kingdom($uid, $kingdom_id)
     {
-        return Ork3::$Lib->recommendationvisibility->isOfficerInKingdom((int)$uid, (int)$kingdom_id);
+        return $this->_recommendation_visibility()->isOfficerInKingdom((int)$uid, (int)$kingdom_id);
     }
 
     // The level $uid would set marking a rec about $recipient_id Monarchy Only (0 = may
     // not), measured against the RECIPIENT exactly as the create path measures it.
     public function monarchy_only_level_for($uid, $recipient_id)
     {
-        return (int) Ork3::$Lib->recommendationvisibility->creatorLevel((int)$uid, (int)$recipient_id);
+        return (int) $this->_recommendation_visibility()->creatorLevel((int)$uid, (int)$recipient_id);
     }
 
     // Award note from a "Give from rec" form: '' when it is the reason of a rec that
@@ -277,7 +277,7 @@ class Model_Player extends Model
     // not about $recipient_id is ignored. The one publishing gate.
     public function publishable_award_note($note, $rec_id, $recipient_id)
     {
-        return Ork3::$Lib->recommendationvisibility->publishable_text_for_rec((string)$note, (int)$rec_id, (int)$recipient_id);
+        return $this->_recommendation_visibility()->publishable_text_for_rec((string)$note, (int)$rec_id, (int)$recipient_id);
     }
 
     public function delete_player_recommendation($request)
@@ -638,5 +638,10 @@ class Model_Player extends Model
     private function _player(): Player
     {
         return new Player();
+    }
+
+    private function _recommendation_visibility(): RecommendationVisibility
+    {
+        return new RecommendationVisibility();
     }
 }

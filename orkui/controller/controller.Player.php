@@ -294,7 +294,8 @@ class Controller_Player extends Controller
         // Same-slug kingdom-original ladders, so the rank pickers can say when the
         // recipient already holds the equivalent ladder in another kingdom.
         // Informational only -- see Award::pseudoLadderSiblings().
-        $this->data['PseudoLadderSiblings'] = (new Award())->pseudoLadderSiblings();
+        $this->load_model('Award');
+        $this->data['PseudoLadderSiblings'] = $this->Award->pseudo_ladder_siblings();
         $this->template = '../revised-frontend/Playernew_index.tpl';
         $this->load_model('QualTest');
 
@@ -360,8 +361,9 @@ class Controller_Player extends Controller
         // this render (unread highlight intact), then mark read so the next visit is clean.
         $this->data['Notifications'] = [];
         if ($uid > 0 && $uid === (int)$id) {
-            $this->data['Notifications'] = Ork3::$Lib->notification->GetForUser($uid, 20);
-            Ork3::$Lib->notification->MarkAllRead($uid);
+            $this->load_model('Notification');
+            $this->data['Notifications'] = $this->Notification->get_for_user($uid, 20);
+            $this->Notification->mark_all_read($uid);
         }
 
         if ($uid > 0 && $uid === (int)$id && isset($this->request->cancel_rsvp_detail_id)) {
