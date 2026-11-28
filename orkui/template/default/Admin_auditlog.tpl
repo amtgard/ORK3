@@ -43,10 +43,28 @@ $_actionLabels = [
 	'Kingdom::VacateOfficer'           => 'Officer Vacated',
 	'Authorization::AddAuthorization'  => 'Permission Granted',
 	'Authorization::RemoveAuthorization'=> 'Permission Revoked',
+	'Unit::CreateUnit'                 => 'Unit Created',
 	'Unit::RetireUnit'                 => 'Unit Retired',
 	'Unit::RestoreUnit'                => 'Unit Restored',
 	'Unit::ClaimUnit'                  => 'Unit Claimed',
 	'Unit::TransferOwnership'          => 'Unit Ownership Transferred',
+	'Legend::convert'                  => 'Marked as Legend',
+	'Legend::undo'                     => 'Legend Status Removed',
+	'Legend::setYear'                  => 'Legend Year Changed',
+	'Legend::setWall'                  => 'Memory Wall Changed',
+	'Legend::removeMemory'             => 'Memory Removed',
+	'Legend::removeAuthorMemories'     => 'Memories Removed',
+	'BonusCredit::grant'               => 'Bonus Credit Granted',
+	'BonusCredit::revoke'              => 'Bonus Credit Removed',
+	'BonusCredit::update'              => 'Bonus Credit Changed',
+	'BonusCredit::createCategory'      => 'Bonus Credit Category Defined',
+	'BonusCredit::archiveCategory'     => 'Bonus Credit Category Archived',
+	'BonusCredit::restoreCategory'     => 'Bonus Credit Category Restored',
+	'BonusCredit::addGranter'          => 'Bonus Credit Granter Added',
+	'BonusCredit::removeGranter'       => 'Bonus Credit Granter Removed',
+	'BonusCredit::adopt'               => 'Bonus Credit Adopted',
+	'BonusCredit::withdraw'            => 'Bonus Credit Withdrawn',
+	'BonusCredit::setAcceptsOutside'   => 'Bonus Credits From Other Kingdoms',
 ];
 
 // ── JSON helpers (defined early — used in batch collector and render functions) ──
@@ -399,6 +417,29 @@ function _auditSummary($method, $params, $prior, $post, $kawardMap = [], $parkMa
 			$_park = $_pid ? ($parkMap[$_pid] ?? 'park #' . $_pid) : 'park';
 			$_verb = $method === 'Park::RetirePark' ? 'Retired' : 'Restored';
 			return $_verb . ' ' . htmlspecialchars($_park);
+		case 'Unit::CreateUnit':
+			$_type = ($a['type'] ?? $p['Type'] ?? '') !== '' ? htmlspecialchars($a['type'] ?? $p['Type']) : 'unit';
+			$_name = (string)($a['name'] ?? $p['Name'] ?? '');
+			return 'Created ' . strtolower($_type) . ($_name !== '' ? ' “' . htmlspecialchars($_name) . '”' : '');
+		case 'Legend::convert':
+			// A conversion also writes one row per officer seat it vacates (Legend::vacateSeats).
+			if (isset($b['Role'])) return 'Vacated ' . htmlspecialchars((string)$b['Role']) . ' (holder marked as a Legend)';
+			$_n = (int)($a['ClearedCount'] ?? 0);
+			return 'Marked as a Legend' . (!empty($a['LegendYear']) ? ', passed ' . (int)$a['LegendYear'] : '')
+				. (isset($a['MemoryWall']) ? ', Memory Wall ' . ($a['MemoryWall'] ? 'on' : 'off') : '')
+				. ($_n > 0 ? ', ' . $_n . ($_n === 1 ? ' item' : ' items') . ' cleared' : '');
+		case 'Legend::undo':
+			return 'Legend status removed' . (!empty($b['LegendYear']) ? ' (year was ' . (int)$b['LegendYear'] . ')' : '');
+		case 'Legend::setYear':
+			return 'Year of passing: ' . (int)($b['LegendYear'] ?? 0) . ' → ' . (int)($a['LegendYear'] ?? 0);
+		case 'Legend::setWall':
+			return 'Memory Wall turned ' . (!empty($a['MemoryWall']) ? 'on' : 'off');
+		case 'Legend::removeMemory':
+			return 'Removed a memory' . (($b['Reason'] ?? '') !== '' ? ': "' . htmlspecialchars(mb_strimwidth((string)$b['Reason'], 0, 60, '…')) . '"' : '');
+		case 'Legend::removeAuthorMemories':
+			$_n = (int)($a['RemovedCount'] ?? (is_array($b['MemoryIds'] ?? null) ? count($b['MemoryIds']) : 0));
+			return 'Removed ' . $_n . ($_n === 1 ? ' memory' : ' memories') . ' by one author'
+				. (($b['Reason'] ?? '') !== '' ? ': "' . htmlspecialchars(mb_strimwidth((string)$b['Reason'], 0, 60, '…')) . '"' : '');
 		case 'Unit::RetireUnit':
 		case 'Unit::RestoreUnit':
 			$_uid = (int)($p['UnitId'] ?? $a['unit_id'] ?? 0);
@@ -421,6 +462,42 @@ function _auditSummary($method, $params, $prior, $post, $kawardMap = [], $parkMa
 			return 'Transferred ' . htmlspecialchars($_unit)
 				. ($_fwho ? ' from ' . htmlspecialchars($_fwho) : '')
 				. ($_twho ? ' to '   . htmlspecialchars($_twho) : '');
+		case 'BonusCredit::grant':
+		case 'BonusCredit::revoke':
+			// Bonus credit (not attendance): the post row carries its names.
+			$_c = $a ?: $b;
+			$_cr = rtrim(rtrim(number_format((float)($_c['Credits'] ?? 0), 2, '.', ''), '0'), '.');
+			$_what = ($_c['CategoryName'] ?? '') !== '' ? '“' . htmlspecialchars($_c['CategoryName']) . '”' : 'bonus credit';
+			$_cls  = ($_c['ClassName'] ?? '') !== '' ? ' (' . $_cr . ' ' . htmlspecialchars($_c['ClassName']) . ($_cr === '1' ? ' credit' : ' credits') . ')' : '';
+			$_note = $method === 'BonusCredit::revoke' && ($_c['RevokeNote'] ?? '') !== '' ? ': "' . htmlspecialchars(mb_strimwidth($_c['RevokeNote'], 0, 60, '…')) . '"' : '';
+			return ($method === 'BonusCredit::grant' ? 'Granted ' : 'Removed ') . $_what . $_cls . $_note;
+		case 'BonusCredit::update':
+			// Amount or class changed: prior is the row before, post the row after.
+			$_fc = function ($c) { $_v = rtrim(rtrim(number_format((float)($c['Credits'] ?? 0), 2, '.', ''), '0'), '.'); return $_v . ' ' . htmlspecialchars($c['ClassName'] ?? ''); };
+			$_what = ($a['CategoryName'] ?? $b['CategoryName'] ?? '') !== '' ? '“' . htmlspecialchars($a['CategoryName'] ?? $b['CategoryName']) . '”' : 'bonus credit';
+			return 'Changed ' . $_what . ': ' . $_fc($b) . ' → ' . $_fc($a);
+		case 'BonusCredit::adopt':
+		case 'BonusCredit::withdraw':
+			$_n = ($a['CategoryName'] ?? $b['CategoryName'] ?? '') !== '' ? '“' . htmlspecialchars($a['CategoryName'] ?? $b['CategoryName']) . '”' : 'an Amtgard-wide credit';
+			return ($method === 'BonusCredit::adopt' ? 'Adopted ' : 'Withdrew ') . $_n . (!empty($p['as_ork_admin']) ? ' (as ORK admin)' : '');
+		case 'BonusCredit::setAcceptsOutside':
+			// The per-Kingdom yes/no: may other Kingdoms' bonus credits reach its players?
+			$_on = !empty($a['AcceptsOutside']);
+			return ($_on ? 'Turned ON' : 'Turned OFF') . ' accepting bonus credits from other Kingdoms' . (!empty($p['as_ork_admin']) ? ' (as ORK admin)' : '');
+		case 'BonusCredit::addGranter':
+		case 'BonusCredit::removeGranter':
+			$_m = $a ?: $b;
+			$_who = ($_m['Persona'] ?? '') !== '' ? htmlspecialchars($_m['Persona']) : 'a player';
+			$_for = !empty($_m['AllCredits']) || empty($_m['CategoryName']) ? ' for all categories' : ' for “' . htmlspecialchars($_m['CategoryName']) . '”';
+			return ($method === 'BonusCredit::addGranter' ? 'Appointed ' : 'Removed ') . $_who . ' as a bonus credit granter' . $_for;
+		case 'BonusCredit::createCategory':
+		case 'BonusCredit::archiveCategory':
+		case 'BonusCredit::restoreCategory':
+			$_r = $a ?: $b;
+			$_cr = rtrim(rtrim(number_format((float)($_r['DefaultCredits'] ?? 0), 2, '.', ''), '0'), '.');
+			$_name = ($_r['Name'] ?? '') !== '' ? '“' . htmlspecialchars($_r['Name']) . '”' : 'a bonus credit';
+			$_verb = $method === 'BonusCredit::createCategory' ? 'Defined ' : ($method === 'BonusCredit::archiveCategory' ? 'Archived ' : 'Restored ');
+			return $_verb . $_name . ($method === 'BonusCredit::createCategory' ? ' (' . $_cr . ($_cr === '1' ? ' credit' : ' credits') . (!empty($_r['Repeatable']) ? ', repeatable' : ', once per player') . ')' : '');
 		default:
 			return '';
 	}
@@ -1245,6 +1322,166 @@ function _auditDetail($method, $params, $prior, $post, $parkMap, $kingdomMap, $m
 			$html  .= '</tbody></table>';
 			return $html;
 
+		case 'BonusCredit::grant':
+		case 'BonusCredit::revoke':
+			// Bonus credits: class credits that are not attendance (class.BonusCredit.php).
+			// Prior/post are the credit row with its names already resolved.
+			$_c = $a ?: $b;
+			if (empty($_c)) return '<em style="color:#a0aec0">No detail available.</em>';
+			$_fmtCr = function ($v) { return rtrim(rtrim(number_format((float)$v, 2, '.', ''), '0'), '.'); };
+			$html = '<table class="al-diff-table"><tbody>';
+			$html .= '<tr><td class="al-diff-field">Category</td><td colspan="2">' . htmlspecialchars($_c['CategoryName'] ?? '') . '</td></tr>';
+			$html .= '<tr><td class="al-diff-field">Class</td><td colspan="2">' . htmlspecialchars($_c['ClassName'] ?? ('Class #' . (int)($_c['ClassId'] ?? 0))) . '</td></tr>';
+			$html .= '<tr><td class="al-diff-field">Credits</td><td colspan="2">' . htmlspecialchars($_fmtCr($_c['Credits'] ?? 0)) . '</td></tr>';
+			if (!empty($_c['Date'])) $html .= '<tr><td class="al-diff-field">Date</td><td colspan="2">' . htmlspecialchars($_c['Date']) . '</td></tr>';
+			if (!empty($_c['Note'])) $html .= '<tr><td class="al-diff-field">Note</td><td colspan="2">' . htmlspecialchars($_c['Note']) . '</td></tr>';
+			$html .= '<tr><td class="al-diff-field">Player</td><td colspan="2">' . _auditIdLink('player', (int)($_c['MundaneId'] ?? 0), $mundaneMap + [(int)($_c['MundaneId'] ?? 0) => $_c['Persona'] ?? '']) . '</td></tr>';
+			if (!empty($_c['GrantedBy'])) $html .= '<tr><td class="al-diff-field">Granted By</td><td colspan="2">' . _auditIdLink('player', (int)$_c['GrantedBy'], $mundaneMap + [(int)$_c['GrantedBy'] => $_c['GrantedByPersona'] ?? '']) . ($_c['GrantedAt'] ?? '' ? ' <span style="color:#a0aec0;font-size:11px">' . htmlspecialchars($_c['GrantedAt']) . '</span>' : '') . '</td></tr>';
+			if ($method === 'BonusCredit::revoke') {
+				$html .= '<tr class="al-diff-changed"><td class="al-diff-field">Removed By</td><td colspan="2">' . _auditIdLink('player', (int)($_c['RevokedBy'] ?? 0), $mundaneMap + [(int)($_c['RevokedBy'] ?? 0) => $_c['RevokedByPersona'] ?? '']) . ($_c['RevokedAt'] ?? '' ? ' <span style="color:#a0aec0;font-size:11px">' . htmlspecialchars($_c['RevokedAt']) . '</span>' : '') . '</td></tr>';
+				if (!empty($_c['RevokeNote'])) $html .= '<tr><td class="al-diff-field">Why Removed</td><td colspan="2">' . htmlspecialchars($_c['RevokeNote']) . '</td></tr>';
+			}
+			if (!empty($_c['BonusCreditId'])) $html .= '<tr><td class="al-diff-field">Credit ID</td><td colspan="2">' . (int)$_c['BonusCreditId'] . '</td></tr>';
+			if (($_c['ScopeType'] ?? '') === 'kingdom' && !empty($_c['ScopeId'])) $html .= '<tr><td class="al-diff-field">Defined By</td><td colspan="2">' . _auditIdLink('kingdom', (int)$_c['ScopeId'], $kingdomMap + [(int)$_c['ScopeId'] => $_c['ScopeName'] ?? '']) . '</td></tr>';
+			$html .= '</tbody></table>';
+			return $html;
+
+		case 'BonusCredit::update':
+			if (empty($a) || empty($b)) return '<em style="color:#a0aec0">No detail available.</em>';
+			$_fmtCr = function ($v) { return rtrim(rtrim(number_format((float)$v, 2, '.', ''), '0'), '.'); };
+			$_clsChanged = (int)($a['ClassId'] ?? 0) !== (int)($b['ClassId'] ?? 0);
+			$_crChanged  = abs((float)($a['Credits'] ?? 0) - (float)($b['Credits'] ?? 0)) > 0.0001;
+			$html = '<table class="al-diff-table"><tbody>';
+			$html .= '<tr><td class="al-diff-field">Category</td><td colspan="2">' . htmlspecialchars($a['CategoryName'] ?? '') . '</td></tr>';
+			$html .= '<tr><td class="al-diff-field">Player</td><td colspan="2">' . _auditIdLink('player', (int)($a['MundaneId'] ?? 0), $mundaneMap + [(int)($a['MundaneId'] ?? 0) => $a['Persona'] ?? '']) . '</td></tr>';
+			$html .= '<tr' . ($_clsChanged ? ' class="al-diff-changed"' : '') . '><td class="al-diff-field">Class</td><td colspan="2">' . htmlspecialchars($b['ClassName'] ?? '') . ($_clsChanged ? ' → ' . htmlspecialchars($a['ClassName'] ?? '') : '') . '</td></tr>';
+			$html .= '<tr' . ($_crChanged ? ' class="al-diff-changed"' : '') . '><td class="al-diff-field">Credits</td><td colspan="2">' . htmlspecialchars($_fmtCr($b['Credits'] ?? 0)) . ($_crChanged ? ' → ' . htmlspecialchars($_fmtCr($a['Credits'] ?? 0)) : '') . '</td></tr>';
+			if (!empty($a['Date'])) $html .= '<tr><td class="al-diff-field">Date</td><td colspan="2">' . htmlspecialchars($a['Date']) . '</td></tr>';
+			if (!empty($a['GrantedBy'])) $html .= '<tr><td class="al-diff-field">Granted By</td><td colspan="2">' . _auditIdLink('player', (int)$a['GrantedBy'], $mundaneMap + [(int)$a['GrantedBy'] => $a['GrantedByPersona'] ?? '']) . '</td></tr>';
+			if (!empty($p['by_whom_id'])) $html .= '<tr><td class="al-diff-field">Changed By</td><td colspan="2">' . _auditIdLink('player', (int)$p['by_whom_id'], $mundaneMap) . '</td></tr>';
+			if (!empty($a['BonusCreditId'])) $html .= '<tr><td class="al-diff-field">Credit ID</td><td colspan="2">' . (int)$a['BonusCreditId'] . '</td></tr>';
+			$html .= '</tbody></table>';
+			return $html;
+
+		case 'BonusCredit::adopt':
+		case 'BonusCredit::withdraw':
+			$_n = (string)($a['CategoryName'] ?? $b['CategoryName'] ?? '');
+			if ($_n === '') return '<em style="color:#a0aec0">No detail available.</em>';
+			$html = '<table class="al-diff-table"><tbody>';
+			$html .= '<tr><td class="al-diff-field">Category</td><td colspan="2">' . htmlspecialchars($_n) . ' <span style="color:#a0aec0;font-size:11px">Amtgard-wide</span></td></tr>';
+			if (!empty($p['KingdomId'])) $html .= '<tr><td class="al-diff-field">Kingdom</td><td colspan="2">' . _auditIdLink('kingdom', (int)$p['KingdomId'], $kingdomMap) . '</td></tr>';
+			$html .= '<tr class="al-diff-changed"><td class="al-diff-field">Status</td><td colspan="2">' . ($method === 'BonusCredit::adopt' ? 'Adopted — may now be granted to this kingdom\'s players' : 'Withdrawn — no longer offered here; credits already granted stay') . '</td></tr>';
+			$html .= '<tr><td class="al-diff-field">Acting As</td><td colspan="2">' . (!empty($p['as_ork_admin']) ? 'ORK admin, on the kingdom\'s behalf' : 'Kingdom officer') . '</td></tr>';
+			$html .= '</tbody></table>';
+			return $html;
+
+		case 'BonusCredit::setAcceptsOutside':
+			$_was = !empty($b['AcceptsOutside']);
+			$_now = !empty($a['AcceptsOutside']);
+			$html = '<table class="al-diff-table"><tbody>';
+			$html .= '<tr><td class="al-diff-field">Setting</td><td colspan="2">Let this Kingdom\'s players receive bonus credits from other Kingdoms</td></tr>';
+			if (!empty($p['KingdomId'])) $html .= '<tr><td class="al-diff-field">Kingdom</td><td colspan="2">' . _auditIdLink('kingdom', (int)$p['KingdomId'], $kingdomMap) . '</td></tr>';
+			$html .= '<tr class="al-diff-changed"><td class="al-diff-field">Changed</td><td colspan="2">' . ($_was ? 'On' : 'Off') . ' &rarr; <strong>' . ($_now ? 'On' : 'Off') . '</strong></td></tr>';
+			$html .= '<tr><td class="al-diff-field">Effect</td><td colspan="2">' . ($_now
+				? 'Other Kingdoms\' officers, park officers and granters may now grant their own Kingdom\'s bonus credits to this Kingdom\'s players. Amtgard-wide credits are unaffected (adoption governs those).'
+				: 'Other Kingdoms can no longer grant bonus credits to this Kingdom\'s players. Credits already given stay.') . '</td></tr>';
+			$html .= '<tr><td class="al-diff-field">Acting As</td><td colspan="2">' . (!empty($p['as_ork_admin']) ? 'ORK admin, on the Kingdom\'s behalf' : 'Kingdom officer') . '</td></tr>';
+			$html .= '</tbody></table>';
+			return $html;
+
+		case 'BonusCredit::addGranter':
+		case 'BonusCredit::removeGranter':
+			$_m = $a ?: $b;
+			if (empty($_m)) return '<em style="color:#a0aec0">No detail available.</em>';
+			$html = '<table class="al-diff-table"><tbody>';
+			$html .= '<tr><td class="al-diff-field">Granter</td><td colspan="2">' . _auditIdLink('player', (int)($_m['MundaneId'] ?? 0), $mundaneMap + [(int)($_m['MundaneId'] ?? 0) => $_m['Persona'] ?? '']) . '</td></tr>';
+			$html .= '<tr><td class="al-diff-field">Can Grant</td><td colspan="2">' . (!empty($_m['AllCredits']) || empty($_m['CategoryName']) ? 'All of the kingdom\'s credit categories' : htmlspecialchars($_m['CategoryName']) . ' only') . '</td></tr>';
+			if (!empty($p['KingdomId'])) $html .= '<tr><td class="al-diff-field">Kingdom</td><td colspan="2">' . _auditIdLink('kingdom', (int)$p['KingdomId'], $kingdomMap) . '</td></tr>';
+			$html .= '<tr class="al-diff-changed"><td class="al-diff-field">Status</td><td colspan="2">' . ($method === 'BonusCredit::addGranter' ? 'Appointed — may grant and remove those bonus credits anywhere in the kingdom' : 'Removed — no longer a bonus credit granter for those credits') . '</td></tr>';
+			$html .= '</tbody></table>';
+			return $html;
+
+		case 'BonusCredit::createCategory':
+		case 'BonusCredit::archiveCategory':
+		case 'BonusCredit::restoreCategory':
+			// A credit category (ork_bonus_credit_category). Post is the row after the change.
+			$_r = $a ?: $b;
+			if (empty($_r) || !is_array($_r) || empty($_r['Name'])) return '<em style="color:#a0aec0">No detail available.</em>';
+			$_fmtCr = function ($v) { return rtrim(rtrim(number_format((float)$v, 2, '.', ''), '0'), '.'); };
+			$html = '<table class="al-diff-table"><tbody>';
+			$html .= '<tr><td class="al-diff-field">Category</td><td colspan="2">' . htmlspecialchars($_r['Name']) . '</td></tr>';
+			if (!empty($_r['Description'])) $html .= '<tr><td class="al-diff-field">Description</td><td colspan="2">' . htmlspecialchars($_r['Description']) . '</td></tr>';
+			$html .= '<tr><td class="al-diff-field">Credits</td><td colspan="2">' . htmlspecialchars($_fmtCr($_r['DefaultCredits'] ?? 0)) . '</td></tr>';
+			$html .= '<tr><td class="al-diff-field">Repeatable</td><td colspan="2">' . (!empty($_r['Repeatable']) ? 'Yes — can be earned more than once' : 'No — once per player') . '</td></tr>';
+			if (($_r['SourceType'] ?? 'manual') !== 'manual') $html .= '<tr><td class="al-diff-field">Source</td><td colspan="2">' . htmlspecialchars(ucfirst($_r['SourceType']) . ' #' . (int)($_r['SourceId'] ?? 0)) . '</td></tr>';
+			if (($_r['ScopeType'] ?? '') === 'kingdom' && !empty($_r['ScopeId'])) $html .= '<tr><td class="al-diff-field">Kingdom</td><td colspan="2">' . _auditIdLink('kingdom', (int)$_r['ScopeId'], $kingdomMap + [(int)$_r['ScopeId'] => $_r['ScopeName'] ?? '']) . '</td></tr>';
+			if (isset($_r['Granted'])) $html .= '<tr><td class="al-diff-field">Players Holding It</td><td colspan="2">' . (int)$_r['Granted'] . '</td></tr>';
+			if ($method !== 'BonusCredit::createCategory') $html .= '<tr class="al-diff-changed"><td class="al-diff-field">Status</td><td colspan="2">' . ($method === 'BonusCredit::archiveCategory' ? 'Archived — no longer offered' : 'Restored — offered again') . '</td></tr>';
+			if (!empty($_r['CategoryId'])) $html .= '<tr><td class="al-diff-field">Category ID</td><td colspan="2">' . (int)$_r['CategoryId'] . '</td></tr>';
+			$html .= '</tbody></table>';
+			return $html;
+		case 'Unit::CreateUnit':
+			$_row = function ($label, $val) { return '<tr><td class="al-diff-field">' . $label . '</td><td colspan="2">' . $val . '</td></tr>'; };
+			$_txt = function ($k1, $k2) use ($a, $p) { return trim((string)($a[$k1] ?? $p[$k2] ?? '')); };
+			$html = '<table class="al-diff-table"><tbody>';
+			if ($_txt('name', 'Name') !== '')        $html .= $_row('Name', htmlspecialchars($_txt('name', 'Name')));
+			if ($_txt('type', 'Type') !== '')        $html .= $_row('Type', htmlspecialchars($_txt('type', 'Type')));
+			if (trim((string)($p['Description'] ?? '')) !== '') $html .= $_row('Description', nl2br(htmlspecialchars((string)$p['Description'])));
+			if (trim((string)($p['History'] ?? '')) !== '')     $html .= $_row('History', nl2br(htmlspecialchars((string)$p['History'])));
+			if ($_txt('url', 'Url') !== '')          $html .= $_row('URL', htmlspecialchars($_txt('url', 'Url')));
+			$html .= $_row('Heraldry', ($p['HeraldryMimeType'] ?? '') !== '' ? 'Uploaded (' . htmlspecialchars((string)$p['HeraldryMimeType']) . ')' : 'None');
+			$_cb = (int)($a['created_by'] ?? $p['MundaneId'] ?? 0);
+			if ($_cb)                                $html .= $_row('Created By', _auditIdLink('player', $_cb, $mundaneMap));
+			if (!empty($a['unit_id']))               $html .= $_row('Unit ID', (int)$a['unit_id']);
+			$html .= '</tbody></table>';
+			return $html;
+		case 'Legend::convert':
+		case 'Legend::undo':
+		case 'Legend::setYear':
+		case 'Legend::setWall':
+			$_row = function ($label, $val, $changed = false) { return '<tr' . ($changed ? ' class="al-diff-changed"' : '') . '><td class="al-diff-field">' . $label . '</td><td colspan="2">' . $val . '</td></tr>'; };
+			$html = '<table class="al-diff-table"><tbody>';
+			if (isset($b['Role'])) {
+				// The seat a conversion vacated (Legend::vacateSeats): its own row, on the park or kingdom.
+				$html .= $_row('Action', 'Officer seat vacated: its holder was marked as a Legend', true);
+				$html .= $_row('Role', htmlspecialchars((string)$b['Role']));
+				if (!empty($b['MundaneId'])) $html .= $_row('Was Held By', _auditIdLink('player', $b['MundaneId'], $mundaneMap));
+				if (!empty($a['ParkId']))    $html .= $_row('Park', _auditIdLink('park', $a['ParkId'], $parkMap));
+				if (!empty($a['KingdomId'])) $html .= $_row('Kingdom', _auditIdLink('kingdom', $a['KingdomId'], $kingdomMap));
+				return $html . '</tbody></table>';
+			}
+			if (!empty($p['MundaneId'])) $html .= $_row('Player', _auditIdLink('player', $p['MundaneId'], $mundaneMap));
+			$_yn = function ($v) { return $v ? 'Yes' : 'No'; };
+			$_pair = function ($label, $key, $fmt) use ($a, $b, $_row) {
+				if (!isset($a[$key]) && !isset($b[$key])) return '';
+				$_o = isset($b[$key]) ? $fmt($b[$key]) : '—';
+				$_n = isset($a[$key]) ? $fmt($a[$key]) : '—';
+				return '<tr' . ($_o !== $_n ? ' class="al-diff-changed"' : '') . '><td class="al-diff-field">' . $label . '</td>'
+					. '<td class="' . ($_o !== $_n ? 'al-diff-old' : 'al-diff-val') . '">' . htmlspecialchars((string)$_o) . '</td>'
+					. '<td class="' . ($_o !== $_n ? 'al-diff-new' : 'al-diff-val') . '">' . htmlspecialchars((string)$_n) . '</td></tr>';
+			};
+			$_rows = $_pair('Legend', 'IsLegend', $_yn)
+				. $_pair('Active', 'Active', $_yn)
+				. $_pair('Year of Passing', 'LegendYear', function ($v) { return (int)$v > 0 ? (string)(int)$v : '—'; })
+				. $_pair('Memory Wall', 'MemoryWall', function ($v) { return $v ? 'On' : 'Off'; });
+			$html .= '</tbody></table>';
+			$html .= '<table class="al-diff-table"><thead><tr><th>Field</th><th>Before</th><th>After</th></tr></thead><tbody>' . $_rows . '</tbody></table>';
+			if (isset($a['ClearedCount'])) {
+				$_n = (int)$a['ClearedCount'];
+				$html .= '<div style="margin-top:6px;color:#718096;font-size:12px">' . ($_n > 0 ? $_n . ($_n === 1 ? ' future role or seat was' : ' future roles or seats were') . ' cleared at conversion.' : 'Nothing needed to be cleared at conversion.') . '</div>';
+			}
+			return $html;
+		case 'Legend::removeMemory':
+		case 'Legend::removeAuthorMemories':
+			$_row = function ($label, $val) { return '<tr><td class="al-diff-field">' . $label . '</td><td colspan="2">' . $val . '</td></tr>'; };
+			$html = '<table class="al-diff-table"><tbody>';
+			if (!empty($b['LegendId'])) $html .= $_row('Legend', _auditIdLink('player', $b['LegendId'], $mundaneMap));
+			if (!empty($b['AuthorId'])) $html .= $_row('Memory By', _auditIdLink('player', $b['AuthorId'], $mundaneMap));
+			if (isset($a['RemovedCount'])) $html .= $_row('Memories Removed', (int)$a['RemovedCount']);
+			if (($b['Body'] ?? '') !== '')   $html .= $_row('Memory', nl2br(htmlspecialchars((string)$b['Body'])));
+			if (($b['Reason'] ?? '') !== '') $html .= $_row('Reason', htmlspecialchars((string)$b['Reason']));
+			$html .= '</tbody></table>';
+			return $html;
 		default:
 			$out = [];
 			if ($prior && $prior !== 'null') $out[] = '<strong>Prior state:</strong><pre class="al-raw-json">' . htmlspecialchars($prior) . '</pre>';
@@ -1355,10 +1592,10 @@ html[data-theme="dark"] .al-filter-card  { background:#2d3748; border-color:#4a5
 html[data-theme="dark"] .al-filter-card h3 { color:#a0aec0; background:transparent; border:none; text-shadow:none; }
 html[data-theme="dark"] .al-form-group label { color:#a0aec0; }
 html[data-theme="dark"] .al-form-input   { background:#1a202c; border-color:#4a5568; color:#e2e8f0; }
-html[data-theme="dark"] .al-table th     { background:#374151; }
-html[data-theme="dark"] .al-table tbody tr:hover { background:#374151; }
-html[data-theme="dark"] .al-detail-row td { background:#374151; }
-html[data-theme="dark"] .al-diff-table th { background:#374151; color:#e2e8f0; }
+html[data-theme="dark"] .al-table th     { background:var(--ork-bg-tertiary); }
+html[data-theme="dark"] .al-table tbody tr:hover { background:var(--ork-bg-tertiary); }
+html[data-theme="dark"] .al-detail-row td { background:var(--ork-bg-tertiary); }
+html[data-theme="dark"] .al-diff-table th { background:var(--ork-bg-tertiary); color:#e2e8f0; }
 html[data-theme="dark"] .al-diff-table td { border-color:#4a5568; color:#e2e8f0; }
 html[data-theme="dark"] .al-diff-field   { color:#a0aec0; }
 html[data-theme="dark"] .al-diff-val     { color:#e2e8f0; }
@@ -1366,7 +1603,7 @@ html[data-theme="dark"] .al-diff-old     { color:#fc8181; }
 html[data-theme="dark"] .al-diff-new     { color:#68d391; }
 html[data-theme="dark"] .al-diff-changed  { background:rgba(255,237,153,0.08); }
 html[data-theme="dark"] .al-page-link     { border-color:#4a5568; color:#90cdf4; }
-html[data-theme="dark"] .al-page-link:hover { background:#374151; }
+html[data-theme="dark"] .al-page-link:hover { background:var(--ork-bg-tertiary); }
 html[data-theme="dark"] .al-btn-clear     { border-color:#4a5568; color:#a0aec0; }
 html[data-theme="dark"] .al-table         { color:#e2e8f0; }
 
@@ -1614,10 +1851,10 @@ var AL_SCOPES = {
 	Player: {
 		source: function(term, cb) {
 			$.getJSON('../orkservice/Search/SearchService.php', {
-				Action: 'Search/Player', type: 'all', search: term, limit: 8
+				Action: 'Search/Player', type: 'all', search: term, limit: 8, IncludeLegend: 1
 			}, function(data) {
 				cb($.map(data || [], function(v) {
-					return { label: v.Persona + ' (' + v.KAbbr + ':' + v.PAbbr + ')', value: v.MundaneId, display: v.Persona };
+					return { label: v.Persona + ' (' + v.KAbbr + ':' + v.PAbbr + ')' + (v.Legend ? ' - Legend' : ''), value: v.MundaneId, display: v.Persona };
 				}));
 			});
 		}

@@ -17,8 +17,14 @@ class Report extends Ork3
      * selected predicate or the row shape changes, so entries written under the old
      * rule are not served for the rest of their TTL. Player::bust_player_award_recs_cache
      * reads this constant, so the bust keys can never drift out of step with the reads.
+     * v4: the row shape gained monarchy_only, and the badge count became public-only.
+     * v5: "already has" stopped matching on shared award_ids and learned
+     *     cross-kingdom ladder equivalents (Award::pseudoLadderEquivalenceGroups).
      */
-    public const REC_CACHE_VERSION = 3;
+    public const REC_CACHE_VERSION = 5;
+
+    /** Lifetime of the Admin panel's hero/trend figures (also the home page's kingdom summary): 12 hours. */
+    public const DASHBOARD_CACHE_SECONDS = 43200;
 
     /**
      * Ladder-terminal masterhoods that ork_award.peerage still records as 'None'.
@@ -290,14 +296,14 @@ class Report extends Ork3
         $masters_clause = "or a.award_id IN (select aw.award_id from " . DB_PREFIX . "award aw where aw.peerage = 'Paragon')";
         $attendance = "(SELECT max(att.date) FROM " . DB_PREFIX . "attendance att WHERE att.mundane_id = m.mundane_id) as last_attended";
 
-        $sql = "select distinct p.park_id, p.name as park_name, k.kingdom_id, k.name as kingdom_name, k.parent_kingdom_id, a.peerage, ifnull(ka.name, a.name) as award_name, m.persona, ma.date, m.mundane_id, ma.rank, m.suspended, $attendance
+        $sql = "select distinct p.park_id, p.name as park_name, k.kingdom_id, k.name as kingdom_name, k.parent_kingdom_id, a.peerage, ifnull(ka.name, a.name) as award_name, m.persona, ma.date, m.mundane_id, ma.rank, m.suspended, m.is_legend, $attendance
 					from " . DB_PREFIX . "awards ma
 						left join " . DB_PREFIX . "kingdomaward ka on ka.kingdomaward_id = ma.kingdomaward_id
 							left join " . DB_PREFIX . "award a on a.award_id = ka.award_id
 								left join " . DB_PREFIX . "mundane m on m.mundane_id = ma.mundane_id
 									left join " . DB_PREFIX . "park p on p.park_id = m.park_id
 									left join " . DB_PREFIX . "kingdom k on k.kingdom_id = m.kingdom_id
-					where (0 $masters_clause) and m.active = 1 $location_clause
+					where (0 $masters_clause) and (m.active = 1 OR m.is_legend = 1) $location_clause
 					order by $order a.peerage, a.name, m.persona
 			";
         logtrace("ClassMasters", $sql);
@@ -318,7 +324,8 @@ class Report extends Ork3
                         'Rank' => $r->rank,
                         'AwardName' => $r->award_name,
                         'LastAttended' => $r->last_attended,
-                        'Suspended' => (int)$r->suspended
+                        'Suspended' => (int)$r->suspended,
+                        'IsLegend' => (int)$r->is_legend
                     );
             }
             $response['Status'] = Success();
@@ -372,7 +379,7 @@ class Report extends Ork3
                     group by m.mundane_id, a.award_id) kterms
                   group by mundane_id, peerage) kingdom_terms
                 on m.mundane_id = kingdom_terms.mundane_id
-              where m.kingdom_id IN ($kidList) and (ducal_terms.mundane_id is not null or kingdom_terms.mundane_id is not null)
+              where m.kingdom_id IN ($kidList) and m.is_legend = 0 and (ducal_terms.mundane_id is not null or kingdom_terms.mundane_id is not null)
                 and (kingdom_points >= 4 or (kingdom_points + ducal_points) >= 6 or ducal_points >= 6)
                 order by m.mundane_id";
         logtrace("CrownQualedPlayerAwards", $sql);
@@ -431,7 +438,14 @@ class Report extends Ork3
             $masters_clause = "or COALESCE(alias.peerage, a.peerage) = 'Master'";
         }
         if (valid_id($request['IncludeLadder']) && is_numeric($request['LadderMinimum'])) {
-            $ladder_clause = " or (COALESCE(alias.is_ladder, a.is_ladder) = 1 and ma.rank >= $request[LadderMinimum])";
+            // Ladder = the alias says so, else the kingdom row, the catalog row, or
+            // the curated kingdom-original list (Award::sqlEffectiveIsLadder). The
+            // catalog flag alone misses every kingdom-original ladder -- Order of the
+            // Sharpshooter, Hunter, Raider and friends sit on award 94 "Custom Award"
+            // (is_ladder 0) or no catalog row at all -- so their grants never reached
+            // this report while the ladder grid and recommendations already listed
+            // them. Reported 2026-10-22 (Lichwood Grove: two Sharpshooters missing).
+            $ladder_clause = " or (COALESCE(alias.is_ladder, " . Award::sqlEffectiveIsLadder('ka', 'a') . ") = 1 and ma.rank >= $request[LadderMinimum])";
         }
         if (valid_id($request['IncludeTitles'])) {
             $title_clause =  "or COALESCE(alias.is_title, a.is_title) = 1";
@@ -444,7 +458,7 @@ class Report extends Ork3
               k.kingdom_id, k.name as kingdom_name, k.parent_kingdom_id,
               COALESCE(alias.peerage, a.peerage) as peerage,
               COALESCE(NULLIF(ma.custom_name, ''), ka.name, alias.name, a.name) as award_name,
-              m.persona, ma.date, m.mundane_id, ma.rank, m.suspended,
+              m.persona, ma.date, m.mundane_id, ma.rank, m.suspended, m.is_legend,
               bwm.mundane_id as by_whom_id, bwm.persona as by_whom_persona,
               ma.awards_id
 					from " . DB_PREFIX . "awards ma
@@ -455,7 +469,7 @@ class Report extends Ork3
 								left join " . DB_PREFIX . "mundane bwm on bwm.mundane_id = ma.by_whom_id
 									left join " . DB_PREFIX . "park p on p.park_id = m.park_id
 									left join " . DB_PREFIX . "kingdom k on k.kingdom_id = m.kingdom_id
-					where (0 $knights_clause $masters_clause $ladder_clause $title_clause) and m.active = 1 $location_clause $awards_clause
+					where (0 $knights_clause $masters_clause $ladder_clause $title_clause) and (m.active = 1 OR m.is_legend = 1) $location_clause $awards_clause
 					order by $order COALESCE(alias.peerage, a.peerage), COALESCE(alias.name, a.name), m.persona
 			";
 
@@ -479,7 +493,8 @@ class Report extends Ork3
                         'Peerage' => $r->peerage,
                         'EnteredBy' => $r->by_whom_persona,
                         'EnteredById' => $r->by_whom_id,
-                        'Suspended' => (int)$r->suspended
+                        'Suspended' => (int)$r->suspended,
+                        'IsLegend' => (int)$r->is_legend
                     );
             }
             $response['Status'] = Success();
@@ -514,7 +529,7 @@ class Report extends Ork3
         $sql = "select
 				distinct p.park_id, p.name as park_name,
 				k.kingdom_id, k.name as kingdom_name,
-				m.persona, m.mundane_id,
+				m.persona, m.mundane_id, m.is_legend,
 				ma.custom_name, ma.date, ma.note,
 				gbm.mundane_id as given_by_id, gbm.persona as given_by_persona
 			from " . DB_PREFIX . "awards ma
@@ -528,13 +543,13 @@ class Report extends Ork3
 				and ma.custom_name != ''
 				and (ma.revoked = 0 or ma.revoked is null)
 				and (a.is_ladder = 0 or a.is_ladder is null)
-				and m.active = 1
+				and (m.active = 1 OR m.is_legend = 1)
 				$location_clause
-				and exists (
+				and (m.is_legend = 1 OR exists (
 					select 1 from " . DB_PREFIX . "attendance att
 					where att.mundane_id = m.mundane_id
 						and att.date > '$past_year'
-				)
+				))
 			order by $order p.name, m.persona, ma.date
 		";
 
@@ -555,7 +570,8 @@ class Report extends Ork3
                     'ParkId' => $r->park_id,
                     'KingdomId' => $r->kingdom_id,
                     'ParkName' => $r->park_name,
-                    'KingdomName' => $r->kingdom_name
+                    'KingdomName' => $r->kingdom_name,
+                    'IsLegend' => (int)$r->is_legend
                 );
             }
             $response['Status'] = Success();
@@ -603,6 +619,10 @@ class Report extends Ork3
                     'MundaneId'      => $mid,
                     'KingdomAwardId' => $kaid,
                     'Rank'           => $rank,
+                    // Carried from PlayerAwardRecommendations, which resolves it via
+                    // Award::effectiveIsLadder. The row templates used to recompute it
+                    // as `Rank > 0`, which is circular for a rank-less ladder rec.
+                    'IsLadder'       => !empty($rec['IsLadder']),
                     'Persona'        => $rec['Persona'] ?? '',
                     'AwardName'      => $rec['AwardName'] ?? '',
                     'ParkId'         => (int)($rec['ParkId'] ?? 0),
@@ -610,6 +630,8 @@ class Report extends Ork3
                     // already includes MundaneId, so every member shares it — no
                     // aggregation needed, just carry it through to the template layer.
                     'IsRetired'      => !empty($rec['IsRetired']),
+                    // A Legend is also inactive; the UI shows the Legend pill instead of "retired".
+                    'IsLegend'       => !empty($rec['IsLegend']),
                     'AlreadyHas'     => !empty($rec['AlreadyHas']),
                     // Why AlreadyHas is set, not just that it is. A Master peerage that
                     // supersedes the order is not the same thing as having been granted
@@ -632,6 +654,8 @@ class Report extends Ork3
                     '_hasNamedRec'   => false,
                     '_allSnoozed'    => true,
                     '_allPassed'     => true,
+                    '_moMax'         => 0,
+                    '_moAll'         => true,
                 ];
             }
             $g = &$groups[$key];
@@ -664,6 +688,13 @@ class Report extends Ork3
             if (empty($rec['PassedToLocal'])) {
                 $g['_allPassed'] = false;
             }
+            $moLevel = (int)($rec['MonarchyOnlyLevel'] ?? 0);
+            if ($moLevel > $g['_moMax']) {
+                $g['_moMax'] = $moLevel;
+            }
+            if ($moLevel === 0) {
+                $g['_moAll'] = false;
+            }
             unset($g);
         }
         foreach ($groups as $k => $g) {
@@ -672,7 +703,16 @@ class Report extends Ork3
             $groups[$k]['IsDismissed']   = !isset($liveByKey[$k]);
             $groups[$k]['IsSnoozed']     = $g['_allSnoozed'];
             $groups[$k]['PassedToLocal'] = $g['_allPassed'];
-            unset($groups[$k]['_advocates'], $groups[$k]['_hasNamedRec'], $groups[$k]['_allSnoozed'], $groups[$k]['_allPassed']);
+            $groups[$k]['MonarchyOnlyLevel'] = $g['_moMax'];
+            $groups[$k]['MonarchyOnlyAll']   = $g['_moMax'] > 0 && $g['_moAll'];
+            unset(
+                $groups[$k]['_advocates'],
+                $groups[$k]['_hasNamedRec'],
+                $groups[$k]['_allSnoozed'],
+                $groups[$k]['_allPassed'],
+                $groups[$k]['_moMax'],
+                $groups[$k]['_moAll']
+            );
         }
         return array_values($groups);
     }
@@ -684,6 +724,10 @@ class Report extends Ork3
         // Viewer-specific flags (ViewerCanSecond, ViewerCanEditReason, IsMine) are
         // computed after the cache hit so one bust clears the data for everyone.
         $viewer_id = (int)($request['RequestedBy'] ?? 0);
+        // Monarchy Only visibility keys on the TOKEN, never RequestedBy: JSON callers
+        // choose RequestedBy freely. The cached response keeps every row (it is
+        // viewer-agnostic); hidden rows are dropped per request below.
+        $hideViewer = Ork3::$Lib->recommendationvisibility->viewerFromToken($request['Token'] ?? '');
         $recIdList = isset($request['RecommendationsIdIn']) ? (array)$request['RecommendationsIdIn'] : null;
         $skipCache = !empty($request['SkipCache']) || $recIdList !== null;
         // Opt-in: fold soft-deleted (dismissed) recommendations back in. Off by
@@ -705,7 +749,9 @@ class Report extends Ork3
             'V'                => self::REC_CACHE_VERSION,
         ]);
         if (!$skipCache && ($cache = Ork3::$Lib->ghettocache->get(__CLASS__ . '.' . __FUNCTION__, $key, 300)) !== false) {
-            return $this->applyViewerFlags($cache, $viewer_id);
+            // Filter BEFORE applyViewerFlags: masking nulls RecommendedById, which the
+            // author rule in RecommendationVisibility reads.
+            return $this->applyViewerFlags(Ork3::$Lib->recommendationvisibility->filterRecommendations($cache, $hideViewer), $viewer_id);
         }
 
         if (valid_id($request['KingdomId'])) {
@@ -729,6 +775,15 @@ class Report extends Ork3
             $idClause = empty($ids) ? ' AND 1=0 ' : ' AND recs.recommendations_id IN (' . implode(',', $ids) . ') ';
         }
 
+        // award_id ties a rec to a held award only when it names one specific award:
+        // 0, Custom Award and Custom Title are shared by many unrelated kingdom awards,
+        // and matching on them read one kingdom's custom title as "already has" another.
+        // Kingdom-original ladders on those ids are tied by their equivalence group
+        // instead (one award under several kingdoms' names).
+        $sharedAwardIds = implode(',', Ork3::$Lib->award->sharedAwardIds());
+        $eqHeldAtRank = Ork3::$Lib->award->sqlPseudoLadderEquivalentHeld('subeq', 'ka', 'COALESCE(recs.rank, 0)');
+        $eqHeldAny = Ork3::$Lib->award->sqlPseudoLadderEquivalentHeld('subeq2', 'ka');
+
         $sql = "select
 			a.peerage, ifnull(ka.name, a.name) as award_name,
 			a.is_ladder as a_is_ladder,
@@ -739,6 +794,7 @@ class Report extends Ork3
 			m.park_id,
 			m.kingdom_id,
 			m.active as m_active,
+			m.is_legend as m_is_legend,
 			p.name as park_name,
 			k.name as kingdom_name,
 			recs.rank,
@@ -755,6 +811,7 @@ class Report extends Ork3
 			recs.passed_to_local,
 			recs.passed_to_local_by,
 			recs.passed_to_local_at,
+			recs.monarchy_only,
 			COALESCE((SELECT o.mundane_id FROM " . DB_PREFIX . "officer o WHERE o.kingdom_id = COALESCE(recs.snoozed_kingdom_id, m.kingdom_id) AND o.park_id = COALESCE(recs.snoozed_park_id, m.park_id) AND o.role = 'Monarch' ORDER BY o.officer_id DESC LIMIT 1), 0) AS current_monarch_id,
 			COALESCE((SELECT o.mundane_id FROM " . DB_PREFIX . "officer o WHERE o.kingdom_id = COALESCE(recs.snoozed_kingdom_id, m.kingdom_id) AND o.park_id = COALESCE(recs.snoozed_park_id, m.park_id) AND o.role = 'Regent'  ORDER BY o.officer_id DESC LIMIT 1), 0) AS current_regent_id,
 			(SELECT COUNT(*) FROM " . DB_PREFIX . "court_award ca WHERE ca.recommendations_id = recs.recommendations_id AND ca.status != 'cancelled') AS on_court_count,
@@ -763,14 +820,17 @@ class Report extends Ork3
 			ka.is_ladder as ka_is_ladder,
 			ka.kingdomaward_id as ka_kaward_id,
 			(SELECT COUNT(suboa.awards_id) FROM " . DB_PREFIX . "awards suboa WHERE suboa.mundane_id = recs.mundane_id AND suboa.kingdomaward_id = ka.kingdomaward_id AND suboa.rank >= COALESCE(recs.rank, 0)) as kacount,
-			(SELECT COUNT(suboa2.awards_id) FROM " . DB_PREFIX . "awards suboa2 WHERE suboa2.mundane_id = recs.mundane_id AND suboa2.award_id = recs.award_id AND suboa2.rank >= COALESCE(recs.rank, 0)) as awcount,
+			(SELECT COUNT(suboa2.awards_id) FROM " . DB_PREFIX . "awards suboa2 WHERE suboa2.mundane_id = recs.mundane_id AND suboa2.award_id = recs.award_id AND recs.award_id NOT IN ($sharedAwardIds) AND suboa2.rank >= COALESCE(recs.rank, 0)) as awcount,
+			(SELECT COUNT(subeq.awards_id) FROM " . DB_PREFIX . "awards subeq WHERE subeq.mundane_id = recs.mundane_id AND $eqHeldAtRank) as eqcount,
 			COALESCE(
+				(SELECT MAX(subeq2.rank) FROM " . DB_PREFIX . "awards subeq2 WHERE subeq2.mundane_id = recs.mundane_id AND $eqHeldAny),
 				(SELECT MAX(subr.rank) FROM " . DB_PREFIX . "awards subr WHERE subr.mundane_id = recs.mundane_id AND subr.kingdomaward_id = ka.kingdomaward_id),
-				(SELECT MAX(subr2.rank) FROM " . DB_PREFIX . "awards subr2 WHERE subr2.mundane_id = recs.mundane_id AND subr2.award_id = recs.award_id)
+				(SELECT MAX(subr2.rank) FROM " . DB_PREFIX . "awards subr2 WHERE subr2.mundane_id = recs.mundane_id AND subr2.award_id = recs.award_id AND recs.award_id NOT IN ($sharedAwardIds))
 			) as player_ka_rank,
 			COALESCE(
+				(SELECT subeq2.date FROM " . DB_PREFIX . "awards subeq2 WHERE subeq2.mundane_id = recs.mundane_id AND $eqHeldAny ORDER BY subeq2.rank DESC, subeq2.date DESC LIMIT 1),
 				(SELECT subr.date FROM " . DB_PREFIX . "awards subr WHERE subr.mundane_id = recs.mundane_id AND subr.kingdomaward_id = ka.kingdomaward_id ORDER BY subr.rank DESC, subr.date DESC LIMIT 1),
-				(SELECT subr2.date FROM " . DB_PREFIX . "awards subr2 WHERE subr2.mundane_id = recs.mundane_id AND subr2.award_id = recs.award_id ORDER BY subr2.rank DESC, subr2.date DESC LIMIT 1)
+				(SELECT subr2.date FROM " . DB_PREFIX . "awards subr2 WHERE subr2.mundane_id = recs.mundane_id AND subr2.award_id = recs.award_id AND recs.award_id NOT IN ($sharedAwardIds) ORDER BY subr2.rank DESC, subr2.date DESC LIMIT 1)
 			) as player_ka_date
 			FROM " . DB_PREFIX . "recommendations recs			
 			LEFT JOIN " . DB_PREFIX . "kingdomaward ka ON ka.kingdomaward_id = recs.kingdomaward_id
@@ -785,6 +845,7 @@ class Report extends Ork3
 			  $location_clause
 			  $idClause
 			order by m.persona, a.name, recs.rank, m.persona";
+        $this->db->Clear();
         $r = $this->db->query($sql);
         $response = array();
         if ($r !== false && $r->size() > 0) {
@@ -822,10 +883,12 @@ class Report extends Ork3
                     // precisely the awards given to players who have stopped playing, so
                     // these rows stay visible; the flag lets the UI badge them.
                     'm_active'           => (int)$r->m_active,
+                    'm_is_legend'        => (int)$r->m_is_legend,
                     'park_name'          => $r->park_name,
                     'kingdom_name'       => $r->kingdom_name,
                     'kacount'            => (int)$r->kacount,
                     'awcount'            => (int)$r->awcount,
+                    'eqcount'            => (int)$r->eqcount,
                     'player_ka_rank'     => (int)$r->player_ka_rank,
                     'player_ka_date'     => $r->player_ka_date,
                     'a_is_ladder'        => (int)$r->a_is_ladder,
@@ -843,6 +906,7 @@ class Report extends Ork3
                     'passed_to_local'    => (int)$r->passed_to_local,
                     'passed_to_local_by' => $r->passed_to_local_by,
                     'passed_to_local_at' => $r->passed_to_local_at,
+                    'monarchy_only'      => (int)$r->monarchy_only,
                     'current_monarch_id' => (int)$r->current_monarch_id,
                     'current_regent_id'  => (int)$r->current_regent_id,
                     'on_court_count'     => (int)$r->on_court_count,
@@ -898,9 +962,26 @@ class Report extends Ork3
                 // row still reads 0 would look infinitely repeatable here. "Either side says
                 // so" — the same reading as Court::SQL_EFFECTIVE_IS_TITLE.
                 $effIsTitle  = max((int)$row->ka_is_title, (int)$row->a_is_title);
-                $effIsLadder = max((int)$row->ka_is_ladder, (int)$row->a_is_ladder);
+                // Third case: a kingdom-original ladder has no catalog row, so neither
+                // is_ladder column can ever be 1 for it. Award::effectiveIsLadder adds
+                // the curated list. This also corrects $isCustom below -- such an award
+                // was being treated as a repeatable custom award, which suppressed its
+                // AlreadyHas detection entirely.
+                $effIsLadder = Award::effectiveIsLadder(
+                    (int)$row->ka_kaward_id,
+                    (int)$row->ka_is_ladder,
+                    (int)$row->a_is_ladder
+                ) ? 1 : 0;
                 $isCustom    = ($effIsLadder === 0 && $effIsTitle === 0);
-                $alreadyHas = $isCustom ? false : ($row->kacount > 0 || $row->awcount > 0);
+                // A ladder recommendation with no rank means "rank unspecified", NOT
+                // "rank 0" -- and AlreadyHas compares held_rank >= rec_rank, which any
+                // held rank satisfies against 0. So every such rec for someone who
+                // already holds the award would read "already has" and drop out of the
+                // Open list: exactly the recs an officer needs to see, hidden. Until a
+                // rank is chosen the question is undecidable, so answer no, which is
+                // also what these recs did before their award was recognised as a ladder.
+                $rankUnset   = ($effIsLadder === 1 && (int)$row->rank === 0);
+                $alreadyHas = ($isCustom || $rankUnset) ? false : ($row->kacount > 0 || $row->awcount > 0 || $row->eqcount > 0);
                 $coveredByMaster = false;
                 if (!$isCustom && !$alreadyHas && isset($ladderMap[$recAwardId])) {
                     foreach ((array)$ladderMap[$recAwardId]['MasterAwardIds'] as $mAid) {
@@ -946,12 +1027,15 @@ class Report extends Ork3
                     'RecommendedById'   => $row->recommended_by_id,
                     'MaskGiver' => $row->mask_giver,
                     'KingdomAwardId' => $row->ka_kaward_id,
+                    // Authoritative ladder flag. Consumers must use this, never `Rank > 0`.
+                    'IsLadder' => (bool)$effIsLadder,
                     'AwardId' => $recAwardId,
                     'ParkId' => $row->park_id,
                     'KingdomId' => $row->kingdom_id,
                     'ParkName' => $row->park_name,
                     'KingdomName' => $row->kingdom_name,
                     'IsRetired' => ((int)$row->m_active !== 1),
+                    'IsLegend' => ((int)$row->m_is_legend === 1),
                     'AlreadyHas' => $alreadyHas,
                     'CoveredByMaster' => $coveredByMaster,
                     'CurrentRank' => $alreadyHas ? ($row->player_ka_rank ?: null) : null,
@@ -969,11 +1053,15 @@ class Report extends Ork3
                     'PassedToLocal'   => (int)$row->passed_to_local === 1,
                     'PassedToLocalBy' => $row->passed_to_local_by ? (int)$row->passed_to_local_by : null,
                     'PassedToLocalAt' => $row->passed_to_local_at,
+                    'MonarchyOnly'      => (int)$row->monarchy_only,
+                    'MonarchyOnlyLevel' => RecommendationVisibility::effectiveLevel((int)$row->monarchy_only, (int)$row->passed_to_local === 1),
                 );
             }
 
             // Batch-fetch all active seconds (IsMine = false; applyViewerFlags sets it per-viewer).
-            $seconds_by_rec = Ork3::$Lib->player->GetSecondsForRecommendations($rec_ids, 0);
+            // The unfiltered in-process variant: hidden rows are cached here and dropped
+            // per request, so their seconds must be cached alongside them.
+            $seconds_by_rec = Ork3::$Lib->player->seconds_for_recommendations($rec_ids, 0);
 
             // Attach seconds; viewer flags are left false and filled in by applyViewerFlags.
             foreach ($response['AwardRecommendations'] as &$rec) {
@@ -992,7 +1080,9 @@ class Report extends Ork3
         } else {
             $cached = Ork3::$Lib->ghettocache->cache(__CLASS__ . '.' . __FUNCTION__, $key, $response);
         }
-        return $this->applyViewerFlags($cached, $viewer_id);
+        // Filter BEFORE applyViewerFlags (masking nulls RecommendedById, which the
+        // author rule reads) and AFTER the cache write, so the cache stays viewer-agnostic.
+        return $this->applyViewerFlags(Ork3::$Lib->recommendationvisibility->filterRecommendations($cached, $hideViewer), $viewer_id);
     }
 
     /**
@@ -1031,6 +1121,17 @@ class Report extends Ork3
         } elseif (valid_id($request['ParkId'] ?? 0)) {
             $scope = ' AND m.park_id = ' . (int)$request['ParkId'];
         }
+
+        // Monarchy Only: the same rule PlayerAwardRecommendations applies per row, as SQL,
+        // so the paging/total and the hydrated rows agree (else batches come back short).
+        $vis        = Ork3::$Lib->recommendationvisibility;
+        $hideViewer = $vis->viewerFromToken($request['Token'] ?? '');
+        if (valid_id($request['KingdomId'] ?? 0)) {
+            $scopeKids = Ork3::$Lib->kingdom->GetStatsKingdomIds($request['KingdomId']);
+        } else {
+            $scopeKids = [$vis->kingdomOfPark((int)($request['ParkId'] ?? 0))];
+        }
+        $visClause = ' AND ' . $vis->sqlPredicate($hideViewer, 'recs', 'm', $scopeKids);
 
         $where = [];
         $search = trim((string)($request['Search'] ?? ''));
@@ -1079,7 +1180,8 @@ class Report extends Ork3
                 . " WHERE lmx.la = IF(IFNULL(ka.award_id,0)=0, recs.award_id, ka.award_id))"
             : '0';
         $alreadyExpr = "((SELECT COUNT(*) FROM " . DB_PREFIX . "awards oa WHERE oa.mundane_id = recs.mundane_id AND oa.kingdomaward_id = ka.kingdomaward_id AND oa.rank >= COALESCE(recs.rank,0)) > 0"
-            . " OR (SELECT COUNT(*) FROM " . DB_PREFIX . "awards oa2 WHERE oa2.mundane_id = recs.mundane_id AND oa2.award_id = recs.award_id AND oa2.rank >= COALESCE(recs.rank,0)) > 0"
+            . " OR (SELECT COUNT(*) FROM " . DB_PREFIX . "awards oa2 WHERE oa2.mundane_id = recs.mundane_id AND oa2.award_id = recs.award_id AND recs.award_id NOT IN (" . implode(',', Ork3::$Lib->award->sharedAwardIds()) . ") AND oa2.rank >= COALESCE(recs.rank,0)) > 0"
+            . " OR EXISTS (SELECT 1 FROM " . DB_PREFIX . "awards oa3 WHERE oa3.mundane_id = recs.mundane_id AND " . Ork3::$Lib->award->sqlPseudoLadderEquivalentHeld('oa3', 'ka', 'COALESCE(recs.rank,0)') . ")"
             . " OR " . $masterCoverExpr . ")";
         // Must stay the exact SQL twin of the $isCustom test in PlayerAwardRecommendations
         // (per-kingdom title override folded in), or the count/paging prefilter and the PHP
@@ -1090,23 +1192,35 @@ class Report extends Ork3
         // dev snapshot: 9 kingdomawards mark a non-ladder base award as their own ladder,
         // and those were classified "custom" (infinitely repeatable) while the title axis
         // was already fixed. A custom award is one that is neither, under either reading.
-        $customExpr = '(GREATEST(COALESCE(ka.is_ladder, 0), COALESCE(a.is_ladder, 0)) = 0'
+        // Third case folded in via Award::sqlEffectiveIsLadder: a kingdom-original
+        // ladder has no catalog row, so neither is_ladder column is ever 1 for it.
+        $ladderExpr = Award::sqlEffectiveIsLadder('ka', 'a');
+        $customExpr = '(' . $ladderExpr . ' = 0'
             . ' AND GREATEST(COALESCE(ka.is_title, 0), COALESCE(a.is_title, 0)) = 0)';
+        // Mirrors $rankUnset in PlayerAwardRecommendations: for a ladder rec with no
+        // rank, "already has" is undecidable (held_rank >= 0 is always true), so it is
+        // treated like a custom award -- never filtered out as already held. Keep these
+        // two definitions in step or the prefilter and the PHP post-filter disagree and
+        // batches come back short.
+        $undecidableExpr = '(' . $customExpr . ' OR (' . $ladderExpr . ' = 1 AND COALESCE(recs.rank,0) = 0))';
 
         $elig = (string)($request['Eligibility'] ?? 'open');
         if ($elig === 'snoozed') {
             $where[] = $snoozedExpr;
         } elseif ($elig === 'nonladder') {
-            $where[] = 'COALESCE(recs.rank,0) = 0';
+            // Was 'COALESCE(recs.rank,0) = 0' -- i.e. "has no rank", which swept every
+            // rank-less LADDER recommendation in here and was exactly what hid them
+            // from the officer who needed to set their rank.
+            $where[] = $ladderExpr . ' = 0';
             $where[] = "NOT $snoozedExpr";
         } elseif ($elig === 'ator') {
-            $where[] = "NOT $customExpr AND $alreadyExpr";
+            $where[] = "NOT $undecidableExpr AND $alreadyExpr";
             $where[] = "NOT $snoozedExpr";
         } elseif ($elig === 'below') {
-            $where[] = "(COALESCE(recs.rank,0) > 0) AND ($customExpr OR NOT $alreadyExpr)";
+            $where[] = "($ladderExpr = 1) AND ($undecidableExpr OR NOT $alreadyExpr)";
             $where[] = "NOT $snoozedExpr";
         } elseif ($elig === 'open') {
-            $where[] = "($customExpr OR NOT $alreadyExpr)";
+            $where[] = "($undecidableExpr OR NOT $alreadyExpr)";
             $where[] = "NOT $snoozedExpr";
         }
 
@@ -1117,10 +1231,15 @@ class Report extends Ork3
         // the outer `recs` alias through a derived table (UNION-in-FROM → "Unknown column
         // recs.mundane_id"), so count distinct recommenders + distinct seconders as two
         // single-level correlated subqueries summed, each excluding the recipient.
+        // Hidden recs the viewer may not see must not leak into the support count either.
+        // r2/r3 share the outer recipient (recs.mundane_id = m.mundane_id), so `m` is the
+        // right mundane alias for the predicate.
+        $visR2 = ' AND ' . $vis->sqlPredicate($hideViewer, 'r2', 'm', $scopeKids);
+        $visR3 = ' AND ' . $vis->sqlPredicate($hideViewer, 'r3', 'm', $scopeKids);
         $supportSub = "("
-            . "(SELECT COUNT(DISTINCT r2.recommended_by_id) FROM " . DB_PREFIX . "recommendations r2 WHERE r2.mundane_id = recs.mundane_id AND r2.kingdomaward_id = recs.kingdomaward_id AND COALESCE(r2.rank,0)=COALESCE(recs.rank,0) AND r2.recommended_by_id IS NOT NULL AND r2.recommended_by_id <> recs.mundane_id AND (r2.deleted_by IS NULL OR r2.deleted_by=0))"
+            . "(SELECT COUNT(DISTINCT r2.recommended_by_id) FROM " . DB_PREFIX . "recommendations r2 WHERE r2.mundane_id = recs.mundane_id AND r2.kingdomaward_id = recs.kingdomaward_id AND COALESCE(r2.rank,0)=COALESCE(recs.rank,0) AND r2.recommended_by_id IS NOT NULL AND r2.recommended_by_id <> recs.mundane_id AND (r2.deleted_by IS NULL OR r2.deleted_by=0)" . $visR2 . ")"
             . " + "
-            . "(SELECT COUNT(DISTINCT s.supporter_mundane_id) FROM " . DB_PREFIX . "recommendation_seconds s JOIN " . DB_PREFIX . "recommendations r3 ON r3.recommendations_id = s.recommendations_id WHERE r3.mundane_id = recs.mundane_id AND r3.kingdomaward_id = recs.kingdomaward_id AND COALESCE(r3.rank,0)=COALESCE(recs.rank,0) AND s.supporter_mundane_id <> recs.mundane_id AND s.deleted_at IS NULL)"
+            . "(SELECT COUNT(DISTINCT s.supporter_mundane_id) FROM " . DB_PREFIX . "recommendation_seconds s JOIN " . DB_PREFIX . "recommendations r3 ON r3.recommendations_id = s.recommendations_id WHERE r3.mundane_id = recs.mundane_id AND r3.kingdomaward_id = recs.kingdomaward_id AND COALESCE(r3.rank,0)=COALESCE(recs.rank,0) AND s.supporter_mundane_id <> recs.mundane_id AND s.deleted_at IS NULL" . $visR3 . ")"
             . ")";
 
         $dir = (strtolower((string)($request['SortDir'] ?? 'desc')) === 'asc') ? 'ASC' : 'DESC';
@@ -1144,7 +1263,7 @@ class Report extends Ork3
             . " LEFT JOIN " . DB_PREFIX . "mundane m ON m.mundane_id = recs.mundane_id"
             . " WHERE $pageDismissedClause"
             . " AND (m.suspended IS NULL OR m.suspended = 0)"
-            . $scope . $whereSql;
+            . $scope . $whereSql . $visClause;
 
         if ($knownTotal !== null) {
             $total = $knownTotal;
@@ -1182,7 +1301,7 @@ class Report extends Ork3
             $orParts[] = '(recs.mundane_id = ' . $c[0] . ' AND recs.kingdomaward_id = ' . $c[1] . ' AND COALESCE(recs.rank,0) = ' . $c[2] . ')';
         }
         $this->db->Clear();
-        $ir = $this->db->query("SELECT recs.recommendations_id FROM " . DB_PREFIX . "recommendations recs LEFT JOIN " . DB_PREFIX . "mundane m ON m.mundane_id = recs.mundane_id WHERE $pageDismissedClause AND (" . implode(' OR ', $orParts) . ")");
+        $ir = $this->db->query("SELECT recs.recommendations_id FROM " . DB_PREFIX . "recommendations recs LEFT JOIN " . DB_PREFIX . "mundane m ON m.mundane_id = recs.mundane_id WHERE $pageDismissedClause AND (" . implode(' OR ', $orParts) . ")" . $visClause);
         $pageRecIds = [];
         if ($ir !== false) {
             while ($ir->next()) {
@@ -1195,6 +1314,7 @@ class Report extends Ork3
             'ParkId'      => (int)($request['ParkId'] ?? 0),
             'PlayerId'    => 0,
             'RequestedBy' => (int)($request['RequestedBy'] ?? 0),
+            'Token'       => $request['Token'] ?? '',
             'RecommendationsIdIn' => $pageRecIds,
             'SkipCache'   => true,
             'IncludeDismissed' => $includeDismissed,
@@ -1206,13 +1326,15 @@ class Report extends Ork3
         $groups = array_values(array_filter($groups, function ($g) use ($elig) {
             $already = !empty($g['AlreadyHas']);
             $snoozed = !empty($g['IsSnoozed']);
-            $rank    = (int)$g['Rank'];
+            // Must mirror the SQL prefilter above exactly, or batches come back
+            // short. Both now key on the ladder flag, not on `Rank > 0`.
+            $isLadder = !empty($g['IsLadder']);
             switch ($elig) {
                 case 'all':       return true;
                 case 'snoozed':   return $snoozed;
-                case 'nonladder': return $rank === 0 && !$snoozed;
+                case 'nonladder': return !$isLadder && !$snoozed;
                 case 'ator':      return $already && !$snoozed;
-                case 'below':     return $rank > 0 && !$already && !$snoozed;
+                case 'below':     return $isLadder && !$already && !$snoozed;
                 case 'open':
                 default:          return !$already && !$snoozed;
             }
@@ -1351,22 +1473,31 @@ class Report extends Ork3
         // kingdom's IncludePrincipalityInStatistics flag is on, so the badge stays
         // in sync with what the lazy-loaded panel actually shows.
         $kidList = implode(',', array_map('intval', Ork3::$Lib->kingdom->GetStatsKingdomIds($kid)));
+        // Only the kingdom-wide badge (RecommendedBy 0) is cached. A RecommendedBy-scoped
+        // count is one user's own recs — an indexed, per-user query nothing else shares —
+        // and no write busts its key: the author's entry kept counting a rec as public
+        // after it was hidden, and the uncached hidden half counted it again (the badge
+        // read N+1 for up to the TTL). Not caching it removes that whole class of drift.
+        $cacheable = empty($request['RecommendedBy']);
         $key = Ork3::$Lib->ghettocache->key([
             'KingdomIds'    => $kidList,
-            'RecommendedBy' => (int)($request['RecommendedBy'] ?? 0),
+            'RecommendedBy' => 0,
             // Bumped when the counted predicate changes, so entries cached under the
             // previous rule are not served for the rest of their TTL.
             'V'             => self::REC_CACHE_VERSION,
         ]);
-        if (($cache = Ork3::$Lib->ghettocache->get(__CLASS__ . '.' . __FUNCTION__, $key, 300)) !== false) {
-            return (int)$cache;
+        if ($cacheable && ($cache = Ork3::$Lib->ghettocache->get(__CLASS__ . '.' . __FUNCTION__, $key, 300)) !== false) {
+            return (int)$cache + $this->hiddenRecommendationsCount($kidList, $request);
         }
 
         // Must carry the same recipient-status predicate as PlayerAwardRecommendations and
         // PlayerAwardRecommendationsPage, or the badge counts rows the Manager can never
         // show and the counter can never be worked down to zero.
+        // Public recs only: hidden (Monarchy Only) recs are counted per viewer below,
+        // uncached, so the shared cache entry never depends on who warmed it.
         $where = "m.kingdom_id IN ($kidList) AND (m.suspended IS NULL OR m.suspended = 0)"
-            . " AND (recs.deleted_by IS NULL OR recs.deleted_by = 0)";
+            . " AND (recs.deleted_by IS NULL OR recs.deleted_by = 0)"
+            . " AND recs.monarchy_only = 0";
         if (!empty($request['RecommendedBy'])) {
             $rb = (int)$request['RecommendedBy'];
             $where .= " AND recs.recommended_by_id = $rb";
@@ -1375,12 +1506,45 @@ class Report extends Ork3
 				FROM " . DB_PREFIX . "recommendations recs
 				JOIN " . DB_PREFIX . "mundane m ON m.mundane_id = recs.mundane_id
 				WHERE $where";
+        $this->db->Clear();
         $r = $this->db->query($sql);
         $n = 0;
         if ($r !== false && $r->size() > 0 && $r->next()) {
             $n = (int)$r->n;
         }
-        return Ork3::$Lib->ghettocache->cache(__CLASS__ . '.' . __FUNCTION__, $key, $n);
+        if ($cacheable) {
+            $n = (int) Ork3::$Lib->ghettocache->cache(__CLASS__ . '.' . __FUNCTION__, $key, $n);
+        }
+        return $n + $this->hiddenRecommendationsCount($kidList, $request);
+    }
+
+    // The viewer-dependent half of the tab badge: Monarchy Only recs this TOKEN's
+    // viewer may see. Never cached (the predicate is per viewer); cheap because
+    // idx_recs_monarchy_only narrows to the few hidden rows. This runs on every
+    // kingdom profile load, so it first asks the index whether the scope has ANY live
+    // hidden rec, and only then resolves the viewer's officer grants.
+    private function hiddenRecommendationsCount(string $kidList, array $request): int
+    {
+        $vis    = Ork3::$Lib->recommendationvisibility;
+        $viewer = $vis->viewerFromToken($request['Token'] ?? '');
+        if ($viewer <= 0) {
+            return 0;
+        }
+        $base = "recs.monarchy_only <> 0 AND m.kingdom_id IN ($kidList) AND (m.suspended IS NULL OR m.suspended = 0)"
+            . " AND (recs.deleted_by IS NULL OR recs.deleted_by = 0)";
+        if (!empty($request['RecommendedBy'])) {
+            $base .= ' AND recs.recommended_by_id = ' . (int)$request['RecommendedBy'];
+        }
+        $this->db->Clear();
+        $any = $this->db->DataSet('SELECT 1 AS x FROM ' . DB_PREFIX . 'recommendations recs JOIN ' . DB_PREFIX . "mundane m ON m.mundane_id = recs.mundane_id WHERE $base LIMIT 1");
+        if (!$any || !$any->Next()) {
+            return 0;
+        }
+        $where = $base . ' AND ' . $vis->sqlPredicate($viewer, 'recs', 'm', array_map('intval', explode(',', $kidList)));
+        $this->db->Clear();
+        $r = $this->db->query('SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'recommendations recs JOIN ' . DB_PREFIX . "mundane m ON m.mundane_id = recs.mundane_id WHERE $where");
+
+        return ($r !== false && $r->size() > 0 && $r->next()) ? (int)$r->n : 0;
     }
 
     /**
@@ -1391,38 +1555,37 @@ class Report extends Ork3
      * consumers reach this through Model_Reports::deleted_recommended_awards, which
      * returns just the rows, and the Kingdom/Park AJAX panels derive hasMore from a
      * short batch — a COUNT(*) here would be a full scan nothing can read.
+     *
+     * Not cached: Monarchy Only rows are filtered per TOKEN viewer in SQL, so no
+     * entry could be shared between viewers. The panel is officer-only and
+     * click-to-open, so the uncached read is cheap in practice.
      */
     public function DeletedAwardRecommendations($request)
     {
         $limit  = max(1, min(1000, (int)($request['Limit'] ?? 200)));
         $offset = max(0, (int)($request['Offset'] ?? 0));
-        // Only the default first page is cached. Deeper slices are rare (someone
-        // walking back through years of dismissals) and there is no wildcard bust, so
-        // caching them would leave entries no dismiss/undelete could ever clear —
-        // Player::bust_player_award_recs_cache busts this exact key shape.
-        $cacheable = ($offset === 0 && $limit === 200);
-        $key = Ork3::$Lib->ghettocache->key([
-            'KingdomId' => (int)($request['KingdomId'] ?? 0),
-            'ParkId'    => (int)($request['ParkId']    ?? 0),
-            'PlayerId'  => (int)($request['PlayerId']  ?? 0),
-            'Deleted'   => 1,
-            'V'         => self::REC_CACHE_VERSION,
-        ]);
-        if ($cacheable && ($cache = Ork3::$Lib->ghettocache->get(__CLASS__ . '.' . __FUNCTION__, $key, 300)) !== false) {
-            return $cache;
-        }
+        $vis    = Ork3::$Lib->recommendationvisibility;
 
+        // $scopeKids is the set of recipient kingdoms the query can return, resolved
+        // with the same last-match-wins precedence as $location_clause.
         $location_clause = '';
-        if (valid_id($request['KingdomId'])) {
-            $kidList = implode(',', array_map('intval', Ork3::$Lib->kingdom->GetStatsKingdomIds($request['KingdomId'])));
+        $scopeKids = [];
+        if (valid_id($request['KingdomId'] ?? 0)) {
+            $scopeKids = Ork3::$Lib->kingdom->GetStatsKingdomIds($request['KingdomId']);
+            $kidList = implode(',', array_map('intval', $scopeKids));
             $location_clause = " AND m.kingdom_id IN (" . $kidList . ")";
         }
-        if (valid_id($request['ParkId'])) {
+        if (valid_id($request['ParkId'] ?? 0)) {
+            $scopeKids = [$vis->kingdomOfPark((int)$request['ParkId'])];
             $location_clause = " AND m.park_id = " . (int)$request['ParkId'];
         }
-        if (valid_id($request['PlayerId'])) {
+        if (valid_id($request['PlayerId'] ?? 0)) {
+            $this->db->Clear();
+            $kr = $this->db->DataSet('SELECT kingdom_id FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = ' . (int)$request['PlayerId']);
+            $scopeKids = ($kr && $kr->Next()) ? [(int)$kr->kingdom_id] : [];
             $location_clause = " AND recs.mundane_id = " . (int)$request['PlayerId'];
         }
+        $visClause = ' AND ' . $vis->sqlPredicate($vis->viewerFromToken($request['Token'] ?? ''), 'recs', 'm', $scopeKids);
 
         $sql = "select
 			a.peerage, ifnull(ka.name, a.name) as award_name,
@@ -1452,7 +1615,7 @@ class Report extends Ork3
 			LEFT join " . DB_PREFIX . "mundane dm on dm.mundane_id = recs.deleted_by
 			LEFT join " . DB_PREFIX . "park p on p.park_id = m.park_id
 			LEFT join " . DB_PREFIX . "kingdom k on k.kingdom_id = m.kingdom_id
-			WHERE recs.deleted_at IS NOT NULL $location_clause
+			WHERE recs.deleted_at IS NOT NULL $location_clause $visClause
 			order by recs.deleted_at DESC
 			LIMIT " . (int)$limit . " OFFSET " . (int)$offset;
         $this->db->Clear();
@@ -1487,10 +1650,7 @@ class Report extends Ork3
             $response['Status'] = Success();
         }
         $response['NextOffset'] = $offset + count($response['AwardRecommendations']);
-        if (!$cacheable) {
-            return $response;
-        }
-        return Ork3::$Lib->ghettocache->cache(__CLASS__ . '.' . __FUNCTION__, $key, $response);
+        return $response;
     }
 
     public function Guilds($request)
@@ -1765,12 +1925,21 @@ class Report extends Ork3
         }
 
 
-        $sql = "select max(a.date) as `date`, count(a.mundane_id) as attendees, count(DISTINCT a.mundane_id) as distinct_players, a.event_start, a.event_end, a.event_id, a.event_calendardetail_id, a.event_id, e.name as event_name,
+        // In-Person / Online split columns (Attendance::TypePredicate, the single source
+        // of the online predicate): the inner query flags whether each player had an in-person and/or an online
+        // sign-in in the group; the outer counts distinct players per flag. A player
+        // with both kinds in one period counts once in each split and once in the total.
+        $sql = "select max(a.date) as `date`, count(a.mundane_id) as attendees, count(DISTINCT a.mundane_id) as distinct_players,
+					count(DISTINCT case when a.had_in_person then a.mundane_id end) as distinct_in_person,
+					count(DISTINCT case when a.had_online then a.mundane_id end) as distinct_online,
+					count(DISTINCT case when a.had_online and not a.had_in_person then a.mundane_id end) as distinct_online_only,
+					a.event_start, a.event_end, a.event_id, a.event_calendardetail_id, a.event_id, e.name as event_name,
 					ifnull(a.park_id, ep.park_id) as park_id, ifnull(p.name, ep.name) as park_name, year(a.date) as year, week(a.date, 3) as week,
 					ifnull(k.kingdom_id, ek.kingdom_id) as kingdom_id, ifnull(k.name, ek.name) as kingdom_name, ifnull(k.parent_kingdom_id, ek.parent_kingdom_id) as parent_kingdom_id
 					from
 						(select max(ssa.date) as `date`, max(ssa.date_year) as date_year, max(ssa.date_month) as date_month, max(date_week3) as date_week3,
-              ssa.mundane_id, ssd.event_start, ssd.event_end, ssa.park_id, ssd.event_calendardetail_id, ssd.event_id
+              ssa.mundane_id, ssd.event_start, ssd.event_end, ssa.park_id, ssd.event_calendardetail_id, ssd.event_id,
+              max(" . Attendance::TypePredicate('in_person', 'ssa') . ") as had_in_person, max(" . Attendance::TypePredicate('online', 'ssa') . ") as had_online
 							from " . DB_PREFIX . "attendance ssa
 								left join " . DB_PREFIX . "event_calendardetail ssd on ssa.event_calendardetail_id = ssd.event_calendardetail_id
 								left join " . DB_PREFIX . "park p on ssa.park_id = p.park_id
@@ -1795,8 +1964,11 @@ class Report extends Ork3
                         'Date' => $r->date,
                         'Year' => $r->year,
                         'Week' => $r->week,
-                        'Attendees' => $r->attendees,
-                        'DistinctPlayers' => $r->distinct_players,
+                        'Attendees' => (int)$r->attendees,
+                        'DistinctPlayers' => (int)$r->distinct_players,
+                        'DistinctPlayersInPerson' => (int)$r->distinct_in_person,
+                        'DistinctPlayersOnline' => (int)$r->distinct_online,
+                        'DistinctPlayersOnlineOnly' => (int)$r->distinct_online_only,
                         'EventCalendarDetailId' => $r->event_calendardetail_id,
                         'EventId' => $r->event_id,
                         'ParkId' => $r->park_id,
@@ -1878,6 +2050,7 @@ class Report extends Ork3
                         'UnitName' => $r->unit_name,
                         'Persona' => $r->persona,
                         'ClassName' => $r->class_name,
+                        'Online' => (int) $r->online,
                     );
             }
             $response['Status'] = Success();
@@ -1970,6 +2143,7 @@ class Report extends Ork3
                         'AttendancePersona' => $r->attendance_persona,
                         'Note' => $r->note,
                         'Flavor' => $r->class_id == 6 ? $r->flavor : '',
+                        'Online' => (int) $r->online,
                     );
             }
             $response['Status'] = Success($sql);
@@ -2127,8 +2301,13 @@ class Report extends Ork3
             array(
                 'm.mundane_id','m.persona','m.park_id','m.kingdom_id','m.restricted','m.waivered','m.given_name', 'm.surname', 'm.other_name',
                 'm.suspended', 'm.suspended_at', 'm.suspended_until', 'm.suspension', 'm.suspension_propagates', 'suspended_by.persona suspendator', 'suspended_by.mundane_id suspended_by_id',
-                'p.name as park_name','k.name as kingdom_name','m.penalty_box')
+                'p.name as park_name','k.name as kingdom_name','m.penalty_box','m.is_legend')
         );
+        // A Legend is not a current player. A unit roster is a record of who belonged, so it
+        // keeps them (flagged); every other roster drops them unless the caller opts in.
+        if (AUTH_UNIT != $request['Type'] && !valid_id($request['IncludeLegend'])) {
+            $restrict_clause[] = ' m.is_legend = 0 ';
+        }
         if (true == $request['Active']) {
             $restrict_clause[] = ' m.active = 1 ';
         }
@@ -2250,6 +2429,7 @@ class Report extends Ork3
                                 'UnitRole' => $r->unit_role,
                                 'UnitTitle' => $r->unit_title,
                                 'PenaltyBox' => $r->penalty_box,
+                                'IsLegend' => (int)$r->is_legend,
                                 'LastSignIn' => $r->last_sign_in,
                                 'Displayable' => $restricted_access || $r->restricted == 0
                             );
@@ -2268,14 +2448,18 @@ class Report extends Ork3
             return;
         }
         $cache = Ork3::$Lib->ghettocache;
-        $bustKey = $cache->key(['KingdomId' => $kingdomId]);
-        $cache->bust(__CLASS__ . '.GetKingdomParkAverages', $bustKey);
-        $cache->bust(__CLASS__ . '.GetKingdomParkMonthlyAverages', $bustKey);
-        foreach ([0, 1] as $isAdmin) {
-            $cache->bust(
-                __CLASS__ . '.GetKingdomExtendedParkAverages',
-                $cache->key(['KingdomId' => $kingdomId, 'IsAdmin' => $isAdmin])
-            );
+        // All uses the pre-change keys; In-Person / Online carry AttendanceType.
+        foreach (['all', 'in_person', 'online'] as $type) {
+            $typeKey = $type === 'all' ? [] : ['AttendanceType' => $type];
+            $bustKey = $cache->key(['KingdomId' => $kingdomId] + $typeKey);
+            $cache->bust(__CLASS__ . '.GetKingdomParkAverages', $bustKey);
+            $cache->bust(__CLASS__ . '.GetKingdomParkMonthlyAverages', $bustKey);
+            foreach ([0, 1] as $isAdmin) {
+                $cache->bust(
+                    __CLASS__ . '.GetKingdomExtendedParkAverages',
+                    $cache->key(['KingdomId' => $kingdomId, 'IsAdmin' => $isAdmin] + $typeKey)
+                );
+            }
         }
     }
 
@@ -2292,6 +2476,8 @@ class Report extends Ork3
 
     public function GetKingdomParkAverages($request)
     {
+        // Informational In-Person / Online / All split; never tied to park status.
+        $type = $this->_takeAttendanceType($request);
         $key = Ork3::$Lib->ghettocache->key($request);
         if (($cache = Ork3::$Lib->ghettocache->get(__CLASS__ . '.' . __FUNCTION__, $key, 600)) !== false) {
             return $cache;
@@ -2344,6 +2530,7 @@ class Report extends Ork3
 										a.kingdom_id IN ($kidList)
 										and date >= '$per_period'
 										and a.mundane_id > 0
+										" . Attendance::TypeClause($type, 'a') . "
 									group by date_year, date_week3, mundane_id, a.park_id) mundanesbyweek
 								on p.park_id = mundanesbyweek.park_id
 					where p.kingdom_id IN ($kidList) and p.active = 'Active'
@@ -2369,6 +2556,7 @@ class Report extends Ork3
 
     public function GetKingdomParkMonthlyAverages($request)
     {
+        $type = $this->_takeAttendanceType($request);
         $key = Ork3::$Lib->ghettocache->key($request);
         if (($cache = Ork3::$Lib->ghettocache->get(__CLASS__ . '.' . __FUNCTION__, $key, 600)) !== false) {
             return $cache;
@@ -2392,6 +2580,7 @@ class Report extends Ork3
 						WHERE a.kingdom_id IN ($kidList)
 						  AND a.date > '$monthly_period'
 						  AND a.mundane_id > 0
+						  " . Attendance::TypeClause($type, 'a') . "
 						GROUP BY a.date_year, a.date_month, a.park_id
 					) sub
 					GROUP BY park_id";
@@ -2416,14 +2605,22 @@ class Report extends Ork3
     /**
      * Extended kingdom park averages overlay (T-KNG-02): tp/tm per park + kingdom dedup totals.
      *
-     * @param array{KingdomId?: int, IsAdmin?: bool} $request
+     * AttendanceType (in_person | online | all, default all) filters every attendance
+     * subquery. Informational only: the kingdom CountOnlineAttendance setting never
+     * applies here, and no park status/size is derived from these figures.
+     *
+     * @param array{KingdomId?: int, IsAdmin?: bool, AttendanceType?: string} $request
      * @return array<string, array<string, int|float>>
      */
     public function GetKingdomExtendedParkAverages($request)
     {
         $kid = (int) ($request['KingdomId'] ?? 0);
         $isAdmin = !empty($request['IsAdmin']);
-        $cacheKey = Ork3::$Lib->ghettocache->key(['KingdomId' => $kid, 'IsAdmin' => (int) $isAdmin]);
+        $type = Attendance::NormalizeType($request['AttendanceType'] ?? null);
+        // All keeps the pre-change key; the other types get their own.
+        $typeKey = $type === 'all' ? [] : ['AttendanceType' => $type];
+        $typeClause = Attendance::TypeClause($type, 'a');
+        $cacheKey = Ork3::$Lib->ghettocache->key(['KingdomId' => $kid, 'IsAdmin' => (int) $isAdmin] + $typeKey);
         if (($cached = Ork3::$Lib->ghettocache->get(__CLASS__ . '.GetKingdomExtendedParkAverages', $cacheKey, 1200)) !== false) {
             return $cached;
         }
@@ -2433,8 +2630,8 @@ class Report extends Ork3
         $wkCount = max(1, (int) ceil((strtotime($wkEnd) - strtotime($wkStart)) / (7 * 86400)));
         $statsKids = implode(',', array_map('intval', Ork3::$Lib->kingdom->GetStatsKingdomIds($kid)));
 
-        $weekly = $this->GetKingdomParkAverages(['KingdomId' => $kid, 'AverageMonths' => 6]);
-        $monthly = $this->GetKingdomParkMonthlyAverages(['KingdomId' => $kid]);
+        $weekly = $this->GetKingdomParkAverages(['KingdomId' => $kid, 'AverageMonths' => 6] + $typeKey);
+        $monthly = $this->GetKingdomParkMonthlyAverages(['KingdomId' => $kid] + $typeKey);
         $result = [];
         foreach ((array) ($weekly['KingdomParkAveragesSummary'] ?? []) as $park) {
             $result[$park['ParkId']] = ['att' => (int) $park['AttendanceCount'], 'mo' => 0, 'tp' => 0, 'tm' => 0];
@@ -2453,7 +2650,7 @@ class Report extends Ork3
             FROM " . DB_PREFIX . "attendance a
             INNER JOIN " . DB_PREFIX . "park p  ON p.park_id  = a.park_id  AND p.kingdom_id IN ({$statsKids})
             INNER JOIN " . DB_PREFIX . "mundane m ON m.mundane_id = a.mundane_id AND m.suspended = 0 AND m.active = 1
-            WHERE a.date >= DATE_SUB(CURDATE(), INTERVAL 12 MONTH) AND a.mundane_id > 0
+            WHERE a.date >= DATE_SUB(CURDATE(), INTERVAL 12 MONTH) AND a.mundane_id > 0{$typeClause}
             GROUP BY a.park_id";
         $this->db->Clear();
         $pcResult = $this->db->DataSet($pcSql);
@@ -2473,7 +2670,7 @@ class Report extends Ork3
                 SELECT a.mundane_id FROM " . DB_PREFIX . "attendance a
                 INNER JOIN " . DB_PREFIX . "park p ON p.park_id = a.park_id AND p.kingdom_id IN ({$statsKids})
                 WHERE a.date >= '{$wkStart}'
-                    AND a.mundane_id > 0
+                    AND a.mundane_id > 0{$typeClause}
                 GROUP BY a.date_year, a.date_week3, a.mundane_id
             ) t";
         $this->db->Clear();
@@ -2485,7 +2682,7 @@ class Report extends Ork3
                 FROM " . DB_PREFIX . "attendance a
                 INNER JOIN " . DB_PREFIX . "park p ON p.park_id = a.park_id AND p.kingdom_id IN ({$statsKids})
                 WHERE a.date >= DATE_SUB(CURDATE(), INTERVAL 12 MONTH)
-                    AND a.mundane_id > 0
+                    AND a.mundane_id > 0{$typeClause}
                 GROUP BY a.date_year, a.date_month
             ) sub";
         $this->db->Clear();
@@ -2504,7 +2701,7 @@ class Report extends Ork3
                      INNER JOIN " . DB_PREFIX . "park pk ON pk.park_id = a.park_id AND pk.kingdom_id IN ({$statsKids})
                      WHERE a.date >= DATE_SUB(CURDATE(), INTERVAL 12 MONTH)
                        AND a.date <  DATE_SUB(CURDATE(), INTERVAL 6 MONTH)
-                       AND a.mundane_id > 0
+                       AND a.mundane_id > 0{$typeClause}
                      GROUP BY date_year, date_week3, mundane_id, a.park_id
                  ) mw ON p.park_id = mw.park_id
                  WHERE p.kingdom_id IN ({$statsKids}) AND p.active = 'Active'
@@ -2528,7 +2725,7 @@ class Report extends Ork3
                      INNER JOIN " . DB_PREFIX . "park p ON p.park_id = a.park_id AND p.kingdom_id IN ({$statsKids})
                      WHERE a.date >= DATE_SUB(CURDATE(), INTERVAL 24 MONTH)
                        AND a.date <  DATE_SUB(CURDATE(), INTERVAL 12 MONTH)
-                       AND a.mundane_id > 0
+                       AND a.mundane_id > 0{$typeClause}
                      GROUP BY a.date_year, a.date_month, a.park_id
                  ) mm
                  GROUP BY park_id"
@@ -2548,6 +2745,7 @@ class Report extends Ork3
 
     public function GetTopParksByAttendance($request = null)
     {
+        $type = $this->_takeAttendanceType($request);
         $key = Ork3::$Lib->ghettocache->key($request);
         if (($cache = Ork3::$Lib->ghettocache->get(__CLASS__ . '.' . __FUNCTION__, $key, 600)) !== false) {
             return $cache;
@@ -2592,6 +2790,7 @@ class Report extends Ork3
 									date >= '$escaped_start'
 									and date <= '$escaped_end'
 									and a.mundane_id > 0
+									" . Attendance::TypeClause($type, 'a') . "
 								group by date_year, date_week3, mundane_id, a.park_id) mundanesbyweek
 							on p.park_id = mundanesbyweek.park_id
 				where p.active = 'Active'
@@ -2628,8 +2827,12 @@ class Report extends Ork3
 
     public function GetActiveKingdomsSummary($request = null)
     {
+        $type = $this->_takeAttendanceType($request);
+        // Shared by the home page and the Admin panel (the 'all' type keys to ''),
+        // so the home page keeps this warm. Rolling 26-week / 12-month figures
+        // tolerate a long lifetime; Admin > Refresh stats busts it on demand.
         $key = Ork3::$Lib->ghettocache->key($request);
-        if (($cache = Ork3::$Lib->ghettocache->get(__CLASS__ . '.' . __FUNCTION__, $key, 3600)) !== false) {
+        if (($cache = Ork3::$Lib->ghettocache->get(__CLASS__ . '.' . __FUNCTION__, $key, self::DASHBOARD_CACHE_SECONDS)) !== false) {
             return $cache;
         }
 
@@ -2656,7 +2859,7 @@ class Report extends Ork3
 										a.mundane_id, a.date_year, a.date_week3 as week, p.kingdom_id
 									from " . DB_PREFIX . "attendance a
 									inner join " . DB_PREFIX . "park p on p.park_id = a.park_id
-									where a.date >= '$wk_start' and a.mundane_id > 0 group by a.date_year, a.date_week3, a.mundane_id, p.kingdom_id)
+									where a.date >= '$wk_start' and a.mundane_id > 0" . Attendance::TypeClause($type, 'a') . " group by a.date_year, a.date_week3, a.mundane_id, p.kingdom_id)
 									mundanesbyweek group by kingdom_id) total_attendance on total_attendance.kingdom_id = k.kingdom_id
 					left join
 						(select
@@ -2664,8 +2867,8 @@ class Report extends Ork3
 							from
 								(select
 										mundane_id, date_month as month, kingdom_id
-									from " . DB_PREFIX . "attendance
-									where date > '$mo_start' and mundane_id > 0 group by date_month, mundane_id, kingdom_id)
+									from " . DB_PREFIX . "attendance am
+									where date > '$mo_start' and mundane_id > 0" . Attendance::TypeClause($type, 'am') . " group by date_month, mundane_id, kingdom_id)
 									mundanesbymonth group by kingdom_id) monthly_attendance on monthly_attendance.kingdom_id = k.kingdom_id
 					left join
 						(select kingdom_id, AVG(monthly_unique) AS avg_monthly
@@ -2673,7 +2876,7 @@ class Report extends Ork3
 								select a.date_year, a.date_month, p2.kingdom_id, COUNT(DISTINCT a.mundane_id) AS monthly_unique
 								from " . DB_PREFIX . "attendance a
 								inner join " . DB_PREFIX . "park p2 on p2.park_id = a.park_id
-								where a.date >= DATE_SUB(CURDATE(), INTERVAL 12 MONTH) and a.mundane_id > 0
+								where a.date >= DATE_SUB(CURDATE(), INTERVAL 12 MONTH) and a.mundane_id > 0" . Attendance::TypeClause($type, 'a') . "
 								group by a.date_year, a.date_month, p2.kingdom_id
 							) mo_sub
 							group by kingdom_id) avg_monthly_att on avg_monthly_att.kingdom_id = k.kingdom_id
@@ -2686,7 +2889,7 @@ class Report extends Ork3
 									from
 										(select
 												kingdom_id, park_id
-											from " . DB_PREFIX . "attendance
+											from " . DB_PREFIX . "attendance ap
 											where date > '" . date("Y-m-d", strtotime("-$request[ParkAttendanceWithin] week")) . "' group by date_week3, mundane_id) mundanesbyweek
 									group by kingdom_id, park_id) parkcount
 							group by kingdom_id) activeparks on activeparks.kingdom_id = k.kingdom_id
@@ -2825,34 +3028,54 @@ class Report extends Ork3
             $per_period = date('Y-m-d', strtotime("$report_to -{$request['Periods']} day"));
         }
 
-        $sql_total = "SELECT COUNT(DISTINCT a.mundane_id) AS total_distinct
+        // In-Person / Online split columns via Attendance::TypePredicate.
+        // Distinct-player semantics: a player with both kinds counts once in each split
+        // and once in the total. Weekly averages share one denominator (weeks with any
+        // attendance), so each split average is <= the total average.
+        $sql_total = "SELECT COUNT(DISTINCT a.mundane_id) AS total_distinct,
+				COUNT(DISTINCT CASE WHEN " . Attendance::TypePredicate('in_person') . " THEN a.mundane_id END) AS total_in_person,
+				COUNT(DISTINCT CASE WHEN " . Attendance::TypePredicate('online') . " THEN a.mundane_id END) AS total_online
 			FROM " . DB_PREFIX . "attendance a
 			WHERE a.date > '$per_period' AND a.date <= '$report_to' AND a.mundane_id > 0 $where";
 
-        $sql_avg = "SELECT AVG(weekly_unique) AS avg_per_week FROM (
-			SELECT COUNT(DISTINCT a.mundane_id) AS weekly_unique
+        $sql_avg = "SELECT AVG(weekly_unique) AS avg_per_week, AVG(weekly_in_person) AS avg_in_person, AVG(weekly_online) AS avg_online FROM (
+			SELECT COUNT(DISTINCT a.mundane_id) AS weekly_unique,
+				COUNT(DISTINCT CASE WHEN " . Attendance::TypePredicate('in_person') . " THEN a.mundane_id END) AS weekly_in_person,
+				COUNT(DISTINCT CASE WHEN " . Attendance::TypePredicate('online') . " THEN a.mundane_id END) AS weekly_online
 			FROM " . DB_PREFIX . "attendance a
 			WHERE a.date > '$per_period' AND a.date <= '$report_to' AND a.mundane_id > 0 $where
 			GROUP BY a.date_year, a.date_week3
 		) sub";
 
         $total = 0;
+        $in_person_total = 0;
+        $online_total = 0;
         $avg = 0;
+        $in_person_avg = 0;
+        $online_avg = 0;
 
         $r = $this->db->query($sql_total);
         if ($r && $r->next()) {
             $total = (int)$r->total_distinct;
+            $in_person_total = (int)$r->total_in_person;
+            $online_total = (int)$r->total_online;
         }
 
         $r = $this->db->query($sql_avg);
         if ($r && $r->next()) {
             $avg = round((float)$r->avg_per_week, 1);
+            $in_person_avg = round((float)$r->avg_in_person, 1);
+            $online_avg = round((float)$r->avg_online, 1);
         }
 
         return array(
             'Status' => Success(),
             'TotalDistinctPlayers' => $total,
-            'AvgDistinctPerWeek' => $avg
+            'TotalDistinctPlayersInPerson' => $in_person_total,
+            'TotalDistinctPlayersOnline' => $online_total,
+            'AvgDistinctPerWeek' => $avg,
+            'AvgDistinctPerWeekInPerson' => $in_person_avg,
+            'AvgDistinctPerWeekOnline' => $online_avg
         );
     }
 
@@ -2879,7 +3102,12 @@ class Report extends Ork3
             $per_period = date('Y-m-d', strtotime("$report_to -{$request['Periods']} day"));
         }
 
-        $sql = "SELECT a.date_year, a.date_month, COUNT(DISTINCT a.mundane_id) AS monthly_unique
+        // In-Person / Online split columns via Attendance::TypePredicate.
+        // Distinct players per month: a player with both kinds counts once in each split
+        // and once in Total, so InPerson + Online can exceed Total.
+        $sql = "SELECT a.date_year, a.date_month, COUNT(DISTINCT a.mundane_id) AS monthly_unique,
+				COUNT(DISTINCT CASE WHEN " . Attendance::TypePredicate('in_person') . " THEN a.mundane_id END) AS monthly_in_person,
+				COUNT(DISTINCT CASE WHEN " . Attendance::TypePredicate('online') . " THEN a.mundane_id END) AS monthly_online
 			FROM " . DB_PREFIX . "attendance a
 			WHERE a.date > '$per_period' AND a.date <= '$report_to' AND a.mundane_id > 0 $where
 			GROUP BY a.date_year, a.date_month
@@ -2893,6 +3121,10 @@ class Report extends Ork3
                     'Year'  => (int)$r->date_year,
                     'Month' => (int)$r->date_month,
                     'Count' => (int)$r->monthly_unique,
+                    'Total' => (int)$r->monthly_unique,
+                    'InPerson' => (int)$r->monthly_in_person,
+                    'Online' => (int)$r->monthly_online,
+                    'OnlineOnly' => max(0, (int)$r->monthly_unique - (int)$r->monthly_in_person),
                 ];
             }
         }
@@ -3020,7 +3252,7 @@ class Report extends Ork3
         							from " . DB_PREFIX . "attendance a
         								left join " . DB_PREFIX . "mundane m on a.mundane_id = m.mundane_id
         							where
-												m.suspended = 0 and date > '$per_period' $park_comparator $activity_location $waiver_clause
+												m.suspended = 0 and m.is_legend = 0 and date > '$per_period' $park_comparator $activity_location $waiver_clause
         							group by date_week3, date_year, mundane_id) attendance_summary
         					left join " . DB_PREFIX . "mundane mundane on mundane.mundane_id = attendance_summary.mundane_id
         						left join " . DB_PREFIX . "kingdom kingdom on kingdom.kingdom_id = mundane.kingdom_id
@@ -3128,6 +3360,7 @@ class Report extends Ork3
 						left join " . DB_PREFIX . "park p on m.park_id = p.park_id
 					where
 						m.suspended = 0 
+						and m.is_legend = 0
 						and m.reeve_qualified = 1
 						and m.reeve_qualified_until >= CAST(CURRENT_TIMESTAMP AS DATE) 
 						$where
@@ -3172,6 +3405,7 @@ class Report extends Ork3
 						left join " . DB_PREFIX . "park p on m.park_id = p.park_id
 					where
 						m.suspended = 0 
+						and m.is_legend = 0
 						and m.corpora_qualified = 1
 						and m.corpora_qualified_until >= CAST(CURRENT_TIMESTAMP AS DATE) 
 						$where
@@ -3255,6 +3489,7 @@ class Report extends Ork3
 			left join " . DB_PREFIX . "park p on d.park_id = p.park_id
 			where 
 				d.revoked = 0
+				AND m.is_legend = 0
 				AND (d.dues_until >= CAST(CURRENT_TIMESTAMP AS DATE) OR d.dues_for_life = 1)";
         $sql .= $where;
         $sql .= "  group by d.mundane_id order by m.kingdom_id ASC, m.park_id ASC, m.persona ASC, d.dues_until DESC";
@@ -3292,6 +3527,25 @@ class Report extends Ork3
     /*  Park Attendance Explorer helpers & methods                        */
     /* ------------------------------------------------------------------ */
 
+    /**
+     * Read the In-Person / Online / All request key for a report that filters by
+     * attendance type, and rewrite it in $request so the GhettoCache key carries it.
+     * 'all' (the default, also for missing or unknown values) removes the key, so All
+     * shares the pre-change cache entry and returns the pre-change result.
+     */
+    private function _takeAttendanceType(&$request): string
+    {
+        if (!is_array($request)) {
+            $request = array();
+        }
+        $type = Attendance::NormalizeType($request['AttendanceType'] ?? null);
+        unset($request['AttendanceType']);
+        if ($type !== 'all') {
+            $request['AttendanceType'] = $type;
+        }
+        return $type;
+    }
+
     private function _periodExpr($period, $alias = 'a')
     {
         switch ($period) {
@@ -3310,6 +3564,7 @@ class Report extends Ork3
 
     public function ParkAttendanceAllParks($request)
     {
+        $type = $this->_takeAttendanceType($request);
         $cache_key = Ork3::$Lib->ghettocache->key($request);
         if (($cache = Ork3::$Lib->ghettocache->get(__CLASS__ . '.' . __FUNCTION__, $cache_key, 300)) !== false) {
             return $cache;
@@ -3342,6 +3597,7 @@ class Report extends Ork3
 					AND a.park_id > 0
 					AND p.active = 'Active'
 					$local_clause
+					" . Attendance::TypeClause($type, 'a') . "
 				GROUP BY p.park_id, period_label
 				ORDER BY p.name, period_label";
 
@@ -3376,7 +3632,8 @@ class Report extends Ork3
 					AND a2.date <= '$end_date'
 					AND a2.park_id > 0
 					AND p2.active = 'Active'"
-                    . ($local_only ? " AND m2.park_id = a2.park_id" : '');
+                    . ($local_only ? " AND m2.park_id = a2.park_id" : '')
+                    . Attendance::TypeClause($type, 'a2');
 
         $r_kw = $this->db->query($sql_kw);
         if ($r_kw !== false) {
@@ -3403,6 +3660,7 @@ class Report extends Ork3
 						AND a.date <= '$end_date'
 						AND a.park_id > 0
 						AND p.active = 'Active'
+						" . Attendance::TypeClause($type, 'a') . "
 					GROUP BY a.park_id, period_label, a.mundane_id
 				) sub
 				GROUP BY sub.park_id, sub.period_label";
@@ -3440,6 +3698,13 @@ class Report extends Ork3
 
     public function GetNewPlayerAttendance($request)
     {
+        // Attendance type (In-Person / Online / All). Who counts as a new player, and
+        // their first park, always come from ALL attendance: an online sign-in is real
+        // participation, so a player whose first sign-in was online is not "new" again
+        // at their first in-person visit. The type filters only the attendance counted
+        // and shown: visits, returning (2+ visits), last sign-in; New Players becomes the
+        // new players with at least one sign-in of that type in range at this scope.
+        $type = $this->_takeAttendanceType($request);
         $cache_key = Ork3::$Lib->ghettocache->key($request);
         if (($cache = Ork3::$Lib->ghettocache->get(__CLASS__ . '.' . __FUNCTION__, $cache_key, 300)) !== false) {
             return $cache;
@@ -3472,19 +3737,36 @@ class Report extends Ork3
         } else {
             $visit_scope = "AND a_range.kingdom_id IN ($kidList)";
         }
+        $visit_scope .= Attendance::TypeClause($type, 'a_range');
+        // All: every new player. Filtered: new players with at least one in-range sign-in
+        // of that type at a park within this report's scope (np.has_type), so a sign-in
+        // of that type somewhere else never counts them here. The scope is by park, the
+        // same as the first-park attribution (not attendance.kingdom_id, which can lag a
+        // park's kingdom), so In-Person equals All when no sign-in is online. All keeps
+        // the original SQL: no has_type column.
+        if ($type === 'all') {
+            $new_player_col = 'np.mundane_id';
+            $np_type_col    = '';
+        } else {
+            $np_scope       = $park_id > 0
+                ? "a_in.park_id = $park_id"
+                : "a_in.park_id IN (SELECT ps.park_id FROM " . DB_PREFIX . "park ps WHERE ps.kingdom_id IN ($kidList))";
+            $new_player_col = 'CASE WHEN np.has_type = 1 THEN np.mundane_id END';
+            $np_type_col    = ",\n\t\t\t\t       MAX($np_scope AND " . Attendance::TypePredicate($type, 'a_in') . ") AS has_type";
+        }
 
         // Summary query: all active parks with new player stats; parks with no new players show zeros.
         $sql_summary = "SELECT
 				p.park_id,
 				p.name AS park_name,
-				COUNT(DISTINCT np.mundane_id) AS new_players,
+				COUNT(DISTINCT $new_player_col) AS new_players,
 				SUM(CASE WHEN vc.visit_count >= 2 THEN 1 ELSE 0 END) AS returning_players,
 				COALESCE(SUM(vc.visit_count), 0) AS new_player_visits
 			FROM " . DB_PREFIX . "park p
 			LEFT JOIN (
 				-- New players: first sign-in is in range AND no earlier sign-in exists.
 				-- NOT EXISTS uses the mundane_id index on a_pre; avoids a full-table MIN() scan.
-				SELECT a_in.mundane_id, MIN(a_in.park_id) AS first_park_id
+				SELECT a_in.mundane_id, MIN(a_in.park_id) AS first_park_id$np_type_col
 				FROM " . DB_PREFIX . "attendance a_in
 				WHERE a_in.mundane_id > 0
 				  AND a_in.park_id > 0
@@ -3581,11 +3863,12 @@ class Report extends Ork3
 					GROUP BY a_range.mundane_id
 				) vc ON vc.mundane_id = np.mundane_id
 				INNER JOIN (
-					SELECT mundane_id, MAX(date) AS last_signin_date
-					FROM " . DB_PREFIX . "attendance
-					WHERE mundane_id > 0
-					  AND date >= '$start_date'
-					GROUP BY mundane_id
+					SELECT a_last.mundane_id, MAX(a_last.date) AS last_signin_date
+					FROM " . DB_PREFIX . "attendance a_last
+					WHERE a_last.mundane_id > 0
+					  AND a_last.date >= '$start_date'
+					  " . Attendance::TypeClause($type, 'a_last') . "
+					GROUP BY a_last.mundane_id
 				) ls ON ls.mundane_id = np.mundane_id
 				ORDER BY p.name, m.persona";
 
@@ -3614,6 +3897,11 @@ class Report extends Ork3
 
     public function GetNewPlayerAttendanceByKingdom($request)
     {
+        // Attendance type: same rule as GetNewPlayerAttendance. New-player identity and
+        // first kingdom come from ALL attendance; the type filters the counted visits,
+        // and New Players becomes those with at least one sign-in of that type in range
+        // in their first kingdom.
+        $type = $this->_takeAttendanceType($request);
         $cache_key = Ork3::$Lib->ghettocache->key($request);
         if (($cache = Ork3::$Lib->ghettocache->get(__CLASS__ . '.' . __FUNCTION__, $cache_key, 300)) !== false) {
             return $cache;
@@ -3621,11 +3909,32 @@ class Report extends Ork3
 
         $start_date = mysql_real_escape_string($request['StartDate']);
         $end_date   = mysql_real_escape_string($request['EndDate']);
+        // Filtered: counted only with a sign-in of that type in range at a park of this
+        // kingdom (tk). By park kingdom, the same as the first-kingdom attribution, so
+        // In-Person equals All when no sign-in is online. All keeps the original SQL.
+        if ($type === 'all') {
+            $new_player_col = 'np.mundane_id';
+            $tk_join        = '';
+        } else {
+            $new_player_col = 'CASE WHEN tk.mundane_id IS NOT NULL THEN np.mundane_id END';
+            $tk_join        = "
+			LEFT JOIN (
+				-- New-player candidates with a sign-in of the selected type per park kingdom.
+				SELECT a_t.mundane_id, pt.kingdom_id
+				FROM " . DB_PREFIX . "attendance a_t
+				INNER JOIN " . DB_PREFIX . "park pt ON pt.park_id = a_t.park_id
+				WHERE a_t.mundane_id > 0
+				  AND a_t.date >= '$start_date'
+				  AND a_t.date <= '$end_date'
+				  " . Attendance::TypeClause($type, 'a_t') . "
+				GROUP BY a_t.mundane_id, pt.kingdom_id
+			) tk ON tk.mundane_id = np.mundane_id AND tk.kingdom_id = k.kingdom_id";
+        }
 
         $sql = "SELECT
 				k.kingdom_id,
 				k.name AS kingdom_name,
-				COUNT(DISTINCT np.mundane_id) AS new_players,
+				COUNT(DISTINCT $new_player_col) AS new_players,
 				SUM(CASE WHEN vc.visit_count >= 2 THEN 1 ELSE 0 END) AS returning_players,
 				COALESCE(SUM(vc.visit_count), 0) AS new_player_visits
 			FROM " . DB_PREFIX . "kingdom k
@@ -3654,8 +3963,9 @@ class Report extends Ork3
 				WHERE a_range.date >= '$start_date'
 				  AND a_range.date <= '$end_date'
 				  AND a_range.mundane_id > 0
+				  " . Attendance::TypeClause($type, 'a_range') . "
 				GROUP BY a_range.mundane_id, a_range.kingdom_id
-			) vc ON vc.mundane_id = np.mundane_id AND vc.kingdom_id = k.kingdom_id
+			) vc ON vc.mundane_id = np.mundane_id AND vc.kingdom_id = k.kingdom_id$tk_join
 			WHERE k.active = 'Active'
 			  AND k.name IS NOT NULL
 			  AND k.name != ''
@@ -3694,6 +4004,7 @@ class Report extends Ork3
 
     public function ParkAttendanceSinglePark($request)
     {
+        $type = $this->_takeAttendanceType($request);
         $key = Ork3::$Lib->ghettocache->key($request);
         if (($cache = Ork3::$Lib->ghettocache->get(__CLASS__ . '.' . __FUNCTION__, $key, 300)) !== false) {
             return $cache;
@@ -3721,6 +4032,7 @@ class Report extends Ork3
 					AND a2.date >= '$start_date'
 					AND a2.date <= '$end_date'
 					AND a2.mundane_id > 0
+					" . Attendance::TypeClause($type, 'a2') . "
 				GROUP BY a2.mundane_id
 				HAVING COUNT(*) >= $min_signins
 			)";
@@ -3747,6 +4059,7 @@ class Report extends Ork3
 					AND a.mundane_id > 0
 					$local_filter
 					$min_filter
+					" . Attendance::TypeClause($type, 'a') . "
 				GROUP BY a.mundane_id, period_label
 				ORDER BY m.persona, period_label";
 
@@ -3898,6 +4211,7 @@ class Report extends Ork3
 				  AND a.date >= DATE_SUB(NOW(), INTERVAL 90 DAY)
 				  AND a.mundane_id > 0
 				  AND m.mundane_id IS NOT NULL
+				  AND m.is_legend = 0
 				GROUP BY a.mundane_id, m.persona
 				ORDER BY m.persona";
         $r = $this->db->query($sql);
@@ -4245,7 +4559,7 @@ class Report extends Ork3
 					AND a.date >= DATE_SUB(CURDATE(), INTERVAL 6 MONTH)
 				LEFT JOIN " . DB_PREFIX . "park p ON p.park_id = m.park_id
 				LEFT JOIN " . DB_PREFIX . "kingdom k ON k.kingdom_id = m.kingdom_id
-			WHERE m.active = 0 AND m.suspended = 0 AND m.persona IS NOT NULL AND m.persona != '' $location
+			WHERE m.active = 0 AND m.is_legend = 0 AND m.suspended = 0 AND m.persona IS NOT NULL AND m.persona != '' $location
 			GROUP BY m.mundane_id
 			ORDER BY p.name, m.persona";
 
@@ -4279,7 +4593,7 @@ class Report extends Ork3
 			FROM " . DB_PREFIX . "mundane m
 				LEFT JOIN " . DB_PREFIX . "park p ON p.park_id = m.park_id
 				LEFT JOIN " . DB_PREFIX . "kingdom k ON k.kingdom_id = m.kingdom_id
-			WHERE m.active = 1 AND m.suspended = 0 AND m.persona IS NOT NULL AND m.persona != '' $location
+			WHERE m.active = 1 AND m.is_legend = 0 AND m.suspended = 0 AND m.persona IS NOT NULL AND m.persona != '' $location
 				AND (m.park_member_since IS NULL OR m.park_member_since < DATE_SUB(CURDATE(), INTERVAL 24 MONTH))
 				AND NOT EXISTS (
 					SELECT 1 FROM " . DB_PREFIX . "attendance a
@@ -4335,6 +4649,11 @@ class Report extends Ork3
             return InvalidParameter('Player not found.');
         }
 
+        // A Legend's Active flag is fixed: reactivating would undo conversion's safety call.
+        if ((int)$mundane->is_legend === 1) {
+            return NoAuthorization(Legend::REFUSED);
+        }
+
         // Auth check: requester must have AUTH_PARK + AUTH_CREATE on the player's park
         if (!Ork3::$Lib->authorization->HasAuthority($requester_id, AUTH_PARK, $mundane->park_id, AUTH_CREATE)
             && !Ork3::$Lib->authorization->HasAuthority($requester_id, AUTH_KINGDOM, $mundane->kingdom_id, AUTH_EDIT)
@@ -4375,7 +4694,7 @@ class Report extends Ork3
         $kingdom_evt_bonus       = !empty($request['KingdomEventBonus']);
         $active_knight_threshold  = isset($request['ActiveKnightThreshold']) ? (int)$request['ActiveKnightThreshold'] : 0;
         $active_member_threshold  = isset($request['ActiveMemberThreshold']) ? (int)$request['ActiveMemberThreshold'] : 0;
-        $exclude_online           = !empty($request['ExcludeOnline']);
+        $exclude_online           = !empty($request['ExcludeOnline']); // resolved from the kingdom setting below unless passed
         $all_kingdoms             = !empty($request['AllKingdoms']); // count attendance from any kingdom
         $days_window             = isset($request['DaysWindow']) ? (int)$request['DaysWindow'] : 0;
         $min_age                 = isset($request['MinAge']) ? (int)$request['MinAge'] : 0;
@@ -4386,6 +4705,10 @@ class Report extends Ork3
         $show_event_count        = !empty($request['ShowEventCount']); // emit a separate count of event-based sign-ins (informational only, not excluded)
         $exclude_events          = !empty($request['ExcludeEvents']);  // count only non-event (park-day) sign-ins
         $waiver_age_months       = isset($request['WaiverAgeMonths']) ? (int)$request['WaiverAgeMonths'] : 0; // months waiver must be on file — cannot auto-verify, shown as caveat only
+        $min_distinct_months     = isset($request['MinDistinctMonths']) ? (int)$request['MinDistinctMonths'] : 0; // the counted sign-ins must fall in at least this many different calendar months
+        $dues_home_park_only     = !empty($request['DuesHomeParkOnly']); // dues must be paid at the player's home park, not merely somewhere in the kingdom (Freeholds)
+        $office_counts_as_dues   = !empty($request['OfficeCountsAsDues']); // holding any current Kingdom or park office stands in for dues (Blackspire)
+        $require_kingdom_event   = !empty($request['RequireKingdomEvent']); // at least one counted sign-in must be at a Kingdom-sponsored event (ork_event.park_id = 0) (Blackspire)
 
         // Compute start date.
         // display_start_date: shown in the report header (raw date for DaysWindow, snapped for MonthsWindow).
@@ -4425,6 +4748,13 @@ class Report extends Ork3
             return ['Players' => [], 'AttendanceRequired' => $att_req, 'MonthsWindow' => $months_win, 'MinMembershipMonths' => $min_mem_mo, 'ProvinceMode' => $province_mode];
         }
 
+        // The kingdom's CountOnlineAttendance setting decides online exclusion unless the caller
+        // passes ExcludeOnline. Independent of the stored-rule merge above (skipped when
+        // AttendanceMode is passed), and applied after a ParkId-only call has resolved its kingdom.
+        if (!array_key_exists('ExcludeOnline', $request)) {
+            $exclude_online = !Ork3::$Lib->kingdom->CountsOnlineAttendance($kingdom_id);
+        }
+
         $park_clause    = $park_id ? " AND m.park_id    = $park_id" : '';
         $mundane_clause = $mundane_id ? " AND m.mundane_id = $mundane_id" : '';
 
@@ -4434,8 +4764,8 @@ class Report extends Ork3
         // kingdom-wide report.
         $single_att_clause = $mundane_id ? " AND a.mundane_id = $mundane_id" : '';
 
-        // Online exclusion: LEFT JOIN event + park inside attendance subqueries, filter out
-        // rows where the event name or park name contains 'Online' (case-insensitive).
+        // Online exclusion: drop rows flagged online, and (historical rows) rows whose event
+        // or park name contains 'Online' (case-insensitive) via LEFT JOINs inside the subqueries.
         // ExcludeEvents: restrict attendance to park-day sign-ins only (event_id = 0 or NULL).
         $events_clause = $exclude_events ? "AND (a.event_id = 0 OR a.event_id IS NULL)" : '';
 
@@ -4446,7 +4776,8 @@ class Report extends Ork3
 					LEFT JOIN " . DB_PREFIX . "park    _op ON _op.park_id  = a.park_id";
             // NULL-safe: a.park_id = 0 (kingdom events) yields NULL park name — allow those through.
             // Only exclude when we can positively confirm 'Online' is in the name.
-            $online_clause = "AND (_oe.name IS NULL OR _oe.name NOT LIKE '%Online%')
+            $online_clause = "AND a.online = 0
+					AND (_oe.name IS NULL OR _oe.name NOT LIKE '%Online%')
 					AND (_op.name IS NULL OR _op.name NOT LIKE '%Online%')";
         }
 
@@ -4490,6 +4821,16 @@ class Report extends Ork3
             // Monday-start: use pre-computed columns (fastest)
             $att_expr = "COUNT(DISTINCT CONCAT(a.date_year, '-', a.date_week3))";
         }
+        // MinDistinctMonths: how many different calendar months the counted sign-ins
+        // fall in (same rows, same filters as att_count). Standard path only.
+        if ($min_distinct_months > 0) {
+            $att_extra_cols .= ", COUNT(DISTINCT DATE_FORMAT(a.date, '%Y-%m')) AS month_count";
+        }
+        // RequireKingdomEvent: how many of the counted sign-ins were at a
+        // Kingdom-sponsored event (needs the kve join below). Standard path only.
+        if ($require_kingdom_event) {
+            $att_extra_cols .= ", SUM(CASE WHEN kve.event_id IS NOT NULL AND kve.park_id = 0 THEN 1 ELSE 0 END) AS kingdom_evt_count";
+        }
 
         // Pre-build the att LEFT JOIN clause. Two paths:
         // 1. Outside-credit-cap (e.g. Tal Dagore): nested UNION ALL subquery tracks in/out kingdom
@@ -4505,6 +4846,7 @@ class Report extends Ork3
         // truth, so we filter via park membership + a fallback branch for kingdom-only
         // events (which have no park_id by definition).
         $_park_subq        = "SELECT park_id FROM " . DB_PREFIX . "park WHERE kingdom_id = $kingdom_id";
+        $_dues_park_clause = $dues_home_park_only ? "d.park_id = m.park_id" : "d.park_id IN ($_park_subq)";
         $_in_scope_clause  = "(a.park_id IN ($_park_subq) OR (a.kingdom_id = $kingdom_id AND a.park_id = 0))";
         $att_select_extra = '';
         if ($max_outside_kingdom_creds > 0) {
@@ -4521,18 +4863,22 @@ class Report extends Ork3
 					           $_per_evt * ($_in_scope_clause)    AS in_credits,
 					           $_per_evt * (NOT $_in_scope_clause) AS out_credits
 					    FROM " . DB_PREFIX . "attendance a
+					    $online_join
 					    WHERE a.event_id IS NOT NULL AND a.event_id != 0
 					      AND a.date >= '$start_date'
 					      $single_att_clause
+					      $online_clause
 					    GROUP BY a.mundane_id, a.event_id, a.kingdom_id
 					    UNION ALL
 					    SELECT a.mundane_id,
 					           ($_in_scope_clause)    AS in_credits,
 					           (NOT $_in_scope_clause) AS out_credits
 					    FROM " . DB_PREFIX . "attendance a
+					    $online_join
 					    WHERE (a.event_id = 0 OR a.event_id IS NULL)
 					      AND a.date >= '$start_date'
 					      $single_att_clause
+					      $online_clause
 					) att_inner
 					GROUP BY mundane_id
 				) att ON att.mundane_id = m.mundane_id";
@@ -4540,7 +4886,7 @@ class Report extends Ork3
         } else {
             // Standard path — resolve inline PHP expressions into variables first
             // so the att_join_clause string contains only PHP variable interpolations.
-            $_kve_join_sql  = $kingdom_evt_bonus
+            $_kve_join_sql  = ($kingdom_evt_bonus || $require_kingdom_event)
                 ? "LEFT JOIN " . DB_PREFIX . "event kve ON kve.event_id = a.event_id AND a.event_id != 0"
                 : '';
             $_att_where_kw  = $all_kingdoms ? "1=1" : $_in_scope_clause;
@@ -4584,16 +4930,27 @@ class Report extends Ork3
         $online_count_join   = '';
         $online_count_select = '';
         if ($exclude_online) {
+            // Same scope as the main attendance count, so for a COUNT-mode report
+            // excluded == (count with the setting on) - (count with it off):
+            // the outside-credit path reads every kingdom's rows, the standard path
+            // uses park membership (or any kingdom with AllKingdoms), HomeParkOnly
+            // keeps only home-park rows, ExcludeEvents keeps only park days.
+            $_online_count_scope       = $max_outside_kingdom_creds > 0 ? '1=1' : ($all_kingdoms ? '1=1' : $_in_scope_clause);
+            $_online_count_home_join   = ($home_park_only && $max_outside_kingdom_creds <= 0) ? $home_park_join : '';
+            $_online_count_home_clause = ($home_park_only && $max_outside_kingdom_creds <= 0) ? 'AND a.park_id = mp.park_id' : '';
             $online_count_join = "
 				LEFT JOIN (
 					SELECT a.mundane_id, COUNT(*) AS online_excluded_count
 					FROM " . DB_PREFIX . "attendance a
 					LEFT JOIN " . DB_PREFIX . "event _oe ON _oe.event_id = a.event_id AND a.event_id != 0
 					LEFT JOIN " . DB_PREFIX . "park  _op ON _op.park_id  = a.park_id
-					WHERE a.kingdom_id = $kingdom_id
+					$_online_count_home_join
+					WHERE $_online_count_scope
 					  AND a.date >= '$start_date'
 					  $single_att_clause
-					  AND (_oe.name LIKE '%Online%' OR _op.name LIKE '%Online%')
+					  $events_clause
+					  $_online_count_home_clause
+					  AND (a.online = 1 OR _oe.name LIKE '%Online%' OR _op.name LIKE '%Online%')
 					GROUP BY a.mundane_id
 				) oatt ON oatt.mundane_id = m.mundane_id
 			";
@@ -4657,6 +5014,9 @@ class Report extends Ork3
 				k.kingdom_id, k.name AS kingdom_name,
 				COALESCE(att.att_count, 0) AS att_count
 				$att_select_extra
+				" . ($min_distinct_months > 0 && $max_outside_kingdom_creds <= 0 ? ", COALESCE(att.month_count, 0) AS month_count" : "") . "
+				" . ($require_kingdom_event && $max_outside_kingdom_creds <= 0 ? ", COALESCE(att.kingdom_evt_count, 0) AS kingdom_evt_count" : "") . "
+				" . ($office_counts_as_dues ? ", CASE WHEN EXISTS (SELECT 1 FROM " . DB_PREFIX . "officer o WHERE o.mundane_id = m.mundane_id AND o.kingdom_id = $kingdom_id) THEN 1 ELSE 0 END AS in_office" : "") . "
 				$online_count_select
 				$event_count_select
 				" . ($home_park_only && $kingdom_evt_bonus ? ", COALESCE(att.kingdom_evt_credit, 0) AS kingdom_evt_credit" : "") . "
@@ -4666,7 +5026,7 @@ class Report extends Ork3
 				CASE WHEN EXISTS (
 					SELECT 1 FROM " . DB_PREFIX . "dues d
 					WHERE d.mundane_id = m.mundane_id
-					  AND d.park_id IN ($_park_subq)
+					  AND $_dues_park_clause
 					  AND d.revoked != 1
 					  AND (d.dues_until >= CURDATE() OR d.dues_for_life = 1)
 				) THEN 1 ELSE 0 END AS dues_paid,
@@ -4674,7 +5034,7 @@ class Report extends Ork3
 				             ELSE MAX(d.dues_until) END
 				 FROM " . DB_PREFIX . "dues d
 				 WHERE d.mundane_id = m.mundane_id
-				   AND d.park_id IN ($_park_subq)
+				   AND $_dues_park_clause
 				   AND d.revoked != 1
 				   AND (d.dues_until >= CURDATE() OR d.dues_for_life = 1)
 				) AS dues_until
@@ -4688,6 +5048,7 @@ class Report extends Ork3
 				$event_count_join
 			WHERE m.kingdom_id = $kingdom_id
 			  AND m.active = 1
+			  AND m.is_legend = 0
 			  AND p.active = 'Active'
 			  $park_clause
 			  $mundane_clause
@@ -4713,7 +5074,11 @@ class Report extends Ork3
                      'MembershipMode' => $membership_mode,
                      'ShowEventCount' => $show_event_count,
                      'ExcludeEvents' => $exclude_events,
-                     'WaiverAgeMonths' => $waiver_age_months];
+                     'WaiverAgeMonths' => $waiver_age_months,
+                     'MinDistinctMonths' => $min_distinct_months,
+                     'DuesHomeParkOnly' => $dues_home_park_only,
+                     'OfficeCountsAsDues' => $office_counts_as_dues,
+                     'RequireKingdomEvent' => $require_kingdom_event];
         if ($r !== false && $r->size() > 0) {
             while ($r->next()) {
                 $_member_date    = $membership_mode === 'first_attendance' ? $r->first_att_date : $r->park_member_since;
@@ -4721,8 +5086,14 @@ class Report extends Ork3
                     || strtotime($_member_date) <= strtotime("-{$min_mem_mo} months");
                 $suspended       = (int)$r->suspended === 1;
                 $att_count       = (int)$r->att_count;
-                $base_ok         = !$suspended && $r->waivered == 1 && $r->dues_paid == 1 && $membership_ok;
-                $kingdom_eligible = $base_ok && $att_count >= $att_req;
+                $in_office       = $office_counts_as_dues && (int)($r->in_office ?? 0) === 1;
+                $dues_ok         = $r->dues_paid == 1 || $in_office;
+                $base_ok         = !$suspended && $r->waivered == 1 && $dues_ok && $membership_ok;
+                $month_count     = $min_distinct_months > 0 ? (int)($r->month_count ?? 0) : null;
+                $months_ok       = $min_distinct_months <= 0 || $month_count >= $min_distinct_months;
+                $kingdom_evt_count = $require_kingdom_event ? (int)($r->kingdom_evt_count ?? 0) : null;
+                $kingdom_evt_ok  = !$require_kingdom_event || $kingdom_evt_count >= 1;
+                $kingdom_eligible = $base_ok && $att_count >= $att_req && $months_ok && $kingdom_evt_ok;
 
                 $row = [
                     'MundaneId'       => (int)$r->mundane_id,
@@ -4747,6 +5118,12 @@ class Report extends Ork3
                     'ActiveKnight'       => false,
                     'OnlineExcluded'     => $exclude_online ? (int)$r->online_excluded_count : null,
                     'EventCount'         => $show_event_count ? (int)$r->event_att_count : null,
+                    'MonthCount'         => $month_count,
+                    'MonthsOk'           => $months_ok,
+                    'InOffice'           => $in_office,
+                    'DuesOk'             => $dues_ok,
+                    'KingdomEventCount'  => $kingdom_evt_count,
+                    'KingdomEventOk'     => $kingdom_evt_ok,
                 ];
                 if ($active_knight_threshold > 0) {
                     $raw_att_count        = (int)$r->raw_att_count;
@@ -4841,6 +5218,85 @@ class Report extends Ork3
                     'KingdomName'    => $r->kingdom_name,
                     'ParkType'       => $r->park_type,
                     'LastAttendance' => $r->last_attendance,
+                ];
+            }
+        }
+        return $response;
+    }
+
+    /**
+     * Park Activity: every park in a kingdom (or everywhere) with its most recent
+     * attendance and its sign-in totals over a trailing window of whole months.
+     * Ported from the jsork "Freehold Activity" page, which pulled one
+     * AttendanceSummary per park from the browser; this is a single query.
+     *
+     * Request:
+     *   KingdomId      0 = all kingdoms, else the kingdom and its principalities
+     *   Months         trailing window, 1-120, default 24
+     *   IncludeRetired truthy = include Retired parks (default Active only)
+     *
+     * attendance.date is a DATE, so "today" is PHP's wall-clock date, not
+     * CURDATE(), which rolls over at 7 PM Central on this database.
+     */
+    public function GetParkActivity($request)
+    {
+        $kingdom_id      = valid_id($request['KingdomId'] ?? 0) ? (int)$request['KingdomId'] : 0;
+        $months          = (int)($request['Months'] ?? 24);
+        $months          = max(1, min(120, $months > 0 ? $months : 24));
+        $include_retired = !empty($request['IncludeRetired']);
+
+        $today        = date('Y-m-d');
+        $window_start = date('Y-m-d', strtotime("$today -$months month"));
+
+        $kingdom_clause = $kingdom_id
+            ? " AND p.kingdom_id IN (" . implode(',', array_map('intval', Ork3::$Lib->kingdom->GetStatsKingdomIds($kingdom_id))) . ")"
+            : '';
+        $active_clause = $include_retired ? '' : " AND p.active = 'Active'";
+        $window        = "a.date > '$window_start' AND a.date <= '$today'";
+
+        $sql = "
+			SELECT p.park_id, p.name AS park_name, p.active,
+			       k.kingdom_id, k.name AS kingdom_name,
+			       pt.title AS park_type,
+			       (SELECT MAX(a.date) FROM " . DB_PREFIX . "attendance a WHERE a.park_id = p.park_id) AS last_attendance,
+			       (SELECT COUNT(DISTINCT a.date) FROM " . DB_PREFIX . "attendance a WHERE a.park_id = p.park_id AND $window) AS signin_days,
+			       (SELECT COUNT(*) FROM " . DB_PREFIX . "attendance a WHERE a.park_id = p.park_id AND $window) AS attendances,
+			       (SELECT COUNT(DISTINCT a.mundane_id) FROM " . DB_PREFIX . "attendance a WHERE a.park_id = p.park_id AND $window) AS distinct_players
+			FROM " . DB_PREFIX . "park p
+			JOIN " . DB_PREFIX . "kingdom k ON k.kingdom_id = p.kingdom_id
+			LEFT JOIN " . DB_PREFIX . "parktitle pt ON pt.parktitle_id = p.parktitle_id
+			WHERE p.park_id > 0
+			  AND p.name != ''
+			  AND p.name NOT LIKE '%No Park%'
+			  $active_clause
+			  $kingdom_clause
+			ORDER BY k.name, p.name
+		";
+
+        $r = $this->db->query($sql);
+        $response = [
+            'Status'      => Success(),
+            'Parks'       => [],
+            'ReportDate'  => $today,
+            'WindowStart' => $window_start,
+            'Months'      => $months,
+        ];
+        if ($r !== false && $r->size() > 0) {
+            $today_ts = strtotime($today);
+            while ($r->next()) {
+                $last = $r->last_attendance ?: null;
+                $response['Parks'][] = [
+                    'ParkId'          => (int)$r->park_id,
+                    'ParkName'        => $r->park_name,
+                    'ParkType'        => $r->park_type,
+                    'Active'          => $r->active,
+                    'KingdomId'       => (int)$r->kingdom_id,
+                    'KingdomName'     => $r->kingdom_name,
+                    'LastAttendance'  => $last,
+                    'DaysInactive'    => $last ? max(0, (int)floor(($today_ts - strtotime($last)) / 86400)) : null,
+                    'SigninDays'      => (int)$r->signin_days,
+                    'Attendances'     => (int)$r->attendances,
+                    'DistinctPlayers' => (int)$r->distinct_players,
                 ];
             }
         }
@@ -5187,7 +5643,146 @@ class Report extends Ork3
             'RequestsGlobal'       => $global['requests'] ?? null,
             'BytesGlobal'          => $global['bytes'] ?? null,
             'BlockedGlobal'        => $global !== null ? $this->_cfFirewallTotal($token, $zone, $win, null, null) : null,
+            // v2 (2026-10-19): what actually reached a server we run, and how much
+            // of the edge-stopped traffic is Cloudflare's own challenge/block pages.
+            // See RecapPlatformBreakdown() for how the digest derives its buckets.
+            'OriginRequests'       => $ork['originRequests'],
+            'CfPageRequests'       => $ork['cfPageRequests'],
+            'CacheHitsGlobal'      => $global['cacheHits'] ?? null,
+            'CachedBytesGlobal'    => $global['cachedBytes'] ?? null,
+            'OriginRequestsGlobal' => $global['originRequests'] ?? null,
+            'CfPageRequestsGlobal' => $global['cfPageRequests'] ?? null,
+            'TopOtherHost'         => $global['topOtherHost'] ?? null,
+            'StatsVersion'         => 2,
         );
+    }
+
+    // Cache statuses that mean Cloudflare went to an origin for the response.
+    // "revalidated" is a conditional request the origin answered with 304: cheap,
+    // but it still touched the server, so it counts as handled by us.
+    private const CF_ORIGIN_CACHE_STATUSES = '["dynamic","miss","expired","bypass","revalidated"]';
+
+    /**
+     * Fetch a complete, fresh PlatformStats block for an already-computed week,
+     * for the backfill (bin/backfill-recap-platform-stats.php). Returns null when
+     * Cloudflare cannot answer (no credentials, past retention, error) so the
+     * caller leaves the stored week untouched.
+     *
+     * The WHOLE block is refetched, not just the v2 keys: every bucket in the
+     * digest is a remainder of the others, so the numbers must come from one
+     * query window. Grafting fresh origin counts onto a total stored earlier
+     * (say, by a mid-week manual run) produces percentages over 100.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function RecapPlatformStatsForWeek($week_start)
+    {
+        $win = $this->_WeeklyRecapWindow($week_start);
+        $ps  = $this->_RecapCloudflareStats($win);
+        return is_array($ps) ? $ps : null;
+    }
+
+    /**
+     * Replace ONLY the PlatformStats block of a stored week's payload, with a
+     * single JSON_SET. Every other key (HumanUsers, the peerage and event lists,
+     * the hand-blanked bot-wave weeks) stays byte-for-byte as it was, and
+     * computed_at is left alone so the page footer still says when the recap
+     * itself was built. Returns false if no row exists for the week.
+     *
+     * @param array<string, mixed> $platform_stats a block from _RecapCloudflareStats()
+     */
+    public function ReplaceWeeklyRecapPlatformStats($week_start, array $platform_stats)
+    {
+        $win = $this->_WeeklyRecapWindow($week_start);
+        $r = $this->db->query(
+            "SELECT 1 AS present FROM " . DB_PREFIX . "weekly_recap WHERE week_start = :ws",
+            array(':ws' => $win['WeekStart'])
+        );
+        if (!$r || $r->size() == 0) {
+            return false;
+        }
+        // JSON_EXTRACT of the bound literal makes MariaDB store real JSON, not a
+        // string containing JSON.
+        $sql = "UPDATE " . DB_PREFIX . "weekly_recap
+				   SET payload_json = JSON_SET(payload_json, '$.PlatformStats', JSON_EXTRACT(:ps, '$'))
+				 WHERE week_start = :ws";
+        return $this->db->query($sql, array(':ws' => $win['WeekStart'], ':ps' => json_encode($platform_stats)));
+    }
+
+    /**
+     * PURE. Turn a stored PlatformStats block into the three buckets the recap
+     * digest reports, for one scope ('ork' = ork.amtgard.com US+CA, 'global' =
+     * the whole zone):
+     *
+     *   servers   requests Cloudflare forwarded to an origin we run
+     *   cache     answered from Cloudflare's cache
+     *   stopped   never reached us: malicious (blocked/challenged) + the
+     *             challenge/block pages those clients then fetched + other
+     *             edge responses (redirects, not-found, non-firewall 403s)
+     *
+     * 'other' is a remainder, so the three always sum to the total. Returns
+     * null when the block predates v2 (no OriginRequests) so the template can
+     * fall back to the old sentence for weeks that can no longer be backfilled.
+     *
+     * @param array<string, mixed> $ps
+     * @return array<string, int>|null
+     */
+    public static function RecapPlatformBreakdown(array $ps, $scope = 'ork')
+    {
+        $g = $scope === 'global' ? 'Global' : '';
+        $totalKey = $scope === 'global' ? 'RequestsGlobal' : 'Requests';
+        $cacheKey = $scope === 'global' ? 'CacheHitsGlobal' : 'CacheHits';
+        $malKey   = $scope === 'global' ? 'BlockedGlobal' : 'BlockedOrChallenged';
+        if (!isset($ps['OriginRequests' . $g]) || !isset($ps[$totalKey])) {
+            return null;
+        }
+        $total   = max(0, (int)$ps[$totalKey]);
+        $servers = max(0, (int)$ps['OriginRequests' . $g]);
+        $cache   = max(0, (int)($ps[$cacheKey] ?? 0));
+        $stopped = max(0, $total - $servers - $cache);
+        $mal     = min($stopped, max(0, (int)($ps[$malKey] ?? 0)));
+        $cfPages = min($stopped - $mal, max(0, (int)($ps['CfPageRequests' . $g] ?? 0)));
+        $other   = $stopped - $mal - $cfPages;
+        $pct = function ($n) use ($total) {
+            return $total > 0 ? (int)round(100 * $n / $total) : 0;
+        };
+        return array(
+            'total'       => $total,
+            'servers'     => $servers,
+            'cache'       => $cache,
+            'stopped'     => $stopped,
+            'malicious'   => $mal,
+            'cfPages'     => $cfPages,
+            'other'       => $other,
+            'serversPct'  => $pct($servers),
+            'cachePct'    => $pct($cache),
+            'stoppedPct'  => $pct($stopped),
+        );
+    }
+
+    /**
+     * PURE. Given per-host totals, cache hits and origin counts (host => count),
+     * return the host other than $exclude with the most edge-stopped traffic,
+     * or null when no other host appears. Stopped = total - cache - origin.
+     *
+     * @param array<string, int> $totals
+     * @param array<string, int> $hits
+     * @param array<string, int> $origins
+     * @return array{Host: string, Requests: int, Stopped: int}|null
+     */
+    public static function RecapTopOtherHost(array $totals, array $hits, array $origins, $exclude = 'ork.amtgard.com')
+    {
+        $best = null;
+        foreach ($totals as $host => $count) {
+            if ($host === $exclude || $host === '') {
+                continue;
+            }
+            $stopped = max(0, (int)$count - (int)($hits[$host] ?? 0) - (int)($origins[$host] ?? 0));
+            if ($best === null || $stopped > $best['Stopped']) {
+                $best = array('Host' => (string)$host, 'Requests' => (int)$count, 'Stopped' => $stopped);
+            }
+        }
+        return $best;
     }
 
     // One httpRequestsAdaptiveGroups round trip for a given (optional) host and
@@ -5203,9 +5798,28 @@ class Report extends Ork3
             $filterParts[] = 'clientCountryName_in:["' . implode('","', $countries) . '"]';
         }
         $filter = '{' . implode(', ', $filterParts) . '}';
-        $cacheFilterParts = $filterParts;
-        $cacheFilterParts[] = 'cacheStatus:"hit"';
-        $cacheFilter = '{' . implode(', ', $cacheFilterParts) . '}';
+        $withExtra = function ($extra) use ($filterParts) {
+            return '{' . implode(', ', array_merge($filterParts, array($extra))) . '}';
+        };
+        $cacheFilter  = $withExtra('cacheStatus:"hit"');
+        $originFilter = $withExtra('cacheStatus_in:' . self::CF_ORIGIN_CACHE_STATUSES);
+        $cfPageFilter = $withExtra('clientRequestPath_like:"/cdn-cgi/%"');
+
+        // Per-host breakdown only makes sense zone-wide (no host filter): it is
+        // what names the busiest OTHER host in the worldwide sentence.
+        $byHost = '';
+        if ($host === null) {
+            $byHost = '
+				byHost: httpRequestsAdaptiveGroups(limit:6, filter:' . $filter . ', orderBy:[count_DESC]) {
+					count dimensions { clientRequestHTTPHost }
+				}
+				byHostHit: httpRequestsAdaptiveGroups(limit:6, filter:' . $cacheFilter . ', orderBy:[count_DESC]) {
+					count dimensions { clientRequestHTTPHost }
+				}
+				byHostOrigin: httpRequestsAdaptiveGroups(limit:6, filter:' . $originFilter . ', orderBy:[count_DESC]) {
+					count dimensions { clientRequestHTTPHost }
+				}';
+        }
 
         $gql = 'query($zone:String!,$since:Time!,$until:Time!) {
 			viewer { zones(filter:{zoneTag:$zone}) {
@@ -5218,6 +5832,12 @@ class Report extends Ork3
 				cacheHit: httpRequestsAdaptiveGroups(limit:1, filter:' . $cacheFilter . ') {
 					count sum { edgeResponseBytes }
 				}
+				origin: httpRequestsAdaptiveGroups(limit:1, filter:' . $originFilter . ') {
+					count
+				}
+				cfPages: httpRequestsAdaptiveGroups(limit:1, filter:' . $cfPageFilter . ') {
+					count
+				}' . $byHost . '
 			} }
 		}';
         $json = $this->_cfGraphQL($token, $gql, array('zone' => $zone, 'since' => $since, 'until' => $until));
@@ -5232,15 +5852,27 @@ class Report extends Ork3
         foreach (($zones['byCountry'] ?? array()) as $row) {
             $by_country[$row['dimensions']['clientCountryName']] = (int)$row['count'];
         }
+        $hostCounts = function ($key) use ($zones) {
+            $out = array();
+            foreach (($zones[$key] ?? array()) as $row) {
+                $out[$row['dimensions']['clientRequestHTTPHost']] = (int)$row['count'];
+            }
+            return $out;
+        };
         $total_bytes  = (int)$totals['sum']['edgeResponseBytes'];
         $cached_bytes = (int)($cache['sum']['edgeResponseBytes'] ?? 0);
         return array(
-            'requests'    => (int)$totals['count'],
-            'bytes'       => $total_bytes,
-            'cacheHits'   => (int)$cache['count'],
-            'cachedBytes' => $cached_bytes,
-            'originBytes' => max(0, $total_bytes - $cached_bytes),
-            'byCountry'   => $by_country,
+            'requests'       => (int)$totals['count'],
+            'bytes'          => $total_bytes,
+            'cacheHits'      => (int)$cache['count'],
+            'cachedBytes'    => $cached_bytes,
+            'originBytes'    => max(0, $total_bytes - $cached_bytes),
+            'byCountry'      => $by_country,
+            'originRequests' => (int)($zones['origin'][0]['count'] ?? 0),
+            'cfPageRequests' => (int)($zones['cfPages'][0]['count'] ?? 0),
+            'topOtherHost'   => $host === null
+                ? self::RecapTopOtherHost($hostCounts('byHost'), $hostCounts('byHostHit'), $hostCounts('byHostOrigin'))
+                : null,
         );
     }
 
@@ -6065,6 +6697,71 @@ class Report extends Ork3
             ),
         );
 
+        // --- shared question library opt-in -----------------------------------
+        // Opting in is ork_qual_config.share_questions = 1 on the kingdom's REEVE
+        // row (sharing is Reeve-only). No saved row means NOT opted in — the same
+        // rule QualTest::getConfig() and getLibraryQuestions() apply. One pass
+        // over the active kingdoms feeds the KPIs, the pie and both lists, so the
+        // counts and the lists can never disagree.
+        $shareRows = $this->_rfuQualSharingKingdoms();
+        $shareIn = array();
+        $shareOut = array();
+        $shareContributing = 0;
+        $shareOutNoReeve = 0;
+        foreach ($shareRows as $row) {
+            if ($row['shares']) {
+                if ($row['shared_q'] > 0) {
+                    $shareContributing++;
+                }
+                $shareIn[] = array(
+                    'label' => $row['name'],
+                    'route' => 'Kingdom/index/' . $row['kingdom_id'],
+                    'sub'   => ($row['shared_q'] > 0)
+                        ? number_format($row['shared_q']) . ' question' . ($row['shared_q'] === 1 ? '' : 's') . ' in the library'
+                        : 'No published questions shared yet',
+                );
+            } else {
+                if (!$row['reeve_on']) {
+                    $shareOutNoReeve++;
+                }
+                $shareOut[] = array(
+                    'label' => $row['name'],
+                    'route' => 'Kingdom/index/' . $row['kingdom_id'],
+                    'sub'   => $row['reeve_on'] ? "Reeve's Test enabled" : "Reeve's Test off",
+                );
+            }
+        }
+        $shareInCount  = count($shareIn);
+        $shareOutCount = count($shareOut);
+        // The pie splits opted-out kingdoms by whether they run the Reeve's Test
+        // at all, so "declined to share" reads apart from "nothing to share".
+        // Opting in takes precedence: a kingdom that opted in with its Reeve's
+        // Test switched off still has library access, so it stays "opted in" and
+        // the pie agrees with the KPI.
+        $featQualSharing = array(
+            'key'         => 'qual_sharing',
+            'title'       => 'Question Library Sharing',
+            'description' => "Kingdoms opt in to share their published Reeve's Test questions with other kingdoms, and in return can import from the shared library.",
+            'kpis' => array(
+                $this->_rfuKpi('Kingdoms opted in', $shareInCount, $activeKingdoms, $kPct($shareInCount), "active kingdoms with sharing turned on in their Reeve's Test settings", null, null, 'of active kingdoms'),
+                $this->_rfuKpi('Kingdoms opted out', $shareOutCount, $activeKingdoms, $kPct($shareOutCount), 'active kingdoms that have not opted in — never saving test settings counts as opted out', null, null, 'of active kingdoms'),
+                $this->_rfuKpi('Opted in and contributing', $shareContributing, $activeKingdoms, $kPct($shareContributing), 'opted in AND at least one active question in a published version — actually adding to the library', null, null, 'of active kingdoms'),
+            ),
+            'charts' => array(
+                array(
+                    'id'         => 'rfu-qual-sharing',
+                    'type'       => 'pie',
+                    'title'      => 'Active kingdoms: library sharing',
+                    'categories' => array('Kingdoms opted in', 'Kingdoms opted out', "Kingdoms without the Reeve's Test enabled"),
+                    'data'       => array($shareInCount, $shareOutCount - $shareOutNoReeve, $shareOutNoReeve),
+                ),
+            ),
+            'links' => array(
+                $this->_rfuLinkTile('Opted in to sharing', $shareIn),
+                $this->_rfuLinkTile('Opted out of sharing', $shareOut),
+            ),
+        );
+
         // --- taking the test --------------------------------------------------
         // ork_qual_attempt logs EVERY submission, pass or fail, so pass rate is
         // per attempt (SUM(passed)/COUNT(*)). ork_qual_result is pass-only current
@@ -6120,23 +6817,26 @@ class Report extends Ork3
         $sessPlayers = $this->_rfuScalar(
             "SELECT COUNT(DISTINCT mundane_id) AS c FROM `{$p}session` WHERE expires > NOW()"
         );
+        // The cap lives in one place; every threshold and label below derives
+        // from it so raising it again cannot leave this report counting the
+        // old number.
+        $sessCap = (int)Authorization::MAX_SESSIONS_PER_USER;
         $sessMulti2 = $this->_rfuScalar(
             "SELECT COUNT(*) AS c FROM (
 			    SELECT mundane_id FROM `{$p}session` WHERE expires > NOW()
-			     GROUP BY mundane_id HAVING COUNT(*) = 2) m"
+			     GROUP BY mundane_id HAVING COUNT(*) >= 2 AND COUNT(*) < {$sessCap}) m"
         );
         // At the cap: one more login silently evicts their oldest session. A
-        // persistently large number here is the signal the 3-session cap is
-        // too tight.
+        // persistently large number here is the signal the cap is too tight.
         $sessAtCap = $this->_rfuScalar(
             "SELECT COUNT(*) AS c FROM (
 			    SELECT mundane_id FROM `{$p}session` WHERE expires > NOW()
-			     GROUP BY mundane_id HAVING COUNT(*) >= 3) m"
+			     GROUP BY mundane_id HAVING COUNT(*) >= {$sessCap}) m"
         );
         // Accumulating sign-in counts come from ork_signin_tally (anonymous
         // per-day/per-client counters bumped in CreateSession) — ork_session
         // itself can't provide them, since logout / Log Out Everywhere / the
-        // three-session cap all DELETE rows.
+        // session cap all DELETE rows.
         $signins7 = $this->_rfuScalar(
             "SELECT COALESCE(SUM(signins),0) AS c FROM `{$p}signin_tally`
 			  WHERE day >= DATE_SUB(CURDATE(), INTERVAL 7 DAY)"
@@ -6190,11 +6890,11 @@ class Report extends Ork3
         $featSessions = array(
             'key'         => 'multi_sessions',
             'title'       => 'Multi-Device Sessions',
-            'description' => 'Up to three concurrent sign-ins per player, with session visibility and Log Out Everywhere in the account menu. Live snapshot: these numbers reflect sessions open right now, not a running total.',
+            'description' => 'Up to ' . $sessCap . ' concurrent sign-ins per player, with session visibility and Log Out Everywhere in the account menu. Live snapshot: these numbers reflect sessions open right now, not a running total.',
             'kpis' => array(
                 $this->_rfuKpi('Signed-in players right now', $sessPlayers, null, null, 'distinct players with at least one unexpired session'),
-                $this->_rfuKpi('Active sessions', $sessActive, null, null, 'unexpired sessions — at most three per player'),
-                $this->_rfuKpi('Players with 2+ sessions', $sessMulti2 + $sessAtCap, $sessPlayers, $sessPlayers > 0 ? round((($sessMulti2 + $sessAtCap) / $sessPlayers) * 100, 1) : null, $sessMulti2 . ' on two sessions, ' . $sessAtCap . ' at the three-session cap (their next sign-in evicts their oldest session — if the capped share stays high, the cap may be too tight)', null, null, 'of signed-in players'),
+                $this->_rfuKpi('Active sessions', $sessActive, null, null, 'unexpired sessions — at most ' . $sessCap . ' per player'),
+                $this->_rfuKpi('Players with 2+ sessions', $sessMulti2 + $sessAtCap, $sessPlayers, $sessPlayers > 0 ? round((($sessMulti2 + $sessAtCap) / $sessPlayers) * 100, 1) : null, $sessMulti2 . ' on 2–' . ($sessCap - 1) . ' sessions, ' . $sessAtCap . ' at the ' . $sessCap . '-session cap (their next sign-in evicts their oldest session — if the capped share stays high, the cap may be too tight)', null, null, 'of signed-in players'),
                 $this->_rfuKpi('Sign-ins (7 days)', $signins7, null, null, 'sessions created in the last 7 days — anonymous daily tally, no player attribution'),
                 $this->_rfuKpi('Sign-ins (30 days)', $signins30, null, null, 'sessions created in the last 30 days — anonymous daily tally, no player attribution'),
             ),
@@ -6579,6 +7279,472 @@ class Report extends Ork3
             ),
         );
 
+        // ====================================================================
+        // RELEASE 3.5.7 — Garber  (Surveys + Bonus Credit)
+        // ====================================================================
+        // Every survey and bonus-credit table is new this release, so these are
+        // pure post-launch adoption counts (no before/after impact pass).
+        //
+        // Privacy: respondents choose how much of their identity travels with
+        // their answers (full / partial / anonymous). Everything here is an
+        // org-wide aggregate COUNT — never a per-respondent or per-small-group
+        // breakdown — and test responses (is_test = 1, preview runs by the
+        // author) are excluded from every response metric.
+
+        // Fill a date-keyed count map into a gap-free series so a quiet day or
+        // week shows as 0 instead of silently vanishing from the trend chart.
+        // $step is 'day' or 'week'; weeks start on Monday to match the SQL.
+        $fillSeries = function (array $counts, $periods, $step) {
+            $rows = array();
+            $today = strtotime(date('Y-m-d'));
+            if ($step === 'week') {
+                $start = strtotime('monday this week', $today);
+                for ($i = $periods - 1; $i >= 0; $i--) {
+                    $ts = strtotime('-' . $i . ' week', $start);
+                    $rows[] = array('k' => date('M j', $ts), 'c' => (int)($counts[date('Y-m-d', $ts)] ?? 0));
+                }
+            } else {
+                for ($i = $periods - 1; $i >= 0; $i--) {
+                    $ts = strtotime('-' . $i . ' day', $today);
+                    $rows[] = array('k' => date('M j', $ts), 'c' => (int)($counts[date('Y-m-d', $ts)] ?? 0));
+                }
+            }
+            return $rows;
+        };
+        // Run a "SELECT <Y-m-d> AS k, COUNT(*) AS c" query into a k => c map.
+        $dateCounts = function ($sql) {
+            $map = array();
+            foreach ($this->_rfuBreakdown($sql) as $row) {
+                $map[$row['k']] = $row['c'];
+            }
+            return $map;
+        };
+
+        // --- Surveys created ---------------------------------------------------
+        $svTotal    = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}survey`");
+        $svOpened   = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}survey` WHERE opened_at IS NOT NULL");
+        $svOpenNow  = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}survey` WHERE status = 'open'");
+        $svAuthors  = $this->_rfuScalar("SELECT COUNT(DISTINCT created_by) AS c FROM `{$p}survey` WHERE created_by > 0");
+        $svKingdoms = $this->_rfuScalar(
+            "SELECT COUNT(DISTINCT s.scope_id) AS c
+               FROM `{$p}survey` s
+               JOIN `{$p}kingdom` k ON k.kingdom_id = s.scope_id AND k.active = 'Active'
+              WHERE s.scope_type = 'kingdom'"
+        );
+        $svParks = $this->_rfuScalar(
+            "SELECT COUNT(DISTINCT s.scope_id) AS c
+               FROM `{$p}survey` s
+               JOIN `{$p}park` pk ON pk.park_id = s.scope_id AND pk.active = 'Active'
+              WHERE s.scope_type = 'park'"
+        );
+        $svQuestions = $this->_rfuScalar(
+            "SELECT COUNT(*) AS c FROM `{$p}survey_question` WHERE type NOT IN ('section', 'image')"
+        );
+        $svAvgQuestions = ($svTotal > 0) ? round($svQuestions / $svTotal, 1) : 0;
+        $svCloned = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}survey_activity` WHERE action = 'clone'");
+        $svEventAudience = $this->_rfuScalar(
+            "SELECT COUNT(*) AS c FROM `{$p}survey` WHERE audience_event_calendardetail_id IS NOT NULL AND audience_event_calendardetail_id > 0"
+        );
+        $svNarrowed = $this->_rfuScalar(
+            "SELECT COUNT(*) AS c FROM `{$p}survey`
+              WHERE audience_recent_months > 0 OR audience_min_tenure_months > 0
+                 OR (audience_event_calendardetail_id IS NOT NULL AND audience_event_calendardetail_id > 0)"
+        );
+        $svSharing = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}survey` WHERE results_share <> 'none'");
+        $svStatusBreak = $this->_rfuBreakdown(
+            "SELECT CASE status
+                        WHEN 'draft'    THEN 'Draft'
+                        WHEN 'open'     THEN 'Open'
+                        WHEN 'closed'   THEN 'Closed'
+                        ELSE 'Archived'
+                    END AS k, COUNT(*) AS c
+               FROM `{$p}survey`
+              GROUP BY status ORDER BY FIELD(status, 'draft', 'open', 'closed', 'archived')"
+        );
+        $svScopeBreak = $this->_rfuBreakdown(
+            "SELECT CASE scope_type
+                        WHEN 'ork'     THEN 'Amtgard-wide'
+                        WHEN 'kingdom' THEN 'Kingdom'
+                        ELSE 'Park'
+                    END AS k, COUNT(*) AS c
+               FROM `{$p}survey`
+              GROUP BY scope_type ORDER BY FIELD(scope_type, 'ork', 'kingdom', 'park')"
+        );
+        $svWeekCounts = $dateCounts(
+            "SELECT DATE_FORMAT(DATE_SUB(DATE(created_at), INTERVAL WEEKDAY(created_at) DAY), '%Y-%m-%d') AS k, COUNT(*) AS c
+               FROM `{$p}survey`
+              WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL 12 WEEK)
+              GROUP BY k"
+        );
+        $svTypeBreak = $this->_rfuBreakdown(
+            "SELECT CASE type
+                        WHEN 'single'     THEN 'Single choice'
+                        WHEN 'multi'      THEN 'Multiple choice'
+                        WHEN 'dropdown'   THEN 'Dropdown'
+                        WHEN 'yesno'      THEN 'Yes / No'
+                        WHEN 'rating'     THEN 'Rating'
+                        WHEN 'nps'        THEN 'Net Promoter'
+                        WHEN 'matrix'     THEN 'Matrix'
+                        WHEN 'ranking'    THEN 'Ranking'
+                        WHEN 'pairwise'   THEN 'Pairwise ranking'
+                        WHEN 'short_text' THEN 'Short text'
+                        WHEN 'paragraph'  THEN 'Paragraph'
+                        WHEN 'number'     THEN 'Number'
+                        ELSE 'Date'
+                    END AS k, COUNT(*) AS c
+               FROM `{$p}survey_question`
+              WHERE type NOT IN ('section', 'image')
+              GROUP BY type ORDER BY c DESC, k ASC"
+        );
+        $featSurveysCreated = array(
+            'key'         => 'surveys_created',
+            'title'       => 'Surveys Created',
+            'description' => 'Amtgard, a kingdom or a park builds a survey, narrows who it is for, opens it, and later closes it. Counts are of surveys that still exist — a deleted survey is gone from every figure.',
+            'kpis' => array(
+                $this->_rfuKpi('Surveys created', $svTotal, null, null, 'every survey in the builder, whatever its status'),
+                $this->_rfuKpi('Surveys opened', $svOpened, $svTotal, $share($svOpened, $svTotal), 'surveys opened to respondents at least once — the rest are still drafts', null, null, 'of surveys created'),
+                $this->_rfuKpi('Surveys open right now', $svOpenNow, null, null, 'status Open — currently accepting responses'),
+                $this->_rfuKpi('Survey authors', $svAuthors, null, null, 'distinct players who have created a survey'),
+                $this->_rfuKpi('Kingdoms with a kingdom survey', $svKingdoms, $activeKingdoms, $kPct($svKingdoms), 'active kingdoms that have created a survey scoped to the kingdom', null, null, 'of active kingdoms'),
+                $this->_rfuKpi('Parks with a park survey', $svParks, $activeParks, $share($svParks, $activeParks), 'active parks that have created a survey scoped to the park', null, null, 'of active parks'),
+                $this->_rfuKpi('Questions written', $svQuestions, null, null, 'answerable questions across all surveys — section headings and images are not counted'),
+                $this->_rfuKpi('Average questions per survey', $svAvgQuestions, null, null, 'answerable questions ÷ surveys created', null, null, null, null, 1),
+                $this->_rfuKpi('Surveys cloned', $svCloned, null, null, 'times a survey was cloned to run again or somewhere else — read from the activity log, so it includes clones whose survey was later deleted'),
+                $this->_rfuKpi('Surveys with a narrowed audience', $svNarrowed, $svTotal, $share($svNarrowed, $svTotal), 'a recent-sign-in, minimum-tenure or event-attendance filter on top of the scope (the default "not retired" filter is not counted)', null, null, 'of surveys created'),
+                $this->_rfuKpi('Surveys aimed at an event', $svEventAudience, $svTotal, $share($svEventAudience, $svTotal), 'audience limited to players who attended a particular event', null, null, 'of surveys created'),
+                $this->_rfuKpi('Surveys sharing results', $svSharing, $svTotal, $share($svSharing, $svTotal), 'results shared down to kingdoms or parks, as responses arrive or after close', null, null, 'of surveys created'),
+            ),
+            'charts' => array(
+                $this->_rfuChartFromBreakdown('rfu-survey-status', 'bar', 'Surveys by status', $svStatusBreak, 'Surveys'),
+                $this->_rfuChartFromBreakdown('rfu-survey-scope', 'pie', 'Surveys by scope', $svScopeBreak),
+                $this->_rfuChartFromBreakdown('rfu-survey-created', 'column', 'Surveys created per week (last 12 weeks)', $fillSeries($svWeekCounts, 12, 'week'), 'Surveys'),
+                $this->_rfuChartFromBreakdown('rfu-survey-types', 'bar', 'Questions by type', $svTypeBreak, 'Questions'),
+            ),
+            'links' => array(
+                $this->_rfuKingdomTileFromSql(
+                    'Kingdoms with a kingdom survey',
+                    "SELECT k.kingdom_id, k.name, COUNT(*) AS c
+                       FROM `{$p}survey` s
+                       JOIN `{$p}kingdom` k ON k.kingdom_id = s.scope_id AND k.active = 'Active'
+                      WHERE s.scope_type = 'kingdom'
+                      GROUP BY k.kingdom_id, k.name ORDER BY k.name ASC",
+                    'survey',
+                    'surveys'
+                ),
+            ),
+        );
+
+        // --- Survey responses & trends -----------------------------------------
+        // survey_participation holds one row per player per survey and is only
+        // written for real (non-test) submissions, so it is the clean count of
+        // distinct completions; survey_start is the matching count of players
+        // who opened the runner, giving an honest completion rate.
+        $rsTotal = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}survey_response` WHERE is_test = 0");
+        $rsSurveys = $this->_rfuScalar("SELECT COUNT(DISTINCT survey_id) AS c FROM `{$p}survey_response` WHERE is_test = 0");
+        $rsAvgPerSurvey = ($rsSurveys > 0) ? round($rsTotal / $rsSurveys, 1) : 0;
+        $rs7  = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}survey_response` WHERE is_test = 0 AND submitted_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)");
+        $rs30 = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}survey_response` WHERE is_test = 0 AND submitted_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)");
+        $rsRespondents = $this->_rfuScalar("SELECT COUNT(DISTINCT mundane_id) AS c FROM `{$p}survey_participation`");
+        $rsActiveRespondents = $this->_rfuScalar(
+            "SELECT COUNT(DISTINCT p.mundane_id) AS c
+               FROM `{$p}survey_participation` p
+              WHERE EXISTS (SELECT 1 FROM `{$p}attendance` a
+                             WHERE a.mundane_id = p.mundane_id AND a.`date` >= DATE_SUB(CURDATE(), INTERVAL 2 YEAR))"
+        );
+        $rsStarts      = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}survey_start`");
+        $rsCompletions = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}survey_participation`");
+        $rsCompletionRate = ($rsStarts > 0) ? min(100.0, round(100.0 * $rsCompletions / $rsStarts, 1)) : null;
+        $rsInProgress  = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}survey_draft`");
+        // Duration is stored only for fully linked responses (partial responses
+        // have it stripped by design), so this is the average over those.
+        $rsAvgMinutes = 0;
+        $this->db->Clear();
+        $r = $this->db->query(
+            "SELECT AVG(duration_seconds) AS a FROM `{$p}survey_response`
+              WHERE is_test = 0 AND duration_seconds IS NOT NULL AND duration_seconds > 0"
+        );
+        if ($r !== false && $r->next() && $r->a !== null) {
+            $rsAvgMinutes = round(((float)$r->a) / 60, 1);
+        }
+        $rsConsent = array('full' => 0, 'partial' => 0, 'anonymous' => 0);
+        foreach ($this->_rfuBreakdown("SELECT consent AS k, COUNT(*) AS c FROM `{$p}survey_response` WHERE is_test = 0 GROUP BY consent") as $row) {
+            $rsConsent[$row['k']] = $row['c'];
+        }
+        $rsLinkedPct = ($rsTotal > 0) ? round(100.0 * $rsConsent['full'] / $rsTotal, 1) : null;
+        $rsDayCounts = $dateCounts(
+            "SELECT DATE_FORMAT(submitted_at, '%Y-%m-%d') AS k, COUNT(*) AS c
+               FROM `{$p}survey_response`
+              WHERE is_test = 0 AND submitted_at >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)
+              GROUP BY k"
+        );
+        $rsWeekCounts = $dateCounts(
+            "SELECT DATE_FORMAT(DATE_SUB(DATE(submitted_at), INTERVAL WEEKDAY(submitted_at) DAY), '%Y-%m-%d') AS k, COUNT(*) AS c
+               FROM `{$p}survey_response`
+              WHERE is_test = 0 AND submitted_at >= DATE_SUB(CURDATE(), INTERVAL 12 WEEK)
+              GROUP BY k"
+        );
+        $rsScopeBreak = $this->_rfuBreakdown(
+            "SELECT CASE s.scope_type
+                        WHEN 'ork'     THEN 'Amtgard-wide'
+                        WHEN 'kingdom' THEN 'Kingdom'
+                        ELSE 'Park'
+                    END AS k, COUNT(*) AS c
+               FROM `{$p}survey_response` r
+               JOIN `{$p}survey` s ON s.survey_id = r.survey_id
+              WHERE r.is_test = 0
+              GROUP BY s.scope_type ORDER BY FIELD(s.scope_type, 'ork', 'kingdom', 'park')"
+        );
+        // Top surveys by volume — titles only, never respondent detail.
+        $rsTopBreak = $this->_rfuBreakdown(
+            "SELECT s.title AS k, COUNT(*) AS c
+               FROM `{$p}survey_response` r
+               JOIN `{$p}survey` s ON s.survey_id = r.survey_id
+              WHERE r.is_test = 0
+              GROUP BY s.survey_id, s.title ORDER BY c DESC, s.survey_id ASC LIMIT 8"
+        );
+        $consentChart = array(
+            'id'         => 'rfu-survey-consent',
+            'type'       => 'pie',
+            'title'      => 'Responses by the respondent\'s data-gate choice',
+            'categories' => array('Linked to their profile', 'Kingdom only, no name', 'Fully anonymous'),
+            'data'       => array($rsConsent['full'], $rsConsent['partial'], $rsConsent['anonymous']),
+        );
+        $featSurveyResponses = array(
+            'key'         => 'survey_responses',
+            'title'       => 'Survey Responses & Trends',
+            'description' => 'Eligible players answer an open survey from My Amtgard or a share link. Test submissions by survey authors are excluded; every figure is an org-wide count, never broken out by respondent.',
+            'kpis' => array(
+                $this->_rfuKpi('Responses submitted', $rsTotal, null, null, 'completed, non-test responses across every survey'),
+                $this->_rfuKpi('Responses in the last 7 days', $rs7, null, null, 'completed responses submitted in the past week'),
+                $this->_rfuKpi('Responses in the last 30 days', $rs30, null, null, 'completed responses submitted in the past month'),
+                $this->_rfuKpi('Surveys with a response', $rsSurveys, $svTotal, $share($rsSurveys, $svTotal), 'surveys that have drawn at least one completed response', null, null, 'of surveys created'),
+                $this->_rfuKpi('Average responses per survey', $rsAvgPerSurvey, null, null, 'responses ÷ surveys that have received any', null, null, null, null, 1),
+                $this->_rfuKpi('Players who have answered a survey', $rsRespondents, null, null, 'distinct players with at least one completed survey, whatever privacy choice they made'),
+                $this->_rfuKpi('Active players who have answered a survey', $rsActiveRespondents, $denom, $pct($rsActiveRespondents), 'distinct respondents who also attended in the past 2 years — the active-player share that has taken part', null, null, 'of active players'),
+                $this->_rfuKpi('Completion rate', $rsCompletionRate, null, null, 'players who finished a survey ÷ players who opened it to answer', null, null, null, '%', 1),
+                $this->_rfuKpi('Surveys in progress', $rsInProgress, null, null, 'saved drafts — a player part-way through a survey they can resume'),
+                $this->_rfuKpi('Average time to complete', $rsAvgMinutes, null, null, 'minutes, across responses that carry a duration (only fully linked responses do — it is withheld from the others to protect identity)', null, null, null, ' min', 1),
+                $this->_rfuKpi('Responses linked to a profile', $rsConsent['full'], $rsTotal, $rsLinkedPct, 'respondents who chose the full-identity option on the data gate', null, null, 'of responses'),
+            ),
+            'charts' => array(
+                $this->_rfuChartFromBreakdown('rfu-survey-resp-day', 'column', 'Responses per day (last 30 days)', $fillSeries($rsDayCounts, 30, 'day'), 'Responses'),
+                $this->_rfuChartFromBreakdown('rfu-survey-resp-week', 'column', 'Responses per week (last 12 weeks)', $fillSeries($rsWeekCounts, 12, 'week'), 'Responses'),
+                $consentChart,
+                $this->_rfuChartFromBreakdown('rfu-survey-resp-scope', 'pie', 'Responses by survey scope', $rsScopeBreak),
+                $this->_rfuChartFromBreakdown('rfu-survey-resp-top', 'bar', 'Most-answered surveys', $rsTopBreak, 'Responses'),
+            ),
+        );
+
+        // --- Survey bonus credit ------------------------------------------------
+        // A survey's credit is a bonus_credit_category (source_type 'survey')
+        // switched on by a kingdom or park (survey_credit). Each grant is one
+        // survey_credit_grant row pointing at the bonus_credit it created.
+        // "Granted" excludes revoked credits; revoked ones are reported apart.
+        $scSurveys = $this->_rfuScalar(
+            "SELECT COUNT(DISTINCT survey_id) AS c FROM `{$p}survey_credit` WHERE disabled_at IS NULL"
+        );
+        $scKingdoms = $this->_rfuScalar(
+            "SELECT COUNT(DISTINCT sc.grantor_id) AS c
+               FROM `{$p}survey_credit` sc
+               JOIN `{$p}kingdom` k ON k.kingdom_id = sc.grantor_id AND k.active = 'Active'
+              WHERE sc.grantor_type = 'kingdom' AND sc.disabled_at IS NULL"
+        );
+        $scParks = $this->_rfuScalar(
+            "SELECT COUNT(DISTINCT sc.grantor_id) AS c
+               FROM `{$p}survey_credit` sc
+               JOIN `{$p}park` pk ON pk.park_id = sc.grantor_id AND pk.active = 'Active'
+              WHERE sc.grantor_type = 'park' AND sc.disabled_at IS NULL"
+        );
+        $scGranted = $this->_rfuScalar(
+            "SELECT COUNT(*) AS c
+               FROM `{$p}survey_credit_grant` g
+               JOIN `{$p}bonus_credit` b ON b.bonus_credit_id = g.bonus_credit_id AND b.revoked_at IS NULL"
+        );
+        $scRevoked = $this->_rfuScalar(
+            "SELECT COUNT(*) AS c
+               FROM `{$p}survey_credit_grant` g
+               JOIN `{$p}bonus_credit` b ON b.bonus_credit_id = g.bonus_credit_id AND b.revoked_at IS NOT NULL"
+        );
+        $scValue = 0.0;
+        $this->db->Clear();
+        $r = $this->db->query(
+            "SELECT COALESCE(SUM(b.credits), 0) AS v
+               FROM `{$p}survey_credit_grant` g
+               JOIN `{$p}bonus_credit` b ON b.bonus_credit_id = g.bonus_credit_id AND b.revoked_at IS NULL"
+        );
+        if ($r !== false && $r->next()) {
+            $scValue = (float)$r->v;
+        }
+        $scPlayers = $this->_rfuScalar(
+            "SELECT COUNT(DISTINCT g.mundane_id) AS c
+               FROM `{$p}survey_credit_grant` g
+               JOIN `{$p}bonus_credit` b ON b.bonus_credit_id = g.bonus_credit_id AND b.revoked_at IS NULL"
+        );
+        // Of the surveys that offer credit, the share of linked respondents who
+        // earned it. A respondent only earns credit when they link their profile,
+        // so the denominator is full-consent responses to credit-bearing surveys.
+        $scEligibleResponses = $this->_rfuScalar(
+            "SELECT COUNT(*) AS c
+               FROM `{$p}survey_response` r
+              WHERE r.is_test = 0 AND r.consent = 'full'
+                AND r.survey_id IN (SELECT survey_id FROM `{$p}survey_credit`)"
+        );
+        $scEarnedPct = $share(min($scGranted, $scEligibleResponses), $scEligibleResponses);
+        $scGrantorBreak = $this->_rfuBreakdown(
+            "SELECT CASE sc.grantor_type WHEN 'kingdom' THEN 'Kingdom-funded' ELSE 'Park-funded' END AS k, COUNT(*) AS c
+               FROM `{$p}survey_credit_grant` g
+               JOIN `{$p}survey_credit` sc ON sc.credit_id = g.credit_id
+               JOIN `{$p}bonus_credit` b ON b.bonus_credit_id = g.bonus_credit_id AND b.revoked_at IS NULL
+              GROUP BY sc.grantor_type ORDER BY FIELD(sc.grantor_type, 'kingdom', 'park')"
+        );
+        $scWeekCounts = $dateCounts(
+            "SELECT DATE_FORMAT(DATE_SUB(DATE(b.granted_at), INTERVAL WEEKDAY(b.granted_at) DAY), '%Y-%m-%d') AS k, COUNT(*) AS c
+               FROM `{$p}survey_credit_grant` g
+               JOIN `{$p}bonus_credit` b ON b.bonus_credit_id = g.bonus_credit_id AND b.revoked_at IS NULL
+              WHERE b.granted_at >= DATE_SUB(CURDATE(), INTERVAL 12 WEEK)
+              GROUP BY k"
+        );
+        $featSurveyCredit = array(
+            'key'         => 'survey_credit',
+            'title'       => 'Bonus Credit for Answering',
+            'description' => 'A kingdom or park can reward everyone who completes a survey and links it to their profile with bonus credit toward class levels. Credit is granted the moment the response is submitted.',
+            'kpis' => array(
+                $this->_rfuKpi('Surveys offering credit', $scSurveys, $svTotal, $share($scSurveys, $svTotal), 'surveys with credit switched on by at least one kingdom or park (and not since switched off)', null, null, 'of surveys created'),
+                $this->_rfuKpi('Kingdoms funding survey credit', $scKingdoms, $activeKingdoms, $kPct($scKingdoms), 'active kingdoms that have switched on credit for a survey — adopting an Amtgard-wide one counts', null, null, 'of active kingdoms'),
+                $this->_rfuKpi('Parks funding survey credit', $scParks, $activeParks, $share($scParks, $activeParks), 'active parks that have switched on credit for a survey', null, null, 'of active parks'),
+                $this->_rfuKpi('Survey credits granted', $scGranted, null, null, 'bonus credits awarded for answering a survey, not counting any later revoked'),
+                $this->_rfuKpi('Class credit awarded for surveys', $scValue, null, null, 'total credit value of the survey credits granted — a credit may be worth more or less than 1', null, null, null, null, 2),
+                $this->_rfuKpi('Players credited for a survey', $scPlayers, null, null, 'distinct players holding at least one survey credit'),
+                $this->_rfuKpi('Linked respondents who earned credit', $scGranted, $scEligibleResponses, $scEarnedPct, 'survey credits granted ÷ fully linked responses to surveys that offer credit — the gap is respondents who answered before credit was switched on or who did not qualify under the funder\'s scope', null, null, 'of linked responses'),
+                $this->_rfuKpi('Survey credits revoked', $scRevoked, null, null, 'survey credits an officer later took back'),
+            ),
+            'charts' => array(
+                $this->_rfuChartFromBreakdown('rfu-survey-credit-funder', 'pie', 'Survey credits by funder', $scGrantorBreak),
+                $this->_rfuChartFromBreakdown('rfu-survey-credit-week', 'column', 'Survey credits granted per week (last 12 weeks)', $fillSeries($scWeekCounts, 12, 'week'), 'Credits'),
+            ),
+        );
+
+        // --- Bonus credits awarded (org-wide) ----------------------------------
+        // The bonus-credit engine behind survey credit is also open to officers
+        // for credits of their own, so this feature counts EVERY bonus credit and
+        // splits it by origin. 'survey' categories are the ones a survey made.
+        $bcAwarded = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}bonus_credit` WHERE revoked_at IS NULL");
+        $bcRevoked = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}bonus_credit` WHERE revoked_at IS NOT NULL");
+        $bcValue = 0.0;
+        $this->db->Clear();
+        $r = $this->db->query("SELECT COALESCE(SUM(credits), 0) AS v FROM `{$p}bonus_credit` WHERE revoked_at IS NULL");
+        if ($r !== false && $r->next()) {
+            $bcValue = (float)$r->v;
+        }
+        $bcPlayers = $this->_rfuScalar("SELECT COUNT(DISTINCT mundane_id) AS c FROM `{$p}bonus_credit` WHERE revoked_at IS NULL");
+        $bcViaSurvey = $this->_rfuScalar(
+            "SELECT COUNT(*) AS c
+               FROM `{$p}bonus_credit` b
+               JOIN `{$p}bonus_credit_category` c ON c.category_id = b.category_id
+              WHERE b.revoked_at IS NULL AND c.source_type = 'survey'"
+        );
+        $bcManual = $bcAwarded - $bcViaSurvey;
+        $bcCategories = $this->_rfuScalar(
+            "SELECT COUNT(*) AS c FROM `{$p}bonus_credit_category` WHERE archived_at IS NULL AND source_type <> 'survey'"
+        );
+        $bcKingdoms = $this->_rfuScalar(
+            "SELECT COUNT(DISTINCT c.scope_id) AS c
+               FROM `{$p}bonus_credit_category` c
+               JOIN `{$p}kingdom` k ON k.kingdom_id = c.scope_id AND k.active = 'Active'
+              WHERE c.scope_type = 'kingdom' AND c.archived_at IS NULL AND c.source_type <> 'survey'"
+        );
+        $bcOrkCategories = $this->_rfuScalar(
+            "SELECT COUNT(*) AS c FROM `{$p}bonus_credit_category`
+              WHERE scope_type = 'ork' AND archived_at IS NULL AND source_type <> 'survey'"
+        );
+        $bcGranters = $this->_rfuScalar("SELECT COUNT(DISTINCT mundane_id) AS c FROM `{$p}bonus_credit_granter`");
+        $bcAdopting = $this->_rfuScalar(
+            "SELECT COUNT(DISTINCT a.kingdom_id) AS c
+               FROM `{$p}bonus_credit_adoption` a
+               JOIN `{$p}kingdom` k ON k.kingdom_id = a.kingdom_id AND k.active = 'Active'
+              WHERE a.withdrawn_at IS NULL"
+        );
+        $bcAcceptOutside = $this->_rfuScalar(
+            "SELECT COUNT(*) AS c
+               FROM `{$p}bonus_credit_kingdom_setting` s
+               JOIN `{$p}kingdom` k ON k.kingdom_id = s.kingdom_id AND k.active = 'Active'
+              WHERE s.accepts_outside = 1"
+        );
+        $bcOriginBreak = array(
+            array('k' => 'Through a survey', 'c' => $bcViaSurvey),
+            array('k' => 'Granted by an officer', 'c' => $bcManual),
+        );
+        $bcMonthBreak = $this->_rfuBreakdown(
+            "SELECT DATE_FORMAT(MIN(granted_at), '%b %Y') AS k, COUNT(*) AS c
+               FROM `{$p}bonus_credit`
+              WHERE revoked_at IS NULL AND granted_at >= DATE_SUB(CURDATE(), INTERVAL 12 MONTH)
+              GROUP BY DATE_FORMAT(granted_at, '%Y-%m') ORDER BY MIN(granted_at) ASC"
+        );
+        $bcClassBreak = $this->_rfuBreakdown(
+            "SELECT cl.name AS k, COUNT(*) AS c
+               FROM `{$p}bonus_credit` b
+               JOIN `{$p}class` cl ON cl.class_id = b.class_id
+              WHERE b.revoked_at IS NULL
+              GROUP BY cl.class_id, cl.name ORDER BY c DESC, cl.name ASC LIMIT 10"
+        );
+        $featBonusCredits = array(
+            'key'         => 'bonus_credits',
+            'title'       => 'Bonus Credits Awarded',
+            'description' => 'Bonus credit counts toward a player\'s class levels and lives in its own category on their profile. Survey credit is one source; kingdoms can also create credits and appoint officers to grant them. Figures cover every bonus credit, whatever its origin.',
+            'kpis' => array(
+                $this->_rfuKpi('Bonus credits awarded', $bcAwarded, null, null, 'credits on player records, not counting any revoked'),
+                $this->_rfuKpi('Class credit awarded', $bcValue, null, null, 'total credit value of those awards — a single award may be worth more or less than 1', null, null, null, null, 2),
+                $this->_rfuKpi('Players with bonus credit', $bcPlayers, null, null, 'distinct players holding at least one bonus credit'),
+                $this->_rfuKpi('Awarded through a survey', $bcViaSurvey, $bcAwarded, $share($bcViaSurvey, $bcAwarded), 'credits whose category was created by a survey', null, null, 'of credits awarded'),
+                $this->_rfuKpi('Granted by an officer', $bcManual, $bcAwarded, $share($bcManual, $bcAwarded), 'credits awarded by hand from a kingdom\'s own or an Amtgard-wide category', null, null, 'of credits awarded'),
+                $this->_rfuKpi('Credits revoked', $bcRevoked, null, null, 'credits an officer took back — kept on record, no longer counted'),
+                $this->_rfuKpi('Credit categories created', $bcCategories, null, null, 'live, non-archived categories an officer can grant from (categories a survey creates for itself are not counted here)'),
+                $this->_rfuKpi('Kingdoms with a credit category', $bcKingdoms, $activeKingdoms, $kPct($bcKingdoms), 'active kingdoms that have defined at least one category of their own', null, null, 'of active kingdoms'),
+                $this->_rfuKpi('Amtgard-wide categories', $bcOrkCategories, null, null, 'categories defined by ORK admins for any kingdom to adopt'),
+                $this->_rfuKpi('Kingdoms adopting an Amtgard-wide credit', $bcAdopting, $activeKingdoms, $kPct($bcAdopting), 'active kingdoms with at least one adoption in force (not withdrawn)', null, null, 'of active kingdoms'),
+                $this->_rfuKpi('Kingdoms accepting outside credit', $bcAcceptOutside, $activeKingdoms, $kPct($bcAcceptOutside), 'kingdoms that let other kingdoms\' credits reach their players', null, null, 'of active kingdoms'),
+                $this->_rfuKpi('Officers appointed to grant credit', $bcGranters, null, null, 'distinct players added as a credit granter by a kingdom'),
+            ),
+            'charts' => array(
+                $this->_rfuChartFromBreakdown('rfu-bonus-origin', 'pie', 'Bonus credits by origin', $bcOriginBreak),
+                $this->_rfuChartFromBreakdown('rfu-bonus-month', 'column', 'Bonus credits granted per month (last 12 months)', $bcMonthBreak, 'Credits'),
+                $this->_rfuChartFromBreakdown('rfu-bonus-class', 'bar', 'Bonus credits by class (top 10)', $bcClassBreak, 'Credits'),
+            ),
+        );
+
+        // --- Finding surveys ----------------------------------------------------
+        $dsBanner = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}survey` WHERE status = 'open' AND show_banner = 1");
+        $dsBannerShare = $share($dsBanner, $svOpenNow);
+        $dsDismissals = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}survey_dismissal`");
+        $dsDismissers = $this->_rfuScalar("SELECT COUNT(DISTINCT mundane_id) AS c FROM `{$p}survey_dismissal`");
+        $dsResume = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}survey` WHERE allow_resume = 1");
+        $featSurveyDiscovery = array(
+            'key'         => 'survey_discovery',
+            'title'       => 'Finding Surveys',
+            'description' => 'Open surveys promote themselves with a site banner, an Available Surveys card on My Amtgard, kingdom and park pages, and a share link. Link opens are not tracked, so reach is read from the banner and what players do with it.',
+            'kpis' => array(
+                $this->_rfuKpi('Open surveys with the banner on', $dsBanner, $svOpenNow, $dsBannerShare, 'surveys that promote themselves in the site-wide banner (on by default, switched off under Promotion in the builder)', null, null, 'of open surveys'),
+                $this->_rfuKpi('Banner dismissals', $dsDismissals, null, null, 'times a player dismissed a survey from the banner — a dismissal never closes the survey for them'),
+                $this->_rfuKpi('Players who dismissed a survey', $dsDismissers, null, null, 'distinct players who have dismissed at least one survey banner'),
+                $this->_rfuKpi('Surveys that let players resume', $dsResume, $svTotal, $share($dsResume, $svTotal), 'surveys saving a player\'s progress so they can finish later', null, null, 'of surveys created'),
+            ),
+            'charts' => array(),
+        );
+
+        $release357 = array(
+            'version' => '3.5.7',
+            'name'    => 'Garber',
+            'date'    => '2026-11-22',
+            'blurb'   => 'Surveys come to the ORK: Amtgard, a kingdom or a park builds a phone-friendly survey and eligible players answer it from My Amtgard, choosing how much of their identity travels with their answers — with bonus credit toward class levels as a thank-you.',
+            'features' => array(
+                $featSurveysCreated,
+                $featSurveyResponses,
+                $featSurveyCredit,
+                $featBonusCredits,
+                $featSurveyDiscovery,
+            ),
+        );
+
         $release356 = array(
             'version' => '3.5.6',
             'name'    => 'Crown',
@@ -6611,6 +7777,7 @@ class Report extends Ork3
             'features' => array(
                 $featQualAdoption,
                 $featQualBank,
+                $featQualSharing,
                 $featQualTaking,
             ),
         );
@@ -6810,6 +7977,7 @@ class Report extends Ork3
         // legacy 'manual' — a recent window shows how players are checking in now.
         $attnSignin     = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}attendance` WHERE `date` >= DATE_SUB(CURDATE(), INTERVAL 30 DAY) AND entry_method = 'signin_link'");
         $attnSelfreg    = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}attendance` WHERE `date` >= DATE_SUB(CURDATE(), INTERVAL 30 DAY) AND entry_method = 'self_reg'");
+        $attnOnline     = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}attendance` a WHERE a.`date` >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)" . Attendance::TypeClause('online', 'a'));
         $entryBreak     = $this->_rfuBreakdown(
             "SELECT entry_method AS k, COUNT(*) AS c FROM `{$p}attendance`
 			 WHERE `date` >= DATE_SUB(CURDATE(), INTERVAL 30 DAY) AND entry_method IS NOT NULL AND entry_method <> ''
@@ -6827,6 +7995,7 @@ class Report extends Ork3
                 $this->_rfuKpi('Self-reg links created', $selfregLinks, null, null, 'rows in self-registration link'),
                 $this->_rfuKpi('Self-reg links redeemed', $selfregUsed, $selfregLinks, $selfregConv, 'self-reg links that created a new player', null, null, 'of self-reg links were used'),
                 $this->_rfuKpi('Self-reg check-ins recorded (30d)', $attnSelfreg, null, null, "attendance in the last 30 days with entry_method 'self_reg'"),
+                $this->_rfuKpi('Online check-ins recorded (30d)', $attnOnline, null, null, 'attendance in the last 30 days marked Online'),
             ),
             'charts' => array(
                 $this->_rfuChartFromBreakdown('rfu-entry-method', 'pie', 'Attendance by entry method (last 30 days)', $entryBreak, 'Sign-ins'),
@@ -7517,7 +8686,7 @@ class Report extends Ork3
                 'players_with_design'    => (int)$playersWithDesign,
                 'active_recommendations' => (int)$activeRecommendations,
             ),
-            'releases' => array($release356, $release355, $release354, $release353, $release352, $release351, $release350),
+            'releases' => array($release357, $release356, $release355, $release354, $release353, $release352, $release351, $release350),
         );
     }
 
@@ -7783,6 +8952,58 @@ class Report extends Ork3
     }
 
     /**
+     * Every active kingdom with its shared-question-library state, by name.
+     * shares   — a saved REEVE qual_config row with share_questions = 1 (no row = out).
+     * reeve_on — the QualTestReeveEnabled switch is on ('"1"', JSON round-tripped).
+     * shared_q — active Reeve questions in a PUBLISHED version, i.e. what the
+     *            kingdom would put in the library; mirrors the join in
+     *            QualTest::getLibraryQuestions() minus the share filter.
+     *
+     * @return array list of ['kingdom_id' => int, 'name' => string, 'shares' => bool, 'reeve_on' => bool, 'shared_q' => int]
+     */
+    private function _rfuQualSharingKingdoms()
+    {
+        $p = DB_PREFIX;
+        $this->db->Clear();
+        $rows = array();
+        $r = $this->db->query(
+            "SELECT k.kingdom_id, k.name,
+					COALESCE(qc.share_questions, 0) AS shares,
+					EXISTS (
+						SELECT 1 FROM `{$p}configuration` cfg
+						 WHERE cfg.type = 'Kingdom' AND cfg.id = k.kingdom_id
+						   AND cfg.`key` = 'QualTestReeveEnabled' AND cfg.value = '\"1\"'
+					) AS reeve_on,
+					(
+						SELECT COUNT(DISTINCT q.qual_question_id)
+						  FROM `{$p}qual_question` q
+						  JOIN `{$p}qual_set_question` sq ON sq.qual_question_id = q.qual_question_id
+						  JOIN `{$p}qual_question_set` s
+						    ON s.qual_question_set_id = sq.qual_question_set_id
+						   AND s.kingdom_id = q.kingdom_id AND s.test_type = 'reeve' AND s.status = 'published'
+						 WHERE q.kingdom_id = k.kingdom_id AND q.test_type = 'reeve' AND q.status = 'active'
+					) AS shared_q
+			   FROM `{$p}kingdom` k
+			   LEFT JOIN `{$p}qual_config` qc
+			     ON qc.kingdom_id = k.kingdom_id AND qc.test_type = 'reeve'
+			  WHERE k.active = 'Active'
+			  ORDER BY k.name ASC"
+        );
+        if ($r !== false) {
+            while ($r->next()) {
+                $rows[] = array(
+                    'kingdom_id' => (int)$r->kingdom_id,
+                    'name'       => $r->name,
+                    'shares'     => ((int)$r->shares === 1),
+                    'reeve_on'   => ((int)$r->reeve_on === 1),
+                    'shared_q'   => (int)$r->shared_q,
+                );
+            }
+        }
+        return $rows;
+    }
+
+    /**
      * Build a link tile listing kingdoms from a caller-supplied query. The query
      * must select kingdom_id, name and a count aliased `c`; each tile row links to
      * the kingdom and carries "<c> <noun>" as its subtitle. $sql is assembled from
@@ -7856,6 +9077,13 @@ class Report extends Ork3
             return $auth;
         }
 
+        // Three full scans of a year or two of attendance (~4s on prod) for a page
+        // opened a handful of times a day: cache the result, stamp it, and let
+        // Admin > Refresh stats bust it (see BustAdminDashboardCache).
+        if (($cache = Ork3::$Lib->ghettocache->get(__CLASS__ . '.' . __FUNCTION__, '', self::DASHBOARD_CACHE_SECONDS)) !== false) {
+            return $cache;
+        }
+
         $thisYearStart = date('Y') . '-01-01';
         $lastYearStart = (date('Y') - 1) . '-01-01';
         $lastYearEnd = date('Y-m-d', strtotime('-1 year'));
@@ -7925,11 +9153,35 @@ class Report extends Ork3
             }
         }
 
-        return [
+        return Ork3::$Lib->ghettocache->cache(__CLASS__ . '.' . __FUNCTION__, '', [
             'TrendStats' => $trendStats,
             'PrevWeekly' => $prevWeekly,
             'PrevMonthly' => $prevMonthly,
-        ];
+            'AsOf' => time(),
+        ]);
+    }
+
+    /**
+     * Drop every cached figure the Admin panel's hero and trend rows read, so the
+     * next load recomputes them. Global-admin only (same gate as the stats).
+     *
+     * @return array<string, mixed>
+     */
+    public function BustAdminDashboardCache($Token = null): array
+    {
+        $auth = $this->_authorizeGlobalAdmin($Token);
+        if ($auth !== null) {
+            return $auth;
+        }
+        Ork3::$Lib->ghettocache->bust(__CLASS__ . '.GetAdminDashboardStats', '');
+        foreach (['all', 'in_person', 'online'] as $type) {
+            $req = ['AttendanceType' => $type];
+            $this->_takeAttendanceType($req);
+            Ork3::$Lib->ghettocache->bust(__CLASS__ . '.GetActiveKingdomsSummary', Ork3::$Lib->ghettocache->key($req));
+        }
+        Ork3::$Lib->ghettocache->bust(__CLASS__ . '.GetDistinctActivePlayerCount', Ork3::$Lib->ghettocache->key(['weeks' => 26]));
+
+        return ['Status' => Success()];
     }
 
     /**
@@ -7993,7 +9245,8 @@ class Report extends Ork3
      * "is there many people at field?" number for the public park page.
      * UNGATED: park-level aggregate, same class of data as the public Live
      * map. Real-time only for parks using QR sign-in links; reeve-entered
-     * attendance appears when it's typed in.
+     * attendance appears when it's typed in. In-person only: online sign-ins
+     * are not people physically on the field. (No cache layer: nothing stale.)
      */
     public function GetParkFieldCountToday($request)
     {
@@ -8002,8 +9255,8 @@ class Report extends Ork3
             return array('Status' => InvalidParameter(), 'Count' => 0);
         }
         $r = $this->db->query(
-            'SELECT COUNT(DISTINCT mundane_id) AS c FROM ' . DB_PREFIX . "attendance
-			 WHERE park_id = $park_id AND date = CURDATE()"
+            'SELECT COUNT(DISTINCT a.mundane_id) AS c FROM ' . DB_PREFIX . "attendance a
+			 WHERE a.park_id = $park_id AND a.date = CURDATE()" . Attendance::TypeClause('in_person', 'a')
         );
         $count = 0;
         if ($r !== false && $r->size() > 0 && $r->next()) {
@@ -8121,16 +9374,20 @@ class Report extends Ork3
         }
 
         $scopeName = '';
+        $resolvedKingdomId = $kingdomId;
         if ($parkId > 0) {
             $this->db->Clear();
             $nr = $this->db->DataSet(
-                'SELECT p.name AS park_name, k.name AS kingdom_name
+                'SELECT p.name AS park_name, p.kingdom_id AS park_kingdom_id, k.name AS kingdom_name
                  FROM ' . DB_PREFIX . 'park p
                  LEFT JOIN ' . DB_PREFIX . 'kingdom k ON k.kingdom_id = p.kingdom_id
                  WHERE p.park_id = ' . $parkId . ' LIMIT 1'
             );
             if ($nr && $nr->Next()) {
                 $scopeName = $nr->kingdom_name . ' — ' . $nr->park_name;
+                if ($resolvedKingdomId <= 0) {
+                    $resolvedKingdomId = (int) $nr->park_kingdom_id;
+                }
             }
         } elseif ($kingdomId > 0) {
             $this->db->Clear();
@@ -8274,6 +9531,7 @@ class Report extends Ork3
                 'Name' => $group['Name'],
                 'DisplayName' => $group['DisplayName'],
                 'KnightGroup' => $knightGroupMap[$group['Name']] ?? '',
+                'KingdomAwardIds' => array_values(array_map('intval', $group['KaIds'])),
             ];
             $pseudoKaIds = array_merge($pseudoKaIds, $group['KaIds']);
             $pseudoKeyCases[] = 'WHEN ka.kingdomaward_id IN (' . implode(',', $group['KaIds'])
@@ -8281,7 +9539,7 @@ class Report extends Ork3
         }
 
         if ($awardCols === []) {
-            return ['ScopeName' => $scopeName, 'LadderAwards' => [], 'GridRows' => []];
+            return ['ScopeName' => $scopeName, 'KingdomId' => $resolvedKingdomId, 'LadderAwards' => [], 'GridRows' => []];
         }
 
         $realIdList = $realAwardIds !== [] ? implode(',', $realAwardIds) : '0';
@@ -8296,11 +9554,12 @@ class Report extends Ork3
         // Cache key must cover both sets or a kingdom gaining a pseudo-ladder
         // would keep serving the old grid.
         $awardIds = $realIdList . '|k' . $pseudoIdList;
-        $gridCacheKey = Ork3::$Lib->ghettocache->key(['type' => $type, 'id' => $id, 'awards' => $awardIds]);
+        $gridCacheKey = Ork3::$Lib->ghettocache->key(['type' => $type, 'id' => $id, 'awards' => $awardIds, 'v' => 3]);
         $cachedGrid = Ork3::$Lib->ghettocache->get(__CLASS__ . '.GetLadderAwardGrid', $gridCacheKey, 1200);
         if ($cachedGrid !== false) {
             return [
                 'ScopeName' => $scopeName,
+                'KingdomId' => $resolvedKingdomId,
                 'LadderAwards' => $awardCols,
                 'GridRows' => $cachedGrid,
             ];
@@ -8318,15 +9577,16 @@ class Report extends Ork3
         // "award_id = 0": 12 of the 25 point at award_id 94 ("Custom Award"), so
         // testing award_id would file Order of the Sharpshooter and friends under
         // column 94 -- which is not even a column here, so they would vanish again.
-        $dataSql = "SELECT m.mundane_id, m.persona, m.suspended, p.park_id, p.name AS park_name,
+        $dataSql = "SELECT m.mundane_id, m.persona, m.suspended, m.is_legend, p.park_id, p.name AS park_name,
                            {$pseudoCaseSql} AS col_key,
-                           MAX(ma.rank) AS max_rank, COUNT(ma.awards_id) AS grant_count
+                           MAX(ma.rank) AS max_rank, COUNT(ma.awards_id) AS grant_count,
+                           MAX(IF(ma.date >= '1980-01-01' AND ma.date <= CURDATE(), ma.date, NULL)) AS last_date
                     FROM " . DB_PREFIX . 'mundane m
                     LEFT JOIN ' . DB_PREFIX . 'park p ON p.park_id = m.park_id
                     JOIN ' . DB_PREFIX . 'awards ma ON ma.mundane_id = m.mundane_id
                     JOIN ' . DB_PREFIX . 'kingdomaward ka ON ka.kingdomaward_id = ma.kingdomaward_id
                     LEFT JOIN ' . DB_PREFIX . "award a ON a.award_id = ka.award_id
-                    WHERE m.active = 1
+                    WHERE (m.active = 1 OR m.is_legend = 1)
                       AND (
                             (a.is_ladder = 1 AND a.award_id IN ({$realIdList}))
                          OR ka.kingdomaward_id IN ({$pseudoIdList})
@@ -8355,6 +9615,7 @@ class Report extends Ork3
                         'ParkId' => (int) $dataResult->park_id,
                         'ParkName' => $dataResult->park_name ?? '',
                         'Suspended' => (int) $dataResult->suspended,
+                        'IsLegend' => (int) $dataResult->is_legend,
                         'Awards' => [],
                     ];
                 }
@@ -8372,12 +9633,17 @@ class Report extends Ork3
                 $val = (is_string($aid) && $aid !== '' && $aid[0] === 'k')
                     ? ($_max > 0 ? $_max : $_count)
                     : max($_max, $_count);
-                $playerData[$mid]['Awards'][$aid] = ['Rank' => $val > 0 ? $val : null, 'IsMaster' => false];
+                $_lastDate = $dataResult->last_date;
+                $playerData[$mid]['Awards'][$aid] = [
+                    'Rank' => $val > 0 ? $val : null,
+                    'IsMaster' => false,
+                    'Date' => ($_lastDate !== null && $_lastDate !== '') ? substr((string) $_lastDate, 0, 10) : null,
+                ];
             }
         }
 
         if ($playerData === []) {
-            return ['ScopeName' => $scopeName, 'LadderAwards' => $awardCols, 'GridRows' => []];
+            return ['ScopeName' => $scopeName, 'KingdomId' => $resolvedKingdomId, 'LadderAwards' => $awardCols, 'GridRows' => []];
         }
 
         $mundaneIds = implode(',', array_keys($playerData));
@@ -8433,9 +9699,15 @@ class Report extends Ork3
                 }
             }
         }
+        $recency = $this->ladderGridRecency(array_keys($playerData));
         foreach ($playerData as $mid => &$pRow) {
-            $pRow['RecentSignIn'] = isset($recentIds[$mid]);
+            // A Legend never signs in again; they stay on the grid as honors
+            // history, so they are never filed under inactive.
+            $pRow['RecentSignIn'] = isset($recentIds[$mid]) || !empty($pRow['IsLegend']);
             $pRow['KnightGroups'] = [];
+            $pRow['LastAwardDate'] = $recency[$mid]['LastAwardDate'] ?? null;
+            $pRow['LastAwardLabel'] = $recency[$mid]['LastAwardLabel'] ?? '';
+            $pRow['LastSignIn'] = $recency[$mid]['LastSignIn'] ?? null;
         }
         unset($pRow);
 
@@ -8470,9 +9742,136 @@ class Report extends Ork3
 
         return [
             'ScopeName' => $scopeName,
+            'KingdomId' => $resolvedKingdomId,
             'LadderAwards' => $awardCols,
             'GridRows' => $gridRows,
         ];
+    }
+
+    /**
+     * Last award (any non-revoked, real-dated, non-future) and last sign-in per player.
+     *
+     * @param list<int> $mundaneIds
+     * @return array<int, array{LastAwardDate: ?string, LastAwardLabel: string, LastSignIn: ?string}>
+     */
+    private function ladderGridRecency(array $mundaneIds): array
+    {
+        $mundaneIds = array_values(array_filter(array_map('intval', $mundaneIds)));
+        if ($mundaneIds === []) {
+            return [];
+        }
+        $in = implode(',', $mundaneIds);
+        $out = [];
+        foreach ($mundaneIds as $mid) {
+            $out[$mid] = ['LastAwardDate' => null, 'LastAwardLabel' => '', 'LastSignIn' => null];
+        }
+
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            'SELECT t.mundane_id, t.date, t.rank, t.label FROM (
+                SELECT ma.mundane_id, ma.date, ma.rank,
+                       COALESCE(NULLIF(ma.custom_name, \'\'), alias.name, NULLIF(ka.name, \'\'), a.name) AS label,
+                       ROW_NUMBER() OVER (PARTITION BY ma.mundane_id ORDER BY ma.date DESC, ma.awards_id DESC) AS rn
+                FROM ' . DB_PREFIX . 'awards ma
+                JOIN ' . DB_PREFIX . 'kingdomaward ka ON ka.kingdomaward_id = ma.kingdomaward_id
+                LEFT JOIN ' . DB_PREFIX . 'award a ON a.award_id = ka.award_id
+                LEFT JOIN ' . DB_PREFIX . 'award alias ON alias.award_id = ma.alias_award_id
+                WHERE ma.mundane_id IN (' . $in . ")
+                  AND (ma.revoked = 0 OR ma.revoked IS NULL)
+                  AND ma.date >= '1980-01-01' AND ma.date <= CURDATE()
+             ) t WHERE t.rn = 1"
+        );
+        if ($rs) {
+            while ($rs->Next()) {
+                $mid = (int) $rs->mundane_id;
+                if (!isset($out[$mid])) {
+                    continue;
+                }
+                $label = trim((string) preg_replace('/^Order of (?:the )?/i', '', (string) $rs->label));
+                $rank = (int) $rs->rank;
+                if ($rank > 0) {
+                    $label .= ' ' . $rank;
+                }
+                $out[$mid]['LastAwardDate'] = (string) $rs->date;
+                $out[$mid]['LastAwardLabel'] = $label;
+            }
+        }
+
+        $this->db->Clear();
+        $ss = $this->db->DataSet(
+            'SELECT mundane_id, MAX(date) AS last_date FROM ' . DB_PREFIX . 'attendance
+             WHERE mundane_id IN (' . $in . ") AND date >= '1980-01-01'
+             GROUP BY mundane_id"
+        );
+        if ($ss) {
+            while ($ss->Next()) {
+                $mid = (int) $ss->mundane_id;
+                if (isset($out[$mid])) {
+                    $out[$mid]['LastSignIn'] = (string) $ss->last_date;
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Players on the Smart Planning Grid's "New Players" list: active, in scope,
+     * not on the main grid, and signed in on 2+ distinct dates in the last 90 days.
+     *
+     * @return array{Status: array<string, mixed>, Players: list<array<string, mixed>>}
+     */
+    public function GetLadderGridNewPlayers($request)
+    {
+        $grid = $this->GetLadderAwardGrid($request);
+        $st = $grid['Status'] ?? null;
+        if (is_array($st) && ($st['Status'] ?? 0) !== 0) {
+            return ['Status' => $st, 'Players' => []];
+        }
+        $kingdomId = valid_id($request['KingdomId'] ?? 0) ? (int) $request['KingdomId'] : 0;
+        $parkId = valid_id($request['ParkId'] ?? 0) ? (int) $request['ParkId'] : 0;
+
+        $onGrid = [];
+        foreach ($grid['GridRows'] ?? [] as $row) {
+            $onGrid[(int) $row['MundaneId']] = true;
+        }
+
+        $locationClause = $parkId > 0 ? 'AND m.park_id = ' . $parkId : 'AND m.kingdom_id = ' . $kingdomId;
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            'SELECT m.mundane_id, m.persona, m.suspended, p.park_id, p.name AS park_name
+             FROM ' . DB_PREFIX . 'mundane m
+             LEFT JOIN ' . DB_PREFIX . 'park p ON p.park_id = m.park_id
+             JOIN ' . DB_PREFIX . "attendance a ON a.mundane_id = m.mundane_id
+                  AND a.date >= DATE_SUB(CURDATE(), INTERVAL 90 DAY) AND a.date <= CURDATE()
+             WHERE m.active = 1 {$locationClause}
+             GROUP BY m.mundane_id, m.persona, m.suspended, p.park_id, p.name
+             HAVING COUNT(DISTINCT a.date) >= 2
+             ORDER BY m.persona"
+        );
+        $players = [];
+        if ($rs) {
+            while ($rs->Next()) {
+                $mid = (int) $rs->mundane_id;
+                if (!$mid || isset($onGrid[$mid])) {
+                    continue;
+                }
+                $players[$mid] = [
+                    'MundaneId' => $mid,
+                    'Persona' => (string) $rs->persona,
+                    'ParkId' => (int) $rs->park_id,
+                    'ParkName' => (string) ($rs->park_name ?? ''),
+                    'Suspended' => (int) $rs->suspended,
+                ];
+            }
+        }
+        $recency = $this->ladderGridRecency(array_keys($players));
+        foreach ($players as $mid => &$pl) {
+            $pl += $recency[$mid];
+        }
+        unset($pl);
+
+        return ['Status' => Success(), 'Players' => array_values($players)];
     }
 
     /**

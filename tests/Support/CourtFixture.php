@@ -22,6 +22,14 @@ final class CourtFixture
     private array $officerSeats = [];
     /** @var list<int> */
     private array $recIds = [];
+    /** @var list<int> */
+    private array $authIds = [];
+    /** @var list<string> */
+    private array $tokens = [];
+    /** @var list<int> */
+    private array $kingdomAwardIds = [];
+    /** @var list<int> */
+    private array $ledgerIds = [];
 
     public function __construct(private readonly PDO $pdo)
     {
@@ -134,18 +142,19 @@ final class CourtFixture
             'pass_to_local'   => 0,
             'scroll_maker_id' => null,
             'regalia_maker_id' => null,
+            'recommendations_id' => null,
         ], $overrides);
 
         $st = $this->pdo->prepare(
             'INSERT INTO ' . DB_PREFIX . 'court_award
              (court_id, mundane_id, kingdomaward_id, rank, status, sort_order, notes, public_comment,
-              pass_to_local, scroll_maker_id, regalia_maker_id)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+              pass_to_local, scroll_maker_id, regalia_maker_id, recommendations_id)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
         $st->execute([
             $courtId, $mundaneId, $row['kingdomaward_id'], $row['rank'], $row['status'],
             $row['sort_order'], $row['notes'], $row['public_comment'], $row['pass_to_local'],
-            $row['scroll_maker_id'], $row['regalia_maker_id'],
+            $row['scroll_maker_id'], $row['regalia_maker_id'], $row['recommendations_id'],
         ]);
         $id = (int) $this->pdo->lastInsertId();
         $this->awardIds[] = $id;
@@ -195,6 +204,22 @@ final class CourtFixture
     }
 
     /**
+     * Give a player a live login token: ork_session is the authoritative token
+     * store IsAuthorized() reads, so a row there is all a token needs.
+     */
+    public function issueToken(int $mundaneId): string
+    {
+        $token = md5(self::MARKER . $mundaneId . bin2hex(random_bytes(8)));
+        $this->pdo->prepare(
+            'INSERT INTO ' . DB_PREFIX . 'session (mundane_id, token, created, last_seen, expires)
+             VALUES (?, ?, NOW(), NOW(), DATE_ADD(NOW(), INTERVAL 72 HOUR))'
+        )->execute([$mundaneId, $token]);
+        $this->tokens[] = $token;
+
+        return $token;
+    }
+
+    /**
      * First kingdomaward in a kingdom — recommendations need a real one to join to.
      */
     public function firstKingdomAwardId(int $kingdomId): array
@@ -223,24 +248,146 @@ final class CourtFixture
             'mask_giver'        => 0,
             'reason'            => 'Fixture recommendation.',
             'dismissed_by'      => null,
+            'monarchy_only'     => 0,
+            'passed_to_local'   => 0,
         ], $overrides);
 
         $st = $this->pdo->prepare(
             'INSERT INTO ' . DB_PREFIX . 'recommendations
              (mundane_id, kingdomaward_id, award_id, rank, recommended_by_id,
-              date_recommended, mask_giver, reason, deleted_at, deleted_by)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+              date_recommended, mask_giver, reason, deleted_at, deleted_by, monarchy_only, passed_to_local)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
         $st->execute([
             $mundaneId, $kaId, $awardId, $row['rank'], $row['recommended_by_id'],
             $row['date_recommended'], $row['mask_giver'], $row['reason'],
             $row['dismissed_by'] ? date('Y-m-d H:i:s') : null,
             $row['dismissed_by'] ?: null,
+            (int) $row['monarchy_only'], (int) $row['passed_to_local'],
         ]);
         $id = (int) $this->pdo->lastInsertId();
         $this->recIds[] = $id;
 
         return $id;
+    }
+
+    /** Any active kingdom other than $excludeKingdomId. */
+    public function otherKingdomId(int $excludeKingdomId): int
+    {
+        $st = $this->pdo->prepare(
+            'SELECT kingdom_id FROM ' . DB_PREFIX . "kingdom
+             WHERE active = 'Active' AND kingdom_id <> ? ORDER BY kingdom_id ASC LIMIT 1"
+        );
+        $st->execute([$excludeKingdomId]);
+
+        return (int) $st->fetchColumn();
+    }
+
+    /** The kingdom's lowest kingdomaward row for a catalog award: ladder tests pass 21 (Rose). */
+    public function kingdomAwardFor(int $kingdomId, int $awardId): array
+    {
+        $st = $this->pdo->prepare(
+            'SELECT kingdomaward_id, award_id FROM ' . DB_PREFIX . 'kingdomaward
+             WHERE kingdom_id = ? AND award_id = ? ORDER BY kingdomaward_id ASC LIMIT 1'
+        );
+        $st->execute([$kingdomId, $awardId]);
+
+        return $st->fetch(PDO::FETCH_ASSOC) ?: [];
+    }
+
+    public function createKingdomAward(int $kingdomId, int $awardId, string $name): int
+    {
+        $this->pdo->prepare(
+            'INSERT INTO ' . DB_PREFIX . 'kingdomaward (kingdom_id, award_id, name) VALUES (?, ?, ?)'
+        )->execute([$kingdomId, $awardId, self::MARKER . '-' . $name]);
+        $id = (int) $this->pdo->lastInsertId();
+        $this->kingdomAwardIds[] = $id;
+
+        return $id;
+    }
+
+    /** A row on the player's permanent award record. */
+    public function createLedgerAward(int $mundaneId, int $kaId, int $awardId, int $rank): int
+    {
+        $this->pdo->prepare(
+            'INSERT INTO ' . DB_PREFIX . "awards
+             (kingdomaward_id, mundane_id, rank, date, given_by_id, note, at_park_id, at_kingdom_id, at_event_id,
+              custom_name, award_id, by_whom_id, entered_at)
+             VALUES (?, ?, ?, CURDATE(), 0, '', 0, 0, 0, '', ?, 0, NOW())"
+        )->execute([$kaId, $mundaneId, $rank, $awardId]);
+        $id = (int) $this->pdo->lastInsertId();
+        $this->ledgerIds[] = $id;
+
+        return $id;
+    }
+
+    public function addSecond(int $recId, int $supporterId): void
+    {
+        $this->pdo->prepare(
+            'INSERT INTO ' . DB_PREFIX . "recommendation_seconds (recommendations_id, supporter_mundane_id, notes)
+             VALUES (?, ?, '')"
+        )->execute([$recId, $supporterId]);
+    }
+
+    /** Snooze a rec against the sitting Monarch and Regent of the recipient's kingdom and park. */
+    public function snoozeRecommendation(int $recId): void
+    {
+        $this->pdo->prepare(
+            'UPDATE ' . DB_PREFIX . "recommendations r
+                JOIN " . DB_PREFIX . "mundane m ON m.mundane_id = r.mundane_id
+                SET r.snoozed_monarch_id = COALESCE((SELECT o.mundane_id FROM " . DB_PREFIX . "officer o
+                        WHERE o.kingdom_id = m.kingdom_id AND o.park_id = m.park_id AND o.role = 'Monarch'
+                        ORDER BY o.officer_id DESC LIMIT 1), 0),
+                    r.snoozed_regent_id = COALESCE((SELECT o.mundane_id FROM " . DB_PREFIX . "officer o
+                        WHERE o.kingdom_id = m.kingdom_id AND o.park_id = m.park_id AND o.role = 'Regent'
+                        ORDER BY o.officer_id DESC LIMIT 1), 0)
+              WHERE r.recommendations_id = ?"
+        )->execute([$recId]);
+    }
+
+    /** A player with a live ork_session token, so domain calls can IsAuthorized() them. */
+    public function createPlayerWithToken(string $tag, int $kingdomId, int $parkId): array
+    {
+        $p = $this->createPlayer($tag, $kingdomId, $parkId);
+        $token = $this->issueToken((int) $p['mundane_id']);
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'mundane SET token = ?, penalty_box = 0, suspended = 0 WHERE mundane_id = ?')
+            ->execute([$token, $p['mundane_id']]);
+
+        return $p + ['token' => $token];
+    }
+
+    public function insertScopedAuth(int $mundaneId, int $parkId, int $kingdomId, string $role = 'create'): int
+    {
+        $this->pdo->prepare(
+            'INSERT INTO ' . DB_PREFIX . 'authorization
+             (mundane_id, park_id, kingdom_id, event_id, unit_id, role, modified)
+             VALUES (?, ?, ?, 0, 0, ?, NOW())'
+        )->execute([$mundaneId, $parkId, $kingdomId, $role]);
+        $id = (int) $this->pdo->lastInsertId();
+        $this->authIds[] = $id;
+
+        return $id;
+    }
+
+    public function insertGlobalAdmin(int $mundaneId): int
+    {
+        return $this->insertScopedAuth($mundaneId, 0, 0, 'admin');
+    }
+
+    public function setPassedToLocal(int $recId, bool $passed): void
+    {
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'recommendations SET passed_to_local = ? WHERE recommendations_id = ?')
+            ->execute([$passed ? 1 : 0, $recId]);
+    }
+
+    public function secondParkId(int $kingdomId, int $excludeParkId): int
+    {
+        $st = $this->pdo->prepare(
+            'SELECT park_id FROM ' . DB_PREFIX . 'park WHERE kingdom_id = ? AND park_id <> ? ORDER BY park_id ASC LIMIT 1'
+        );
+        $st->execute([$kingdomId, $excludeParkId]);
+
+        return (int) $st->fetchColumn();
     }
 
     public function fetchRecommendation(int $recId): array
@@ -303,7 +450,10 @@ final class CourtFixture
         $this->deleteIn('court_award', 'court_id', $this->courtIds);
         $this->deleteIn('court_award', 'court_award_id', $this->awardIds);
         $this->deleteIn('court', 'court_id', $this->courtIds);
+        $this->deleteIn('recommendation_seconds', 'recommendations_id', $this->recIds);
         $this->deleteIn('recommendations', 'recommendations_id', $this->recIds);
+        $this->deleteIn('awards', 'awards_id', $this->ledgerIds);
+        $this->deleteIn('kingdomaward', 'kingdomaward_id', $this->kingdomAwardIds);
 
         // Put borrowed officer seats back before the stand-in players go away.
         $restore = $this->pdo->prepare(
@@ -315,8 +465,14 @@ final class CourtFixture
         $this->officerSeats = [];
 
         $this->deleteIn('officer', 'officer_id', $this->officerIds);
+        $this->deleteIn('authorization', 'authorization_id', $this->authIds);
+        if ($this->tokens) {
+            $in = implode(',', array_fill(0, count($this->tokens), '?'));
+            $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'session WHERE token IN (' . $in . ')')
+                ->execute($this->tokens);
+        }
         $this->deleteIn('mundane', 'mundane_id', $this->mundaneIds);
-        $this->awardIds = $this->courtIds = $this->officerIds = $this->mundaneIds = $this->recIds = [];
+        $this->awardIds = $this->courtIds = $this->officerIds = $this->mundaneIds = $this->recIds = $this->authIds = $this->tokens = $this->kingdomAwardIds = $this->ledgerIds = [];
     }
 
     private function deleteIn(string $table, string $pk, array $ids): void
