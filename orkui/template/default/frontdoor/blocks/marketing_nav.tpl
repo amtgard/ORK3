@@ -129,7 +129,7 @@ $fdItemIsActive = static function ($item) use ($fdHrefMatchesCurrent): bool {
                  showing "ORK Login" beside "Welcome back" reads as a bug). The
                  seeded login label/href still render for anonymous visitors. */ ?>
         <a class="fd-nav-login" href="<?= htmlspecialchars(!empty($ViewerId) ? UIR . 'Player/profile/' . (int)$ViewerId : UIR . 'Admin', ENT_QUOTES) ?>">
-            My ORK
+            My Profile
         </a>
     <?php elseif (!empty($login['label'])): ?>
         <a class="fd-nav-login" href="<?= htmlspecialchars($login['href'] ?? '#', ENT_QUOTES) ?>">
