@@ -49,6 +49,8 @@ html[data-theme="dark"] .cms-wrap {
     --cms-ground: #e9eef7;
     --cms-card: var(--ork-card-bg, #fff);
     --cms-card-shadow: 0 1px 2px rgba(15, 26, 51, .07), 0 3px 10px rgba(15, 26, 51, .05);
+    /* The media library's thumbnail ground; see "Media library" below. */
+    --cms-field: #dfe6f0;
 }
 
 html[data-theme="dark"] {
@@ -56,6 +58,7 @@ html[data-theme="dark"] {
     /* Dark cards separate by value, not by depth; a drop shadow on #2d3748 over
        #1a202c reads as smudge. */
     --cms-card-shadow: none;
+    --cms-field: #20262f;
 }
 
 /* The OGRE admin workspace ground. In dark mode default.theme's
@@ -1535,13 +1538,8 @@ html[data-theme="dark"] .cms-dyninfo-icon { color: #1a1205; }
  * also white, which is what this token is for. --cms-*, never --ork-* (C2).
  * ========================================================================== */
 
-:root {
-    --cms-field: #dfe6f0;
-}
-
-html[data-theme="dark"] {
-    --cms-field: #20262f;
-}
+/* --cms-field is declared with the other tokens at the top of this file
+   (stylelint allows one :root and one dark block per stylesheet). */
 
 /* (0,2,0) to match .cms-modal.cms-modal-sm/-wide, which would otherwise win on
    specificity and clamp this back to 840px. The List view wants the width: six
@@ -1936,15 +1934,14 @@ html[data-theme="dark"] {
     font-family: inherit;
     color: var(--ork-text-secondary);
     text-overflow: ellipsis;
-}
-/* orkui.css paints every `#theme_container input[type="text"]` with the standard
+
+    /* orkui.css paints every `#theme_container input[type="text"]` with the standard
    filled field at (1,2,2) — above anything a class in this stylesheet can reach
    without an absurd selector. .cms-input never has to fight it because it sets
    the SAME background; this control wants the opposite, so background and
    border-colour are forced here and nothing else is. Quiet-until-touched is the
    point: two dozen filled boxes read as a form to complete rather than a list to
    skim, and skimming for the gaps is why this view exists. */
-.cms-media-list-alt {
     background: transparent !important;
     border-color: transparent !important;
 }
@@ -3849,7 +3846,7 @@ html[data-theme="dark"] .cms-empty-thumb.cms-missing-thumb {
     border: 0;
     background: none;
     box-shadow: none;
-    font-family: 'MedievalSharp', var(--ork-font-heading, Georgia), serif;
+    font-family: MedievalSharp, var(--ork-font-heading, Georgia), serif;
     font-size: 21px;
     font-weight: 600;
     line-height: 1.25;
