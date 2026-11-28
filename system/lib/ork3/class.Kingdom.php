@@ -550,6 +550,16 @@ class Kingdom extends Ork3
         }
     }
 
+    /**
+     * Drop every memcached entry. For changes whose reach is too wide to list key
+     * by key, such as a kingdom configuration save (it can change which kingdoms
+     * roll up into statistics, and with that reports, averages and the recap).
+     */
+    public function FlushAllCaches(): void
+    {
+        Ork3::$Lib->ghettocache->memcache->flush();
+    }
+
     public function GetPrincipalities($request)
     {
         $this->kingdom->clear();

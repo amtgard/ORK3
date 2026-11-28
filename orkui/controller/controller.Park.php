@@ -82,7 +82,8 @@ class Controller_Park extends Controller
         // Same-slug kingdom-original ladders, so the rank pickers can say when the
         // recipient already holds the equivalent ladder in another kingdom.
         // Informational only -- see Award::pseudoLadderSiblings().
-        $this->data['PseudoLadderSiblings'] = (new Award())->pseudoLadderSiblings();
+        $this->load_model('Award');
+        $this->data['PseudoLadderSiblings'] = $this->Award->pseudo_ladder_siblings();
         $this->template = '../revised-frontend/Parknew_index.tpl';
         $park_id = preg_replace('/[^0-9]/', '', $park_id);
         if (!valid_id($park_id)) {
@@ -322,7 +323,8 @@ class Controller_Park extends Controller
             ? (bool)(int)$knConfigs['AwardRecsPublic']['Value']
             : true;
         $this->data['AwardRecsPublic'] = $recsPublic;
-        $this->data['CallerIsOrkAdmin'] = $uid > 0 && Ork3::$Lib->authorization->HasAuthority($uid, AUTH_ADMIN, 0, AUTH_EDIT);
+        $this->load_model('Authorization');
+        $this->data['CallerIsOrkAdmin'] = $uid > 0 && $this->Authorization->has_authority((int) $uid, AUTH_ADMIN, 0, AUTH_EDIT);
 
         $this->data['AwardRecommendations'] = [];
         $canManagePark = $this->data['CanManagePark'] ?? false;

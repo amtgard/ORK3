@@ -362,27 +362,27 @@ class Model_Court extends Model
 
     public function get_park_kingdom_id($park_id)
     {
-        return Ork3::$Lib->park->GetParkKingdomId((int)$park_id);
+        return (new Park())->GetParkKingdomId((int)$park_id);
     }
 
     public function get_park_short_info($park_id)
     {
-        return Ork3::$Lib->park->GetParkShortInfo(['ParkId' => (int)$park_id]);
+        return (new Park())->GetParkShortInfo(['ParkId' => (int)$park_id]);
     }
 
     public function get_kingdom_short_info($kingdom_id)
     {
-        return Ork3::$Lib->kingdom->GetKingdomShortInfo(['KingdomId' => (int)$kingdom_id]);
+        return (new Kingdom())->GetKingdomShortInfo(['KingdomId' => (int)$kingdom_id]);
     }
 
     public function get_heraldry_url($type, $id)
     {
-        return Ork3::$Lib->heraldry->GetHeraldryUrl(['Type' => $type, 'Id' => (int)$id]);
+        return (new Heraldry())->GetHeraldryUrl(['Type' => $type, 'Id' => (int)$id]);
     }
 
     public function get_persona($mundane_id)
     {
-        return Ork3::$Lib->player->GetPersona((int)$mundane_id);
+        return (new Player())->GetPersona((int)$mundane_id);
     }
 
     /**
@@ -392,12 +392,12 @@ class Model_Court extends Model
      */
     public function presence_get($call, $key, $ttl)
     {
-        return Ork3::$Lib->ghettocache->get($call, $key, $ttl);
+        return $this->_court()->presenceGet($call, $key, $ttl);
     }
 
     public function presence_put($call, $key, $value)
     {
-        return Ork3::$Lib->ghettocache->cache($call, $key, $value);
+        return $this->_court()->presencePut($call, $key, $value);
     }
 
     private function _court(): Court
