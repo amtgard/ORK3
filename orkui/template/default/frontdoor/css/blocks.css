@@ -983,6 +983,18 @@ html[data-theme="dark"] .fdb-divider-dots {
     padding-top: 16px;
 }
 
+/* The title sits WITH the section below it, so it takes that section's band.
+   A heading block paints no background of its own; left on the page ground
+   above a paper or vellum band, it straddled the seam between the two. The
+   tokens are remapped for dark on .fd-page, so no dark repaint is needed. */
+.fd-pad.fdb-heading-wrap:has(+ .fd-section-light) {
+    background: var(--pk-paper);
+}
+
+.fd-pad.fdb-heading-wrap:has(+ .fd-section-muted) {
+    background: var(--pk-vellum);
+}
+
 /* A heading directly under the breadcrumb trail is the page title. It needs less
    room above than one separating two content groups further down the page. */
 .fd-breadcrumbs + .fd-pad.fdb-heading-wrap {
