@@ -470,6 +470,19 @@
         return n;
     }
     function safeUrl(u) { return typeof u === 'string' && /^https?:\/\//i.test(u) ? u : ''; }
+
+    // Which unit leads, from the visitor's own browser language: Fahrenheit
+    // first only where it is the everyday unit (the US and a few others), miles
+    // first there and in the UK. Everyone else gets Celsius and kilometres
+    // first. Both units are always shown; this only decides the order.
+    var region = ((navigator.languages && navigator.languages[0]) || navigator.language || '').split('-')[1] || '';
+    region = region.toUpperCase();
+    var fahrenheitFirst = ['US', 'LR', 'MM', 'BS', 'BZ', 'KY', 'PW'].indexOf(region) >= 0;
+    var milesFirst = fahrenheitFirst || region === 'GB';
+    function temp(c, f) { return fahrenheitFirst ? f + '°F / ' + c + '°C' : c + '°C / ' + f + '°F'; }
+    // The search radius is set in miles; in kilometres it is rounded to the nearest 10 so it reads as a radius.
+    function reach(mi) { return milesFirst ? mi + ' miles' : (Math.round(mi * 1.609344 / 10) * 10 || 1) + ' km'; }
+    function dist(mi, km) { return milesFirst ? mi + ' mi (' + km + ' km)' : km + ' km (' + mi + ' mi)'; }
     function link(text, href, newTab) {
         var a = el('a', 'fd-link', text);
         a.href = href;
@@ -495,7 +508,7 @@
         if (home) { var a = el('a', '', p.name); a.href = home; name.appendChild(a); } else { name.textContent = p.name; }
         titles.appendChild(name);
         var where = [p.place, p.kingdom].filter(Boolean).join(' · ');
-        var far = p.miles + ' mi (' + p.km + ' km) away';
+        var far = dist(p.miles, p.km) + ' away';
         titles.appendChild(el('div', 'fdb-finder-sub', where ? where + ' · ' + far : far));
         head.appendChild(titles);
         c.appendChild(head);
@@ -510,8 +523,8 @@
         }
 
         if (p.weather) {
-            var wx = 'Forecast: high ' + p.weather.highC + '°C / ' + p.weather.highF + '°F';
-            if (p.weather.lowC !== null) { wx += ', low ' + p.weather.lowC + '°C / ' + p.weather.lowF + '°F'; }
+            var wx = 'Forecast: high ' + temp(p.weather.highC, p.weather.highF);
+            if (p.weather.lowC !== null) { wx += ', low ' + temp(p.weather.lowC, p.weather.lowF); }
             if (p.weather.precip !== null) { wx += ' · ' + p.weather.precip + '% chance of rain or snow'; }
             c.appendChild(el('div', 'fdb-finder-wx', wx));
         }
@@ -559,12 +572,12 @@
                     if (!d || !d.ok) { say((d && d.error) || 'That search did not work. Please try again.', true); return; }
                     var near = (d.origin && d.origin.label) || what;
                     if (!d.parks || !d.parks.length) {
-                        say('No active parks within ' + d.miles + ' miles of ' + near + '. The map below shows every park.');
+                        say('No active parks within ' + reach(d.miles) + ' of ' + near + '. The map below shows every park.');
                         return;
                     }
                     d.parks.forEach(function (p) { results.appendChild(card(p)); });
-                    say((d.parks.length === 1 ? '1 park' : d.parks.length + ' parks') + ' within ' + d.miles
-                        + ' miles of ' + near + ', nearest first.');
+                    say((d.parks.length === 1 ? '1 park' : d.parks.length + ' parks') + ' within ' + reach(d.miles)
+                        + ' of ' + near + ', nearest first.');
                 })
                 .catch(function () {
                     if (mine !== run) { return; }
