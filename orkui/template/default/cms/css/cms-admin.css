@@ -339,6 +339,35 @@ html[data-theme="dark"] .cms-modal [data-tip]:focus-visible::after {
     background: #f7fafc;
     color: #1a202c;
 }
+
+/* Tips inside a container that clips. A block card and the preview pane both
+   clip their overflow (rounded corners), and their tool buttons sit in a header
+   on the top edge, so the default chip above the button was cut off.
+   - Block / nav-item tools: beside the button, on its left and level with it,
+     which stays inside the header whether the card is open or collapsed.
+   - Preview toolbar: below the button, over the preview body. The buttons after
+     the spacer hug the right edge, so their chip is anchored to the right. */
+.cms-shell .cms-block-tools [data-tip]:hover::after,
+.cms-shell .cms-block-tools [data-tip]:focus-visible::after {
+    top: 50%;
+    bottom: auto;
+    left: auto;
+    right: calc(100% + 6px);
+    transform: translateY(-50%);
+}
+
+.cms-shell .cms-preview-pane-head [data-tip]:hover::after,
+.cms-shell .cms-preview-pane-head [data-tip]:focus-visible::after {
+    top: calc(100% + 6px);
+    bottom: auto;
+}
+
+.cms-shell .cms-preview-pane-head .cms-spacer ~ [data-tip]:hover::after,
+.cms-shell .cms-preview-pane-head .cms-spacer ~ [data-tip]:focus-visible::after {
+    left: auto;
+    right: 0;
+    transform: none;
+}
 .cms-rail-nav {
     display: flex;
     flex-direction: column;
