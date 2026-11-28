@@ -15,13 +15,18 @@ class Map extends Ork3
     }
 
     /**
-     * A typed place ("Ottawa", "K1V 1H8", "Austin, TX") to a point on the map,
-     * for the front door's park finder. Public; no token.
+     * A typed place ("Ottawa", "78701", "Austin, TX") to a point on the map, for
+     * the front door's park finder. Public; no token.
      *
-     * Each lookup that reaches Google is billed, so: the text is bounded, an
-     * answer (or the lack of one) is cached under the normalized text, and one
-     * address may ask for 30 uncached places an hour on top of Common::Geocode's
-     * own daily ceiling.
+     * Two sources, cheapest first:
+     *   1. Open-Meteo's place search, the service the ORK already takes its
+     *      weather from: free, no key. Knows cities, "City, State" and many
+     *      postal codes.
+     *   2. Google geocoding, only when (1) finds nothing AND a key is configured:
+     *      billed per lookup, but it knows what (1) does not, Canadian postal
+     *      codes among them.
+     * The text is bounded, an answer (or the lack of one) is cached under the
+     * normalized text, and one address may ask for 30 uncached places an hour.
      *
      * @param array $request [ 'place' => string ]
      * @return array Status, plus Latitude, Longitude and Label when found
@@ -43,30 +48,73 @@ class Map extends Ork3
             }
         }
 
+        // Common's constructor is what creates the rate-limit table handle.
+        new Common();
         if (!Common::RateLimit('finder-place', 30, '+1 hour')) {
             return array('Status' => InvalidParameter('Too many searches from here just now. Please try again later.'));
         }
 
-        $found = Common::Geocode($place, '', '', '');
+        $found = $this->_place_from_open_meteo($place);
+        if ($found === null && defined('GOOGLE_MAPS_ACCESS_API_KEY') && (string) GOOGLE_MAPS_ACCESS_API_KEY !== '') {
+            $found = $this->_place_from_google($place);
+        }
+
+        if ($found === null) {
+            $response = array('Status' => InvalidParameter('We could not find that place. Try a city and state or province.'));
+        } else {
+            $response = array('Status' => Success()) + $found;
+        }
+        if ($cache !== null) {
+            // Re-arm the lifetime for this key: a miss is remembered for an hour only.
+            $cache->get(__CLASS__ . '.' . __FUNCTION__, $key, $found === null ? 3600 : 7 * 86400);
+            $cache->cache(__CLASS__ . '.' . __FUNCTION__, $key, $response);
+        }
+        return $response;
+    }
+
+    /** @return array{Latitude: float, Longitude: float, Label: string}|null */
+    private function _place_from_open_meteo(string $place): ?array
+    {
+        $url = 'https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&format=json&name=' . rawurlencode($place);
+        $ch = curl_init($url);
+        if ($ch === false) {
+            return null;
+        }
+        curl_setopt_array($ch, array(
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 3,
+            CURLOPT_TIMEOUT        => 6,
+            CURLOPT_IPRESOLVE      => CURL_IPRESOLVE_V4,
+        ));
+        $body = curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        $data = ($code === 200 && is_string($body)) ? json_decode($body, true) : null;
+        $top  = is_array($data) && isset($data['results'][0]) && is_array($data['results'][0]) ? $data['results'][0] : null;
+        if ($top === null || !is_numeric($top['latitude'] ?? null) || !is_numeric($top['longitude'] ?? null)) {
+            return null;
+        }
+        $label = implode(', ', array_filter(array(
+            (string) ($top['name'] ?? ''), (string) ($top['admin1'] ?? ''), (string) ($top['country_code'] ?? ''),
+        ), 'strlen'));
+        return array('Latitude' => (float) $top['latitude'], 'Longitude' => (float) $top['longitude'], 'Label' => $label !== '' ? $label : $place);
+    }
+
+    /** @return array{Latitude: float, Longitude: float, Label: string}|null */
+    private function _place_from_google(string $place): ?array
+    {
+        try {
+            $found = Common::Geocode($place, '', '', '');
+        } catch (\Throwable $e) {
+            return null;
+        }
         $geometry = is_array($found) && !empty($found['Location']) ? json_decode((string) $found['Location'], true) : null;
         $lat = $geometry['location']['lat'] ?? null;
         $lng = $geometry['location']['lng'] ?? null;
         if (!is_numeric($lat) || !is_numeric($lng)) {
-            $response = array('Status' => InvalidParameter('We could not find that place. Try a city and state or province.'));
-        } else {
-            $response = array(
-                'Status'    => Success(),
-                'Latitude'  => (float) $lat,
-                'Longitude' => (float) $lng,
-                'Label'     => (string) ($found['Address'] ?? $place),
-            );
+            return null;
         }
-        if ($cache !== null) {
-            // Re-arm the lifetime for this key: a miss is remembered for an hour only.
-            $cache->get(__CLASS__ . '.' . __FUNCTION__, $key, isset($response['Latitude']) ? 7 * 86400 : 3600);
-            $cache->cache(__CLASS__ . '.' . __FUNCTION__, $key, $response);
-        }
-        return $response;
+        return array('Latitude' => (float) $lat, 'Longitude' => (float) $lng, 'Label' => (string) ($found['Address'] ?? $place));
     }
 
     private function _geocode_thunk($geocode)
