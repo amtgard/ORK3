@@ -3822,6 +3822,13 @@ a.cms-sites-slug:hover { color: var(--cms-gold-deep, #caa23a); text-decoration: 
     background: var(--ork-bg-tertiary);
     box-shadow: inset 3px 0 0 var(--cms-gold, #f0b429);
 }
+.cms-linkpick-opt-chosen {
+    flex: 0 0 auto;
+    color: var(--cms-gold-deep, #caa23a);
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
 .cms-linkpick-opt-title {
     font-weight: 600;
     min-width: 0;

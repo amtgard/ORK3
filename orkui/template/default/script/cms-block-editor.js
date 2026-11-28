@@ -1021,6 +1021,7 @@ window.CmsBlockEditor = (function () {
         filter.setAttribute('aria-label', 'Search pages by name');
         var list = el('div', 'cms-linkpick-list');
         pagePane.appendChild(filter);
+        pagePane.appendChild(el('div', 'cms-help', 'Click a page in the list to choose it.'));
         pagePane.appendChild(list);
 
         var addrPane = el('div', 'cms-linkpick-pane');
@@ -1080,6 +1081,11 @@ window.CmsBlockEditor = (function () {
                 if (p.href && normHref(p.href) === cur) {
                     opt.classList.add('cms-linkpick-opt-active');
                     opt.setAttribute('aria-current', 'true');
+                    // Say it in words too: the gold edge alone did not read as
+                    // "this is the page the button goes to".
+                    var chosen = el('span', 'cms-linkpick-opt-chosen',
+                        '<i class="fas fa-check-circle" aria-hidden="true"></i> Selected');
+                    opt.insertBefore(chosen, opt.firstChild);
                 }
                 opt.addEventListener('click', function () {
                     obj[key] = String(p.href || '');
