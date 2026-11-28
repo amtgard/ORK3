@@ -328,8 +328,16 @@ body {
     white-space: pre-line;
     pointer-events: none;
     z-index: var(--z-help-overlay); /* above .cms-overflow-menu (--z-modal-top) */
-    min-width: max-content;
+    /* As wide as its text up to 240px, then it wraps. (This was
+       min-width: max-content, which beats max-width: a long tip ran as one
+       line straight off the edge of whatever held it.) */
+    width: max-content;
     max-width: 240px;
+    /* A chip is plain sentence text wherever it hangs: a column heading is
+       uppercase and letter-spaced, and its tip must not be. */
+    text-transform: none;
+    letter-spacing: normal;
+    text-align: left;
     box-shadow: 0 2px 8px rgba(0, 0, 0, .18);
 }
 html[data-theme="dark"] .cms-shell [data-tip]:hover::after,
@@ -343,12 +351,16 @@ html[data-theme="dark"] .cms-modal [data-tip]:focus-visible::after {
 /* Tips inside a container that clips. A block card and the preview pane both
    clip their overflow (rounded corners), and their tool buttons sit in a header
    on the top edge, so the default chip above the button was cut off.
-   - Block / nav-item tools: beside the button, on its left and level with it,
-     which stays inside the header whether the card is open or collapsed.
+   - Block / nav-item tools, and a table's row actions (its last column, inside
+     a wrapper that clips): beside the button, on its left and level with it,
+     which stays inside the header or row whether a card is open or collapsed
+     and however short the table is.
    - Preview toolbar: below the button, over the preview body. The buttons after
      the spacer hug the right edge, so their chip is anchored to the right. */
 .cms-shell .cms-block-tools [data-tip]:hover::after,
-.cms-shell .cms-block-tools [data-tip]:focus-visible::after {
+.cms-shell .cms-block-tools [data-tip]:focus-visible::after,
+.cms-shell .cms-table td:last-child [data-tip]:hover::after,
+.cms-shell .cms-table td:last-child [data-tip]:focus-visible::after {
     top: 50%;
     bottom: auto;
     left: auto;
@@ -356,14 +368,31 @@ html[data-theme="dark"] .cms-modal [data-tip]:focus-visible::after {
     transform: translateY(-50%);
 }
 
+/* Also a table's column headings: they are the top edge of a wrapper that
+   clips, so their explanation opens below, over the rows. A short table would
+   clip it at the bottom instead (and a tall row-action tip likewise), so the
+   wrapper stops clipping while any tip in it is showing (the rule after this
+   one). */
 .cms-shell .cms-preview-pane-head [data-tip]:hover::after,
-.cms-shell .cms-preview-pane-head [data-tip]:focus-visible::after {
+.cms-shell .cms-preview-pane-head [data-tip]:focus-visible::after,
+.cms-shell .cms-table th[data-tip]:hover::after,
+.cms-shell .cms-table th[data-tip]:focus-visible::after {
     top: calc(100% + 6px);
     bottom: auto;
 }
 
+.cms-shell .cms-table-wrap:has([data-tip]:hover),
+.cms-shell .cms-table-wrap:has([data-tip]:focus-visible) {
+    overflow: visible;
+}
+
+/* Buttons that hug a right edge: the preview toolbar's after its spacer, and
+   the front-door card's on the Sites page. A centred chip ran off that edge, so
+   it is anchored to the button's right side and grows leftwards. */
 .cms-shell .cms-preview-pane-head .cms-spacer ~ [data-tip]:hover::after,
-.cms-shell .cms-preview-pane-head .cms-spacer ~ [data-tip]:focus-visible::after {
+.cms-shell .cms-preview-pane-head .cms-spacer ~ [data-tip]:focus-visible::after,
+.cms-shell .cms-fd-actions [data-tip]:hover::after,
+.cms-shell .cms-fd-actions [data-tip]:focus-visible::after {
     left: auto;
     right: 0;
     transform: none;
