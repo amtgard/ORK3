@@ -756,7 +756,18 @@ document.addEventListener('keydown', function (e) {
 			<div class='nav-dropdown-wrap' id='nav-resources-wrap'>
 				<button class='nav-icon-btn' onclick="document.getElementById('nav-resources-wrap').classList.toggle('open')" title='Resources'><i class='fas fa-book'></i></button>
 				<div class='nav-dropdown-menu' style='min-width:200px'>
+<?php
+	// With the front door and the ORK on separate hostnames (class.HostSplit.php)
+	// the Amtgard website IS this app's landing page: Route=Home shows it here to
+	// someone signed in and sends a visitor to the front-door host. Same tab, as
+	// it is no longer another site. Without the split it stays the outside link.
+	$__navSplitOn = class_exists('HostSplit') && HostSplit::configured();
+?>
+<?php if ($__navSplitOn): ?>
+					<a href='<?= UIR . HostSplit::HOME_ROUTE ?>'><i class='fas fa-globe'></i> Amtgard Website</a>
+<?php else: ?>
 					<a href='https://www.amtgard.com/' target='_blank'><i class='fas fa-globe'></i> Amtgard Website</a>
+<?php endif; ?>
 					<a href='https://wiki.amtgard.com/Main_Page' target='_blank'><i class='fas fa-book-open'></i> Amtgard Wiki</a>
 					<?php if ($this->__session->token != null) : ?>
 					<a href='https://discord.gg/YTS82nxnsh' target='_blank'><i class='fab fa-discord'></i> Amtgard ORK Discord</a>
