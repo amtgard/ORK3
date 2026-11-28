@@ -36,6 +36,14 @@ require_once(dirname(__FILE__) . '/host-guard.php');
 // define('ORK_CANONICAL_HOSTS', 'ork.amtgard.com www.amtgard.com');
 ork_enforce_canonical_host();
 
+// Front door / ORK host split (system/lib/system/class.HostSplit.php): the
+// front door answers on one hostname, the ORK and every login on the other.
+// Off unless BOTH are defined. Keep CACHE_HOST (below) defined as well: it
+// gives both hosts one memcached key prefix, so a page edited on the app host
+// busts the copy the front-door host serves.
+// define('ORK_APP_HOST', 'ork.amtgard.com');
+// define('ORK_FRONTDOOR_HOST', 'www.amtgard.com');
+
 define('HTTP_SERVICE', 'http://' . $_SERVER['HTTP_HOST'] . '/' . ORK_DIST_NAME . '/orkservice/');
 define('HTTP_UI', 'http://' . $_SERVER['HTTP_HOST'] . '/' . ORK_DIST_NAME . '/orkui/');
 define('HTTP_UI_REMOTE', 'http://' . $_SERVER['HTTP_HOST'] . '/' . ORK_DIST_NAME . '/orkui/');

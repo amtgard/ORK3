@@ -45,6 +45,42 @@ if (empty($_REQUEST[ 'Route' ])) {
     $_REQUEST[ 'Route' ] = '';
 }
 
+// One app, two hostnames (class.HostSplit.php): the front door on one, the ORK
+// on the other. Off unless the config defines both hosts. A GET is redirected
+// with 302. Anything else aimed at an ORK page on the front-door host (a login
+// form posted there by hand) is sent on with 307, method and body intact, so
+// nothing of the ORK ever answers there; a non-GET for a front-door page on the
+// app host is left to answer where it landed.
+if (HostSplit::configured()) {
+    $_split = HostSplit::decide(
+        (string) ($_SERVER['HTTP_HOST'] ?? ''),
+        (string) $_REQUEST['Route'],
+        isset($Session->user_id) && (int) $Session->user_id > 0,
+        HostSplit::appHost(),
+        HostSplit::frontDoorHost()
+    );
+    if ($_split['action'] === HostSplit::REROUTE) {
+        $_REQUEST['Route'] = $_split['route'];
+    } elseif (
+        $_split['action'] === HostSplit::REDIRECT
+        && (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET'
+            || HostSplit::normalize($_split['host']) === HostSplit::normalize(HostSplit::appHost()))
+    ) {
+        $_splitScheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https') ? 'https' : 'http';
+        // The destination depends on who is asking, so no shared cache may keep it.
+        header('Cache-Control: private, no-store');
+        header('Location: ' . HostSplit::redirectUrl(
+            $_splitScheme,
+            $_split['host'],
+            (string) ($_SERVER['REQUEST_URI'] ?? '/'),
+            (string) $_REQUEST['Route'],
+            (string) $_split['route']
+        ), true, ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' ? 302 : 307);
+        exit;
+    }
+}
+
 // Redirect legacy index routes to their profile equivalents
 $_legacyRedirects = [
     'Park/index/'       => 'Park/profile/',
