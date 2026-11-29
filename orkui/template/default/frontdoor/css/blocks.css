@@ -988,12 +988,21 @@ html[data-theme="dark"] .fdb-divider-dots {
    A heading block paints no background of its own; left on the page ground
    above a paper or vellum band, it straddled the seam between the two. The
    tokens are remapped for dark on .fd-page, so no dark repaint is needed. */
-.fd-pad.fdb-heading-wrap:has(+ .fd-section-light) {
+/* Two headings in a row (a page title, then a section title) are one group
+   with the section after them, so the first takes the band as well. */
+.fd-pad.fdb-heading-wrap:has(+ .fd-section-light),
+.fd-pad.fdb-heading-wrap:has(+ .fdb-heading-wrap + .fd-section-light) {
     background: var(--pk-paper);
 }
 
-.fd-pad.fdb-heading-wrap:has(+ .fd-section-muted) {
+.fd-pad.fdb-heading-wrap:has(+ .fd-section-muted),
+.fd-pad.fdb-heading-wrap:has(+ .fdb-heading-wrap + .fd-section-muted) {
     background: var(--pk-vellum);
+}
+
+/* The second of the pair sits close under the first, not a full section away. */
+.fd-pad.fdb-heading-wrap + .fd-pad.fdb-heading-wrap {
+    padding-top: 14px;
 }
 
 /* A heading directly under the breadcrumb trail is the page title. It needs less
