@@ -57,6 +57,10 @@ final class ParkNearbyParksTest extends TestCase
             $this->assertArrayHasKey('Next', $p);
             $this->assertArrayHasKey('Weather', $p);
             $this->assertArrayNotHasKey('HasHeraldry', $p);
+            // A figure only from FINDER_MIN_PLAYERS up, and a figure means somebody signed in.
+            $this->assertTrue($p['RecentPlayers'] === null || $p['RecentPlayers'] >= Park::FINDER_MIN_PLAYERS);
+            $this->assertIsBool($p['RecentSignIns']);
+            $this->assertTrue($p['RecentPlayers'] === null || $p['RecentSignIns']);
         }
         $this->assertSame(count($r['Parks']), count(array_unique(array_column($r['Parks'], 'ParkId'))), 'one row per park');
     }

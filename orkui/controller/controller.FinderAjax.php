@@ -89,6 +89,8 @@ class Controller_FinderAjax extends Controller
                 // Different players signed in over the last few months, rounded; null when too few to say.
                 'players'    => isset($row['RecentPlayers']) ? (int) $row['RecentPlayers'] : null,
                 'playerWeeks' => Park::FINDER_PLAYER_WEEKS,
+                // Whether anyone at all signed in over that time (the small count itself is never sent).
+                'anySignIns' => !empty($row['RecentSignIns']),
                 'profileUrl' => UIR . 'Park/profile/' . $id,
                 'siteUrl'    => !empty($sites[$id]) ? $siteBase . '/p/' . rawurlencode((string) $sites[$id]) : '',
                 // The park's own site or social page, from its ORK record.

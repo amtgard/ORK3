@@ -1367,6 +1367,8 @@ class Park extends Ork3
             // How busy the park is, as a rounded figure; nothing at all for a
             // handful, which says more about record keeping than about the park.
             $row[ 'RecentPlayers' ] = self::FinderPlayersFigure((int) ($players[ $parkId ] ?? 0));
+            // With no figure, a card still tells "a few" from "nobody at all".
+            $row[ 'RecentSignIns' ] = (int) ($players[ $parkId ] ?? 0) > 0;
 
             $parks[] = $row;
         }

@@ -546,6 +546,16 @@
             var months = Math.max(1, Math.round((p.playerWeeks || 13) / 4.33));
             c.appendChild(el('div', 'fdb-finder-sub', 'About ' + p.players + ' players in the last '
                 + (months === 1 ? 'month' : months + ' months')));
+        } else if (p.players === null) {
+            // Too few recorded sign-ins to give a figure. That is as often late
+            // record keeping as a quiet park, so it is said gently and with the
+            // one useful thing to do about it.
+            // "Get in touch" is only said when the card offers a way to: the
+            // park's own website or social page, or its Amtgard site.
+            var reachable = !!(safeUrl(p.websiteUrl) || safeUrl(p.siteUrl));
+            c.appendChild(el('div', 'fdb-finder-sub', p.anySignIns === false
+                ? 'No recent sign-ins recorded.' + (reachable ? ' Contact the park before visiting.' : '')
+                : 'A smaller group.' + (reachable ? ' Get in touch before your first visit.' : '')));
         }
 
         if (p.weather) {
