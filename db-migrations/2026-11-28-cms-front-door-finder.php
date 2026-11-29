@@ -37,7 +37,7 @@ require_once __DIR__ . '/_cms_cli_bootstrap.php';
 
 $dryRun = in_array('--dry-run', $argv ?? array(), true);
 
-const FINDER_SLUG = 'find-a-park';
+const FINDER_SLUG = CmsPage::FINDER_SLUG;
 const FINDER_HREF = '/orkui/index.php?Route=Page/view/' . FINDER_SLUG;
 // Kept under ~155 characters, the length search results show before cutting off.
 const HOME_DESCRIPTION = 'Amtgard is a medieval fantasy combat sport played with foam-padded weapons. '

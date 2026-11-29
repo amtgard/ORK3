@@ -192,6 +192,32 @@ class CmsPage extends CmsBase
         return $this->_firstRow($r);
     }
 
+    /** The site-wide page that holds the park finder block. */
+    public const FINDER_SLUG = 'find-a-park';
+
+    /**
+     * The route (below UIR) of the park finder page, or '' when this site has no
+     * published one. In-app "find a chapter" links use it when it is there and
+     * keep their old destination when it is not, so they never lead to a 404 on
+     * a site whose front-door content has not been set up. Served from the
+     * page's cached bundle.
+     *
+     * @return string 'Page/view/find-a-park' | ''
+     */
+    public function FinderPageRoute()
+    {
+        $bundle = $this->GetPageWithBlocks('global', 0, self::FINDER_SLUG);
+        if (empty($bundle['page'])) {
+            return '';
+        }
+        foreach ((array)($bundle['blocks'] ?? array()) as $block) {
+            if (($block['type'] ?? '') === 'park_finder') {
+                return 'Page/view/' . self::FINDER_SLUG;
+            }
+        }
+        return '';
+    }
+
     /**
      * The site-wide nav chrome (logo, call-to-action, login link), which is
      * edited on the home page's nav block. Every other public page's header
