@@ -1908,6 +1908,16 @@ class Report extends Ork3
         if (!isset($per_period)) {
             $per_period = date("Y-m-d", strtotime("$report_to -$request[Periods] day"));
         }
+        // Bound the inner scan by date. The outer query filters on each group's
+        // max(date), which on its own makes the inner query aggregate the scope's
+        // entire attendance history for every request (a one-week report on a
+        // kingdom read every sign-in the kingdom ever had). A group spans at most
+        // one week, so a week of padding either side keeps every group that the
+        // outer filter accepts whole, and keeps the groups it rejects rejected.
+        $inner_from = date("Y-m-d", strtotime("$per_period -7 day"));
+        $inner_to = date("Y-m-d", strtotime("$report_to +7 day"));
+        $where = (strlen((string)($where ?? '')) > 0 ? "$where and" : "where")
+            . " ssa.date > '$inner_from' and ssa.date <= '$inner_to'";
         switch ($request['ByPeriod']) {
             case 'week':
                 $by_period = 'ssa.date_year, ssa.date_week3';
