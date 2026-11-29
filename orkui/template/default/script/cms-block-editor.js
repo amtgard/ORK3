@@ -1420,7 +1420,13 @@ window.CmsBlockEditor = (function () {
         kingdoms_teaser: [
             { key: 'heading', type: 'text', label: 'Heading' },
             { key: 'kicker', type: 'text', label: 'Kicker', placeholder: 'Small label above heading' },
-            { key: 'limit', type: 'number', label: 'Max kingdoms shown', placeholder: '12' },
+            { key: 'limit', type: 'number', label: 'Max kingdoms shown', placeholder: '12',
+              help: 'Up to 24. Set it to the number of kingdoms to show them all.' },
+            { key: 'order', type: 'select', label: 'Order', options: [
+                { value: 'alpha', label: 'Alphabetical' }, { value: 'daily', label: 'Different every day' }
+            ], help: '“Different every day” shuffles the kingdoms daily, so none is always first, and when fewer are shown than exist each gets its turn.' },
+            { key: 'show_park_count', type: 'bool', label: 'Show number of parks', default: 0,
+              help: 'Adds “14 parks” under each kingdom’s name. A principality’s parks count toward its kingdom.' },
             { key: 'show_provinces', type: 'bool', label: 'Show states / provinces', default: 0,
               help: 'Lists the states or provinces each kingdom’s active parks are in, under its name.' },
             { key: 'more_href', type: 'url', label: 'Where “Browse all” goes', placeholder: 'https://…' }

@@ -156,7 +156,7 @@ class CmsBlockRegistry
                 'description'    => 'Live grid of active parent kingdoms with heraldry, linking to each kingdom profile.',
                 'addable'        => true,
                 'scopes'         => null,
-                'starter_fields' => array('kicker' => '', 'heading' => '', 'limit' => 12, 'more_href' => '', 'show_provinces' => 0),
+                'starter_fields' => array('kicker' => '', 'heading' => '', 'limit' => 12, 'more_href' => '', 'show_provinces' => 0, 'show_park_count' => 0, 'order' => 'alpha'),
             ),
             'park_finder' => array(
                 'label'          => 'Park Finder',

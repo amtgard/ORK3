@@ -168,12 +168,47 @@ class CmsRenderCache
     }
 
     /**
-     * kingdoms_teaser: 'l12' / 'l12.s1' — global, so no org id in the key. The
-     * '.s1' variant carries each card's states/provinces line.
+     * kingdoms_teaser: 'l12' / 'l12.s1' / 'l12.d20261128' — global, so no org id
+     * in the key. The '.s1' variant carries each card's states/provinces line.
+     * The '.d<day>' variant is the daily-shuffled order: WHICH kingdoms make the
+     * cut changes with the day, so the day is part of the key and yesterday's
+     * entry simply ages out.
+     *
+     * @param int    $limit
+     * @param bool   $showProvinces
+     * @param string $day  '' for alphabetical order, else TeaserDay()
      */
-    public static function TeaserKey($limit, $showProvinces = false)
+    public static function TeaserKey($limit, $showProvinces = false, $day = '')
     {
-        return 'l' . (int)$limit . ($showProvinces ? '.s1' : '');
+        $day = preg_replace('/[^0-9]/', '', (string) $day);
+        return 'l' . (int)$limit . ($showProvinces ? '.s1' : '') . ($day !== '' ? '.d' . $day : '');
+    }
+
+    /** The day a daily-shuffled kingdoms_teaser is keyed and seeded by. */
+    public static function TeaserDay()
+    {
+        return date('Ymd');
+    }
+
+    /**
+     * Kingdom rows in the day's order: the same for every visitor all day, a
+     * different order tomorrow, so no kingdom is always first or always cut.
+     * Deterministic (a hash of day + kingdom id), which is what lets the result
+     * be cached and lets a test pin it.
+     *
+     * @param array<int,array> $rows each with a 'KingdomId'
+     * @param string           $day  TeaserDay()
+     * @return array<int,array>
+     */
+    public static function TeaserDailyOrder(array $rows, $day)
+    {
+        $rows = array_values($rows);
+        usort($rows, static function ($a, $b) use ($day) {
+            $ha = md5($day . ':' . (int) ($a['KingdomId'] ?? 0));
+            $hb = md5($day . ':' . (int) ($b['KingdomId'] ?? 0));
+            return strcmp($ha, $hb) ?: ((int) ($a['KingdomId'] ?? 0) <=> (int) ($b['KingdomId'] ?? 0));
+        });
+        return $rows;
     }
 
     /* ------------------------------------------------------------------ *
@@ -277,12 +312,16 @@ class CmsRenderCache
     public static function GlobalKeys()
     {
         $out = array();
-        for ($l = 1; $l <= self::TEASER_LIMIT_MAX; $l++) {
-            foreach (array(false, true) as $showProvinces) {
-                $out[] = array(
-                    'ns'  => self::NS_KINGDOMS_TEASER,
-                    'key' => self::TeaserKey($l, $showProvinces),
-                );
+        // Alphabetical entries, and today's daily-order ones (earlier days have
+        // already aged out on their own TTL).
+        foreach (array('', self::TeaserDay()) as $day) {
+            for ($l = 1; $l <= self::TEASER_LIMIT_MAX; $l++) {
+                foreach (array(false, true) as $showProvinces) {
+                    $out[] = array(
+                        'ns'  => self::NS_KINGDOMS_TEASER,
+                        'key' => self::TeaserKey($l, $showProvinces, $day),
+                    );
+                }
             }
         }
         return $out;
