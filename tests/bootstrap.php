@@ -49,6 +49,26 @@ if (!class_exists('Memcached', false)) {
             return true;
         }
 
+        // Mirrors the extension's result code for add() on an existing key.
+        public const RES_NOTSTORED = 14;
+
+        /** Nothing is ever stored here, so a key never exists already. */
+        public function add(string $key, mixed $value, int $expiration = 0): bool
+        {
+            return true;
+        }
+
+        /** No counters: false, as the extension answers for a missing key. */
+        public function increment(string $key, int $offset = 1): int|false
+        {
+            return false;
+        }
+
+        public function getResultCode(): int
+        {
+            return 0;
+        }
+
         /** @return array<string, array<string, int>> */
         public function getStats(): array
         {
