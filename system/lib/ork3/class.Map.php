@@ -39,6 +39,15 @@ class Map extends Ork3
             return array('Status' => InvalidParameter('Enter a city, region or postal code.'));
         }
 
+        // A Canadian postal code is answered from a table shipped with the code
+        // (the free geocoder below does not know them): no outside request, so it
+        // is neither rate-limited nor cached. Checked before the cache, which
+        // may still hold "not found" for the same text from an earlier lookup.
+        $postal = self::CanadianPostalArea($place);
+        if ($postal !== null) {
+            return array('Status' => Success()) + $postal;
+        }
+
         $cache = isset(Ork3::$Lib->ghettocache) ? Ork3::$Lib->ghettocache : null;
         $key   = md5(strtolower($place));
         if ($cache !== null) {
@@ -46,14 +55,6 @@ class Map extends Ork3
             if (is_array($hit)) {
                 return $hit;
             }
-        }
-
-        // A Canadian postal code is answered from a table shipped with the code
-        // (the free geocoder below does not know them): no outside request, so it
-        // is neither rate-limited nor cached.
-        $postal = self::CanadianPostalArea($place);
-        if ($postal !== null) {
-            return array('Status' => Success()) + $postal;
         }
 
         // Common's constructor is what creates the rate-limit table handle.

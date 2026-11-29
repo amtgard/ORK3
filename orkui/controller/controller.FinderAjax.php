@@ -86,6 +86,9 @@ class Controller_FinderAjax extends Controller
                 'miles'      => $row['DistanceMiles'] === null ? null : (float) $row['DistanceMiles'],
                 'km'         => $row['DistanceMiles'] === null ? null : round((float) $row['DistanceMiles'] * 1.609344, 1),
                 'heraldry'   => (string) $row['HeraldryUrl'],
+                // Different players signed in over the last few months, rounded; null when too few to say.
+                'players'    => isset($row['RecentPlayers']) ? (int) $row['RecentPlayers'] : null,
+                'playerWeeks' => Park::FINDER_PLAYER_WEEKS,
                 'profileUrl' => UIR . 'Park/profile/' . $id,
                 'siteUrl'    => !empty($sites[$id]) ? $siteBase . '/p/' . rawurlencode((string) $sites[$id]) : '',
                 // The park's own site or social page, from its ORK record.

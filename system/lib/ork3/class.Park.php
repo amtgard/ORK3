@@ -1209,6 +1209,85 @@ class Park extends Ork3
         return [ 'Status' => Success(), 'Parks' => $this->_finderCards($rows) ];
     }
 
+    /** The finder's activity figure looks back this many weeks... */
+    public const FINDER_PLAYER_WEEKS = 13;
+
+    /** ...and is left off a card below this many players. */
+    public const FINDER_MIN_PLAYERS = 5;
+
+    /**
+     * The figure a finder card shows for a count of recent players: nothing
+     * below FINDER_MIN_PLAYERS, the count itself up to 19, and the nearest five
+     * from 20 up (the card says "about").
+     */
+    public static function FinderPlayersFigure(int $count): ?int
+    {
+        if ($count < self::FINDER_MIN_PLAYERS) {
+            return null;
+        }
+        return $count >= 20 ? (int) (round($count / 5) * 5) : $count;
+    }
+
+    /**
+     * How many different players signed in at each park in the last
+     * FINDER_PLAYER_WEEKS weeks. One indexed query for the parks not already
+     * remembered; each park's figure is kept for a day.
+     *
+     * @param array $parkIds
+     * @return array<int,int> park_id => players (0 for a park with none)
+     */
+    public function RecentPlayerCounts(array $parkIds): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $parkIds), function ($id) {
+            return $id > 0;
+        })));
+        $cache  = isset(Ork3::$Lib->ghettocache) ? Ork3::$Lib->ghettocache : null;
+        $call   = __CLASS__ . '.' . __FUNCTION__;
+        $counts = [ ];
+        $need   = [ ];
+        foreach ($ids as $id) {
+            $hit = $cache !== null ? $cache->get($call, $cache->key([ $id ]), 86400) : false;
+            if ($hit !== false && is_numeric($hit)) {
+                $counts[ $id ] = (int) $hit;
+            } else {
+                $need[] = $id;
+            }
+        }
+        if (empty($need)) {
+            return $counts;
+        }
+
+        // PHP's date, not CURDATE(): PHP runs on Central time and MySQL on UTC.
+        $since = date('Y-m-d', strtotime('-' . self::FINDER_PLAYER_WEEKS . ' weeks'));
+        $found = array_fill_keys($need, 0);
+        $this->db->Clear();
+        $rs = $this->db->query(
+            "SELECT park_id, COUNT(DISTINCT mundane_id) AS players
+               FROM " . DB_PREFIX . "attendance
+              WHERE park_id IN (" . implode(',', $need) . ") AND date >= '$since' AND mundane_id > 0
+              GROUP BY park_id"
+        );
+        if ($rs === false) {
+            return $counts;
+        }
+        if ($rs->size() > 0) {
+            while ($rs->next()) {
+                if (isset($found[ (int) $rs->park_id ])) {
+                    $found[ (int) $rs->park_id ] = (int) $rs->players;
+                }
+            }
+        }
+        foreach ($found as $id => $n) {
+            $counts[ $id ] = $n;
+            if ($cache !== null) {
+                // Stored as a string: a cached 0 must not read back as "nothing cached".
+                $cache->get($call, $cache->key([ $id ]), 86400);
+                $cache->cache($call, $cache->key([ $id ]), (string) $n);
+            }
+        }
+        return $counts;
+    }
+
     /**
      * Turn finder rows (ParkId, ParkName, ..., HasHeraldry, Website) into what a
      * result card shows: heraldry, the soonest upcoming meeting and where it is,
@@ -1216,6 +1295,7 @@ class Park extends Ork3
      */
     private function _finderCards(array $rows): array
     {
+        $players = $this->RecentPlayerCounts(array_column($rows, 'ParkId'));
         $ids = array_column($rows, 'ParkId');
         $weather = [ ];
         if (!empty($ids)) {
@@ -1283,6 +1363,10 @@ class Park extends Ork3
                     ];
                 }
             }
+
+            // How busy the park is, as a rounded figure; nothing at all for a
+            // handful, which says more about record keeping than about the park.
+            $row[ 'RecentPlayers' ] = self::FinderPlayersFigure((int) ($players[ $parkId ] ?? 0));
 
             $parks[] = $row;
         }

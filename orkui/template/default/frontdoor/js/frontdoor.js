@@ -542,6 +542,12 @@
             c.appendChild(el('div', 'fdb-finder-sub', 'No meeting day is listed for this park yet.'));
         }
 
+        if (typeof p.players === 'number' && p.players > 0) {
+            var months = Math.max(1, Math.round((p.playerWeeks || 13) / 4.33));
+            c.appendChild(el('div', 'fdb-finder-sub', 'About ' + p.players + ' players in the last '
+                + (months === 1 ? 'month' : months + ' months')));
+        }
+
         if (p.weather) {
             var wx = 'Forecast: high ' + temp(p.weather.highC, p.weather.highF);
             if (p.weather.lowC !== null) { wx += ', low ' + temp(p.weather.lowC, p.weather.lowF); }
