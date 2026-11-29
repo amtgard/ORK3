@@ -1871,6 +1871,85 @@ class Report extends Ork3
         return Ork3::$Lib->ghettocache->cache(__CLASS__ . '.' . __FUNCTION__, $cache_key, $response);
     }
 
+    /**
+     * Seconds the attendance report's queries may use in one request, all of
+     * them together. The database ends a statement that runs past what is left
+     * (SET STATEMENT max_statement_time), so a report nobody is waiting for any
+     * more cannot keep a connection busy indefinitely.
+     */
+    public const ATTENDANCE_QUERY_BUDGET = 60;
+    /** How long one build of a heavy report may hold its "being built" marker. */
+    public const HEAVY_REPORT_LOCK_SECONDS = 120;
+    /** How long a finished heavy report is reused before it is built again. */
+    public const HEAVY_REPORT_CACHE_SECONDS = 600;
+
+    private static $attendance_deadline = null;
+    private static $attendance_timed_out = false;
+
+    /**
+     * Run one attendance report query under the request's time budget.
+     * Returns false without querying when the budget is already spent.
+     */
+    private function attendanceQuery($sql)
+    {
+        if (self::$attendance_deadline === null) {
+            self::$attendance_deadline = microtime(true) + self::ATTENDANCE_QUERY_BUDGET;
+        }
+        $left = self::$attendance_deadline - microtime(true);
+        if ($left < 1) {
+            self::$attendance_timed_out = true;
+            return false;
+        }
+        $r = $this->db->query('SET STATEMENT max_statement_time=' . (int)ceil($left) . ' FOR ' . $sql);
+        // 1969 = ER_STATEMENT_TIMEOUT. PDO runs in warning mode here, so a
+        // statement the database ended looks like an empty result otherwise.
+        if ($r !== false && (int)($r->__ERROR[0][2][1] ?? 0) === 1969) {
+            self::$attendance_timed_out = true;
+        }
+        return $r;
+    }
+
+    /** True when an attendance report query in this request ran out of time. */
+    public function AttendanceTimedOut()
+    {
+        return self::$attendance_timed_out;
+    }
+
+    private function heavyReportKey($key, $part)
+    {
+        return Ork3::$Lib->ghettocache->prefix . '.Report.Heavy.' . $part . '.' . md5((string)$key);
+    }
+
+    /** A recently finished copy of a heavy report, or false. */
+    public function HeavyReportCached($key)
+    {
+        return Ork3::$Lib->ghettocache->memcache->get($this->heavyReportKey($key, 'data'));
+    }
+
+    /**
+     * Claim the right to build a heavy report. False means another request is
+     * building the same one right now. If the cache server cannot be reached
+     * the claim succeeds, so the report still works without it.
+     */
+    public function HeavyReportBegin($key)
+    {
+        $mc = Ork3::$Lib->ghettocache->memcache;
+        if ($mc->add($this->heavyReportKey($key, 'lock'), 1, self::HEAVY_REPORT_LOCK_SECONDS)) {
+            return true;
+        }
+        return $mc->getResultCode() !== Memcached::RES_NOTSTORED;
+    }
+
+    /** Release the claim; with $data, keep the finished report for reuse. */
+    public function HeavyReportFinish($key, $data = null)
+    {
+        $mc = Ork3::$Lib->ghettocache->memcache;
+        if ($data !== null) {
+            $mc->set($this->heavyReportKey($key, 'data'), $data, self::HEAVY_REPORT_CACHE_SECONDS);
+        }
+        $mc->delete($this->heavyReportKey($key, 'lock'));
+    }
+
     public function AttendanceSummary($request)
     {
         if (valid_id($request['EventId'])) {
@@ -1966,7 +2045,7 @@ class Report extends Ork3
 					group by $group_period
 					order by a.date desc, kingdom_name asc, park_name asc, event_name asc";
 
-        $r = $this->db->query($sql);
+        $r = $this->attendanceQuery($sql);
         if ($r !== false && $r->size() > 0) {
             $response = array( 'Status' => Success(), 'Dates' => array());
             while ($r->next()) {
@@ -2974,14 +3053,14 @@ class Report extends Ork3
         $in_person_avg = 0;
         $online_avg = 0;
 
-        $r = $this->db->query($sql_total);
+        $r = $this->attendanceQuery($sql_total);
         if ($r && $r->next()) {
             $total = (int)$r->total_distinct;
             $in_person_total = (int)$r->total_in_person;
             $online_total = (int)$r->total_online;
         }
 
-        $r = $this->db->query($sql_avg);
+        $r = $this->attendanceQuery($sql_avg);
         if ($r && $r->next()) {
             $avg = round((float)$r->avg_per_week, 1);
             $in_person_avg = round((float)$r->avg_in_person, 1);
@@ -3033,7 +3112,7 @@ class Report extends Ork3
 			GROUP BY a.date_year, a.date_month
 			ORDER BY a.date_year, a.date_month";
 
-        $r = $this->db->query($sql);
+        $r = $this->attendanceQuery($sql);
         $data = [];
         if ($r) {
             while ($r->next()) {

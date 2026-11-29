@@ -220,6 +220,30 @@ class Model_Reports extends Model
         return false;
     }
 
+    /** True when an attendance query in this request was ended for running too long. */
+    public function attendance_timed_out(): bool
+    {
+        return (bool)$this->Report->AttendanceTimedOut();
+    }
+
+    /** A recently finished copy of a heavy report, or false. */
+    public function heavy_report_cached(string $key)
+    {
+        return $this->Report->HeavyReportCached($key);
+    }
+
+    /** False when another request is already building the same heavy report. */
+    public function heavy_report_begin(string $key): bool
+    {
+        return (bool)$this->Report->HeavyReportBegin($key);
+    }
+
+    /** Release the build claim; with $data, keep the finished report for reuse. */
+    public function heavy_report_finish(string $key, ?array $data = null): void
+    {
+        $this->Report->HeavyReportFinish($key, $data);
+    }
+
     public function get_attendance_summary($type, $id, $period, $num_periods, $from_date = null)
     {
         logtrace("get_attendance_summary($type, $id, $period, $num_periods)", null);
