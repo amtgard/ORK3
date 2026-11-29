@@ -30,7 +30,7 @@ $tab     = $Tab;
           <i class="fas fa-crown"></i>
           <span class="rp-scope-chip-label">Kingdom:</span> <?= htmlspecialchars($KingdomName) ?>
         </a>
-        <?php if (!$canManage) { ?><span class="rp-scope-chip kc-viewonly" data-tip="You can look at the Circle but not change it. Only the Guardian of the Circle, deputies and ORK admins can make changes."><i class="fas fa-eye"></i> View only</span><?php } ?>
+        <?php if (!$canManage) { ?><span class="rp-scope-chip kc-viewonly" data-tip="You can look at the Circle but not change it. Only the Guildmaster of Knights, deputies and ORK admins can make changes."><i class="fas fa-eye"></i> View only</span><?php } ?>
       </div>
     </div>
     <div class="rp-header-actions">
@@ -69,13 +69,13 @@ $tab     = $Tab;
   <section class="kc-pane<?= $tab === 'pipeline' ? ' is-active' : '' ?>" id="kc-pane-pipeline" data-pane="pipeline">
     <div class="kc-bar">
       <div class="kc-pills" id="kc-board-pills" role="group" aria-label="Order"></div>
+      <div class="kc-pills kc-sort" id="kc-board-sort" role="group" aria-label="Sort cards"></div>
       <label class="kc-check" data-tip="Dismissed candidates are kept, not deleted. Turn this on to see them and bring one back to the Watchlist."><input type="checkbox" id="kc-show-dismissed"> Show dismissed</label>
       <button type="button" class="kc-btn" id="kc-refresh" data-tip="Reload the board. Anyone who has since been granted a Master or a knighthood moves along automatically."><i class="fas fa-sync-alt"></i> Refresh</button>
       <?php if ($canManage) { ?><button type="button" class="kc-btn kc-btn-primary" id="kc-add-cand"><i class="fas fa-plus"></i> Add candidate</button><?php } ?>
     </div>
     <div id="kc-board-msg" class="kc-msg" hidden></div>
     <div id="kc-suggest" class="kc-suggest" hidden></div>
-    <div class="kc-path" id="kc-path"></div>
     <div class="kc-board" id="kc-board"></div>
   </section>
 
@@ -87,7 +87,7 @@ $tab     = $Tab;
     </div>
     <div class="kc-card">
       <h2 class="kc-card-title">Circle officers</h2>
-      <p class="kc-hint">The Guardian of the Circle (GMoK) and deputies run the Circle: they see everything and move candidates.</p>
+      <p class="kc-hint">The Guildmaster of Knights (GMoK) and deputies run the Circle: they see everything and move candidates.</p>
       <div id="kc-officers"></div>
     </div>
   </section>

@@ -99,16 +99,16 @@ Two more stages sit outside the path:
 
 ### Allowed moves
 
-| From | To |
-|---|---|
-| Watchlist | Masterhood, Discussion, Dismissed |
-| Masterhood | Watchlist, Discussion, Dismissed |
-| Discussion | Voting, Holding, Watchlist, Dismissed |
-| Voting | Knight-Elect, Discussion, Holding |
-| Holding | Discussion, Voting, Dismissed |
-| Knight-Elect | Voting, Discussion, Holding |
-| Dismissed | Watchlist |
-| Knighted | none |
+A card can move from any stage to any other, so a Circle catching up its records can drag a candidate
+straight from Masterhood to Knight-Elect. Two exceptions: only the ORK moves a card **into Knighted**
+(when the knighthood is recorded), and a **Knighted** card does not move again.
+
+**Holding** sits at the far left, folded to a narrow "HOLDING (n)" tab. Click it to open the column and use
+**<** to fold it again; your choice is remembered on this device. You can drop a card on the folded tab.
+
+The **Knighted** column lists everyone knighted in the past six months, newest first, including players
+who never went through the pipeline (their card opens their profile). Older Knighted candidacies drop off
+the column but stay on record.
 
 Drag a card to a new column, or use the card's **Move to...** menu. Leaving **Voting** opens a short form
 asking for the outcome, the votes for, against and abstaining, and a comment. Every move is written to the
@@ -119,6 +119,8 @@ candidate's history. Each candidate also has private notes (author or GMoK can d
 The system keeps the pipeline honest and never moves anyone backwards:
 
 * When a player is **granted the knighthood** for the order, that candidacy becomes **Knighted**, from any stage.
+* Only the candidacy for the order they were knighted in moves. A new Knight of the Crown who is also a
+  Master Rose stays in the columns tracking them toward the Flame.
 * When a **Watchlist** player is granted the matching **master** title, they move to **Masterhood**.
 * Residents who already hold a master title but not the matching knighthood and have no candidacy are
   added to **Masterhood** automatically.
@@ -135,6 +137,9 @@ minimum rank** in a knight-track ladder who do not hold the knighthood and are n
 The suggested rule is **rank 9 or 10**: set the minimum to 9 (the default) to start suggesting at rank 9, or
 to 10 for a shorter list. Suggestions are computed each time; nothing is stored until you act.
 
+Players with no sign-in anywhere in the past year are tucked away. **Show older candidates** brings them
+back, each with the date they last signed in.
+
 * **Promote** adds them to the Watchlist (you pick the order if it cannot be worked out).
 * **Dismiss** removes the suggestion so it does not return.
 
@@ -143,6 +148,7 @@ to 10 for a shorter list. Suggestions are computed each time; nothing is stored 
 ## Tips
 
 * Appoint the GMoK first; they then control rules and deputies.
-* Apply the migration `db-migrations/2026-11-28-knight-circle.sql` and restart the app container
+* Apply `db-migrations/2026-11-28-knight-circle.sql`, then the one-time go-live backfill
+  `db-migrations/2026-11-29-knight-circle-recent-knights.sql`, and restart the app container
   (the schema cache is held in APCu).
 * The roster is cached for five minutes. Saving settings clears the cache.

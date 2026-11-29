@@ -37,10 +37,18 @@ watchlist is computed, not stored. Migration is idempotent; restart the app cont
 * `KnightCandidate`: stages and `TRANSITIONS` (pure `canTransition`), `board`, `suggestions`, idempotent
   `reconcile`, `addCandidate`, `moveCandidate`, notes, and best-effort `onAwardGranted`, called from
   `Player::AddAward` inside try/catch.
-* Transitions: watchlist->[masterhood, discussion, dismissed]; masterhood->[watchlist, discussion,
-  dismissed]; discussion->[voting, holding, watchlist, dismissed]; voting->[elect, discussion, holding];
-  holding->[discussion, voting, dismissed]; elect->[voting, discussion, holding]; dismissed->[watchlist];
-  knighted->[]. The system alone may enter knighted and move watchlist->masterhood.
+* Transitions: a person may move a card from any stage to any other (catch-up: Masterhood -> Knight-Elect),
+  except into knighted, which the system alone enters; knighted->[]. Revised 2026-11-27 from an
+  adjacent-only graph.
+* Knighted lane (`knightedLane`): every live knighthood first granted in the past 6 months to a family
+  resident or by the family, newest first; candidacy cards where they exist, else read-only cards
+  (CandidateId 0). Older knighted rows stay on record but leave the lane. Knighting moves only that order's
+  candidacy; candidacies for other orders stay. Go-live backfill `2026-11-29-knight-circle-recent-knights.sql`
+  (PB) gives the past 6 months' knightings Knighted rows and adds source `knighted_auto`.
+* Board layout: Holding folds to a 40px vertical tab at the far left (open 240px, per-viewer
+  localStorage); the chevron path is the first row of the lanes grid, so each chevron is its column's header (no separate lane headers; only Holding keeps one) and both scroll together. Chevrons are drop targets.
+* Suggestions carry `LastSignIn` (any park) and `Recent` (within a year); the drawer hides non-recent
+  players behind "Show older candidates".
 * Reconcile: candidates whose player now holds the order become knighted; watchlist rows with the master
   become masterhood; resident masters without the knighthood and no row are inserted as masterhood
   (`master_auto`). Never moves backwards.

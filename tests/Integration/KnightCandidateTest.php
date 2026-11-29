@@ -70,7 +70,7 @@ final class KnightCandidateTest extends TestCase
         return $p['mundane_id'];
     }
 
-    /** A Guardian of the Circle (a knight made GMoK by an ORK admin). */
+    /** A Guildmaster of Knights (a knight made GMoK by an ORK admin). */
     private function gmok(): int
     {
         $mid = $this->player('gmok');
@@ -84,15 +84,27 @@ final class KnightCandidateTest extends TestCase
 
     private function knight(int $mid, int $orderId = 17, int $revoked = 0): int
     {
-        $ka = $this->fixture->insertKingdomAward($this->kingdom, $orderId, 'KC test knight ' . $orderId);
+        $ka = $this->kingdomAward($orderId, 'KC test knight ' . $orderId);
         return $this->fixture->insertAwardOn($mid, $this->park, $this->kingdom, $ka, $orderId, 0, '2020-01-01', $revoked);
     }
 
     /** Award id => awards_id; a Master (award 1 = Master Rose leads to Flame). */
     private function master(int $mid, int $masterId = 1): int
     {
-        $ka = $this->fixture->insertKingdomAward($this->kingdom, $masterId, 'KC test master ' . $masterId);
+        $ka = $this->kingdomAward($masterId, 'KC test master ' . $masterId);
         return $this->fixture->insertAwardOn($mid, $this->park, $this->kingdom, $ka, $masterId, 0, '2020-01-01');
+    }
+
+    /** @var array<string,int> one kingdomaward row per (award, name) per test; the table is unique on it */
+    private array $kingdomAwards = [];
+
+    private function kingdomAward(int $awardId, string $name): int
+    {
+        $key = $awardId . '|' . $name;
+        if (!isset($this->kingdomAwards[$key])) {
+            $this->kingdomAwards[$key] = $this->fixture->insertKingdomAward($this->kingdom, $awardId, $name);
+        }
+        return $this->kingdomAwards[$key];
     }
 
     private function row(int $cid): array
@@ -161,7 +173,6 @@ final class KnightCandidateTest extends TestCase
         $gmok = $this->gmok();
         $cid  = $this->add($gmok, $this->player('walker'));
 
-        $this->assertSame(1, $this->kc->moveCandidate($gmok, $cid, 'voting')['Status'], 'cannot skip Discussion');
         $this->assertSame(1, $this->kc->moveCandidate($gmok, $cid, 'knighted')['Status'], 'Knighted is system-only');
         $this->assertSame(1, $this->kc->moveCandidate($gmok, $cid, 'nonsense')['Status']);
 
@@ -170,6 +181,12 @@ final class KnightCandidateTest extends TestCase
         $this->assertSame('voting', $this->row($cid)['stage']);
         $this->assertSame($gmok, (int) $this->row($cid)['stage_changed_by']);
         $this->assertSame(3, $this->historyCount($cid));
+
+        // Catching up records: a card may skip stages, e.g. Masterhood straight to Knight-Elect.
+        $skip = $this->add($gmok, $this->player('skipper'));
+        $this->assertSame(0, $this->kc->moveCandidate($gmok, $skip, 'masterhood')['Status']);
+        $this->assertSame(0, $this->kc->moveCandidate($gmok, $skip, 'elect', 'Catching up')['Status']);
+        $this->assertSame('elect', $this->row($skip)['stage']);
     }
 
     public function testVotesAreRecordedOnlyWhenLeavingVoting(): void
@@ -297,7 +314,7 @@ final class KnightCandidateTest extends TestCase
         $holder = $this->player('holder');
         $listed = $this->player('listed');
         foreach ([[$high, 9], [$low, 4], [$holder, 9], [$listed, 9]] as [$mid, $rank]) {
-            $ka = $this->fixture->insertKingdomAward($this->kingdom, 21, 'KC test rose'); // Rose -> Flame
+            $ka = $this->kingdomAward(21, 'KC test rose'); // Rose -> Flame
             $this->fixture->insertLadderAward($mid, $this->park, $this->kingdom, $ka, 21, $rank);
         }
         $this->knight($holder, 17);
@@ -318,7 +335,53 @@ final class KnightCandidateTest extends TestCase
         $this->assertContains($low, array_column($this->kc->suggestions($this->kingdom, 3)['Suggestions'], 'MundaneId'));
     }
 
+    public function testSuggestionsFlagPlayersWithoutASignInInThePastYear(): void
+    {
+        $fresh = $this->player('fresh');
+        $stale = $this->player('stale');
+        $never = $this->player('never');
+        foreach ([$fresh, $stale, $never] as $mid) {
+            $this->fixture->insertLadderAward($mid, $this->park, $this->kingdom, $this->kingdomAward(21, 'KC test rose'), 21, 9);
+        }
+        $this->fixture->insertAttendance($fresh, $this->park, $this->kingdom, date('Y-m-d', strtotime('-20 days')));
+        $this->fixture->insertAttendance($stale, $this->park, $this->kingdom, date('Y-m-d', strtotime('-400 days')));
+
+        $by = [];
+        foreach ($this->kc->suggestions($this->kingdom, 9)['Suggestions'] as $s) {
+            $by[$s['MundaneId']] = $s;
+        }
+        $this->assertTrue($by[$fresh]['Recent']);
+        $this->assertFalse($by[$stale]['Recent'], 'last signed in over a year ago');
+        $this->assertSame(date('Y-m-d', strtotime('-400 days')), substr($by[$stale]['LastSignIn'], 0, 10));
+        $this->assertFalse($by[$never]['Recent'], 'never signed in');
+        $this->assertSame('', $by[$never]['LastSignIn']);
+    }
+
     // ---- board / candidate / notes ----------------------------------------
+
+    public function testKnightedLaneShowsRecentKnightsOnlyIncludingThoseNeverInThePipeline(): void
+    {
+        $gmok = $this->gmok();
+        $viaPipeline = $this->player('piped');
+        $cid = $this->add($gmok, $viaPipeline, 17);
+        $recentA = $this->kingdomAward(17, 'KC test knight 17');
+        $this->fixture->insertAwardOn($viaPipeline, $this->park, $this->kingdom, $recentA, 17, 0, date('Y-m-d', strtotime('-10 days')));
+
+        $walkIn = $this->player('walkin');
+        $this->fixture->insertAwardOn($walkIn, $this->park, $this->kingdom, $this->kingdomAward(19, 'KC test knight 19'), 19, 0, date('Y-m-d', strtotime('-2 months')));
+
+        $old = $this->player('oldknight');
+        $this->fixture->insertAwardOn($old, $this->park, $this->kingdom, $this->kingdomAward(20, 'KC test knight 20'), 20, 0, date('Y-m-d', strtotime('-8 months')));
+
+        $board = $this->kc->board($gmok, $this->kingdom);
+        $lane = $board['Stages']['knighted'];
+        $byMid = array_column($lane, null, 'MundaneId');
+        $this->assertSame($cid, $byMid[$viaPipeline]['CandidateId'], 'the candidacy card, reconciled to Knighted');
+        $this->assertSame(0, $byMid[$walkIn]['CandidateId'], 'knighted without a candidacy: read-only card');
+        $this->assertSame(19, $byMid[$walkIn]['OrderAwardId']);
+        $this->assertArrayNotHasKey($old, $byMid, 'older than six months');
+        $this->assertArrayNotHasKey($gmok, $byMid, "the GMoK's 2020 knighthood is old");
+    }
 
     public function testBoardReconcilesHidesOwnCandidacyFromNonAdminsAndShowsSuggestionsToAdmins(): void
     {
@@ -389,6 +452,15 @@ final class KnightCandidateTest extends TestCase
         $st = $this->pdo->prepare('SELECT COUNT(*) FROM ' . DB_PREFIX . 'knight_candidate WHERE mundane_id = ?');
         $st->execute([$stranger]);
         $this->assertSame(0, (int) $st->fetchColumn(), 'the hook never creates rows');
+
+        // Only the knighted order's candidacy moves: a new Knight of the Flame stays a
+        // candidate for the other orders they are tracking toward.
+        $multi   = $this->player('multi');
+        $flame   = $this->add($gmok, $multi, 17);
+        $serpent = $this->add($gmok, $multi, 19);
+        $this->kc->onAwardGranted($multi, 17, $this->knight($multi, 17));
+        $this->assertSame('knighted', $this->row($flame)['stage']);
+        $this->assertSame('watchlist', $this->row($serpent)['stage']);
 
         // Garbage in, no exception out.
         $this->kc->onAwardGranted(0, 0, 0);

@@ -99,9 +99,16 @@ final class KnightCircleTest extends TestCase
     /** Make $mid a Knight of the given order (default Flame) via a real ork_awards row. */
     private function knight(int $mid, int $orderId = 17, int $revoked = 0, string $date = '2020-01-01'): int
     {
-        $ka = $this->fixture->insertKingdomAward($this->kingdom, $orderId, 'KC test knight ' . $orderId);
-        return $this->fixture->insertAwardOn($mid, $this->park, $this->kingdom, $ka, $orderId, 0, $date, $revoked);
+        $key = 'knight ' . $orderId;
+        if (!isset($this->kingdomAwards[$key])) {
+            // ork_kingdomaward is unique on (kingdom, award, name): one row per order per test.
+            $this->kingdomAwards[$key] = $this->fixture->insertKingdomAward($this->kingdom, $orderId, 'KC test knight ' . $orderId);
+        }
+        return $this->fixture->insertAwardOn($mid, $this->park, $this->kingdom, $this->kingdomAwards[$key], $orderId, 0, $date, $revoked);
     }
+
+    /** @var array<string,int> */
+    private array $kingdomAwards = [];
 
     private function signIns(int $mid, int $n): void
     {
@@ -195,7 +202,7 @@ final class KnightCircleTest extends TestCase
         $admin = $this->orkAdmin();
         $replace = $this->circle->setGmok($admin, $this->kingdom, $plain);
         $this->assertSame(0, $replace['Status'], $replace['Error'] ?? '');
-        $gmoks = array_values(array_filter($replace['Admins'], fn($a) => $a['Role'] === 'gmok'));
+        $gmoks = array_values(array_filter($replace['Admins'], fn ($a) => $a['Role'] === 'gmok'));
         $this->assertCount(1, $gmoks);
         $this->assertSame($plain, $gmoks[0]['MundaneId']);
         $this->assertFalse($this->circle->isCircleAdmin($knight, $this->kingdom), 'the old GMoK lost the role');
@@ -356,7 +363,7 @@ final class KnightCircleTest extends TestCase
         if ($otherPark <= 0) {
             $this->markTestSkipped('The sandbox needs a park in a second kingdom.');
         }
-        $otherKingdom = $this->fixture->kingdomIdForPark($otherPark);
+        $otherKingdom = (int) $this->pdo->query('SELECT kingdom_id FROM ' . DB_PREFIX . 'park WHERE park_id = ' . $otherPark)->fetchColumn();
         $admin = $this->orkAdmin();
 
         $visitor = $this->player('visitor', $otherPark);

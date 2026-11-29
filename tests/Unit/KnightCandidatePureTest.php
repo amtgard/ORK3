@@ -40,14 +40,24 @@ final class KnightCandidatePureTest extends TestCase
         $this->assertTrue(KnightCandidate::canTransition('dismissed', 'watchlist'));
     }
 
-    public function testPeopleCannotSkipOrKnight(): void
+    public function testPeopleMaySkipStagesToCatchUpRecords(): void
     {
-        $this->assertFalse(KnightCandidate::canTransition('watchlist', 'voting'));
-        $this->assertFalse(KnightCandidate::canTransition('discussion', 'elect'));
-        $this->assertFalse(KnightCandidate::canTransition('elect', 'knighted'));
-        $this->assertFalse(KnightCandidate::canTransition('voting', 'dismissed'));
-        $this->assertFalse(KnightCandidate::canTransition('knighted', 'watchlist'));
-        $this->assertFalse(KnightCandidate::canTransition('dismissed', 'discussion'));
+        $this->assertTrue(KnightCandidate::canTransition('masterhood', 'elect'));
+        $this->assertTrue(KnightCandidate::canTransition('watchlist', 'voting'));
+        $this->assertTrue(KnightCandidate::canTransition('discussion', 'elect'));
+        $this->assertTrue(KnightCandidate::canTransition('voting', 'dismissed'));
+        $this->assertTrue(KnightCandidate::canTransition('dismissed', 'discussion'));
+        $this->assertTrue(KnightCandidate::canTransition('elect', 'watchlist'));
+    }
+
+    public function testPeopleCannotKnightAndKnightedIsFinal(): void
+    {
+        foreach (KnightCandidate::STAGES as $from) {
+            $this->assertFalse(KnightCandidate::canTransition($from, 'knighted'), "$from -> knighted");
+        }
+        foreach (KnightCandidate::STAGES as $to) {
+            $this->assertFalse(KnightCandidate::canTransition('knighted', $to), "knighted -> $to");
+        }
     }
 
     public function testNoSelfOrUnknownTransitions(): void
@@ -74,8 +84,6 @@ final class KnightCandidatePureTest extends TestCase
     {
         $this->assertTrue(KnightCandidate::canTransition('watchlist', 'masterhood', true));
         $this->assertTrue(KnightCandidate::canTransition('watchlist', 'masterhood', false), 'a person may move it by hand too');
-        $this->assertFalse(KnightCandidate::canTransition('discussion', 'masterhood', true));
-        $this->assertFalse(KnightCandidate::canTransition('dismissed', 'masterhood', true));
     }
 
     public function testNormalizeVotesAcceptsNoTally(): void
@@ -130,6 +138,22 @@ final class KnightCandidatePureTest extends TestCase
         foreach (KnightCandidate::ADD_STAGES as $s) {
             $this->assertContains($s, KnightCandidate::STAGES);
         }
-        $this->assertSame(['manual', 'suggested', 'master_auto'], KnightCandidate::SOURCES);
+        $this->assertSame(['manual', 'suggested', 'master_auto', 'knighted_auto'], KnightCandidate::SOURCES);
+    }
+
+    public function testIsRecentSignInUsesTheCutoffInclusively(): void
+    {
+        $this->assertTrue(KnightCandidate::isRecentSignIn('2026-05-01', '2025-11-27'));
+        $this->assertTrue(KnightCandidate::isRecentSignIn('2025-11-27 00:00:00', '2025-11-27'));
+        $this->assertFalse(KnightCandidate::isRecentSignIn('2025-11-26', '2025-11-27'));
+        $this->assertFalse(KnightCandidate::isRecentSignIn('', '2025-11-27'));
+        $this->assertFalse(KnightCandidate::isRecentSignIn('0000-00-00', '2025-11-27'));
+    }
+
+    public function testEarliestIgnoresBlankAndZeroDates(): void
+    {
+        $this->assertSame('2019-03-02', KnightCandidate::earliest(['2021-01-01', '', '0000-00-00', '2019-03-02 00:00:00']));
+        $this->assertSame('', KnightCandidate::earliest([]));
+        $this->assertSame('', KnightCandidate::earliest(['', '0000-00-00']));
     }
 }

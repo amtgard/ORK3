@@ -35,22 +35,27 @@ class KnightCandidate
     /** The stages the board shows as lanes: the path, then Holding as the side column. Dismissed hides behind a toggle. */
     public const BOARD_STAGES = ['watchlist', 'masterhood', 'discussion', 'voting', 'elect', 'knighted', 'holding'];
 
-    /** from => allowed to (for a person moving a card). The system may also do anything -> knighted and watchlist -> masterhood. */
+    /**
+     * from => allowed to (for a person moving a card). Any stage may jump to any
+     * other, so a Circle catching up its records can drag Masterhood straight to
+     * Knight-Elect. Only the system enters Knighted (the knighthood being
+     * recorded), and Knighted is final.
+     */
     public const TRANSITIONS = [
-        'watchlist'  => ['masterhood', 'discussion', 'dismissed'],
-        'masterhood' => ['watchlist', 'discussion', 'dismissed'],
-        'discussion' => ['voting', 'holding', 'watchlist', 'dismissed'],
-        'voting'     => ['elect', 'discussion', 'holding'],
-        'holding'    => ['discussion', 'voting', 'dismissed'],
-        'elect'      => ['voting', 'discussion', 'holding'],
+        'watchlist'  => ['masterhood', 'discussion', 'voting', 'holding', 'elect', 'dismissed'],
+        'masterhood' => ['watchlist', 'discussion', 'voting', 'holding', 'elect', 'dismissed'],
+        'discussion' => ['watchlist', 'masterhood', 'voting', 'holding', 'elect', 'dismissed'],
+        'voting'     => ['watchlist', 'masterhood', 'discussion', 'holding', 'elect', 'dismissed'],
+        'holding'    => ['watchlist', 'masterhood', 'discussion', 'voting', 'elect', 'dismissed'],
+        'elect'      => ['watchlist', 'masterhood', 'discussion', 'voting', 'holding', 'dismissed'],
         'knighted'   => [],
-        'dismissed'  => ['watchlist'],
+        'dismissed'  => ['watchlist', 'masterhood', 'discussion', 'voting', 'holding', 'elect'],
     ];
 
     /** Stages a candidate may be created (or reinstated) into. */
     public const ADD_STAGES = ['watchlist', 'masterhood', 'discussion'];
 
-    public const SOURCES = ['manual', 'suggested', 'master_auto'];
+    public const SOURCES = ['manual', 'suggested', 'master_auto', 'knighted_auto'];
 
     private const COMMENT_MAX = 500;
     private const NOTE_MAX = 4000;
@@ -96,6 +101,30 @@ class KnightCandidate
      *
      * @return array{ok: bool, votes: ?array{For:int,Against:int,Abstain:int}, error: string}
      */
+    /**
+     * True when $lastSignIn (Y-m-d...) is on or after $cutoff (Y-m-d). An empty or
+     * zero date (never signed in) is not recent.
+     */
+    public static function isRecentSignIn(string $lastSignIn, string $cutoff): bool
+    {
+        $day = substr($lastSignIn, 0, 10);
+        if ($day === '' || $day === '0000-00-00') {
+            return false;
+        }
+        return $day >= $cutoff;
+    }
+
+    /** The earliest of some Y-m-d dates, ignoring blanks; '' when none. Pure. */
+    public static function earliest(array $dates): string
+    {
+        $dates = array_values(array_filter(array_map('strval', $dates), fn ($d) => $d !== '' && substr($d, 0, 10) !== '0000-00-00'));
+        if (!$dates) {
+            return '';
+        }
+        sort($dates);
+        return substr($dates[0], 0, 10);
+    }
+
     public static function normalizeVotes(?array $votes): array
     {
         if ($votes === null || $votes === []) {
@@ -155,15 +184,19 @@ class KnightCandidate
         if (!$access['CanManage']) {
             $where .= ' AND c.mundane_id <> ' . (int) $uid;
         }
-        $cards = $this->cards($where, $this->family($kingdomId, $config));
+        $family = $this->family($kingdomId, $config);
+        $cards  = $this->cards($where, $family, (int) $config['watchlist_min_rank']);
 
         $stages = [];
         foreach (array_merge(self::BOARD_STAGES, ['dismissed']) as $s) {
             $stages[$s] = [];
         }
         foreach ($cards as $card) {
-            $stages[$card['Stage']][] = $card;
+            if ($card['Stage'] !== 'knighted') {
+                $stages[$card['Stage']][] = $card;
+            }
         }
+        $stages['knighted'] = $this->knightedLane($cards, $family, $access['CanManage'] ? 0 : $uid);
 
         $out = [
             'Status'      => 0,
@@ -180,6 +213,85 @@ class KnightCandidate
             $out['Suggestions'] = $s['Suggestions'] ?? [];
         }
         return $out;
+    }
+
+    /** How far back the Knighted lane reaches. */
+    public const KNIGHTED_LANE_MONTHS = 6;
+
+    /**
+     * The Knighted lane: everyone granted a knighthood in the past
+     * KNIGHTED_LANE_MONTHS who lives in (or was knighted by) the kingdom family,
+     * newest first. A knighting that closed a candidacy shows that candidate's
+     * card; anyone knighted without passing through the pipeline gets a
+     * read-only card (CandidateId 0). Older Knighted candidacies drop off the
+     * lane but stay on record.
+     *
+     * @param array<int,array<string,mixed>> $cards  this board's candidate cards
+     * @param int[] $family
+     * @param int   $hideMundaneId  a viewer's own id to leave out (0 = none)
+     */
+    private function knightedLane(array $cards, array $family, int $hideMundaneId = 0): array
+    {
+        $fam = implode(',', array_map('intval', $family)) ?: '0';
+        $since = date('Y-m-d', strtotime('-' . self::KNIGHTED_LANE_MONTHS . ' months'));
+        $byKey = [];
+        foreach ($cards as $card) {
+            if ($card['Stage'] === 'knighted') {
+                $byKey[$card['MundaneId'] . ':' . $card['OrderAwardId']] = $card;
+            }
+        }
+
+        $lane = [];
+        $seen = [];
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            'SELECT ma.awards_id, ma.mundane_id, COALESCE(alias.award_id, ka.award_id) AS order_id, ma.date,
+                    m.persona, m.park_id, p.name AS park_name, m.kingdom_id AS home_kingdom_id, m.active
+             FROM ' . DB_PREFIX . 'awards ma
+             JOIN ' . DB_PREFIX . 'kingdomaward ka ON ka.kingdomaward_id = ma.kingdomaward_id
+             LEFT JOIN ' . DB_PREFIX . 'award alias ON alias.award_id = ma.alias_award_id
+             JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = ma.mundane_id
+             LEFT JOIN ' . DB_PREFIX . 'park p ON p.park_id = m.park_id
+             WHERE COALESCE(alias.award_id, ka.award_id) IN (' . implode(',', array_keys(KnightCircle::ORDERS)) . ')
+               AND (ma.revoked = 0 OR ma.revoked IS NULL)
+               AND ma.date >= \'' . $since . '\'
+               AND (m.kingdom_id IN (' . $fam . ') OR ma.kingdom_id IN (' . $fam . '))
+             ORDER BY ma.date DESC, ma.awards_id DESC'
+        );
+        if ($rs) {
+            while ($rs->Next()) {
+                $mid   = (int) $rs->mundane_id;
+                $order = (int) $rs->order_id;
+                $key   = $mid . ':' . $order;
+                if (isset($seen[$key]) || ($hideMundaneId > 0 && $mid === $hideMundaneId)) {
+                    continue;
+                }
+                $seen[$key] = true;
+                if (isset($byKey[$key])) {
+                    $lane[] = $byKey[$key] + ['KnightedOn' => (string) $rs->date];
+                    continue;
+                }
+                $lane[] = [
+                    'CandidateId'   => 0,
+                    'MundaneId'     => $mid,
+                    'Persona'       => (string) $rs->persona,
+                    'ParkId'        => (int) $rs->park_id,
+                    'ParkName'      => (string) $rs->park_name,
+                    'HomeKingdomId' => (int) $rs->home_kingdom_id,
+                    'Resident'      => in_array((int) $rs->home_kingdom_id, $family, true),
+                    'Active'        => (int) $rs->active === 1,
+                    'OrderAwardId'  => $order,
+                    'OrderName'     => KnightCircle::ORDER_NAMES[$order] ?? '',
+                    'OrderShort'    => KnightCircle::ORDERS[$order] ?? '',
+                    'Stage'         => 'knighted',
+                    'Source'        => 'award',
+                    'KnightedOn'    => (string) $rs->date,
+                    'Ladders'       => [],
+                    'Masters'       => [],
+                ];
+            }
+        }
+        return $lane;
     }
 
     /**
@@ -260,6 +372,32 @@ class KnightCandidate
             ];
         }
         $list = array_values($best);
+
+        // Last sign-in anywhere, so the drawer can tuck away players who have not
+        // played in the past year behind "Show older candidates".
+        $lastSeen = [];
+        $listIds  = array_values(array_unique(array_map('intval', array_column($list, 'MundaneId'))));
+        if ($listIds) {
+            $this->db->Clear();
+            $rs = $this->db->DataSet(
+                'SELECT mundane_id, MAX(date) AS last_signin FROM ' . DB_PREFIX . 'attendance
+                 WHERE mundane_id IN (' . implode(',', $listIds) . ')
+                 GROUP BY mundane_id'
+            );
+            if ($rs) {
+                while ($rs->Next()) {
+                    $lastSeen[(int) $rs->mundane_id] = (string) $rs->last_signin;
+                }
+            }
+        }
+        $cutoff = date('Y-m-d', strtotime('-1 year'));
+        foreach ($list as &$item) {
+            $last = $lastSeen[$item['MundaneId']] ?? '';
+            $item['LastSignIn'] = $last;
+            $item['Recent']     = self::isRecentSignIn($last, $cutoff);
+        }
+        unset($item);
+
         usort($list, function ($a, $b) {
             return [$b['Rank'], $a['Persona'], $a['MundaneId']] <=> [$a['Rank'], $b['Persona'], $b['MundaneId']];
         });
@@ -385,7 +523,7 @@ class KnightCandidate
         }
         $access = $this->circle()->access($uid, $kingdomId);
         if (!$access['CanManage']) {
-            return $this->denied('Only the Guardian of the Circle, their deputies or an ORK admin can change the pipeline.');
+            return $this->denied('Only the Guildmaster of Knights, their deputies or an ORK admin can change the pipeline.');
         }
         if (Legend::isLegend($mundaneId)) {
             return $this->denied(Legend::REFUSED);
@@ -456,7 +594,7 @@ class KnightCandidate
         }
         $access = $this->circle()->access($uid, $row['KingdomId']);
         if (!$access['CanManage']) {
-            return $this->denied('Only the Guardian of the Circle, their deputies or an ORK admin can change the pipeline.');
+            return $this->denied('Only the Guildmaster of Knights, their deputies or an ORK admin can change the pipeline.');
         }
         if (Legend::isLegend($row['MundaneId'])) {
             return $this->denied(Legend::REFUSED);
@@ -500,7 +638,7 @@ class KnightCandidate
         if (!$access['CanManage'] && $row['MundaneId'] === $uid) {
             return $this->denied('You cannot view your own candidacy.');
         }
-        $cards = $this->cards('c.candidate_id = ' . (int) $candidateId, $this->family($row['KingdomId'], $gate['config']));
+        $cards = $this->cards('c.candidate_id = ' . (int) $candidateId, $this->family($row['KingdomId'], $gate['config']), (int) $gate['config']['watchlist_min_rank']);
         if (!$cards) {
             return $this->fail('That candidate does not exist.');
         }
@@ -575,7 +713,7 @@ class KnightCandidate
             return $this->fail('That candidate does not exist.');
         }
         if (!$this->circle()->access($uid, $row['KingdomId'])['CanManage']) {
-            return $this->denied('Only the Guardian of the Circle, their deputies or an ORK admin can add notes.');
+            return $this->denied('Only the Guildmaster of Knights, their deputies or an ORK admin can add notes.');
         }
         if (Legend::isLegend($row['MundaneId'])) {
             return $this->denied(Legend::REFUSED);
@@ -793,7 +931,7 @@ class KnightCandidate
     /** @return array<int,array<int,int>> mundane_id => [order_id => awards_id] for the given players. */
     private function holdings(array $mundaneIds): array
     {
-        $ids = array_values(array_filter(array_map('intval', $mundaneIds), fn($i) => $i > 0));
+        $ids = array_values(array_filter(array_map('intval', $mundaneIds), fn ($i) => $i > 0));
         $out = [];
         if (!$ids) {
             return $out;
@@ -831,7 +969,7 @@ class KnightCandidate
      *
      * @return array<int,array<string,mixed>>
      */
-    private function cards(string $where, array $family): array
+    private function cards(string $where, array $family, int $minRank = 9): array
     {
         $cards = [];
         $this->db->Clear();
@@ -876,6 +1014,9 @@ class KnightCandidate
                     'LadderRank'     => 0,
                     'Ladders'        => [],
                     'HoldsMaster'    => false,
+                    'Masters'        => [],
+                    'MasterOn'       => '',
+                    'QualifiedOn'    => '',
                     'CreatedAt'      => (string) $rs->created_at,
                 ];
             }
@@ -906,13 +1047,37 @@ class KnightCandidate
         $masterOrder = KnightCircle::masterOrderMap();
         $this->db->Clear();
         $rs = $this->db->DataSet(
-            'SELECT DISTINCT mundane_id, award_id FROM ' . DB_PREFIX . 'awards
-             WHERE mundane_id IN (' . $in . ') AND award_id IN (' . implode(',', array_map('intval', array_keys($masterOrder)) ?: [0]) . ')
-               AND (revoked = 0 OR revoked IS NULL)'
+            'SELECT ma.mundane_id, ma.award_id, a.name, MIN(NULLIF(ma.date, \'0000-00-00\')) AS first_on FROM ' . DB_PREFIX . 'awards ma
+             JOIN ' . DB_PREFIX . 'award a ON a.award_id = ma.award_id
+             WHERE ma.mundane_id IN (' . $in . ') AND ma.award_id IN (' . (implode(',', array_map('intval', array_keys($masterOrder))) ?: '0') . ')
+               AND (ma.revoked = 0 OR ma.revoked IS NULL)
+             GROUP BY ma.mundane_id, ma.award_id, a.name
+             ORDER BY a.name'
         );
         if ($rs) {
             while ($rs->Next()) {
-                $masters[(int) $rs->mundane_id][(int) ($masterOrder[(int) $rs->award_id] ?? 0)] = true;
+                $masters[(int) $rs->mundane_id][(int) ($masterOrder[(int) $rs->award_id] ?? 0)][] = ['AwardId' => (int) $rs->award_id, 'Name' => (string) $rs->name, 'Date' => (string) $rs->first_on];
+            }
+        }
+
+        // When each ladder first reached $minRank: the earliest award carrying that rank
+        // or higher, or (for ladders entered without ranks) the $minRank-th award by date.
+        $reached = [];
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            'SELECT mundane_id, award_id, rank, date FROM ' . DB_PREFIX . 'awards
+             WHERE mundane_id IN (' . $in . ') AND award_id IN (' . implode(',', array_keys(KnightCircle::LADDER_ORDER)) . ')
+               AND (revoked = 0 OR revoked IS NULL) AND date IS NOT NULL AND date > \'0000-00-00\'
+             ORDER BY mundane_id, award_id, date, awards_id'
+        );
+        $count = [];
+        if ($rs) {
+            while ($rs->Next()) {
+                $k = (int) $rs->mundane_id . ':' . (int) $rs->award_id;
+                $count[$k] = ($count[$k] ?? 0) + 1;
+                if (!isset($reached[$k]) && ((int) $rs->rank >= $minRank || $count[$k] >= $minRank)) {
+                    $reached[$k] = (string) $rs->date;
+                }
             }
         }
         $holds = $this->holdings($ids);
@@ -925,7 +1090,16 @@ class KnightCandidate
                     $card['LadderRank'] = max($card['LadderRank'], $info['Rank']);
                 }
             }
-            $card['HoldsMaster'] = !empty($masters[$mid][$ord]);
+            $card['Masters']     = $masters[$mid][$ord] ?? [];
+            $card['HoldsMaster'] = !empty($card['Masters']);
+            $card['MasterOn']    = self::earliest(array_column($card['Masters'], 'Date'));
+            $hits = [];
+            foreach (KnightCircle::LADDER_ORDER as $ladderId => $orderId) {
+                if ((int) $orderId === $ord && isset($reached[$mid . ':' . $ladderId])) {
+                    $hits[] = $reached[$mid . ':' . $ladderId];
+                }
+            }
+            $card['QualifiedOn'] = self::earliest($hits);
             if ($card['Stage'] === 'knighted') {
                 $card['KnightRevoked'] = !isset($holds[$mid][$ord]);
             }

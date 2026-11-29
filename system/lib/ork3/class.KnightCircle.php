@@ -16,7 +16,7 @@
  * PARK membership (attendance.kingdom_id is a point-in-time snapshot that goes
  * wrong when a park changes kingdom), plus kingdom-only events (park_id = 0).
  *
- * Authority. ORK admins can do everything. The kingdom's Guardian of the Circle
+ * Authority. ORK admins can do everything. The kingdom's Guildmaster of Knights
  * (GMoK) and its deputies (ork_knight_circle_admin) view and manage. Kingdom
  * CREATE may view and appoint the GMoK and deputies. Kingdom EDIT officers may
  * view. Resident knights may view (the pipeline hides their own candidacies;
@@ -373,7 +373,7 @@ class KnightCircle
         return ['Status' => 0, 'Admins' => $this->adminRows($kingdomId)];
     }
 
-    /** Name (or replace) the kingdom's Guardian of the Circle. Kingdom CREATE or ORK admin. Target must hold a knighthood unless the caller is an ORK admin. */
+    /** Name (or replace) the kingdom's Guildmaster of Knights. Kingdom CREATE or ORK admin. Target must hold a knighthood unless the caller is an ORK admin. */
     public function setGmok(int $uid, int $kingdomId, int $mundaneId): array
     {
         $gate = $this->appointGate($uid, $kingdomId, $mundaneId);
@@ -385,7 +385,7 @@ class KnightCircle
             return $this->fail('That player does not exist or is not active.');
         }
         if (!$this->isOrkAdmin($uid) && !$this->holdsKnighthood($mundaneId)) {
-            return $this->fail('The Guardian of the Circle must hold a knighthood.');
+            return $this->fail('The Guildmaster of Knights must hold a knighthood.');
         }
         $prior = $this->adminRows($kingdomId);
         $this->db->Clear();
@@ -394,7 +394,7 @@ class KnightCircle
             . " AND role = 'gmok' AND mundane_id <> " . (int) $mundaneId
         );
         if ($ok === false) {
-            return $this->fail('Could not replace the Guardian of the Circle.');
+            return $this->fail('Could not replace the Guildmaster of Knights.');
         }
         $this->db->Clear();
         $ok = $this->db->ExecuteChecked(
@@ -403,7 +403,7 @@ class KnightCircle
              ON DUPLICATE KEY UPDATE role = 'gmok'"
         );
         if ($ok === false) {
-            return $this->fail('Could not name the Guardian of the Circle.');
+            return $this->fail('Could not name the Guildmaster of Knights.');
         }
         $post = $this->adminRows($kingdomId);
         $this->audit('setGmok', ['KingdomId' => $kingdomId, 'MundaneId' => $mundaneId, 'by_whom_id' => $uid], 'Kingdom', $kingdomId, $prior, $post);

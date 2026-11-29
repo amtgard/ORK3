@@ -10,7 +10,7 @@
 --   ork_knight_circle_config   one row per kingdom: the eligibility rules and
 --                              view toggles. No row means the code DEFAULTS
 --                              (KnightCircle::DEFAULTS).
---   ork_knight_circle_admin    the kingdom's Guardian of the Circle (role
+--   ork_knight_circle_admin    the kingdom's Guildmaster of Knights (role
 --                              'gmok', one per kingdom, enforced in code) and
 --                              any deputies. Appointed by kingdom CREATE or an
 --                              ORK admin.
@@ -71,7 +71,7 @@ CREATE TABLE IF NOT EXISTS ork_knight_candidate (
   mundane_id         INT NOT NULL,
   award_id           INT NOT NULL,                  -- the order: 17, 18, 19, 20 or 245
   stage              ENUM('watchlist','masterhood','discussion','voting','holding','elect','knighted','dismissed') NOT NULL DEFAULT 'watchlist',
-  source             ENUM('manual','suggested','master_auto') NOT NULL DEFAULT 'manual',
+  source             ENUM('manual','suggested','master_auto','knighted_auto') NOT NULL DEFAULT 'manual',
   sort_order         INT NOT NULL DEFAULT 0,
   stage_changed_at   DATETIME NOT NULL,
   stage_changed_by   INT NOT NULL DEFAULT 0,        -- 0 = the system
