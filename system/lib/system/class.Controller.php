@@ -542,13 +542,20 @@ class Controller
         // canonical is the site root and og:image can use the home page's hero
         // when one is set (else the theme falls back to the ORK default image).
         $_origin = CmsMeta::Origin();
+        // The home page's own description (set in its page settings) is what
+        // search results and link previews show for the site root; the ORK's
+        // stock line is only the fallback when none has been written.
+        $_homeDesc = is_array($home) ? trim((string) ($home['meta_description'] ?? '')) : '';
+        if ($_homeDesc !== '') {
+            $this->data['meta_description'] = $_homeDesc;
+        }
         // No Host header (CLI/test render) → no canonical at all rather than a
         // bare '/' that would resolve against whatever host reads the page.
         $this->data['PageMeta'] = CmsMeta::Build(array(
             'canonical'   => ($_origin !== '') ? ($_origin . '/') : '',
             'og_type'     => 'website',
             'og_title'    => self::APP_BRAND,
-            'og_desc'     => 'The Online Record Keeper for the Amtgard International LARP.',
+            'og_desc'     => $_homeDesc !== '' ? $_homeDesc : 'The Online Record Keeper for the Amtgard International LARP.',
             'og_image'    => $_ogImage,
             'og_sitename' => self::APP_BRAND,
         ));

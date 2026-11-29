@@ -193,6 +193,36 @@ class CmsPage extends CmsBase
     }
 
     /**
+     * The site-wide nav chrome (logo, call-to-action, login link), which is
+     * edited on the home page's nav block. Every other public page's header
+     * reads it from here so the bar is the same on all of them.
+     *
+     * Returns only the keys the home page's nav block carries, so a caller can
+     * lay it over its own defaults; an empty array when there is no published
+     * home page or it has no nav block. Served from the home page's cached
+     * block bundle.
+     *
+     * @return array{logo?:array,cta?:array,login?:array}
+     */
+    public function SiteNavChrome()
+    {
+        $bundle = $this->GetPageWithBlocks('global', 0, null);
+        foreach ((array)($bundle['blocks'] ?? array()) as $block) {
+            if (($block['type'] ?? '') !== 'marketing_nav' || !is_array($block['fields'] ?? null)) {
+                continue;
+            }
+            $chrome = array();
+            foreach (array('logo', 'cta', 'login') as $key) {
+                if (is_array($block['fields'][$key] ?? null)) {
+                    $chrome[$key] = $block['fields'][$key];
+                }
+            }
+            return $chrome;
+        }
+        return array();
+    }
+
+    /**
      * Ordered, ENABLED-only blocks for an owner, shaped like the front-door
      * renderer expects. Disabled blocks are skipped.
      *

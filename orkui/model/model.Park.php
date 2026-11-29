@@ -91,6 +91,12 @@ class Model_Park extends Model
         return (array) $this->Park->NearbyParks($request);
     }
 
+    /** Count one park finder search (a coarse map cell only): see FinderStats::Record(). */
+    public function record_finder_search(string $method, float $lat, float $lng, ?float $nearestMiles): void
+    {
+        (new APIModel('FinderStats'))->Record($method, $lat, $lng, $nearestMiles);
+    }
+
     /** A typed place to coordinates: see Map::LocatePlace(). */
     public function locate_place(string $place): array
     {

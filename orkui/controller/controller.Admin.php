@@ -1963,6 +1963,36 @@ class Controller_Admin extends Controller
         }
     }
 
+    /**
+     * Recruitment: is the front door's park finder being used and where does it
+     * come up empty, and do the people who try Amtgard once come back.
+     */
+    public function recruitment()
+    {
+        $this->template = 'Admin_recruitment.tpl';
+        $this->load_model('Admin');
+        $_uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
+        if (!$this->Authorization->has_authority($_uid, AUTH_ADMIN, 0, AUTH_ADMIN)) {
+            header('Location: ' . UIR . 'Admin');
+            exit;
+        }
+        $this->data['page_title'] = 'Recruitment';
+        unset($this->data['menu']['kingdom'], $this->data['menu']['park']);
+
+        $isDate = function ($d) {
+            return is_string($d) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) === 1;
+        };
+        $days = (int) ($this->request->Days ?? 30);
+        $days = in_array($days, array(7, 30, 90, 365), true) ? $days : 30;
+
+        $this->data['Finder'] = $this->Admin->get_finder_summary($days);
+        // The domain defaults and caps the dates (everyone gets the full window to return).
+        $this->data['Return'] = $this->Admin->get_new_player_return_rate(
+            $isDate($this->request->StartDate ?? null) ? $this->request->StartDate : null,
+            $isDate($this->request->EndDate ?? null) ? $this->request->EndDate : null
+        );
+    }
+
     public function inactivekingdoms()
     {
         $this->template = 'Admin_inactivekingdoms.tpl';

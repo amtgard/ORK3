@@ -10,7 +10,9 @@
  *
  * An *Ajax controller, so it answers on either hostname of a split deployment
  * (class.HostSplit.php) and the block can call it from wherever it is shown.
- * Coordinates are used for the one query and never logged or stored.
+ * Coordinates are used for the one query. The only trace kept is a per-day
+ * count against a coarse map cell (about 35 miles across) and how near the
+ * closest park was: see FinderStats. Nothing precise and nothing per visitor.
  */
 class Controller_FinderAjax extends Controller
 {
@@ -97,6 +99,12 @@ class Controller_FinderAjax extends Controller
         }
 
         echo json_encode(array('ok' => true, 'origin' => $origin, 'miles' => $miles, 'parks' => $parks));
+
+        // Tally the search for the recruitment report. Never allowed to break the answer.
+        try {
+            $this->Park->record_finder_search($q !== '' ? 'typed' : 'locate', $origin['lat'], $origin['lng'], empty($parks) ? null : (float) $parks[0]['miles']);
+        } catch (\Throwable $e) {
+        }
         exit;
     }
 

@@ -4,6 +4,8 @@
  * XML sitemaps for the public, index-worthy surface (2026-08-23, Ken's plan):
  *
  *   /Sitemap            → sitemap index (submit THIS one in Search Console)
+ *   /Sitemap/site       → the front door: home, published site-wide pages,
+ *                         news posts, and each published kingdom/park site
  *   /Sitemap/core       → active parks, kingdoms, event occurrences
  *                         (last 12 months + future, published events only),
  *                         dated recaps, trends, home  (~2k URLs)
@@ -26,6 +28,11 @@ class Controller_Sitemap extends Controller
     public function index($p = null)
     {
         $this->_emit($this->_sitemap()->IndexXml());
+    }
+
+    public function site($p = null)
+    {
+        $this->_emit($this->_sitemap()->SiteXml());
     }
 
     public function core($p = null)
