@@ -3354,6 +3354,53 @@ window.orkConfirm = function(message, onConfirm, opts) {
     setTimeout(function() { okBtn.focus(); }, 30);
 };
 
+// ---- Slow-link guard ----
+// A link carrying data-slow-confirm="<message>" asks before it navigates, then
+// shows a waiting notice while the next page builds, so a slow report is neither
+// started by accident nor clicked a second time. Optional data-slow-title and
+// data-slow-busy override the dialog title and the waiting text. Clicks that open
+// a new tab (modifier keys, middle button) are left alone.
+window.orkBusyNotice = function(message, title) {
+    var overlay = document.getElementById('ork-busy-overlay');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'ork-busy-overlay';
+        overlay.className = 'ork-confirm-overlay';
+        overlay.innerHTML =
+            '<div class="ork-confirm-box" role="status" aria-live="polite">' +
+                '<div class="ork-confirm-title"><i class="fas fa-spinner fa-spin" aria-hidden="true"></i> <span id="ork-busy-title"></span></div>' +
+                '<div class="ork-confirm-msg" id="ork-busy-msg" style="margin-bottom:4px"></div>' +
+            '</div>';
+        document.body.appendChild(overlay);
+    }
+    overlay.querySelector('#ork-busy-title').textContent = title || 'Working on it';
+    overlay.querySelector('#ork-busy-msg').textContent = message || '';
+    overlay.classList.add('ork-confirm-open');
+};
+// Coming back with the browser's Back button restores the page as it was left,
+// notice included; take it down.
+window.addEventListener('pageshow', function() {
+    var overlay = document.getElementById('ork-busy-overlay');
+    if (overlay) overlay.classList.remove('ork-confirm-open');
+});
+document.addEventListener('click', function(e) {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var link = (e.target && e.target.closest) ? e.target.closest('a[data-slow-confirm]') : null;
+    if (!link || !link.href) return;
+    e.preventDefault();
+    window.orkConfirm(link.getAttribute('data-slow-confirm'), function() {
+        window.orkBusyNotice(
+            link.getAttribute('data-slow-busy') || 'This can take up to a minute. Please leave this page open.',
+            'Building the report'
+        );
+        window.location.href = link.href;
+    }, {
+        title: link.getAttribute('data-slow-title') || 'This may take a while',
+        okLabel: 'Continue',
+        danger: false
+    });
+});
+
 // Drop-in styled replacement for window.alert. Same visual as orkConfirm,
 // but one button, no Cancel. Opts: { title, okLabel }.
 window.orkAlert = function(message, opts) {
