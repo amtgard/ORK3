@@ -1306,7 +1306,11 @@ class Park extends Ork3
             }
         }
         $today    = date('Y-m-d');
-        $freshAt  = time() - 6 * 3600;
+        // As old as a park page will show (Weather::presentable_row). The cron
+        // refreshes a park every 1 to 12 hours depending on how soon it next
+        // meets; a shorter window here would blank the forecast for exactly the
+        // parks whose next day is furthest out.
+        $freshAt  = time() - Weather::SERVE_MAX_AGE_MIN * 60;
 
         $parks = [ ];
         foreach ($rows as $row) {
