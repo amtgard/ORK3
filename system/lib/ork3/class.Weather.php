@@ -5,12 +5,15 @@
  *
  * Strategy:
  *   - One row per park in ork_park_weather.
- *   - refresh_all_active_parks() batches every active park's coords into a
- *     single multi-coord Open-Meteo request (one HTTP call total). Intended
- *     to be invoked from cron every ~30 minutes.
- *   - for_park($id) reads the cached row. If absent or stale (>STALE_MIN),
- *     it triggers a refresh inline so any caller can be lazy without needing
- *     cron in the loop.
+ *   - refresh_due_parks() is the ONLY thing that fetches park weather. Cron
+ *     runs it every 30 minutes (bin/refresh-weather.php). It refreshes the
+ *     parks whose stored weather is older than their schedule allows: hourly
+ *     for a park that meets today, every 3 hours for tomorrow, every 6 hours
+ *     for 2-4 days out, twice a day otherwise (see refresh_interval_minutes).
+ *   - for_park($id) / for_parks() read the stored row and never fetch. A page
+ *     load used to refresh stale parks inline, 30 at a time, oldest first, and
+ *     a park page asks for its weather several times: one visitor could wait
+ *     through eight Open-Meteo round trips before the page rendered.
  *
  * Attribution: Open-Meteo licenses data under CC-BY 4.0. Templates rendering
  * weather data must include a link to https://open-meteo.com/ next to the
@@ -25,8 +28,30 @@ class Weather extends Ork3
     // rate-limit failures (429) from "nothing to do" (no HTTP call made).
     public $last_http_status = 0;
 
-    // Cache row age (minutes) after which we'll re-fetch on a read
+    // Age (minutes) after which the weather PAGE greys out a dormant park's
+    // row, and the default freshness of a venue forecast. Park rows are no
+    // longer refreshed on this clock: see the REFRESH_MIN_* schedule below.
     public const STALE_MIN = 90;
+
+    // Refresh schedule: how old a park's stored weather may get before cron
+    // fetches it again, by how soon the park next has an in-person park day or
+    // hosts an event. "Am I going today?" needs fresh numbers; a park day five
+    // days out does not, and its forecast barely moves between model runs.
+    public const REFRESH_MIN_TODAY     = 60;   // meets today
+    public const REFRESH_MIN_TOMORROW  = 180;  // meets tomorrow
+    public const REFRESH_MIN_THIS_WEEK = 360;  // meets in 2 to SCHEDULE_LOOKAHEAD_DAYS days
+    public const REFRESH_MIN_IDLE      = 720;  // nothing scheduled that soon
+    public const SCHEDULE_LOOKAHEAD_DAYS = 4;
+    // Cron fires every 30 minutes, never exactly on the minute; without slack a
+    // row fetched at :00:05 would miss the :00:02 run an hour later.
+    public const REFRESH_SLACK_MIN = 5;
+
+    // Stored weather older than this is not shown at all (a missed day of cron
+    // runs, or a park that went dormant). The slowest schedule is 12 hours.
+    public const SERVE_MAX_AGE_MIN = 1560; // 26 hours
+    // "Right now" readings (temperature, sky, wind) older than this are blanked
+    // on read; the day-by-day forecast in the same row is still good.
+    public const CURRENT_MAX_AGE_MIN = 120;
 
     // Open-Meteo endpoints (no API key required)
     public const URL_FORECAST = 'https://api.open-meteo.com/v1/forecast';
@@ -42,19 +67,32 @@ class Weather extends Ork3
     // scale (a few thousand calls/year).
     public const ARCHIVE_TTL_SEC = 2592000; // 30 days
 
+    // Past-weather lookups are the one fetch a visitor can still cause: any
+    // park, any date back to 1940, no sign-in. Each new park-and-date is one
+    // Open-Meteo call against the same daily allowance (10,000 locations) the
+    // forecast refresh lives on, so a crawler walking old attendance dates
+    // could leave every park's forecast stale. Past this many fetches in a UTC
+    // day, further lookups answer "unavailable" until the day rolls over.
+    // Normal use is under 100 a day.
+    public const ARCHIVE_DAILY_LIMIT = 1500;
+
     // Per-cron-run chunk sizes. Open-Meteo bills each coord in a batch as a
     // separate credit, so an unlimited batch (all ~280 parks) plus the venue
     // warm in one cron run blows the per-minute budget AND, on 429, leaves
     // every row stale so the next cron retries the entire batch. Chunking
     // caps per-cycle damage and lets the next cron take a smaller bite even
     // after a rate-limit period.
-    public const BATCH_LIMIT_PARKS  = 30;
+    // Parks: 150 per run covers the weekend peak, when nearly every park meets
+    // today or tomorrow (about 280 parks an hour at the hourly rate, two runs an
+    // hour). Sent CHUNK_PARKS coordinates per request.
+    public const BATCH_LIMIT_PARKS  = 150;
+    public const CHUNK_PARKS        = 50;
     public const BATCH_LIMIT_VENUES = 20;
 
     /**
-     * Read the cached weather row for a park. Triggers an inline refresh of
-     * ALL active parks if this park's row is missing or older than STALE_MIN.
-     * Returns null if the park has no coords or weather couldn't be fetched.
+     * The stored weather row for a park, or null when there is none worth
+     * showing. Never fetches: cron keeps the rows fresh (refresh_due_parks).
+     * "Right now" fields are null once they are too old to call current.
      */
     public function for_park($park_id)
     {
@@ -62,24 +100,102 @@ class Weather extends Ork3
         if ($park_id <= 0) {
             return null;
         }
+        return self::presentable_row($this->read_row($park_id));
+    }
 
-        $row = $this->read_row($park_id);
-        $stale = !$row || strtotime($row['fetched_at']) < (time() - self::STALE_MIN * 60);
-        if ($stale && $this->is_active_park($park_id)) {
-            // Only refresh for parks in the active set. Pages for dormant parks
-            // stay fast (no Open-Meteo round trip); they just don't show weather.
-            // When a dormant park gets a fresh signin, the active filter picks
-            // it up automatically on the next refresh — no code change needed.
-            $this->refresh_all_active_parks();
-            $row = $this->read_row($park_id);
-        } elseif ($stale) {
-            // Dormant park with a stale row from when it was active. Don't
-            // surface months-old data to the UI; just show nothing. The row
-            // stays in the table (cheap) and will get overwritten if the park
-            // reactivates and the next refresh picks it up.
+    /**
+     * What a stored row may show at time $now: null when it is older than
+     * SERVE_MAX_AGE_MIN, otherwise the row, with its current-conditions fields
+     * blanked once they are older than CURRENT_MAX_AGE_MIN.
+     */
+    public static function presentable_row($row, ?int $now = null)
+    {
+        if (!is_array($row) || empty($row['fetched_at'])) {
             return null;
         }
+        $fetched = strtotime((string)$row['fetched_at']);
+        if ($fetched === false) {
+            return null;
+        }
+        $age_min = (($now ?? time()) - $fetched) / 60;
+        if ($age_min > self::SERVE_MAX_AGE_MIN) {
+            return null;
+        }
+        if ($age_min > self::CURRENT_MAX_AGE_MIN) {
+            foreach (array('current_temp_f', 'current_code', 'current_is_day', 'current_wind_mph') as $f) {
+                $row[$f] = null;
+            }
+        }
         return $row;
+    }
+
+    /**
+     * Minutes a park's stored weather may age before cron refreshes it, given
+     * how many days until the park next meets (0 = today; null = nothing
+     * scheduled within SCHEDULE_LOOKAHEAD_DAYS).
+     */
+    public static function refresh_interval_minutes(?int $days_until): int
+    {
+        if ($days_until === null || $days_until > self::SCHEDULE_LOOKAHEAD_DAYS) {
+            return self::REFRESH_MIN_IDLE;
+        }
+        if ($days_until <= 0) {
+            return self::REFRESH_MIN_TODAY;
+        }
+        if ($days_until === 1) {
+            return self::REFRESH_MIN_TOMORROW;
+        }
+        return self::REFRESH_MIN_THIS_WEEK;
+    }
+
+    /** True when a row fetched at $fetched_at (or never) is due under its schedule. */
+    public static function refresh_is_due($fetched_at, ?int $days_until, ?int $now = null): bool
+    {
+        $fetched = $fetched_at ? strtotime((string)$fetched_at) : false;
+        if ($fetched === false) {
+            return true;
+        }
+        $age_min = (($now ?? time()) - $fetched) / 60;
+        return $age_min >= self::refresh_interval_minutes($days_until) - self::REFRESH_SLACK_MIN;
+    }
+
+    /**
+     * Days until each park next meets, for parks meeting within
+     * SCHEDULE_LOOKAHEAD_DAYS: park_id => 0 (today) .. SCHEDULE_LOOKAHEAD_DAYS.
+     * A meeting is an in-person park day or an event held at / hosted by the
+     * park. Parks with nothing that soon are absent.
+     */
+    public function days_until_next_meeting(): array
+    {
+        $out = array();
+        $today_ts = strtotime(date('Y-m-d'));
+        for ($d = 0; $d <= self::SCHEDULE_LOOKAHEAD_DAYS; $d++) {
+            foreach ($this->parks_playing_on(date('Y-m-d', $today_ts + $d * 86400)) as $pid) {
+                if (!isset($out[$pid])) {
+                    $out[$pid] = $d;
+                }
+            }
+        }
+        $today  = date('Y-m-d', $today_ts);
+        $cutoff = date('Y-m-d', $today_ts + self::SCHEDULE_LOOKAHEAD_DAYS * 86400);
+        $rs = $this->db->query("SELECT IF(cd.at_park_id > 0, cd.at_park_id, e.park_id) AS park_id,
+				MIN(GREATEST(DATEDIFF(DATE(cd.event_start), '$today'), 0)) AS days_until
+			FROM " . DB_PREFIX . "event_calendardetail cd
+			JOIN " . DB_PREFIX . "event e ON e.event_id = cd.event_id
+			WHERE DATE(cd.event_start) <= '$cutoff'
+			  AND DATE(COALESCE(cd.event_end, cd.event_start)) >= '$today'
+			  AND IF(cd.at_park_id > 0, cd.at_park_id, e.park_id) > 0
+			GROUP BY 1");
+        if ($rs && $rs->size() > 0) {
+            while ($rs->next()) {
+                $pid = (int)$rs->park_id;
+                $d   = (int)$rs->days_until;
+                if (!isset($out[$pid]) || $d < $out[$pid]) {
+                    $out[$pid] = $d;
+                }
+            }
+        }
+        return $out;
     }
 
     /**
@@ -216,7 +332,7 @@ class Weather extends Ork3
      * the park-based forecast cache, so coord-based one-offs stay roughly as
      * fresh as the park ones. Returns the same shape as forecast_for_date.
      */
-    public function forecast_for_coords($lat, $lng, $date, $fetch_if_missing = true)
+    public function forecast_for_coords($lat, $lng, $date, $fetch_if_missing = true, $max_age_min = self::STALE_MIN)
     {
         if (!is_numeric($lat) || !is_numeric($lng)) {
             return null;
@@ -228,10 +344,18 @@ class Weather extends Ork3
         $lng = number_format((float)$lng, 4, '.', '');
 
         $key = Ork3::$Lib->ghettocache->key(array($lat, $lng));
-        // TTL must exceed the cron interval (30 min) or warm_event_venue_coords
-        // re-fetches every venue every cycle and burns Open-Meteo's per-minute
-        // budget. 90 min matches STALE_MIN used by the park-row refresh.
-        $cached = Ork3::$Lib->ghettocache->get(__CLASS__ . '.forecast_for_coords', $key, 90 * 60);
+        // The entry lives for SERVE_MAX_AGE_MIN and carries the time it was
+        // fetched. A caller that may fetch refreshes it once it is older than
+        // $max_age_min (the venue warm-up passes a longer age for events that
+        // are days away); a caller that may not fetch reads whatever is stored.
+        $cached = Ork3::$Lib->ghettocache->get(__CLASS__ . '.forecast_for_coords', $key, self::SERVE_MAX_AGE_MIN * 60);
+        if (is_array($cached) && $fetch_if_missing) {
+            $age_min = (time() - (int)($cached['_fetched'] ?? 0)) / 60;
+            if ($age_min >= (int)$max_age_min - self::REFRESH_SLACK_MIN) {
+                $stale_copy = $cached;
+                $cached = false;
+            }
+        }
         if ($cached === false) {
             // Caller opted out of synchronous HTTP — return null and let the
             // cron-driven warm-up fill the cache for next time. Keeps hot
@@ -244,14 +368,17 @@ class Weather extends Ork3
                     . 'precipitation_probability_max,weather_code,uv_index_max,wind_gusts_10m_max'
                 . '&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=auto&forecast_days=14';
             $json = $this->http_get($url);
-            if ($json === false) {
+            $fresh = ($json === false) ? null : @json_decode($json, true);
+            if (is_array($fresh)) {
+                $fresh['_fetched'] = time();
+                Ork3::$Lib->ghettocache->cache(__CLASS__ . '.forecast_for_coords', $key, $fresh);
+                $cached = $fresh;
+            } elseif (isset($stale_copy)) {
+                // The refresh failed; an older forecast beats none.
+                $cached = $stale_copy;
+            } else {
                 return null;
             }
-            $cached = @json_decode($json, true);
-            if (!is_array($cached)) {
-                return null;
-            }
-            Ork3::$Lib->ghettocache->cache(__CLASS__ . '.forecast_for_coords', $key, $cached);
         }
         if (empty($cached['daily']['time'])) {
             return null;
@@ -325,6 +452,12 @@ class Weather extends Ork3
         $cached = Ork3::$Lib->ghettocache->get(__CLASS__ . '.archive_for_coords', $key, self::ARCHIVE_TTL_SEC);
         if ($cached !== false) {
             return $cached;
+        }
+
+        if (!$this->archive_budget_take()) {
+            // Not cached: the same lookup works again once the day rolls over.
+            $this->wx_stats_bump('archive_capped');
+            return null;
         }
 
         $url = self::URL_ARCHIVE . '?latitude=' . $lat . '&longitude=' . $lng
@@ -407,10 +540,8 @@ class Weather extends Ork3
     }
 
     /**
-     * Batch variant — one query for a list of park IDs. Returns an assoc
-     * keyed by park_id. If any returned row is missing or older than
-     * STALE_MIN, triggers ONE refresh and re-reads. Caller pays at most one
-     * Open-Meteo round trip regardless of how many parks they ask about.
+     * Batch variant of for_park(): one query for a list of park IDs, keyed by
+     * park_id. Never fetches. Parks with no presentable row are absent.
      */
     public function for_parks(array $park_ids)
     {
@@ -420,31 +551,22 @@ class Weather extends Ork3
         if (empty($ids)) {
             return array();
         }
-        $rows = $this->read_rows($ids);
-        $threshold = time() - self::STALE_MIN * 60;
-        $stale = (count($rows) !== count($ids));
-        if (!$stale) {
-            foreach ($rows as $r) {
-                if (strtotime($r['fetched_at']) < $threshold) {
-                    $stale = true;
-                    break;
-                }
+        $out = array();
+        foreach ($this->read_rows($ids) as $pid => $row) {
+            $row = self::presentable_row($row);
+            if ($row !== null) {
+                $out[$pid] = $row;
             }
         }
-        if ($stale) {
-            $this->refresh_all_active_parks();
-            $rows = $this->read_rows($ids);
-        }
-        return $rows;
+        return $out;
     }
 
     /**
      * The stored forecast rows for these parks, exactly as they sit in the
-     * table: no staleness check and NO refresh. for_park() / for_parks() fetch
-     * from Open-Meteo when a row is stale, which is right for an officer's page
-     * and wrong for an anonymous public search that can name any dozen parks;
-     * the half-hourly cron keeps the rows fresh. The caller decides how old is
-     * too old ('fetched_at' is on each row).
+     * table: no age check at all (for_park() / for_parks() drop rows that are
+     * too old to show and blank stale current conditions). The half-hourly
+     * cron keeps the rows fresh. The caller decides how old is too old
+     * ('fetched_at' is on each row).
      *
      * @param int[] $park_ids
      * @return array<int, array<string, mixed>> park id => row
@@ -455,14 +577,6 @@ class Weather extends Ork3
             return $i > 0;
         }));
         return empty($ids) ? array() : $this->read_rows($ids);
-    }
-
-    private function is_active_park($park_id)
-    {
-        $cutoff = date('Y-m-d', time() - self::ACTIVE_DAYS * 86400);
-        $rs = $this->db->query("SELECT 1 FROM " . DB_PREFIX . "attendance
-			WHERE park_id = " . (int)$park_id . " AND date >= '$cutoff' LIMIT 1");
-        return ($rs && $rs->size() > 0);
     }
 
     /**
@@ -1168,38 +1282,69 @@ class Weather extends Ork3
      *
      * Returns the number of parks refreshed, or 0 on any failure.
      */
+    /** Old name, kept for callers outside this class. */
     public function refresh_all_active_parks()
+    {
+        return $this->refresh_due_parks();
+    }
+
+    /**
+     * Fetch weather for the active parks whose stored row is due under the
+     * refresh schedule (refresh_interval_minutes), soonest-meeting parks first,
+     * at most BATCH_LIMIT_PARKS per call. Called by cron; nothing on a page
+     * render path calls this. Returns the number of park rows written.
+     */
+    public function refresh_due_parks()
     {
         $parks = $this->active_parks_with_coords();
         if (empty($parks)) {
             return 0;
         }
 
-        // Skip parks already refreshed within STALE_MIN. Open-Meteo counts each
-        // coordinate in a batch separately, so re-fetching fresh parks wastes
-        // quota and can trigger the hourly rate limit.
-        $stale_cutoff = date('Y-m-d H:i:s', time() - self::STALE_MIN * 60);
-        $existing     = $this->read_rows(array_column($parks, 'park_id'));
-        $parks = array_values(array_filter($parks, function ($p) use ($existing, $stale_cutoff) {
-            $row = $existing[$p['park_id']] ?? null;
-            return !$row || $row['fetched_at'] < $stale_cutoff;
-        }));
-        if (empty($parks)) {
+        $existing = $this->read_rows(array_column($parks, 'park_id'));
+        $meeting  = $this->days_until_next_meeting();
+        $now_ts   = time();
+        $due = array();
+        foreach ($parks as $p) {
+            $pid  = $p['park_id'];
+            $days = $meeting[$pid] ?? null;
+            $at   = $existing[$pid]['fetched_at'] ?? null;
+            if (self::refresh_is_due($at, $days, $now_ts)) {
+                $p['_interval'] = self::refresh_interval_minutes($days);
+                $p['_fetched']  = $at ?? '0';
+                $due[] = $p;
+            }
+        }
+        if (empty($due)) {
             return 0;
         }
 
-        // Chunk: cap each cron run at BATCH_LIMIT_PARKS, oldest first. Without
-        // this, after any rate-limit period every park ages past STALE_MIN and
-        // the next cron sends them all in a single request, which then 429s
-        // and leaves everything stale again. Smaller batches succeed, prevent
-        // per-minute spikes, and naturally stagger fetched_at over the day.
-        usort($parks, function ($a, $b) use ($existing) {
-            $aft = $existing[$a['park_id']]['fetched_at'] ?? '0';
-            $bft = $existing[$b['park_id']]['fetched_at'] ?? '0';
-            return strcmp($aft, $bft);
+        // Soonest-meeting parks first, oldest row first within a schedule, so a
+        // run that cannot take everything (after an outage or a rate limit, when
+        // every row is due at once) spends its budget where freshness matters.
+        usort($due, function ($a, $b) {
+            return ($a['_interval'] <=> $b['_interval']) ?: strcmp($a['_fetched'], $b['_fetched']);
         });
-        $parks = array_slice($parks, 0, self::BATCH_LIMIT_PARKS);
+        $due = array_slice($due, 0, self::BATCH_LIMIT_PARKS);
 
+        $updated = 0;
+        foreach (array_chunk($due, self::CHUNK_PARKS) as $chunk) {
+            $wrote = $this->fetch_and_store_parks($chunk);
+            if ($wrote === null) {
+                // Request failed or was refused; the rest stay due for next run.
+                break;
+            }
+            $updated += $wrote;
+        }
+        return $updated;
+    }
+
+    /**
+     * One Open-Meteo request for these parks, stored row by row. Returns the
+     * number of rows written, or null when the request failed.
+     */
+    private function fetch_and_store_parks(array $parks)
+    {
         $lats = array();
         $lngs = array();
         foreach ($parks as $p) {
@@ -1218,12 +1363,12 @@ class Weather extends Ork3
 
         $json = $this->http_get($url);
         if ($json === false) {
-            return 0;
+            return null;
         }
 
         $decoded = json_decode($json, true);
         if (!is_array($decoded)) {
-            return 0;
+            return null;
         }
 
         // Open-Meteo returns either a single object (one coord) or an array of
@@ -1231,7 +1376,7 @@ class Weather extends Ork3
         $results = isset($decoded[0]) ? $decoded : array($decoded);
         if (count($results) !== count($parks)) {
             // Mismatched response — refuse to write partial rows.
-            return 0;
+            return null;
         }
 
         $now = date('Y-m-d H:i:s');
@@ -1286,12 +1431,17 @@ class Weather extends Ork3
         // start in-window. A multi-day event that started in the past but is
         // still running needs its venue cached too — otherwise its live-mode
         // forecast (rendered with fetch_if_missing=false) finds nothing.
-        $rs = $this->db->query("SELECT DISTINCT cd.latitude, cd.longitude
+        // Soonest events first: they get the per-run fetch budget, and the same
+        // refresh schedule as parks (hourly on the day, slower further out).
+        $rs = $this->db->query("SELECT cd.latitude, cd.longitude,
+				MIN(GREATEST(DATEDIFF(DATE(cd.event_start), '$today'), 0)) AS days_until
 			FROM " . DB_PREFIX . "event_calendardetail cd
 			WHERE cd.latitude IS NOT NULL AND cd.longitude IS NOT NULL
 			  AND cd.latitude != 0 AND cd.longitude != 0
 			  AND DATE(cd.event_start) <= '$cutoff'
-			  AND DATE(COALESCE(cd.event_end, cd.event_start)) >= '$today'");
+			  AND DATE(COALESCE(cd.event_end, cd.event_start)) >= '$today'
+			GROUP BY cd.latitude, cd.longitude
+			ORDER BY days_until");
         $warmed = 0;
         $http_calls = 0;
         if ($rs && $rs->size() > 0) {
@@ -1307,7 +1457,8 @@ class Weather extends Ork3
                 // — no point grinding through the rest of the list.
                 $fetch  = $http_calls < self::BATCH_LIMIT_VENUES;
                 $before = $this->last_http_status;
-                $got    = $this->forecast_for_coords($lat, $lng, $today, $fetch);
+                $max_age = self::refresh_interval_minutes((int)$rs->days_until);
+                $got     = $this->forecast_for_coords($lat, $lng, $today, $fetch, $max_age);
                 if ($this->last_http_status !== $before) {
                     $http_calls++;
                     if ($this->last_http_status === 429) {
@@ -1427,6 +1578,29 @@ class Weather extends Ork3
      * one memcache read + write per counted event. 7-day TTL gives ~3 days
      * of trend visibility in the UI before buckets evict.
      */
+    /**
+     * Count one past-weather fetch against today's allowance (UTC day) and say
+     * whether it may go ahead. The count is an atomic memcached counter, so
+     * simultaneous lookups cannot both take the last slot.
+     */
+    private function archive_budget_take(): bool
+    {
+        $mc  = Ork3::$Lib->ghettocache->memcache;
+        $key = Ork3::$Lib->ghettocache->prefix . '.' . __CLASS__ . '.archive_budget.' . gmdate('Y-m-d');
+        $mc->add($key, 0, 2 * 86400);
+        return self::archive_budget_allows($mc->increment($key));
+    }
+
+    /**
+     * $count is today's fetch count including this one, or false when the
+     * cache server could not be reached. With no counter there is no cache
+     * either; the lookup is allowed rather than switching the feature off.
+     */
+    public static function archive_budget_allows($count): bool
+    {
+        return $count === false || (int)$count <= self::ARCHIVE_DAILY_LIMIT;
+    }
+
     private function wx_stats_bump($keys)
     {
         $day     = gmdate('Y-m-d');
