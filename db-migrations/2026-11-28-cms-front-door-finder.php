@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Make the park finder the front door's main action.
+ * Point the front door at the park finder.
  *
  * The seeded front door sent "Find Amtgard Near You" / "Find a Chapter" to the
  * Atlas (the full map). The park finder block (blocks/park_finder.tpl) answers
@@ -11,16 +11,19 @@
  *
  * What it does, each step skipped when already true:
  *   1. A published site-wide page `find-a-park` holding the finder exists.
- *   2. The home page has a finder block, directly under its hero.
+ *   2. The home page has a description for search results and link previews,
+ *      if it had none.
  *   3. Every button, card and menu link to the Atlas, in any page or post,
  *      points at `find-a-park` instead. The finder itself still offers "Browse
  *      every park on the map". A link written INTO body text is left alone and
  *      listed: its wording usually names the Atlas, and that sentence is an
  *      editor's to reword, not a script's.
- *   4. The home page has a description for search results and link previews,
- *      if it had none.
- *   5. A published `faq` page is in the menu (under Join when that item
+ *   4. A published `faq` page is in the menu (under Join when that item
  *      exists), if no menu item pointed at it.
+ *
+ * It does NOT put the finder on the home page itself: it did at first, and the
+ * block was taken off again because it crowded the page. The home page reaches
+ * the finder through its buttons. An editor can add the block in OGRE.
  *
  * Every write goes through CmsPage / CmsNav, so revisions are recorded and the
  * render caches are busted exactly as an edit in OGRE would. Links are written
@@ -102,47 +105,10 @@ if (empty($finderPage)) {
     }
 }
 
-// ---- 2. The finder on the home page -----------------------------------------
+// ---- 2. The home page's description -------------------------------------------
 $home = $cms->GetHomePage();
 if (!empty($home['page_id'])) {
     $homeId = (int) $home['page_id'];
-    // ALL blocks, disabled ones included: ReplaceBlocks stores exactly the set it is given.
-    $blocks = $cms->GetBlocksForEditor('page', $homeId);
-    $has    = false;
-    foreach ($blocks as $b) {
-        $has = $has || $b['type'] === 'park_finder';
-    }
-    if (!$has && !empty($blocks)) {
-        $finder = array('type' => 'park_finder', 'enabled' => true, 'source' => 'dynamic', 'fields' => array(
-            'kicker'  => 'Hundreds of parks. One is near you.',
-            'heading' => 'Find Amtgard Near You',
-            'intro'   => 'Share your location or type a city to see who plays closest to you, when they next meet, and how to get there.',
-        ));
-        // Directly under the hero; under the nav/member strip when there is no hero.
-        $after = -1;
-        foreach ($blocks as $i => $b) {
-            if ($b['type'] === 'hero_carousel') {
-                $after = $i;
-                break;
-            }
-            if (in_array($b['type'], array('marketing_nav', 'member_bar'), true)) {
-                $after = $i;
-            }
-        }
-        array_splice($blocks, $after + 1, 0, array($finder));
-        // Renumber so the stored order is the list order.
-        foreach ($blocks as $i => $b) {
-            unset($blocks[$i]['ordering']);
-            $blocks[$i]['order'] = ($i + 1) * 10;
-        }
-        $note("home page #$homeId: add the park finder under the hero");
-        if (!$dryRun && $cms->ReplaceBlocks('page', $homeId, $blocks) < 0) {
-            fwrite(STDERR, "Home page #$homeId: the block save did not verify and was rolled back.\n");
-            exit(1);
-        }
-    }
-
-    // ---- 4. The home page's description ------------------------------------
     if (trim((string) ($home['meta_description'] ?? '')) === '') {
         $note("home page #$homeId: set the search/link-preview description");
         if (!$dryRun) {
@@ -150,7 +116,7 @@ if (!empty($home['page_id'])) {
         }
     }
 } else {
-    $note('no published home page: steps 2 and 4 skipped');
+    $note('no published home page: step 2 skipped');
 }
 
 // ---- 3. Atlas links -> the finder -------------------------------------------
@@ -203,7 +169,7 @@ foreach ($owners as $owner) {
     }
 }
 
-// ---- 5. FAQ in the menu -------------------------------------------------------
+// ---- 4. FAQ in the menu -------------------------------------------------------
 $faq = $cms->GetPageBySlug('faq', 'global', 0, true);
 if (!empty($faq['page_id'])) {
     $faqId  = (int) $faq['page_id'];
