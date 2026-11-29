@@ -6,6 +6,7 @@
  *
  *   FinderAjax/near&lat=45.42&lng=-75.69        the visitor's own location
  *   FinderAjax/near&q=Ottawa                    a typed place, looked up first
+ *   FinderAjax/near&q=Ontario                   a province or state: its parks, by city
  *   optional: &miles=100 (1..500)  &limit=12 (1..24)
  *
  * An *Ajax controller, so it answers on either hostname of a split deployment
@@ -24,9 +25,20 @@ class Controller_FinderAjax extends Controller
 
         $this->load_model('Park');
 
+        $limit = is_numeric($_GET['limit'] ?? null) ? (int) $_GET['limit'] : Park::NEARBY_LIMIT_DEFAULT;
+
         $origin = null;
         $q = trim((string) ($_GET['q'] ?? ''));
-        if ($q !== '') {
+        // A province or state is answered with the parks in it, not with a radius
+        // around whichever town happens to share its name.
+        // As many as a search may show: with no "nearest" to rank by, a short list would hide most of a big state.
+        $region = $q !== '' ? $this->Park->parks_in_region($q, Park::NEARBY_LIMIT_MAX) : null;
+        if ($region !== null && (int) ($region['Status']['Status'] ?? 1) !== 0) {
+            $region = null;
+        }
+        if ($region !== null) {
+            $origin = array('lat' => null, 'lng' => null, 'label' => (string) $region['Region']);
+        } elseif ($q !== '') {
             $place = $this->Park->locate_place($q);
             if ((int) ($place['Status']['Status'] ?? 1) !== 0) {
                 $this->fail((string) ($place['Status']['Detail'] ?? 'We could not find that place.'));
@@ -40,10 +52,9 @@ class Controller_FinderAjax extends Controller
         }
 
         $miles = is_numeric($_GET['miles'] ?? null) ? (int) $_GET['miles'] : Park::NEARBY_DISTANCE_DEFAULT;
-        $limit = is_numeric($_GET['limit'] ?? null) ? (int) $_GET['limit'] : Park::NEARBY_LIMIT_DEFAULT;
         $miles = min(Park::NEARBY_DISTANCE_MAX, max(1, $miles));
 
-        $near = $this->Park->nearby_parks(array(
+        $near = $region !== null ? $region : $this->Park->nearby_parks(array(
             'latitude' => $origin['lat'], 'longitude' => $origin['lng'], 'distance' => $miles, 'limit' => $limit,
         ));
         if ((int) ($near['Status']['Status'] ?? 1) !== 0) {
@@ -71,8 +82,9 @@ class Controller_FinderAjax extends Controller
                 'name'       => (string) $row['ParkName'],
                 'kingdom'    => (string) $row['KingdomName'],
                 'place'      => implode(', ', array_filter(array((string) $row['City'], (string) $row['Province']), 'strlen')),
-                'miles'      => (float) $row['DistanceMiles'],
-                'km'         => round((float) $row['DistanceMiles'] * 1.609344, 1),
+                // No distance on a region search: there is no single point to measure from.
+                'miles'      => $row['DistanceMiles'] === null ? null : (float) $row['DistanceMiles'],
+                'km'         => $row['DistanceMiles'] === null ? null : round((float) $row['DistanceMiles'] * 1.609344, 1),
                 'heraldry'   => (string) $row['HeraldryUrl'],
                 'profileUrl' => UIR . 'Park/profile/' . $id,
                 'siteUrl'    => !empty($sites[$id]) ? $siteBase . '/p/' . rawurlencode((string) $sites[$id]) : '',
@@ -98,7 +110,15 @@ class Controller_FinderAjax extends Controller
             );
         }
 
-        echo json_encode(array('ok' => true, 'origin' => $origin, 'miles' => $miles, 'parks' => $parks));
+        echo json_encode(array(
+            'ok' => true, 'origin' => $origin, 'miles' => $miles, 'parks' => $parks,
+            'region' => $region !== null ? (string) $region['Region'] : '',
+            'total'  => $region !== null ? (int) $region['Total'] : count($parks),
+        ));
+        if ($region !== null) {
+            // A region has no map cell, so it is not part of the demand tally.
+            exit;
+        }
 
         // Tally the search for the recruitment report. Never allowed to break the answer.
         try {

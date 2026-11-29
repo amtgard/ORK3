@@ -987,6 +987,147 @@ class Park extends Ork3
     public const NEARBY_LIMIT_MAX        = 24;
 
     /**
+     * Whole regions a visitor may type into the park finder instead of a town:
+     * a Canadian province or territory, a US state, or "Canada". Each maps to
+     * every spelling a park record may hold for it (full name and postal
+     * abbreviation). "New York" is left out on purpose: typed alone it almost
+     * always means the city, which the ordinary place lookup handles.
+     */
+    private const FINDER_REGIONS = [
+        'CA' => [
+            'Alberta' => 'AB', 'British Columbia' => 'BC', 'Manitoba' => 'MB', 'New Brunswick' => 'NB',
+            'Newfoundland and Labrador' => 'NL', 'Northwest Territories' => 'NT', 'Nova Scotia' => 'NS',
+            'Nunavut' => 'NU', 'Ontario' => 'ON', 'Prince Edward Island' => 'PE', 'Quebec' => 'QC',
+            'Saskatchewan' => 'SK', 'Yukon' => 'YT',
+        ],
+        'US' => [
+            'Alabama' => 'AL', 'Alaska' => 'AK', 'Arizona' => 'AZ', 'Arkansas' => 'AR', 'California' => 'CA',
+            'Colorado' => 'CO', 'Connecticut' => 'CT', 'Delaware' => 'DE', 'Florida' => 'FL', 'Georgia' => 'GA',
+            'Hawaii' => 'HI', 'Idaho' => 'ID', 'Illinois' => 'IL', 'Indiana' => 'IN', 'Iowa' => 'IA',
+            'Kansas' => 'KS', 'Kentucky' => 'KY', 'Louisiana' => 'LA', 'Maine' => 'ME', 'Maryland' => 'MD',
+            'Massachusetts' => 'MA', 'Michigan' => 'MI', 'Minnesota' => 'MN', 'Mississippi' => 'MS',
+            'Missouri' => 'MO', 'Montana' => 'MT', 'Nebraska' => 'NE', 'Nevada' => 'NV', 'New Hampshire' => 'NH',
+            'New Jersey' => 'NJ', 'New Mexico' => 'NM', 'North Carolina' => 'NC', 'North Dakota' => 'ND',
+            'Ohio' => 'OH', 'Oklahoma' => 'OK', 'Oregon' => 'OR', 'Pennsylvania' => 'PA', 'Rhode Island' => 'RI',
+            'South Carolina' => 'SC', 'South Dakota' => 'SD', 'Tennessee' => 'TN', 'Texas' => 'TX', 'Utah' => 'UT',
+            'Vermont' => 'VT', 'Virginia' => 'VA', 'Washington' => 'WA', 'West Virginia' => 'WV',
+            'Wisconsin' => 'WI', 'Wyoming' => 'WY',
+        ],
+    ];
+
+    /** Other ways people write a region's name. */
+    private const FINDER_REGION_ALIASES = [
+        'québec' => 'Quebec', 'newfoundland' => 'Newfoundland and Labrador', 'pei' => 'Prince Edward Island',
+        'yukon territory' => 'Yukon', 'washington state' => 'Washington', 'new york state' => 'New York State',
+    ];
+
+    /**
+     * The region a typed finder search names, or null when it names a place to
+     * look up instead. Matches whole names only ("Ontario", "ontario, canada"),
+     * never a two-letter code: "LA", "IN" and "OR" mean other things to someone
+     * typing where they live.
+     *
+     * @return array{Label: string, Names: list<string>}|null Names are the
+     *         lowercase province values a park in that region may carry
+     */
+    public static function FinderRegion(string $text): ?array
+    {
+        $text = strtolower(trim((string) preg_replace('/\s+/', ' ', $text)));
+        $text = (string) preg_replace('/\s*,\s*(canada|usa|us|u\.s\.a?\.?|united states)$/', '', $text);
+        if ($text === '') {
+            return null;
+        }
+        if ($text === 'canada') {
+            $names = [ 'québec' ];
+            foreach (self::FINDER_REGIONS[ 'CA' ] as $name => $abbr) {
+                $names[] = strtolower($name);
+                $names[] = strtolower($abbr);
+            }
+            return [ 'Label' => 'Canada', 'Names' => $names ];
+        }
+        $wanted = strtolower(self::FINDER_REGION_ALIASES[ $text ] ?? $text);
+        if ($wanted === 'new york state') {
+            return [ 'Label' => 'New York, US', 'Names' => [ 'new york', 'ny' ] ];
+        }
+        foreach (self::FINDER_REGIONS as $country => $regions) {
+            foreach ($regions as $name => $abbr) {
+                if (strtolower($name) !== $wanted) {
+                    continue;
+                }
+                $names = [ strtolower($name), strtolower($abbr) ];
+                if ($name === 'Quebec') {
+                    $names[] = 'québec';
+                }
+                return [ 'Label' => $name . ($country === 'CA' ? ', Canada' : ', US'), 'Names' => $names ];
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The park finder, for a whole region: active parks whose record places them
+     * in the province or state named (see FinderRegion), by city. Same cards as
+     * NearbyParks, with no distance, since a region has no single point to
+     * measure from.
+     *
+     * @param array $request region (the typed text), limit (1..NEARBY_LIMIT_MAX)
+     * @return array{Status: array, Region: string, Total: int, Parks: array}
+     *         Total is every matching park; Parks is at most `limit` of them
+     */
+    public function ParksInRegion($request)
+    {
+        $region = self::FinderRegion((string) ($request[ 'region' ] ?? ''));
+        if ($region === null) {
+            return [ 'Status' => InvalidParameter('That is not a province or state.'), 'Region' => '', 'Total' => 0, 'Parks' => [ ] ];
+        }
+        if (isset($request[ 'limit' ]) && !is_numeric($request[ 'limit' ])) {
+            return [ 'Status' => InvalidParameter('Limit must be a number.'), 'Region' => '', 'Total' => 0, 'Parks' => [ ] ];
+        }
+        $limit = min(self::NEARBY_LIMIT_MAX, max(1, (int) ($request[ 'limit' ] ?? self::NEARBY_LIMIT_MAX)));
+        // Names come from the constant table above, never from the request.
+        $in = implode(',', array_map(function ($name) {
+            return "'" . mysql_real_escape_string($name) . "'";
+        }, $region[ 'Names' ]));
+        $where = " FROM " . DB_PREFIX . "park p
+                   LEFT JOIN " . DB_PREFIX . "kingdom k ON k.kingdom_id = p.kingdom_id
+                  WHERE p.active = 'Active' AND LOWER(TRIM(p.province)) IN ($in)";
+
+        $this->db->Clear();
+        $rs = $this->db->query("SELECT COUNT(*) AS total" . $where);
+        $total = ($rs !== false && $rs->size() > 0 && $rs->next()) ? (int) $rs->total : 0;
+
+        $rows = [ ];
+        if ($total > 0) {
+            $this->db->Clear();
+            $rs = $this->db->query(
+                "SELECT p.park_id, p.name, p.kingdom_id, k.name AS kingdom_name, p.city, p.province,
+                        p.latitude, p.longitude, p.has_heraldry, p.url" . $where . "
+                  ORDER BY p.city ASC, p.name ASC, p.park_id ASC
+                  LIMIT $limit"
+            );
+            if ($rs !== false && $rs->size() > 0) {
+                while ($rs->next()) {
+                    $rows[] = [
+                        'ParkId'        => (int) $rs->park_id,
+                        'ParkName'      => (string) $rs->name,
+                        'KingdomId'     => (int) $rs->kingdom_id,
+                        'KingdomName'   => (string) $rs->kingdom_name,
+                        'City'          => trim((string) $rs->city),
+                        'Province'      => trim((string) $rs->province),
+                        'Latitude'      => (float) $rs->latitude,
+                        'Longitude'     => (float) $rs->longitude,
+                        'DistanceMiles' => null,
+                        'HasHeraldry'   => (int) $rs->has_heraldry === 1,
+                        'Website'       => self::PublicWebsiteUrl($rs->url),
+                    ];
+                }
+            }
+        }
+
+        return [ 'Status' => Success(), 'Region' => $region[ 'Label' ], 'Total' => $total, 'Parks' => $this->_finderCards($rows) ];
+    }
+
+    /**
      * Active parks near a point, nearest first, each with what a newcomer needs
      * to turn up: where it is, how far, when it next meets and where, and the
      * forecast for that day when one is on file. Public data; no token.
@@ -1065,6 +1206,16 @@ class Park extends Ork3
             }
         }
 
+        return [ 'Status' => Success(), 'Parks' => $this->_finderCards($rows) ];
+    }
+
+    /**
+     * Turn finder rows (ParkId, ParkName, ..., HasHeraldry, Website) into what a
+     * result card shows: heraldry, the soonest upcoming meeting and where it is,
+     * and the forecast for that day when a recent one is on file.
+     */
+    private function _finderCards(array $rows): array
+    {
         $ids = array_column($rows, 'ParkId');
         $weather = [ ];
         if (!empty($ids)) {
@@ -1136,7 +1287,7 @@ class Park extends Ork3
             $parks[] = $row;
         }
 
-        return [ 'Status' => Success(), 'Parks' => $parks ];
+        return $parks;
     }
 
     /**

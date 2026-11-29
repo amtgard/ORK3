@@ -48,6 +48,14 @@ class Map extends Ork3
             }
         }
 
+        // A Canadian postal code is answered from a table shipped with the code
+        // (the free geocoder below does not know them): no outside request, so it
+        // is neither rate-limited nor cached.
+        $postal = self::CanadianPostalArea($place);
+        if ($postal !== null) {
+            return array('Status' => Success()) + $postal;
+        }
+
         // Common's constructor is what creates the rate-limit table handle.
         new Common();
         if (!Common::RateLimit('finder-place', 30, '+1 hour')) {
@@ -70,6 +78,46 @@ class Map extends Ork3
             $cache->cache(__CLASS__ . '.' . __FUNCTION__, $key, $response);
         }
         return $response;
+    }
+
+    /**
+     * A Canadian postal code ("K1S 4Z4", "k1s4z4", or just "K1S") to the centre
+     * of its forward sortation area, the district its first three characters
+     * name. That is a neighbourhood in a city and a wider area in the country:
+     * close enough to answer "which parks are near me".
+     *
+     * @return array{Latitude: float, Longitude: float, Label: string}|null null
+     *         when the text is not a Canadian postal code or the area is unknown
+     */
+    public static function CanadianPostalArea(string $place): ?array
+    {
+        // Canadian codes never use D, F, I, O, Q or U, and never start with W or Z.
+        if (!preg_match('/^([ABCEGHJ-NPRSTVXY]\d[ABCEGHJ-NPRSTV-Z])(?:[ -]?\d[ABCEGHJ-NPRSTV-Z]\d)?$/i', trim($place), $m)) {
+            return null;
+        }
+        $fsa  = strtoupper($m[1]);
+        $file = __DIR__ . '/data/ca-postal-fsa.tsv';
+        $fh   = is_readable($file) ? fopen($file, 'r') : false;
+        if ($fh === false) {
+            return null;
+        }
+        $found = null;
+        while (($line = fgets($fh)) !== false) {
+            if (strncmp($line, $fsa . "\t", 4) !== 0) {
+                continue;
+            }
+            $cols = explode("\t", rtrim($line, "\r\n"));
+            if (count($cols) >= 5 && is_numeric($cols[1]) && is_numeric($cols[2])) {
+                $found = array(
+                    'Latitude'  => (float) $cols[1],
+                    'Longitude' => (float) $cols[2],
+                    'Label'     => $cols[3] !== '' ? $cols[3] . ', ' . $cols[4] : $fsa . ', ' . $cols[4],
+                );
+            }
+            break;
+        }
+        fclose($fh);
+        return $found;
     }
 
     /** @return array{Latitude: float, Longitude: float, Label: string}|null */

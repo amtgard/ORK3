@@ -526,8 +526,10 @@
         }
         titles.appendChild(name);
         var where = [p.place, p.kingdom].filter(Boolean).join(' · ');
-        var far = dist(p.miles, p.km) + ' away';
-        titles.appendChild(el('div', 'fdb-finder-sub', where ? where + ' · ' + far : far));
+        // A province or state search has no distance to show.
+        var far = (typeof p.miles === 'number') ? dist(p.miles, p.km) + ' away' : '';
+        var sub = [where, far].filter(Boolean).join(' · ');
+        if (sub) { titles.appendChild(el('div', 'fdb-finder-sub', sub)); }
         head.appendChild(titles);
         c.appendChild(head);
 
@@ -590,6 +592,18 @@
                     if (!d || !d.ok) { say((d && d.error) || 'That search did not work. Please try again.', true); return; }
                     var near = (d.origin && d.origin.label) || what;
                     var found = (d.parks && d.parks.length) || 0;
+                    if (d.region) {
+                        track('finder_search', { method: 'region', results: d.total || found, nearest_miles: -1 });
+                        if (!found) {
+                            say('No active parks are listed in ' + d.region + '. Try a city or postal code, or the map below.');
+                            return;
+                        }
+                        d.parks.forEach(function (p, i) { results.appendChild(card(p, i + 1)); });
+                        say(d.total > found
+                            ? 'Showing ' + found + ' of ' + d.total + ' parks in ' + d.region + ', by city. Type a city or postal code to see the ones nearest you.'
+                            : (found === 1 ? '1 park' : found + ' parks') + ' in ' + d.region + ', by city.');
+                        return;
+                    }
                     track('finder_search', { method: method, results: found, nearest_miles: found ? Math.round(d.parks[0].miles) : -1 });
                     if (!found) {
                         say('No active parks within ' + reach(d.miles) + ' of ' + near + '. The map below shows every park.');

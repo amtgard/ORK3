@@ -91,6 +91,15 @@ class Model_Park extends Model
         return (array) $this->Park->NearbyParks($request);
     }
 
+    /** The finder for a typed province or state, or null when the text is a place to look up. */
+    public function parks_in_region(string $text, int $limit): ?array
+    {
+        if (Park::FinderRegion($text) === null) {
+            return null;
+        }
+        return (array) $this->Park->ParksInRegion(array('region' => $text, 'limit' => $limit));
+    }
+
     /** Count one park finder search (a coarse map cell only): see FinderStats::Record(). */
     public function record_finder_search(string $method, float $lat, float $lng, ?float $nearestMiles): void
     {
