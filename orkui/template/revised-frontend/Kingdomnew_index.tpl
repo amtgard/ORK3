@@ -890,7 +890,10 @@
 							<li><a href="<?= UIR ?>Reports/attendance/Kingdom/<?= $kingdom_id ?>/Months/6">Past 6 Months</a></li>
 							<?php if ($IsLoggedIn): ?>
 							<li><a href="<?= UIR ?>Reports/attendance/Kingdom/<?= $kingdom_id ?>/Months/12">Past 12 Months</a></li>
-							<li><a href="<?= UIR ?>Reports/attendance/Kingdom/<?= $kingdom_id ?>/All">All Time</a></li>
+							<li><a href="<?= UIR ?>Reports/attendance/Kingdom/<?= $kingdom_id ?>/All"
+								data-slow-title="All-time attendance is a big report"
+								data-slow-confirm="It reads every sign-in this kingdom has ever recorded and can take 30 seconds or more to load. The shorter periods above load right away. Continue?"
+								data-slow-busy="Building the full attendance history. This can take up to a minute. Please leave this page open and do not click again.">All Time</a></li>
 							<?php endif; ?>
 							<li><a href="<?= UIR ?>Reports/event_attendance/Kingdom/<?= $kingdom_id ?>"><i class="fas fa-calendar-alt"></i> Event Attendance</a></li>
 							<?php if ($IsLoggedIn): ?>
