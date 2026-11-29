@@ -95,4 +95,16 @@ final class WeatherRefreshScheduleTest extends TestCase
     {
         $this->assertLessThan(Weather::SERVE_MAX_AGE_MIN, Weather::REFRESH_MIN_IDLE + 60);
     }
+
+    public function testPastWeatherLookupsStopAtTheDailyLimit(): void
+    {
+        $this->assertTrue(Weather::archive_budget_allows(1));
+        $this->assertTrue(Weather::archive_budget_allows(Weather::ARCHIVE_DAILY_LIMIT));
+        $this->assertFalse(Weather::archive_budget_allows(Weather::ARCHIVE_DAILY_LIMIT + 1));
+    }
+
+    public function testPastWeatherLookupsStillWorkWithoutACounter(): void
+    {
+        $this->assertTrue(Weather::archive_budget_allows(false));
+    }
 }

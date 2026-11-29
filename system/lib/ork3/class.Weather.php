@@ -67,6 +67,15 @@ class Weather extends Ork3
     // scale (a few thousand calls/year).
     public const ARCHIVE_TTL_SEC = 2592000; // 30 days
 
+    // Past-weather lookups are the one fetch a visitor can still cause: any
+    // park, any date back to 1940, no sign-in. Each new park-and-date is one
+    // Open-Meteo call against the same daily allowance (10,000 locations) the
+    // forecast refresh lives on, so a crawler walking old attendance dates
+    // could leave every park's forecast stale. Past this many fetches in a UTC
+    // day, further lookups answer "unavailable" until the day rolls over.
+    // Normal use is under 100 a day.
+    public const ARCHIVE_DAILY_LIMIT = 1500;
+
     // Per-cron-run chunk sizes. Open-Meteo bills each coord in a batch as a
     // separate credit, so an unlimited batch (all ~280 parks) plus the venue
     // warm in one cron run blows the per-minute budget AND, on 429, leaves
@@ -443,6 +452,12 @@ class Weather extends Ork3
         $cached = Ork3::$Lib->ghettocache->get(__CLASS__ . '.archive_for_coords', $key, self::ARCHIVE_TTL_SEC);
         if ($cached !== false) {
             return $cached;
+        }
+
+        if (!$this->archive_budget_take()) {
+            // Not cached: the same lookup works again once the day rolls over.
+            $this->wx_stats_bump('archive_capped');
+            return null;
         }
 
         $url = self::URL_ARCHIVE . '?latitude=' . $lat . '&longitude=' . $lng
@@ -1545,6 +1560,29 @@ class Weather extends Ork3
      * one memcache read + write per counted event. 7-day TTL gives ~3 days
      * of trend visibility in the UI before buckets evict.
      */
+    /**
+     * Count one past-weather fetch against today's allowance (UTC day) and say
+     * whether it may go ahead. The count is an atomic memcached counter, so
+     * simultaneous lookups cannot both take the last slot.
+     */
+    private function archive_budget_take(): bool
+    {
+        $mc  = Ork3::$Lib->ghettocache->memcache;
+        $key = Ork3::$Lib->ghettocache->prefix . '.' . __CLASS__ . '.archive_budget.' . gmdate('Y-m-d');
+        $mc->add($key, 0, 2 * 86400);
+        return self::archive_budget_allows($mc->increment($key));
+    }
+
+    /**
+     * $count is today's fetch count including this one, or false when the
+     * cache server could not be reached. With no counter there is no cache
+     * either; the lookup is allowed rather than switching the feature off.
+     */
+    public static function archive_budget_allows($count): bool
+    {
+        return $count === false || (int)$count <= self::ARCHIVE_DAILY_LIMIT;
+    }
+
     private function wx_stats_bump($keys)
     {
         $day     = gmdate('Y-m-d');
