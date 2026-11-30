@@ -2496,11 +2496,11 @@ section.SignAndDate {
     padding: 4px 20px 12px;
 }
 
-.sc-opt {
+.sc-sheet .sc-opt {
     padding: 14px 0;
 }
 
-.sc-opt + .sc-opt {
+.sc-sheet .sc-opt + .sc-opt {
     border-top: 1px solid var(--sc-line);
 }
 
@@ -2577,13 +2577,13 @@ section.SignAndDate {
 }
 
 /* The arms: four buttons, two by two, aria-pressed on the one in effect. */
-.sc-seg {
+.sc-sheet .sc-seg {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 6px;
 }
 
-.sc-seg-btn {
+.sc-sheet .sc-seg-btn {
     min-height: 44px;
     padding: 8px 10px;
     border: 1px solid var(--sc-line);
@@ -2594,19 +2594,19 @@ section.SignAndDate {
     cursor: pointer;
 }
 
-.sc-seg-btn:hover,
-.sc-seg-btn:focus-visible {
+.sc-sheet .sc-seg-btn:hover,
+.sc-sheet .sc-seg-btn:focus-visible {
     background: var(--sc-hover);
 }
 
-.sc-seg-btn[aria-pressed="true"] {
+.sc-sheet .sc-seg-btn[aria-pressed="true"] {
     border-color: var(--sc-accent);
     background: var(--sc-accent);
     color: var(--sc-accent-ink);
     font-weight: 600;
 }
 
-.sc-seg[aria-busy="true"] .sc-seg-btn {
+.sc-sheet .sc-seg[aria-busy="true"] .sc-seg-btn {
     cursor: progress;
     opacity: 0.7;
 }
@@ -2747,6 +2747,21 @@ section.SignAndDate {
 .sc-advisory-dismiss:focus-visible {
     background: var(--sc-hover);
     color: var(--sc-accent);
+}
+
+/* Phone: a 44px dismiss target. After the base rules on purpose — a media query adds
+   no specificity, so these lose to .sc-advisory-dismiss above if they come first. */
+@media (max-width: 600px) {
+    .sc-advisory {
+        padding-right: 52px;
+    }
+
+    .sc-advisory-dismiss {
+        top: 2px;
+        right: 2px;
+        width: 44px;
+        height: 44px;
+    }
 }
 
 /* Crop marks are print furniture and have no business on screen. They are given

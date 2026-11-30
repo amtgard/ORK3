@@ -15,6 +15,10 @@ final class CourtTrackingStatusTest extends TestCase
     private int $kid;
     private int $courtId;
     private int $playerId;
+    /** When this test's print run "started": prints logged after it count. */
+    private string $runStart;
+    /** @var list<int> ork_scroll_print rows this test wrote */
+    private array $printIds = [];
 
     protected function setUp(): void
     {
@@ -26,13 +30,38 @@ final class CourtTrackingStatusTest extends TestCase
         $this->kid      = $this->fixture->firstKingdomId();
         $this->courtId  = $this->fixture->createCourt(['kingdom_id' => $this->kid, 'status' => 'draft']);
         $this->playerId = $this->fixture->createPlayer('trk', $this->kid)['mundane_id'];
+        $this->runStart = date('Y-m-d H:i:s', time() - 5);
     }
 
     protected function tearDown(): void
     {
         if (isset($this->fixture)) {
+            if ($this->printIds) {
+                $this->fixture->pdo()->exec('DELETE FROM ' . DB_PREFIX . 'scroll_print WHERE scroll_print_id IN ('
+                    . implode(',', $this->printIds) . ')');
+            }
             $this->fixture->cleanup();
         }
+    }
+
+    /**
+     * Log these court lines as printed now, as a court print run does. Completing a
+     * run only completes lines the print log saw printed since the run started.
+     */
+    private function printed(array $ids, ?int $courtId = null): void
+    {
+        $st = $this->fixture->pdo()->prepare('INSERT INTO ' . DB_PREFIX . "scroll_print
+            (court_id, court_award_id, mundane_id, printed_by_id, scope_type, printed_at)
+            VALUES (?, ?, ?, 1, 'kingdom', ?)");
+        foreach (array_unique($ids) as $id) {
+            $st->execute([$courtId ?? $this->courtId, $id, $this->playerId, date('Y-m-d H:i:s')]);
+            $this->printIds[] = (int)$this->fixture->pdo()->lastInsertId();
+        }
+    }
+
+    private function complete(array $lines, bool $dryRun = false): array
+    {
+        return $this->court->completePrintedScrolls($this->courtId, $lines, $this->runStart, $dryRun);
     }
 
     private function award(array $o = [], ?int $courtId = null): int
@@ -193,7 +222,8 @@ final class CourtTrackingStatusTest extends TestCase
         foreach ($a as $id) {
             $this->setScroll($id, 3);
         }
-        $r = $this->court->completePrintedScrolls($this->courtId, $this->lines([$a[0], $a[1]]));
+        $this->printed($a);
+        $r = $this->complete($this->lines([$a[0], $a[1]]));
         $this->assertSame(0, $r['status']);
         $this->assertEqualsCanonicalizing([$a[0], $a[1]], $r['Completed']);
         $this->assertSame([], $r['Stale']);
@@ -208,9 +238,10 @@ final class CourtTrackingStatusTest extends TestCase
         foreach ($a as $id) {
             $this->setScroll($id, 3);
         }
+        $this->printed($a);
         $lines = $this->lines($a);
         $this->fixture->pdo()->exec('UPDATE ' . DB_PREFIX . 'court_award SET row_version = row_version + 1 WHERE court_award_id = ' . $a[1]);
-        $r = $this->court->completePrintedScrolls($this->courtId, $lines);
+        $r = $this->complete($lines);
         $this->assertSame([$a[0]], $r['Completed']);
         $this->assertSame([$a[1]], $r['Stale']);
         $this->assertSame(3, (int)$this->row($a[1])['scroll_status']);
@@ -221,9 +252,11 @@ final class CourtTrackingStatusTest extends TestCase
         $other = $this->fixture->createCourt(['kingdom_id' => $this->kid, 'status' => 'draft']);
         $id = $this->award([], $other);
         $this->setScroll($id, 3);
-        $r = $this->court->completePrintedScrolls($this->courtId, $this->lines([$id]));
+        // Printed, but in the other court's run: this court's print log never saw it.
+        $this->printed([$id], $other);
+        $r = $this->complete($this->lines([$id]));
         $this->assertSame([], $r['Completed']);
-        $this->assertSame([$id], $r['Stale']);
+        $this->assertSame([$id], $r['NotPrinted']);
         $this->assertSame(3, (int)$this->row($id)['scroll_status']);
     }
 
@@ -232,7 +265,8 @@ final class CourtTrackingStatusTest extends TestCase
         $id = $this->award();
         $this->setScroll($id, 3);
         $this->setScroll($id, 1);
-        $r = $this->court->completePrintedScrolls($this->courtId, $this->lines([$id]));
+        $this->printed([$id]);
+        $r = $this->complete($this->lines([$id]));
         $this->assertSame([], $r['Completed']);
         $this->assertSame([$id], $r['Stale']);
         $this->assertSame(1, (int)$this->row($id)['scroll_status']);
@@ -244,7 +278,8 @@ final class CourtTrackingStatusTest extends TestCase
         $this->setScroll($id, 3);
         $rv    = (int)$this->row($id)['row_version'];
         $lines = $this->lines([$id, $id]);
-        $r = $this->court->completePrintedScrolls($this->courtId, $lines);
+        $this->printed([$id]);
+        $r = $this->complete($lines);
         $this->assertSame([$id], $r['Completed']);
         $this->assertSame([], $r['Stale']);
         $this->assertSame(2, (int)$this->row($id)['scroll_status']);
@@ -256,18 +291,60 @@ final class CourtTrackingStatusTest extends TestCase
         $id = $this->award();
         $this->setScroll($id, 3);
         $lines = array_merge(['junk', 7, null], $this->lines([$id]), [false]);
+        $this->printed([$id]);
         // phpunit.xml sets failOnWarning="false", so trap any warning ourselves. Before
-        // the fix each junk element was read as line 0 and reported in Stale.
+        // the fix each junk element was read as line 0 and reported in Stale. Warnings
+        // and notices only: the print-log read goes through Yapo, whose result sets
+        // raise PHP 8.2 dynamic-property deprecations that are not this test's subject.
         set_error_handler(static function (int $no, string $msg): bool {
             throw new ErrorException($msg, 0, $no);
-        });
+        }, E_WARNING | E_NOTICE | E_USER_WARNING | E_USER_NOTICE);
         try {
-            $r = $this->court->completePrintedScrolls($this->courtId, $lines);
+            $r = $this->complete($lines);
         } finally {
             restore_error_handler();
         }
         $this->assertSame([$id], $r['Completed']);
         $this->assertSame([], $r['Stale']);
         $this->assertSame(2, (int)$this->row($id)['scroll_status']);
+    }
+
+    /** A line the print run never printed is reported, not completed. */
+    public function testCompleteLeavesUnprintedLinesAtScrolleryPrint(): void
+    {
+        $a = [$this->award(), $this->award()];
+        foreach ($a as $id) {
+            $this->setScroll($id, 3);
+        }
+        $this->printed([$a[0]]);
+        $r = $this->complete($this->lines($a));
+        $this->assertSame([$a[0]], $r['Completed']);
+        $this->assertSame([$a[1]], $r['NotPrinted']);
+        $this->assertSame(3, (int)$this->row($a[1])['scroll_status']);
+    }
+
+    /** The dry run answers "K of N printed" and writes nothing. */
+    public function testDryRunCountsWithoutCompleting(): void
+    {
+        $a = [$this->award(), $this->award()];
+        foreach ($a as $id) {
+            $this->setScroll($id, 3);
+        }
+        $this->printed([$a[1]]);
+        $r = $this->complete($this->lines($a), true);
+        $this->assertSame([$a[1]], $r['Printed']);
+        $this->assertSame([$a[0]], $r['NotPrinted']);
+        $this->assertSame(3, (int)$this->row($a[1])['scroll_status']);
+    }
+
+    /** No run start, no completion: there is nothing to compare the print log against. */
+    public function testCompleteRefusesARunWithoutAStartTime(): void
+    {
+        $id = $this->award();
+        $this->setScroll($id, 3);
+        $this->printed([$id]);
+        $r = $this->court->completePrintedScrolls($this->courtId, $this->lines([$id]), 'not-a-time');
+        $this->assertSame(1, $r['status']);
+        $this->assertSame(3, (int)$this->row($id)['scroll_status']);
     }
 }

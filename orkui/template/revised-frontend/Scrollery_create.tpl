@@ -286,7 +286,7 @@ $awardOption = static function (array $c) use ($awardLumAttr, $prefillKaId): str
 /* Customize Design. The heraldry bar is a segmented row that wraps rather than
    squeezing: three equal buttons, each at least wide enough for "Persona". */
 .sc-seg         { display: flex; flex-wrap: wrap; gap: 4px; }
-.sc-seg-btn     { flex: 1 1 0; min-width: 72px; padding: 6px 8px; font: inherit; font-size: 12px;
+.sc-seg-btn     { flex: 1 1 0; min-width: 72px; min-height: 32px; padding: 5px 8px; font: inherit; font-size: 12px;
                   font-weight: 600; line-height: 1.2; color: var(--rp-text-body);
                   background: var(--ork-input-bg); border: 1.5px solid var(--ork-input-border);
                   border-radius: 6px; cursor: pointer; }
@@ -312,13 +312,9 @@ $awardOption = static function (array $c) use ($awardLumAttr, $prefillKaId): str
                   font-weight: 400; }
 #sc-design .sc-seg-btn:last-child[data-tip]:hover::after { left: auto !important; right: 0 !important; }
 
-/* Customize Design, compact. scrollery.css styles the PRINT page's options sheet with the
-   same class names — .sc-seg-btn at a 44px floor and .sc-opt with 14px of padding a
-   side, both sized for that sheet's thumb targets — and both leaked in here, which is
-   what made this card tall and gappy. Scoped to the card so the sheet keeps its own.
-   44px still applies where the pointer is a finger. */
-#sc-design .sc-seg-btn { min-height: 32px; padding: 5px 8px; }
-#sc-design .sc-opt     { padding: 0; min-height: 22px; }
+/* Customize Design, compact. The print page's options-sheet rules in scrollery.css are
+   scoped to .sc-sheet, so they no longer leak in; the base .sc-seg-btn / .sc-opt sizes
+   above are the compact ones. 44px still applies where the pointer is a finger. */
 #sc-design .sc-field   { margin-bottom: 12px; }
 #sc-design .sc-field:last-child { margin-bottom: 0; }
 #sc-design .sc-opt--after-seg { margin-top: 8px; }
@@ -352,12 +348,14 @@ html[data-theme="dark"] #sc-design .sc-opt-info[data-tip]:focus-visible::after {
     #sc-design .sc-seg-btn,
     #sc-design .sc-seg--mini .sc-seg-btn { min-height: 44px; }
     #sc-design .sc-opt { min-height: 44px; }
+    .sc-field .sc-color-pair input[type=color] { flex-basis: 44px; width: 44px; height: 44px; }
+    .sc-field .sc-hand-trigger { min-height: 44px; }
 }
 
 /* The three checkboxes. A direct-child <label> of .sc-field is the 10px uppercase
    field caption above; these are sentences, so they restate the type. */
 .sc-field > label.sc-opt,
-.sc-opt         { display: flex; gap: 7px; align-items: center; font-size: 13px; font-weight: 600;
+.sc-opt         { display: flex; gap: 7px; align-items: center; min-height: 22px; font-size: 13px; font-weight: 600;
                   letter-spacing: normal; text-transform: none; color: var(--rp-text-body);
                   margin: 0; cursor: pointer; }
 .sc-design-sub .sc-opt { margin-top: 10px; font-weight: 500; }

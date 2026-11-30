@@ -2256,6 +2256,47 @@ class Scroll extends Ork3
     }
 
     /**
+     * May this viewer issue scrolls for this park or kingdom?
+     *
+     * The one copy of the issue gate: AUTH_EDIT over the issuing scope, the same gate
+     * Controller_Award uses to grant an award in the first place. NOT CACHED: an
+     * authority decision keyed on anything less than the viewer is a cross-tenant
+     * disclosure.
+     */
+    public static function MayIssueFor(int $viewerId, string $scopeType, int $scopeId): bool
+    {
+        if ($viewerId <= 0 || $scopeId <= 0) {
+            return false;
+        }
+
+        // (bool) is load-bearing: HasAuthority() returns NULL on denial, not false,
+        // so returning it straight through a : bool signature is a TypeError.
+        return (bool) Ork3::$Lib->authorization->HasAuthority(
+            $viewerId,
+            $scopeType === 'kingdom' ? AUTH_KINGDOM : AUTH_PARK,
+            $scopeId,
+            AUTH_EDIT
+        );
+    }
+
+    /**
+     * MayIssueFor() over a court's ISSUING scope (Court::issuingScope): the kingdom
+     * for a Kingdom Court, even one held at a park, else the court's park. $court is
+     * a getCourtDetail() row.
+     *
+     * Intentionally narrower than Court::canIssueForCourt(): that rule also admits the
+     * officer-table Monarch/Regent/Prime Minister roles (canManage) for granting and
+     * finalizing; printing a scroll is gated on AUTH_EDIT authority alone, the same
+     * gate as every other print door, so a court officer without it can plan but not print.
+     */
+    public static function MayIssueForCourt(int $viewerId, array $court): bool
+    {
+        [$scopeType, $scopeId] = Court::issuingScope($court);
+
+        return self::MayIssueFor($viewerId, $scopeType, (int) $scopeId);
+    }
+
+    /**
      * The 300 dpi print plates — the masters, and the default.
      */
     public const ART_MASTER = 'master';

@@ -199,9 +199,10 @@ class Controller_CourtAjax extends Controller
             // published; a court returned to draft and republished, or one whose
             // recorder was set manually, is left alone by the empty() guard.
             if (empty($court['RecorderMundaneId'])) {
+                [$scopeType, $scopeId] = $this->Court->issuing_scope($court);
                 $recorder = $this->Court->get_default_recorder(
                     $court['KingdomId'],
-                    $court['IsKingdomCourt'] ? 0 : $court['ParkId']
+                    $scopeType === 'park' ? $scopeId : 0
                 );
                 if ($recorder <= 0) {
                     $recorder = $uid;
@@ -272,7 +273,7 @@ class Controller_CourtAjax extends Controller
             if (!in_array($fields['IssuedBy'], ['local', 'kingdom'], true) || (int)$court['ParkId'] === 0) {
                 $this->jsonOut(['status' => 1, 'error' => 'That court type cannot be set on this court.']);
             }
-            if (!$this->Court->can_manage($uid, $court['KingdomId'], 0)) {
+            if (!$this->Court->can_set_issued_by($uid, $court)) {
                 $this->jsonOut(['status' => 1, 'error' => 'Only kingdom officers can change whether this is a Kingdom Court.']);
             }
         }
@@ -604,12 +605,12 @@ class Controller_CourtAjax extends Controller
         $expectedRowVersion = (isset($_POST['RowVersion']) && $_POST['RowVersion'] !== '')
             ? (int)$_POST['RowVersion'] : null;
 
-        // The makers before this write, so the maker rule can tell an assign or a
-        // clear from a no-op (read only when a maker is posted).
-        $makersBefore = (array_key_exists('ScrollMakerId', $fields) || array_key_exists('RegaliaMakerId', $fields))
-            ? $this->Court->get_court_award_makers($court_award_id) : null;
-
-        $ok = $this->Court->update_award($court_award_id, $fields, $expectedRowVersion);
+        // The write and the maker rule (a maker assigned to a Pending item makes it
+        // Assigned; cleared from an Assigned item, Pending) are one domain call. When
+        // the rule moves a status, the answer carries both statuses and the line's
+        // new RowVersion.
+        $res = $this->Court->update_award_tracked($court_award_id, $fields, $expectedRowVersion);
+        $ok = $res['ok'];
         if (!$ok && $expectedRowVersion !== null) {
             // status 9 = optimistic-lock conflict: the client's row_version was stale.
             // Non-destructive "this row changed — reload" toast.
@@ -620,28 +621,7 @@ class Controller_CourtAjax extends Controller
             // is gone or otherwise unwritable. Never report a no-op as success.
             $this->jsonOut(['status' => 1, 'error' => 'This award could not be updated — it may have changed. Reload.']);
         }
-
-        // Maker rule (domain, its own guarded write): a maker assigned to a Pending
-        // item makes it Assigned; a maker cleared from an Assigned item makes it
-        // Pending. When it moves a status, the answer carries both statuses and the
-        // line's new RowVersion.
-        $tracking = null;
-        if ($makersBefore !== null) {
-            foreach (['scroll' => 'ScrollMakerId', 'regalia' => 'RegaliaMakerId'] as $type => $key) {
-                if (!array_key_exists($key, $fields)) {
-                    continue;
-                }
-                $moved = $this->Court->apply_maker_tracking_rule(
-                    $court_award_id,
-                    $type,
-                    $makersBefore[$key] > 0,
-                    $fields[$key] > 0
-                );
-                if ($moved !== null) {
-                    $tracking = $moved;
-                }
-            }
-        }
+        $tracking = $res['tracking'];
 
         $this->jsonOut(array_merge(['status' => 0], $fields, $tracking ?? []));
     }
@@ -1368,37 +1348,15 @@ class Controller_CourtAjax extends Controller
             $this->jsonOut(['status' => 1, 'error' => 'Invalid lines.']);
         }
 
-        // Only lines the print log shows printed since the run's preflight complete:
-        // the bar opens before anything has printed, and an unprinted line must not
-        // be marked done.
-        $this->load_model('Scrollery');
-        $runStart = $this->Scrollery->valid_print_run_stamp((string)($_POST['RunStart'] ?? ''));
-        if ($runStart === '') {
-            $this->jsonOut(['status' => 1, 'error' => 'This print run has no start time. Print the scrolls again.']);
-        }
-        $ids = [];
-        foreach ($lines as $line) {
-            if (is_array($line) && (int)($line['CourtAwardId'] ?? 0) > 0) {
-                $ids[] = (int)$line['CourtAwardId'];
-            }
-        }
-        $printed    = $this->Scrollery->court_lines_printed_since($ids, $runStart, $court_id);
-        $notPrinted = array_values(array_diff(array_unique($ids), $printed));
-
-        // DryRun: the bar's "K of N printed" poll — the same gate and the same
-        // filter Yes will apply, with nothing written.
-        if (!empty($_POST['DryRun'])) {
-            $this->jsonOut(['status' => 0, 'Printed' => $printed, 'NotPrinted' => $notPrinted]);
-        }
-
-        $printedSet = array_flip($printed);
-        $lines = array_values(array_filter($lines, static function ($line) use ($printedSet) {
-            return is_array($line) && isset($printedSet[(int)($line['CourtAwardId'] ?? 0)]);
-        }));
-        $result = $lines === []
-            ? ['status' => 0, 'Completed' => [], 'Stale' => []]
-            : $this->Court->complete_printed_scrolls($court_id, $lines);
-        $result['NotPrinted'] = $notPrinted;
+        // The domain refuses lines the print log does not show printed since the
+        // run's preflight, and answers a DryRun (the bar's "K of N printed" poll)
+        // with the same filter, nothing written.
+        $result = $this->Court->complete_printed_scrolls(
+            $court_id,
+            $lines,
+            (string)($_POST['RunStart'] ?? ''),
+            !empty($_POST['DryRun'])
+        );
         $this->jsonOut($result);
     }
 

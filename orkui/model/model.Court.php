@@ -30,6 +30,12 @@ class Model_Court extends Model
         return $this->_court()->canIssueForCourt($uid, $court);
     }
 
+    // May $uid flip this court between local and Kingdom Court? $court is a get_court_detail() row.
+    public function can_set_issued_by($uid, array $court)
+    {
+        return $this->_court()->canSetIssuedBy($uid, $court);
+    }
+
     // [scopeType, scopeId] the court's awards and scrolls issue from.
     public function issuing_scope(array $court)
     {
@@ -151,14 +157,10 @@ class Model_Court extends Model
         return $this->_court()->updateAward($court_award_id, $fields, $expectedRowVersion);
     }
 
-    public function get_court_award_makers($court_award_id)
+    // update_award plus the maker-to-status rule: ['ok' => bool, 'tracking' => ?array].
+    public function update_award_tracked($court_award_id, array $fields, $expectedRowVersion = null)
     {
-        return $this->_court()->getCourtAwardMakers($court_award_id);
-    }
-
-    public function apply_maker_tracking_rule($court_award_id, $type, $had_maker, $has_maker)
-    {
-        return $this->_court()->applyMakerTrackingRule((int)$court_award_id, (string)$type, (bool)$had_maker, (bool)$has_maker);
+        return $this->_court()->updateAwardWithMakerRule($court_award_id, $fields, $expectedRowVersion);
     }
 
     public function remove_award($court_award_id)
@@ -226,9 +228,9 @@ class Model_Court extends Model
         return $this->_court()->setAwardTrackingStatus($courtAwardId, $type, $status, $rowVersion);
     }
 
-    public function complete_printed_scrolls($courtId, array $lines)
+    public function complete_printed_scrolls($courtId, array $lines, string $runStart = '', bool $dryRun = false)
     {
-        return $this->_court()->completePrintedScrolls($courtId, $lines);
+        return $this->_court()->completePrintedScrolls($courtId, $lines, $runStart, $dryRun);
     }
 
     public function court_has_award($court_id, $mundane_id, $kingdomaward_id, $rank)

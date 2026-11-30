@@ -234,6 +234,7 @@ if ($scrollery_ref !== ''
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+<script>(function(){var t=null;try{t=localStorage.getItem('ork_theme');}catch(e){}if(t==='dark'||t==='light'){document.documentElement.setAttribute('data-theme',t);}})();</script>
 <title><?= scroll_e($PageTitle ?? 'Scroll') ?></title>
 <?php foreach ($scrollery_preload_fonts as $f): ?>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="<?= $fontBase . $f ?>">

@@ -632,18 +632,7 @@ class Model_Scrollery extends Model
      */
     public function may_issue_for(int $viewerId, string $scopeType, int $scopeId): bool
     {
-        if ($viewerId <= 0 || $scopeId <= 0) {
-            return false;
-        }
-
-        // (bool) is load-bearing: HasAuthority() returns NULL on denial, not false,
-        // so returning it straight through a : bool signature is a TypeError.
-        return (bool) Ork3::$Lib->authorization->HasAuthority(
-            $viewerId,
-            $scopeType === 'kingdom' ? AUTH_KINGDOM : AUTH_PARK,
-            $scopeId,
-            AUTH_EDIT
-        );
+        return Scroll::MayIssueFor($viewerId, $scopeType, $scopeId);
     }
 
     /**
@@ -655,9 +644,7 @@ class Model_Scrollery extends Model
      */
     public function may_issue_for_court(int $viewerId, array $court): bool
     {
-        [$scopeType, $scopeId] = Court::issuingScope($court);
-
-        return $this->may_issue_for($viewerId, $scopeType, $scopeId);
+        return Scroll::MayIssueForCourt($viewerId, $court);
     }
 
     /**
@@ -788,22 +775,8 @@ class Model_Scrollery extends Model
         if ($this->valid_print_run_stamp($since) === '') {
             return [];
         }
-        // (Read first: it loads ScrollPrintLog, whose constant is used below.)
-        $last  = Ork3::$Lib->scrollprintlog->LastPrintedForCourtAwards($courtAwardIds, $courtId);
-        // Reach back one dedupe window: a reprint by the same officer inside it writes
-        // no row (ScrollPrintLog::RecordPrints), so a line reprinted in a run started
-        // right after an earlier print is only visible as that earlier row.
-        $since = date('Y-m-d H:i:s', strtotime($since) - ScrollPrintLog::DEDUPE_WINDOW_SECONDS);
-        $out   = [];
-        foreach ($courtAwardIds as $id) {
-            $id = (int) $id;
-            // Same-format 'Y-m-d H:i:s' strings compare chronologically.
-            if (isset($last[$id]) && strcmp($last[$id], $since) >= 0 && !in_array($id, $out, true)) {
-                $out[] = $id;
-            }
-        }
 
-        return $out;
+        return Ork3::$Lib->scrollprintlog->PrintedSince($courtAwardIds, $since, $courtId);
     }
 
     /**

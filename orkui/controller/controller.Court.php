@@ -247,8 +247,7 @@ class Controller_Court extends Controller
         // Grant / finalize / Record Court: CourtAjax refuses them over the issuing
         // scope, so the planner says so up front instead of after the modal.
         $this->data['CanIssueAwards'] = $this->Court->can_issue_for_court($uid, $court);
-        $this->data['CanSetIssuedBy'] = $court['ParkId'] > 0
-            && $this->Court->can_manage($uid, $court['KingdomId'], 0);
+        $this->data['CanSetIssuedBy'] = $this->Court->can_set_issued_by($uid, $court);
         $this->data['Uid']          = $uid;
         $this->data['HeraldryUrl']  = $heraldryUrl;
         $this->data['HasHeraldry']  = $hasHeraldry;

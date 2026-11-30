@@ -177,6 +177,7 @@ if (!function_exists('cp_track_chip')) {
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/court-planner.css?v=<?= filemtime(DIR_TEMPLATE . 'default/style/court-planner.css') ?>">
 <script src="<?= HTTP_TEMPLATE ?>default/script/court-planner.js?v=<?= filemtime(DIR_TEMPLATE . 'default/script/court-planner.js') ?>"></script>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/rank-pill.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/rank-pill.css') ?>">
+<link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/rank-filter.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/rank-filter.css') ?>">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <style>
@@ -404,35 +405,21 @@ html[data-theme="dark"] .cp-send-local-btn[data-tip]:hover::after { background: 
 .cp-rm-view-btn:hover { background: #e2e8f0; }
 .cp-rm-view-btn.active { background: #2c5282; border-color: #2c5282; color: #fff; }
 
-/* Rank-range filter (cpRkf*): the Recs Manager's .rm-rankf-* popover, ladder 1..10
-   (10 = 10 and above). position:fixed so the modal body's overflow cannot clip it;
-   z-index above .cp-overlay (1000). */
+/* Rank-range filter (cpRkf*): the shared .rkf-* popover (revised-frontend/style/rank-filter.css).
+   Court deltas only: z-index above .cp-overlay (1000), the "10+" stop, and the trigger button.
+   .rkf-root supplies the --rkf-* vars; display:contents keeps the wrapper out of layout. */
+.rkf-root.cp-rkf-wrap { display: contents; }
+#cp-rkf-pop { z-index: 1002; }
+#cp-rkf-pop .rkf-num { min-width: 26px; width: auto; }
+#cp-rkf-pop .rkf-hint { margin: 8px 0 4px; }
+.cp-rkf-note { margin: 0 0 10px; font-size: 12px; color: var(--ork-text-muted); }
 .cp-rkf-btn { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; }
 .cp-rkf-btn.is-active { background: #2c5282; border-color: #2c5282; color: #fff; }
-.cp-rkf-pop { position: fixed; z-index: 1002; width: 320px; max-width: calc(100vw - 16px); box-sizing: border-box; padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; color: #2d3748; box-shadow: 0 8px 24px rgba(0,0,0,.18); font-size: 13px; }
-.cp-rkf-pop[hidden] { display: none; }
-.cp-rkf-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
-.cp-rkf-title { font-weight: 700; }
-.cp-rkf-status { color: #718096; font-size: 12px; text-align: right; }
-.cp-rkf-stops { position: relative; display: flex; border-radius: 999px; background: #f7fafc; box-shadow: inset 0 0 0 1px #e2e8f0; }
-.cp-rkf-pill { position: absolute; top: 50%; height: 30px; margin-top: -15px; border-radius: 999px; background: #2c5282; transition: left .12s ease, width .12s ease; }
-.cp-rkf-pill[hidden] { display: none; }
-.cp-rkf-stop { position: relative; z-index: 1; flex: 1 1 0; min-width: 0; min-height: 34px; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; border: 0; border-radius: 999px; background: transparent; color: #2d3748; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.cp-rkf-num { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; border-radius: 999px; }
-.cp-rkf-stop:hover .cp-rkf-num { box-shadow: inset 0 0 0 1px currentColor; }
-.cp-rkf-stop.is-in .cp-rkf-num { color: #fff; }
-.cp-rkf-stop.is-end .cp-rkf-num, .cp-rkf-stop.is-anchor .cp-rkf-num { box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.55); }
-.cp-rkf-stop:focus-visible { outline: none; }
-.cp-rkf-stop:focus-visible .cp-rkf-num { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #2c5282; }
-.cp-rkf-hint { margin: 8px 0 4px; font-size: 12px; color: #718096; }
-.cp-rkf-note { margin: 0 0 10px; font-size: 12px; color: #718096; }
-.cp-rkf-foot { display: flex; justify-content: space-between; gap: 8px; }
 @media (max-width: 600px) {
-    /* Pin to the viewport bottom so the scale always fits a phone; grow the hit targets. */
-    .cp-rkf-pop { left: 8px !important; right: 8px; top: auto !important; bottom: 8px; width: auto; max-height: 80vh; overflow: auto; }
-    .cp-rkf-stop { min-height: 44px; }
-    .cp-rkf-foot button { min-height: 44px; }
     .cp-rkf-btn { min-height: 32px; }
+    /* Reset / Done are planner buttons, not .rkf-fbtn, so rank-filter.css's phone
+       44px floor does not reach them. */
+    #cp-rkf-pop .rkf-foot button { min-height: 44px; }
 }
 
 /* Inline metadata chips inside the rec head */
@@ -1302,14 +1289,6 @@ html[data-theme="dark"] .cp-rm-view-btn { background: #1f2733; border-color: #2d
 html[data-theme="dark"] .cp-rm-view-btn:hover { background: #2d3748; }
 html[data-theme="dark"] .cp-rm-view-btn.active { background: #2b6cb0; border-color: #2b6cb0; color: #fff; }
 html[data-theme="dark"] .cp-rkf-btn.is-active { background: #63b3ed; border-color: #63b3ed; color: #10161d; }
-html[data-theme="dark"] .cp-rkf-pop { background: #161b22; border-color: #2d3748; color: #e2e8f0; box-shadow: 0 8px 24px rgba(0,0,0,.6); }
-html[data-theme="dark"] .cp-rkf-status, html[data-theme="dark"] .cp-rkf-hint, html[data-theme="dark"] .cp-rkf-note { color: #a0aec0; }
-html[data-theme="dark"] .cp-rkf-stops { background: #1f2733; box-shadow: inset 0 0 0 1px #2d3748; }
-html[data-theme="dark"] .cp-rkf-pill { background: #63b3ed; }
-html[data-theme="dark"] .cp-rkf-stop { color: #e2e8f0; }
-html[data-theme="dark"] .cp-rkf-stop.is-in .cp-rkf-num { color: #10161d; }
-html[data-theme="dark"] .cp-rkf-stop.is-end .cp-rkf-num, html[data-theme="dark"] .cp-rkf-stop.is-anchor .cp-rkf-num { box-shadow: inset 0 0 0 1.5px rgba(16,22,29,.45); }
-html[data-theme="dark"] .cp-rkf-stop:focus-visible .cp-rkf-num { box-shadow: 0 0 0 2px #161b22, 0 0 0 4px #63b3ed; }
 html[data-theme="dark"] .cp-age-green   { background: rgba(72,187,120,.18); color: #9ae6b4; }
 html[data-theme="dark"] .cp-age-yellow  { background: rgba(214,158,46,.18); color: #f6e05e; }
 html[data-theme="dark"] .cp-age-orange  { background: rgba(237,137,54,.18); color: #fbd38d; }
@@ -1497,6 +1476,7 @@ html[data-theme="dark"] .cp-cn-people { color: #a0aec0; }
 html[data-theme="dark"] .cp-cn-person { background: #2d3748; color: #e2e8f0; }
 html[data-theme="dark"] .cp-cn-person-park { color: #a0aec0; }
 html[data-theme="dark"] .cp-cn-people-box { background: #1a202c; border-color: #4a5568; }
+html[data-theme="dark"] .cp-cn-pill-x:hover, html[data-theme="dark"] .cp-cn-pill-x:focus-visible { background: rgba(190,227,248,.2); }
 html[data-theme="dark"] .cp-cn-pill { background: rgba(66,153,225,.18); color: #bee3f8; border-color: rgba(66,153,225,.4); }
 html[data-theme="dark"] .cp-cn-people-box input#cp-cn-person { color: #e2e8f0; background: transparent; border: none; box-shadow: none; }
 .cp-cn-details { margin-top: 2px; font-size: 12px; line-height: 1.45; color: #4a5568; white-space: pre-line; overflow-wrap: anywhere; }
@@ -1630,6 +1610,15 @@ html[data-theme="dark"] .cp-script-note-title { color: #e2e8f0; }
        leave empty gaps inside the pill. Let the buttons fill it instead. */
     .cp-script-density { display: flex; flex: 1 1 100%; }
     .cp-script-density button { flex: 1 1 auto; }
+    /* The sheet picker has four buttons: wrap it and lay them out 2x2 so none clips. */
+    .cp-script-sheetpick { flex: 1 1 100%; flex-wrap: wrap; justify-content: center; min-width: 0; }
+    .cp-script-sheetpick-label { flex: 1 1 100%; text-align: center; }
+    .cp-script-sheetpick .cp-script-density { display: grid; grid-template-columns: 1fr 1fr; }
+    .cp-script-sheetpick .cp-script-density button { min-height: 44px; }
+    .cp-script-sheetpick .cp-script-density button + button { border-left: 0; }
+    .cp-script-sheetpick .cp-script-density button:nth-child(even) { border-left: 1px solid #cbd5e0; }
+    .cp-script-sheetpick .cp-script-density button:nth-child(n+3) { border-top: 1px solid #cbd5e0; }
+    html[data-theme="dark"] .cp-script-sheetpick .cp-script-density button { border-color: #2d3748; }
     .cp-script-actions { flex: 1 1 100%; justify-content: center; gap: 20px; }
     /* Stack each entry — the 4-column table squeezed the award to ~54px and broke the
        name over five lines. This is the one genuinely on-stage surface: reading scale. */
@@ -1823,20 +1812,20 @@ button.cp-rp-fchip:hover i { color: #c53030; }
     font-size: var(--cp-row-font, 13px);
     background: #fff; border-bottom: 1px solid #edf2f7;
 }
-.cp-rp-row:nth-child(even) { background: #fafbfc; }
+.cp-rp-row:nth-child(odd) { background: #fafbfc; }
 .cp-rp-row:last-child { border-bottom: none; border-radius: 0 0 8px 8px; }
 /* Gaps first: a line still waiting on an artisan carries a left-edge accent. */
 .cp-rp-row.cp-rp-needs { box-shadow: inset 3px 0 0 #dd6b20; }
 /* Skipped lines stay in place, dimmed — as on the Order. */
 .cp-rp-row.cp-rp-skipped { opacity: .5; }
 .cp-rp-row .cp-rp-num { color: #6b7280; font-variant-numeric: tabular-nums; font-size: var(--cp-row-num, 12px); text-align: right; padding-right: 2px; font-weight: 600; }
-.cp-rp-who { display: flex; align-items: baseline; gap: 6px; overflow: hidden; }
+.cp-rp-row .cp-rp-who { display: flex; align-items: baseline; gap: 6px; overflow: hidden; }
 .cp-rp-persona { font-weight: 700; color: #2d3748; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .cp-rp-park { font-size: 11px; color: #5a6472; flex-shrink: 0; }
-.cp-rp-award { display: flex; align-items: baseline; gap: 4px; overflow: hidden; color: #4a5568; }
+.cp-rp-row .cp-rp-award { display: flex; align-items: baseline; gap: 4px; overflow: hidden; color: #4a5568; }
 .cp-rp-award-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .cp-rp-award .cp-award-rank.ladder-rank { font-size: 11px; flex-shrink: 0; font-weight: 600; }
-.cp-rp-scroll, .cp-rp-regalia { display: flex; }
+.cp-rp-row .cp-rp-scroll, .cp-rp-row .cp-rp-regalia { display: flex; }
 .cp-rp-grid button.cp-chip[data-status]:hover { border-color: currentColor; }
 html[data-theme="dark"] .cp-rp-grid button.cp-chip[data-status]:hover { border-color: currentColor; }
 
@@ -1921,12 +1910,12 @@ html[data-theme="dark"] button.cp-rp-filter.active .cp-rp-filter-n { background:
 html[data-theme="dark"] .cp-rp-grid { background: #161b22; border-color: #2d3748; }
 html[data-theme="dark"] .cp-rp-head { background: #1f2733; border-color: #2d3748; color: #a0aec0; }
 html[data-theme="dark"] .cp-rp-row { background: #161b22; border-color: #1f2733; }
-html[data-theme="dark"] .cp-rp-row:nth-child(even) { background: #1a2030; }
+html[data-theme="dark"] .cp-rp-row:nth-child(odd) { background: #1a2030; }
 html[data-theme="dark"] .cp-rp-row.cp-rp-needs { box-shadow: inset 3px 0 0 #f6ad55; }
 html[data-theme="dark"] .cp-rp-row .cp-rp-num,
 html[data-theme="dark"] .cp-rp-park { color: #97a3b4; }
 html[data-theme="dark"] .cp-rp-persona { color: #e2e8f0; }
-html[data-theme="dark"] .cp-rp-award { color: #a0aec0; }
+html[data-theme="dark"] .cp-rp-row .cp-rp-award { color: #a0aec0; }
 html[data-theme="dark"] button.cp-rp-maker { color: #e2e8f0; }
 html[data-theme="dark"] button.cp-rp-maker:not(:disabled):hover { background: #2d3748; border-color: #4a5568; }
 html[data-theme="dark"] .cp-rp-maker-icon { color: #b794f4; }
@@ -2743,23 +2732,25 @@ $_stat_html = function ($type) use ($_track_counts) {
                 <?php endif; ?>
             </div>
             <?php if ($cpRecsHasLadder): ?>
-            <div class="cp-rkf-pop" id="cp-rkf-pop" role="dialog" aria-label="Filter by rank" hidden>
-                <div class="cp-rkf-head">
-                    <span class="cp-rkf-title">Show ranks</span>
-                    <span class="cp-rkf-status" id="cp-rkf-status">All ranks</span>
+            <div class="rkf-root cp-rkf-wrap">
+            <div class="rkf-pop" id="cp-rkf-pop" role="dialog" aria-label="Filter by rank" hidden>
+                <div class="rkf-head">
+                    <span class="rkf-title">Show ranks</span>
+                    <span class="rkf-status" id="cp-rkf-status">All ranks</span>
                 </div>
-                <div class="cp-rkf-stops" id="cp-rkf-stops" role="group" aria-label="Rank range: pick a start, then an end">
-                    <span class="cp-rkf-pill" id="cp-rkf-pill" aria-hidden="true" hidden></span>
+                <div class="rkf-stops" id="cp-rkf-stops" role="group" aria-label="Rank range: pick a start, then an end">
+                    <span class="rkf-pill" id="cp-rkf-pill" aria-hidden="true" hidden></span>
                     <?php for ($st = 1; $st <= 10; $st++): ?>
-                    <button type="button" class="cp-rkf-stop" data-stop="<?= $st ?>" tabindex="<?= $st === 1 ? '0' : '-1' ?>"<?= $st === 10 ? ' aria-label="10 and above"' : '' ?>><span class="cp-rkf-num"><?= $st === 10 ? '10+' : $st ?></span></button>
+                    <button type="button" class="rkf-stop" data-stop="<?= $st ?>" tabindex="<?= $st === 1 ? '0' : '-1' ?>"<?= $st === 10 ? ' aria-label="10 and above"' : '' ?>><span class="rkf-num"><?= $st === 10 ? '10+' : $st ?></span></button>
                     <?php endfor; ?>
                 </div>
-                <p class="cp-rkf-hint" id="cp-rkf-hint" aria-live="polite">Tap a start rank, then an end rank.</p>
+                <p class="rkf-hint" id="cp-rkf-hint" aria-live="polite">Tap a start rank, then an end rank.</p>
                 <p class="cp-rkf-note">Non-ladder awards (knighthoods, titles&hellip;) always show.</p>
-                <div class="cp-rkf-foot">
+                <div class="rkf-foot">
                     <button type="button" class="cp-btn-outline cp-btn-sm" onclick="cpRkfReset()">Reset</button>
                     <button type="button" class="cp-btn-primary cp-btn-sm" onclick="cpRkfClose(true)">Done</button>
                 </div>
+            </div>
             </div>
             <?php endif; ?>
             <div class="cp-rm-controls">
@@ -2971,7 +2962,7 @@ $_stat_html = function ($type) use ($_track_counts) {
             </div>
             <?php if (!empty($CanSetIssuedBy)): ?>
             <div class="cp-field">
-                <label id="cp-cm-issued-label">Court Type <span style="font-weight:400;color:#a0aec0">— who gives these awards</span></label>
+                <label id="cp-cm-issued-label">Court Type <span class="cp-optional">— who gives these awards</span></label>
                 <div class="cp-script-density" id="cp-cm-issued-by" role="radiogroup" aria-labelledby="cp-cm-issued-label">
                     <button type="button" role="radio" data-issued="kingdom" onclick="cpSetCourtIssuedBy('kingdom')">Kingdom Court</button>
                     <button type="button" role="radio" data-issued="local" onclick="cpSetCourtIssuedBy('local')">Local Court</button>
@@ -3925,7 +3916,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
             if ((parseInt(list[i].value, 10) || 0) === s) return list[i];
             if (!pend && list[i].group === 'pending') pend = list[i];
         }
-        return pend || list[0] || { value: 0, label: '', hint: '', group: 'pending' };
+        return pend || list[0] || { value: 0, label: '', hint: '', group: 'pending', needsMaker: true, finished: false };
     }
     function cpTrackGroup(type, value) { return cpTrackDef(type, value).group; }
     // The status label (mirrors PHP cp_track_label).
@@ -3942,18 +3933,16 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         regalia: cpTrackList('regalia').map(function(e) { return parseInt(e.value, 10) || 0; })
     };
     function cpTrackMakerId(a, type) { return parseInt(type === 'regalia' ? a.RegaliaMakerId : a.ScrollMakerId, 10) || 0; }
-    // "Needs an artisan": the item is Pending, Assigned or In Progress, has no maker, and
-    // its line is not skipped. Scrollery Print, Complete and Not Needed never need one.
+    // "Needs an artisan": the item's status is flagged needsMaker (Court::trackingStatusDefinitions),
+    // it has no maker, and its line is not skipped.
     function cpNeedsArtisan(a, type) {
         if (!a || a.Status === 'cancelled') return false;
-        var g = cpTrackGroup(type, type === 'regalia' ? a.RegaliaStatus : a.ScrollStatus);
-        return (g === 'pending' || g === 'assigned' || g === 'inprogress') && cpTrackMakerId(a, type) <= 0;
+        return !!cpTrackDef(type, type === 'regalia' ? a.RegaliaStatus : a.ScrollStatus).needsMaker && cpTrackMakerId(a, type) <= 0;
     }
-    // A line is complete when each of its two items is Complete or Not Needed.
+    // A line is complete when each of its two items' statuses is flagged finished.
     function cpLineComplete(a) {
         if (!a) return false;
-        var sg = cpTrackGroup('scroll', a.ScrollStatus), rg = cpTrackGroup('regalia', a.RegaliaStatus);
-        return (sg === 'done' || sg === 'notneeded') && (rg === 'done' || rg === 'notneeded');
+        return !!cpTrackDef('scroll', a.ScrollStatus).finished && !!cpTrackDef('regalia', a.RegaliaStatus).finished;
     }
     window.cpTrackDef = cpTrackDef;
     window.cpTrackGroup = cpTrackGroup;
@@ -5463,7 +5452,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         if (cpRkf.max < CP_RKF_TOP && rank > cpRkf.max) return false;
         return true;
     }
-    function cpRkfStops() { var p = gid('cp-rkf-pop'); return p ? [].slice.call(p.querySelectorAll('.cp-rkf-stop')) : []; }
+    function cpRkfStops() { var p = gid('cp-rkf-pop'); return p ? [].slice.call(p.querySelectorAll('.rkf-stop')) : []; }
     function cpRkfPaint() {
         var btn = gid('cp-rkf-btn');
         if (!btn) return;
@@ -5517,7 +5506,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         cpRkfPaint();
         cpRkfPlace();
         var stops = cpRkfStops();
-        var first = pop.querySelector('.cp-rkf-stop.is-end') || stops[0];
+        var first = pop.querySelector('.rkf-stop.is-end') || stops[0];
         stops.forEach(function(b) { b.tabIndex = b === first ? 0 : -1; });
         if (first) first.focus();
     }

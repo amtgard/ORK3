@@ -227,6 +227,18 @@ class Court
     }
 
     /**
+     * May $uid flip a court between local and Kingdom Court? Only the kingdom may
+     * put awards in the kingdom's name, so managing the park is not enough, and a
+     * kingdom's own court (ParkId 0) has no park to issue from. $court is a
+     * getCourtDetail() row.
+     */
+    public function canSetIssuedBy($uid, array $court)
+    {
+        return (int)($court['ParkId'] ?? 0) > 0
+            && $this->canManage($uid, $court['KingdomId'] ?? 0, 0);
+    }
+
+    /**
      * The body a court's awards and scrolls issue FROM, as [scopeType, scopeId]:
      * the kingdom for a Kingdom Court (even one held at a park), else its park.
      * $court is a getCourtDetail()/getCourtAwardForGrant() row. A park court whose
@@ -470,7 +482,17 @@ class Court
 
         $sets = [];
         if (array_key_exists('IssuedBy', $fields)) {
-            $issued_by = $fields['IssuedBy'] === 'kingdom' ? 'kingdom' : 'local';
+            // Only 'local' or 'kingdom', and only on a park court: a kingdom's own
+            // court has no park to issue from. Refuse rather than coerce.
+            if (!in_array($fields['IssuedBy'], ['local', 'kingdom'], true)) {
+                return false;
+            }
+            $issued_by = $fields['IssuedBy'];
+            $this->db->Clear();
+            $cr = $this->db->DataSet('SELECT park_id FROM ' . DB_PREFIX . 'court WHERE court_id = ' . $court_id . ' LIMIT 1');
+            if (!$cr || !$cr->Next() || (int)$cr->park_id === 0) {
+                return false;
+            }
             // The stored giver roster belongs to the old issuer. Listed first because
             // MariaDB evaluates SET left to right, so re-saving the same value keeps it.
             $sets[] = 'giver_snapshot = IF(issued_by = \'' . $issued_by . '\', giver_snapshot, NULL)';
@@ -1190,6 +1212,45 @@ class Court
         );
 
         return $rs && $rs->Size() == 1;
+    }
+
+    /**
+     * updateAward() plus the maker rule: a maker assigned to a Pending item makes it
+     * Assigned, a maker cleared from an Assigned item makes it Pending. Reads the
+     * makers before the write so an assign or a clear can be told from a no-op.
+     * Returns ['ok' => bool, 'tracking' => ?array]; tracking carries the line's new
+     * statuses and RowVersion when the rule moved one, else null. ok is false when
+     * the write itself failed (stale row_version included).
+     *
+     * @return array{ok: bool, tracking: ?array}
+     */
+    public function updateAwardWithMakerRule($court_award_id, array $fields, $expectedRowVersion = null)
+    {
+        $before = (array_key_exists('ScrollMakerId', $fields) || array_key_exists('RegaliaMakerId', $fields))
+            ? $this->getCourtAwardMakers($court_award_id) : null;
+
+        if (!$this->updateAward($court_award_id, $fields, $expectedRowVersion)) {
+            return ['ok' => false, 'tracking' => null];
+        }
+
+        $tracking = null;
+        if ($before !== null) {
+            foreach (['scroll' => 'ScrollMakerId', 'regalia' => 'RegaliaMakerId'] as $type => $key) {
+                if (!array_key_exists($key, $fields)) {
+                    continue;
+                }
+                $moved = $this->applyMakerTrackingRule(
+                    (int)$court_award_id,
+                    $type,
+                    $before[$key] > 0,
+                    (int)$fields[$key] > 0
+                );
+                if ($moved !== null) {
+                    $tracking = $moved;
+                }
+            }
+        }
+        return ['ok' => true, 'tracking' => $tracking];
     }
 
     /**
@@ -3788,17 +3849,18 @@ class Court
 
     /**
      * The single definition of the tracking statuses, in display order:
-     * ['scroll' => [['value','label','hint','group'], ...], 'regalia' => [...]].
-     * Everything that lists, validates or groups a status derives from this.
+     * ['scroll' => [['value','label','hint','group','needsMaker','finished'], ...],
+     * 'regalia' => [...]]. needsMaker: an item in this status wants an artisan; finished: it counts
+     * as done for the line. Everything that lists, validates or groups a status derives from this.
      */
     public static function trackingStatusDefinitions(): array
     {
-        $pending    = ['value' => self::SCROLL_PENDING, 'label' => 'Pending', 'hint' => 'Needed — nobody has it yet', 'group' => 'pending'];
-        $print      = ['value' => self::SCROLL_SCROLLERY, 'label' => 'Scrollery Print', 'hint' => 'Goes in the bulk print', 'group' => 'print'];
-        $assigned   = ['value' => self::SCROLL_ASSIGNED, 'label' => 'Assigned', 'hint' => 'An artisan has agreed to make it', 'group' => 'assigned'];
-        $inProgress = ['value' => self::SCROLL_IN_PROGRESS, 'label' => 'In Progress', 'hint' => 'Being made', 'group' => 'inprogress'];
-        $complete   = ['value' => self::SCROLL_COMPLETE, 'label' => 'Complete', 'hint' => '', 'group' => 'done'];
-        $notNeeded  = ['value' => self::SCROLL_NOT_NEEDED, 'label' => 'Not Needed', 'hint' => "This line doesn't get one", 'group' => 'notneeded'];
+        $pending    = ['value' => self::SCROLL_PENDING, 'label' => 'Pending', 'hint' => 'Needed — nobody has it yet', 'group' => 'pending', 'needsMaker' => true, 'finished' => false];
+        $print      = ['value' => self::SCROLL_SCROLLERY, 'label' => 'Scrollery Print', 'hint' => 'Goes in the bulk print', 'group' => 'print', 'needsMaker' => false, 'finished' => false];
+        $assigned   = ['value' => self::SCROLL_ASSIGNED, 'label' => 'Assigned', 'hint' => 'An artisan has agreed to make it', 'group' => 'assigned', 'needsMaker' => true, 'finished' => false];
+        $inProgress = ['value' => self::SCROLL_IN_PROGRESS, 'label' => 'In Progress', 'hint' => 'Being made', 'group' => 'inprogress', 'needsMaker' => true, 'finished' => false];
+        $complete   = ['value' => self::SCROLL_COMPLETE, 'label' => 'Complete', 'hint' => '', 'group' => 'done', 'needsMaker' => false, 'finished' => true];
+        $notNeeded  = ['value' => self::SCROLL_NOT_NEEDED, 'label' => 'Not Needed', 'hint' => "This line doesn't get one", 'group' => 'notneeded', 'needsMaker' => false, 'finished' => true];
         return [
             'scroll'  => [$pending, $print, $assigned, $inProgress, $complete, $notNeeded],
             'regalia' => [$pending, $assigned, $inProgress, $complete, $notNeeded],
@@ -3862,10 +3924,40 @@ class Court
      * Scroll::MAX_PRINT_RUN, the most one print run can hold. Ids past the cap
      * are neither completed nor reported as stale.
      *
+     * Only lines the print log shows printed at or after $runStart (the stamp
+     * scrollery_print_plan handed out) are completed: the run's bar opens before
+     * anything has printed, and an unprinted line must not be marked done. With
+     * $dryRun nothing is written; the answer is just Printed and NotPrinted.
+     *
      * @param array $lines [['CourtAwardId' => int, 'RowVersion' => int], ...]
+     * @return array status 1 + error for a bad stamp, else Completed, Stale,
+     *               NotPrinted (and Printed on a dry run)
      */
-    public function completePrintedScrolls($courtId, array $lines)
+    public function completePrintedScrolls($courtId, array $lines, string $runStart = '', bool $dryRun = false)
     {
+        $d = DateTime::createFromFormat('Y-m-d H:i:s', $runStart);
+        if (!$d || $d->format('Y-m-d H:i:s') !== $runStart) {
+            return ['status' => 1, 'error' => 'This print run has no start time. Print the scrolls again.'];
+        }
+        $ids = [];
+        foreach ($lines as $line) {
+            if (is_array($line) && (int)($line['CourtAwardId'] ?? 0) > 0) {
+                $ids[] = (int)$line['CourtAwardId'];
+            }
+        }
+        $printed    = Ork3::$Lib->scrollprintlog->PrintedSince($ids, $runStart, (int)$courtId);
+        $notPrinted = array_values(array_diff(array_unique($ids), $printed));
+        if ($dryRun) {
+            return ['status' => 0, 'Printed' => $printed, 'NotPrinted' => $notPrinted];
+        }
+        $printedSet = array_flip($printed);
+        $lines = array_values(array_filter($lines, static function ($line) use ($printedSet) {
+            return is_array($line) && isset($printedSet[(int)($line['CourtAwardId'] ?? 0)]);
+        }));
+        if ($lines === []) {
+            return ['status' => 0, 'Completed' => [], 'Stale' => [], 'NotPrinted' => $notPrinted];
+        }
+
         $run = [];
         foreach ($lines as $line) {
             if (!is_array($line)) {
@@ -3899,7 +3991,7 @@ class Court
                 $stale[] = $id;
             }
         }
-        return ['status' => 0, 'Completed' => $completed, 'Stale' => $stale];
+        return ['status' => 0, 'Completed' => $completed, 'Stale' => $stale, 'NotPrinted' => $notPrinted];
     }
     // -----------------------------------------------------------------------
     // Court Report (public, read-only) — see docs/superpowers/specs/2026-05-28-court-report-design.md

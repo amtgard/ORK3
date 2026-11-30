@@ -391,4 +391,30 @@ class ScrollPrintLog extends Ork3
 
         return $out;
     }
+
+    /**
+     * Which of these court-award lines were printed at or after $since (a
+     * 'Y-m-d H:i:s' run stamp)? $courtId > 0 counts only prints logged against that
+     * court. Reaches back one dedupe window: a reprint by the same officer inside it
+     * writes no row (RecordPrints), so a line reprinted in a run started right after
+     * an earlier print is only visible as that earlier row.
+     *
+     * @param array<int, mixed> $courtAwardIds
+     * @return array<int, int> court_award_ids, in input order
+     */
+    public function PrintedSince(array $courtAwardIds, string $since, int $courtId = 0): array
+    {
+        $last  = $this->LastPrintedForCourtAwards($courtAwardIds, $courtId);
+        $since = date('Y-m-d H:i:s', strtotime($since) - self::DEDUPE_WINDOW_SECONDS);
+        $out   = [];
+        foreach ($courtAwardIds as $id) {
+            $id = (int) $id;
+            // Same-format 'Y-m-d H:i:s' strings compare chronologically.
+            if (isset($last[$id]) && strcmp($last[$id], $since) >= 0 && !in_array($id, $out, true)) {
+                $out[] = $id;
+            }
+        }
+
+        return $out;
+    }
 }
