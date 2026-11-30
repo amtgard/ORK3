@@ -174,8 +174,8 @@ html[data-theme="dark"] .sc-order.sc-unnamed { color: var(--rp-text-muted); }
                 <div class="sc-tool">
                     <label for="sc-face">Hand</label>
                     <select id="sc-face" class="adm-select">
-                        <?php foreach (Scroll::Hands() as $handKey => $handDef): ?>
-                        <option value="<?= scroll_e($handKey) ?>" data-face-family="<?= scroll_e($handDef['family']) ?>"<?= $handKey === Scroll::DEFAULT_HAND ? ' selected' : '' ?>><?= scroll_e($handDef['label']) ?></option>
+                        <?php foreach (Scroll::HandChoices() as $handKey => $handDef): ?>
+                        <option value="<?= scroll_e($handKey) ?>" <?= $handDef['family'] !== '' ? 'data-face-family="' . scroll_e($handDef['family']) . '"' : '' ?><?= $handKey === Scroll::DEFAULT_HAND ? ' selected' : '' ?>><?= scroll_e($handDef['label']) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
@@ -445,7 +445,7 @@ html[data-theme="dark"] .sc-order.sc-unnamed { color: var(--rp-text-muted); }
         var faceEl = document.getElementById('sc-face');
         if (!faceEl || !window.ScrolleryHand) { return; }
 
-        window.ScrolleryHand.init(<?= json_encode(array_keys(Scroll::Hands())) ?>, <?= json_encode(Scroll::DEFAULT_HAND) ?>);
+        window.ScrolleryHand.init(<?= json_encode(array_keys(Scroll::HandChoices())) ?>, <?= json_encode(Scroll::DEFAULT_HAND) ?>);
         /* Same re-sync as the hand: every row's href is rebuilt, because both settings
            are carried by the link rather than read by the page it opens. */
         if (window.ScrolleryLines) {

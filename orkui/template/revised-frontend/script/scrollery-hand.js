@@ -501,16 +501,21 @@
        from the computed style (which forces the recalc the swap needs anyway) rather
        than a second copy of the vocabulary here, so a hand with a third face is picked
        up by adding it to the CSS. */
+    /* Every certificate, not the first: under "order" (each order's own hand) a mixed
+       run letters each order in a different face, and fitting before the second
+       order's face lands measures the fallback. */
     function handFamilies(el, root) {
         var out = [];
         var scope = root || doc;
-        var t = (scope.querySelector && scope.querySelector('.award-template')) ||
-            (el && el.querySelector && el.querySelector('.award-template'));
-        if (!t || !global.getComputedStyle) { return out; }
-        var cs = global.getComputedStyle(t);
-        ['--sc-display-face', '--sc-text-face'].forEach(function (name) {
-            var v = (cs.getPropertyValue(name) || '').trim();
-            if (v && out.indexOf(v) === -1) { out.push(v); }
+        var ts = (scope.querySelectorAll && scope.querySelectorAll('.award-template')) || [];
+        if (!ts.length && el && el.querySelectorAll) { ts = el.querySelectorAll('.award-template'); }
+        if (!ts.length || !global.getComputedStyle) { return out; }
+        Array.prototype.forEach.call(ts, function (t) {
+            var cs = global.getComputedStyle(t);
+            ['--sc-display-face', '--sc-text-face'].forEach(function (name) {
+                var v = (cs.getPropertyValue(name) || '').trim();
+                if (v && out.indexOf(v) === -1) { out.push(v); }
+            });
         });
         return out;
     }

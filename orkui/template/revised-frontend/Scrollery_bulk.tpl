@@ -199,8 +199,8 @@ html[data-theme="dark"] .sc-event-more > summary:focus-visible { color: #90cdf4;
                         <div class="sc-f">
                             <label for="sc-face">Hand (lettering)</label>
                             <select id="sc-face" class="adm-select">
-                                <?php foreach (Scroll::Hands() as $handKey => $handDef): ?>
-                                <option value="<?= scroll_e($handKey) ?>" data-face-family="<?= scroll_e($handDef['family']) ?>"<?= $handKey === Scroll::DEFAULT_HAND ? ' selected' : '' ?>><?= scroll_e($handDef['label']) ?></option>
+                                <?php foreach (Scroll::HandChoices() as $handKey => $handDef): ?>
+                                <option value="<?= scroll_e($handKey) ?>" <?= $handDef['family'] !== '' ? 'data-face-family="' . scroll_e($handDef['family']) . '"' : '' ?><?= $handKey === Scroll::DEFAULT_HAND ? ' selected' : '' ?>><?= scroll_e($handDef['label']) ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
@@ -505,7 +505,7 @@ html[data-theme="dark"] .sc-event-more > summary:focus-visible { color: #90cdf4;
  */
 (function () {
     if (!window.ScrolleryHand) { return; }
-    window.ScrolleryHand.init(<?= json_encode(array_keys(Scroll::Hands())) ?>, <?= json_encode(Scroll::DEFAULT_HAND) ?>);
+    window.ScrolleryHand.init(<?= json_encode(array_keys(Scroll::HandChoices())) ?>, <?= json_encode(Scroll::DEFAULT_HAND) ?>);
     window.ScrolleryHand.bind(document.getElementById('sc-face'));
     /* No callback: batchUrl() reads the store when the run is opened, so nothing on
        this page needs rebuilding when the box changes. */

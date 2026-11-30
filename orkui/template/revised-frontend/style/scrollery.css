@@ -455,6 +455,14 @@
    actually gets text figures.
    -------------------------------------------------------------------------- */
 
+/* "Each order's own hand" — [data-scroll-face="order"], the default choice.
+   Not a face: each hand block below also carries one
+   `[data-scroll-face="order"] .award-template[data-order="…"]` selector per order
+   that letters in it, so a run of mixed orders prints each in its own hand with
+   no script involved. The map is Scroll::ORDER_HANDS; ScrollRecipeTest keeps the
+   two in step. An order with no entry (the custom scroll) falls through to the
+   bare declaration here. The selector is (0,3,0), but it never competes with a
+   named hand: only one value of the attribute is ever on the page. */
 .award-template {
     --sc-display-face: "BlackChancery";
     --sc-text-face: "Averia Serif Libre";
@@ -462,6 +470,7 @@
     --sc-figures: normal;
 }
 
+[data-scroll-face="order"] .award-template[data-order="smith"],
 [data-scroll-face="sharp"] .award-template {
     --sc-display-face: "MedievalSharp";
     --sc-text-face: "Grenze";
@@ -480,6 +489,7 @@
 /* Cinzel has no true lowercase — its minuscules are small capitals. That letters
    a persona as DEALAN-DÉ ENWI, which is a deliberate look and not for everyone,
    so it is an opt-in hand and never a fallback. */
+[data-scroll-face="order"] .award-template[data-order="griffon"],
 [data-scroll-face="cinzel"] .award-template {
     --sc-display-face: "Cinzel";
     --sc-text-face: "Grenze";
@@ -501,6 +511,7 @@
    and open, and this is the dense vertical texture that "blackletter" usually
    means. Tightened like Pirata One, its nearest neighbour in the set — the
    strokes are what make the colour, and space between them dilutes it. */
+[data-scroll-face="order"] .award-template[data-order="warrior"],
 [data-scroll-face="gotisch"] .award-template {
     --sc-display-face: "Grenze Gotisch";
     --sc-text-face: "Grenze";
@@ -512,6 +523,7 @@
    letterform that actually belongs beside the knotwork borders the module draws.
    NOT tightened: uncial bowls are wide and nearly circular, and pulling them in
    collides the o/c/e shapes that give the hand its whole character. */
+[data-scroll-face="order"] .award-template[data-order="dragon"],
 [data-scroll-face="uncial"] .award-template {
     --sc-display-face: "Uncial Antiqua";
     --sc-text-face: "Grenze";
@@ -523,6 +535,7 @@
    a certificate that wants to read as a document — and the only face in the whole
    set that draws every Latin character in the ORK. Tracked like the other text
    face used at display size. */
+[data-scroll-face="order"] .award-template[data-order="owl"],
 [data-scroll-face="garamond"] .award-template {
     --sc-display-face: "EB Garamond";
     --sc-text-face: "Grenze";
@@ -536,6 +549,7 @@
    That is the same caveat Cinzel carries and a completely different look —
    Cinzel is inscriptional Trajan, this is a pen-drawn Garamond. Letterspaced
    positively for the same reason Cinzel is: caps want air, not less of it. */
+[data-scroll-face="order"] .award-template[data-order="zodiac"],
 [data-scroll-face="unicase"] .award-template {
     --sc-display-face: "Cormorant Unicase";
     --sc-text-face: "Grenze";
@@ -546,6 +560,7 @@
 /* The storybook hand — the most overtly fantasy face in the set, and the one an
    officer reaches for when the certificate is meant to look like a prop rather
    than a record. No kern table at all, so it is not tightened; see MedievalSharp. */
+[data-scroll-face="order"] .award-template[data-order="mask"],
 [data-scroll-face="metamorphous"] .award-template {
     --sc-display-face: "Metamorphous";
     --sc-text-face: "Grenze";
@@ -556,6 +571,7 @@
 /* A running chancery hand — the one face here that reads as WRITTEN rather than
    lettered, with entry and exit strokes that nearly join. Not tightened: those
    strokes are the join, and negative tracking overlaps them into a smear. */
+[data-scroll-face="order"] .award-template[data-order="flame"],
 [data-scroll-face="fondamento"] .award-template {
     --sc-display-face: "Fondamento";
     --sc-text-face: "Grenze";
@@ -572,6 +588,7 @@
    for a certificate that should read like an entry in a chronicle. Tracked like EB
    Garamond, the other book face at display size; its kerning is a legacy `kern`
    table, which Chrome applies all the same. */
+[data-scroll-face="order"] .award-template[data-order="hunter"],
 [data-scroll-face="fell"] .award-template {
     --sc-display-face: "IM Fell English";
     --sc-text-face: "Grenze";
@@ -581,6 +598,7 @@
 
 /* A pen-made roman with a fantasy lean — the book hand Almendra was picked to be.
    Kerned and upright, so tightened like the other romans. */
+[data-scroll-face="order"] .award-template[data-order="garber"],
 [data-scroll-face="luxurious"] .award-template {
     --sc-display-face: "Luxurious Roman";
     --sc-text-face: "Grenze";
@@ -590,6 +608,7 @@
 
 /* A calligraphic italic. Not tightened, for the Fondamento reason: the exit strokes
    reach for the next letter, and negative tracking overlaps them. */
+[data-scroll-face="order"] .award-template[data-order="rose"],
 [data-scroll-face="eagle"] .award-template {
     --sc-display-face: "Eagle Lake";
     --sc-text-face: "Grenze";
@@ -599,6 +618,7 @@
 
 /* Formal calligraphy with long entry flourishes on the capitals. Not tightened: the
    flourishes already sit over the neighbouring letter. */
+[data-scroll-face="order"] .award-template[data-order="hydra"],
 [data-scroll-face="kings"] .award-template {
     --sc-display-face: "Kings";
     --sc-text-face: "Grenze";
@@ -617,6 +637,7 @@
 
 /* The heavy blackletter: for a war, a battle game, a warlord. Tightened like the
    other blackletters; the colour is the point. */
+[data-scroll-face="order"] .award-template[data-order="battle"],
 [data-scroll-face="rocker"] .award-template {
     --sc-display-face: "New Rocker";
     --sc-text-face: "Grenze";
@@ -635,6 +656,7 @@
 
 /* Cinzel with swash capitals — the hand for a knighthood or a peerage. Capitals only
    like Cinzel, so letterspaced like Cinzel. */
+[data-scroll-face="order"] .award-template[data-order="crown"],
 [data-scroll-face="decorative"] .award-template {
     --sc-display-face: "Cinzel Decorative";
     --sc-text-face: "Grenze";
@@ -644,6 +666,7 @@
 
 /* Roman inscriptional small caps, for a classical or Roman-themed court. Capitals,
    so letterspaced positively. */
+[data-scroll-face="order"] .award-template[data-order="lion"],
 [data-scroll-face="marcellus"] .award-template {
     --sc-display-face: "Marcellus SC";
     --sc-text-face: "Grenze";
@@ -670,6 +693,7 @@
 }
 
 /* Curled and sweet, for a midwinter feast. No kerning; not tightened. */
+[data-scroll-face="order"] .award-template[data-order="jovious"],
 [data-scroll-face="candy"] .award-template {
     --sc-display-face: "Emilys Candy";
     --sc-text-face: "Grenze";

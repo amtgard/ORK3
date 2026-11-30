@@ -1408,6 +1408,10 @@
                 // EMPTY recipient. Both go through the same rAF-coalesced call, so the
                 // pair costs one pass, not two.
                 fitPreview();
+                // An uploaded signature image went with the old markup; put it back.
+                if (window.ScrolleryUploadedSig && window.ScrolleryUploadedSig.reapply) {
+                    window.ScrolleryUploadedSig.reapply();
+                }
                 // The stage has just been replaced wholesale with new markup and said
                 // nothing about it. This is the announcement.
                 syncSummary();
@@ -1921,6 +1925,13 @@
         /* Only when OFF — an absent parameter already means on, so the common case
            keeps a clean URL. Same rule the server applies reading it back. */
         if (window.ScrolleryLines && !window.ScrolleryLines.get()) { qs.set('lines', '0'); }
+        /* An uploaded signature image: refreshed in localStorage under this composer's
+           run key and named on the URL, so the print tab draws it too
+           (scrollery-sig-upload.js readRun). Only when one is on the preview. */
+        if (window.ScrolleryUploadedSig && window.ScrolleryUploadedSig.carryRun) {
+            var sigRun = window.ScrolleryUploadedSig.carryRun();
+            if (sigRun) { qs.set('sigrun', sigRun); }
+        }
         window.open(cfg.uir + 'Scrollery/compose&' + qs.toString(), '_blank', 'noopener');
     }); }
 

@@ -189,7 +189,7 @@ final class ScrollRecipeTest extends TestCase
      * BlackChancery, because nothing ever set --sc-display-face. Silent, and only
      * visible to somebody who knows what the hand was supposed to look like.
      *
-     * The default hand is exempt: it is the bare .award-template declaration, which
+     * The base hand is exempt: it is the bare .award-template declaration, which
      * is deliberately not written as an attribute selector so that a certificate with
      * no hand at all still has a face.
      */
@@ -199,7 +199,7 @@ final class ScrollRecipeTest extends TestCase
         $this->assertNotFalse($css);
 
         foreach (array_keys(Scroll::Hands()) as $key) {
-            if ($key === Scroll::DEFAULT_HAND) {
+            if ($key === Scroll::BASE_HAND) {
                 continue;
             }
 
@@ -254,9 +254,9 @@ final class ScrollRecipeTest extends TestCase
             );
             $this->assertFileExists(DIR_TEMPLATE . 'revised-frontend/style/fonts/' . $hand['file'], $key);
 
-            /* The default hand's face is set on bare .award-template, not behind an
+            /* The base hand's face is set on bare .award-template, not behind an
                attribute selector — see testEveryHandHasAStylesheetBlockThatSelectsIt. */
-            $needle = $key === Scroll::DEFAULT_HAND
+            $needle = $key === Scroll::BASE_HAND
                 ? '.award-template {'
                 : '[data-scroll-face="' . $key . '"] .award-template {';
             $pos = strpos($css, $needle);
@@ -301,10 +301,76 @@ final class ScrollRecipeTest extends TestCase
         }
     }
 
-    /** The default has to be one of them, or every surface falls back to nothing. */
+    /** The default has to be one of the choices, or every surface falls back to nothing. */
     public function testTheDefaultHandIsOneOfTheHands(): void
     {
-        $this->assertArrayHasKey(Scroll::DEFAULT_HAND, Scroll::Hands());
+        $this->assertArrayHasKey(Scroll::DEFAULT_HAND, Scroll::HandChoices());
+        $this->assertSame(Scroll::ORDER_HAND, Scroll::DEFAULT_HAND, 'each order letters in its own hand unless one is chosen');
+        $this->assertArrayHasKey(Scroll::BASE_HAND, Scroll::Hands());
+        $this->assertArrayNotHasKey(Scroll::ORDER_HAND, Scroll::Hands(), 'the order sentinel is a choice, not a face');
+    }
+
+    /**
+     * Every order has a hand of its own, and it is a real, period face — the themed
+     * hands stop at Latin-1 and are never a default (scrollery.css section 1a-iv) —
+     * except where a themed hand IS the order's character, listed here on purpose.
+     */
+    public function testEveryOrderHasAPeriodHandOfItsOwn(): void
+    {
+        $themed = ['berkshire', 'macondo', 'candy', 'mystery', 'rye', 'creepster'];
+        $chosenThemed = ['jovious' => 'candy'];
+
+        foreach (array_keys(Scroll::Orders()) as $orderId) {
+            $this->assertArrayHasKey($orderId, Scroll::ORDER_HANDS, $orderId . ' has no default hand');
+        }
+        foreach (Scroll::ORDER_HANDS as $orderId => $hand) {
+            $this->assertArrayHasKey($orderId, Scroll::Orders(), $orderId . ' is not an order');
+            $this->assertArrayHasKey($hand, Scroll::Hands(), $orderId . ' names a hand that does not exist');
+            if (($chosenThemed[$orderId] ?? null) === $hand) {
+                continue;
+            }
+            $this->assertNotContains($hand, $themed, $orderId . ' defaults to a themed hand');
+        }
+    }
+
+    /**
+     * The stylesheet resolves "order" per certificate off data-order, inside each
+     * hand's own block. A selector in the wrong block prints an order in a face the
+     * preload never asked for; a missing one prints it in Chancery.
+     */
+    public function testTheStylesheetMapsEachOrderToTheSameHandAsTheData(): void
+    {
+        $css = file_get_contents(DIR_TEMPLATE . 'revised-frontend/style/scrollery.css');
+
+        foreach (Scroll::ORDER_HANDS as $orderId => $hand) {
+            $selector = '[data-scroll-face="order"] .award-template[data-order="' . $orderId . '"]';
+            if ($hand === Scroll::BASE_HAND) {
+                $this->assertStringNotContainsString($selector, $css, $orderId . ' letters in the bare declaration');
+                continue;
+            }
+
+            $this->assertSame(1, substr_count($css, $selector), $orderId . ' must be selected exactly once');
+            $block = '[data-scroll-face="' . $hand . '"] .award-template {';
+            $at    = strpos($css, $selector);
+            $this->assertSame(
+                strpos($css, $block, $at),
+                strpos($css, '{', $at) - strlen($block) + 1,
+                $orderId . ' is not in the ' . $hand . ' block'
+            );
+        }
+    }
+
+    /** Under "order" the preload is the union of the hands of the orders on the page. */
+    public function testTheOrderHandPreloadsEachOrdersFaces(): void
+    {
+        $this->assertSame([], Scroll::HandFonts(Scroll::ORDER_HAND), 'no orders, nothing to preload');
+        $this->assertSame(Scroll::Hands()['rocker']['fonts'], Scroll::HandFonts(Scroll::ORDER_HAND, ['battle', 'battle']));
+
+        $mixed = Scroll::HandFonts(Scroll::ORDER_HAND, ['dragon', 'custom']);
+        foreach (['UncialAntiqua-Regular.woff2', 'BlackChancery.woff2', 'Grenze-Regular.woff2'] as $f) {
+            $this->assertContains($f, $mixed);
+        }
+        $this->assertSame($mixed, array_values(array_unique($mixed)), 'a shared companion is preloaded once');
     }
 
     /**
@@ -314,7 +380,7 @@ final class ScrollRecipeTest extends TestCase
      */
     public function testAnUnknownHandFallsBackToTheDefault(): void
     {
-        foreach (array_keys(Scroll::Hands()) as $key) {
+        foreach (array_keys(Scroll::HandChoices()) as $key) {
             $this->assertSame($key, Scroll::NormaliseHand($key));
         }
 
@@ -331,8 +397,9 @@ final class ScrollRecipeTest extends TestCase
     public function testHandFontsAlwaysAnswersARealHand(): void
     {
         $this->assertSame(
-            Scroll::Hands()[Scroll::DEFAULT_HAND]['fonts'],
-            Scroll::HandFonts('no-such-hand')
+            Scroll::Hands()['uncial']['fonts'],
+            Scroll::HandFonts('no-such-hand', ['dragon']),
+            'an unknown hand is the order\'s own'
         );
         $this->assertSame(Scroll::Hands()['sharp']['fonts'], Scroll::HandFonts('sharp'));
     }

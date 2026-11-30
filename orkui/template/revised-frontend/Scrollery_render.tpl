@@ -44,7 +44,7 @@ $fontBase      = HTTP_TEMPLATE . 'revised-frontend/style/fonts/';
  * because the value lands in an HTML attribute and selects a font: an unknown key
  * falls back to the default hand rather than reaching either.
  */
-$scrollery_hands = Scroll::Hands();
+$scrollery_hands = Scroll::HandChoices();
 $scrollery_face  = isset($Face) ? (string) $Face : Scroll::NormaliseHand('');
 
 /*
@@ -62,6 +62,22 @@ $scrollery_sig  = isset($Sig) ? (string) $Sig : Scroll::NormaliseSignatureHand(n
 $scrollery_preload_fonts = isset($PreloadFonts)
     ? (array) $PreloadFonts
     : array_merge(Scroll::HandFonts($scrollery_face), Scroll::SignatureHandFonts($scrollery_sig));
+
+/*
+ * "Each order's own hand" has no face of its own — every certificate letters in its
+ * order's (Scroll::ORDER_HANDS), so the faces to preload are the union of the hands
+ * of the orders actually on this page. Added here rather than in print_options()
+ * because only this page holds the run.
+ */
+if ($scrollery_face === Scroll::ORDER_HAND) {
+    $scrollery_preload_fonts = array_values(array_unique(array_merge(
+        Scroll::HandFonts(Scroll::ORDER_HAND, array_map(
+            static fn ($scrollery_o) => (string) ($scrollery_o['order'] ?? ''),
+            (array) ($Scrolls ?? [])
+        )),
+        $scrollery_preload_fonts
+    )));
+}
 
 /*
  * The citation's ruled lines — &lines=0.
@@ -342,7 +358,7 @@ foreach ($Scrolls as $scrollery_scan) {
                              scrollery-hand.js, and filemtime() on it further down would get a
                              hand definition instead of a file. */ ?>
                     <?php foreach ($scrollery_hands as $scrollery_key => $scrollery_def): ?>
-                    <option value="<?= scroll_e($scrollery_key) ?>" data-face-family="<?= scroll_e($scrollery_def['family']) ?>"<?= $scrollery_key === $scrollery_face ? ' selected' : '' ?>><?= scroll_e($scrollery_def['label']) ?></option>
+                    <option value="<?= scroll_e($scrollery_key) ?>"<?= $scrollery_def['family'] !== '' ? ' data-face-family="' . scroll_e($scrollery_def['family']) . '"' : '' ?><?= $scrollery_key === $scrollery_face ? ' selected' : '' ?>><?= scroll_e($scrollery_def['label']) ?></option>
                     <?php endforeach; ?>
                 </select>
                 <p class="sc-opt-help">Remembered for your next print. Not stored on the award.</p>
@@ -953,7 +969,8 @@ foreach ($Scrolls as $scrollery_scan) {
         Promise.all([
             settled(A ? A.ready : (document.fonts && document.fonts.ready)),
             settled(Hand && Hand.ready ? Hand.ready() : null),
-            settled(Sig && Sig.ready ? Sig.ready() : null)
+            settled(Sig && Sig.ready ? Sig.ready() : null),
+            settled(window.ScrolleryUploadedSig && window.ScrolleryUploadedSig.ready ? window.ScrolleryUploadedSig.ready() : null)
         ]).then(go, go);
         window.setTimeout(go, FAILSAFE_MS);
     };
@@ -1254,8 +1271,11 @@ foreach ($Scrolls as $scrollery_scan) {
     var Sig = Hand && Hand.sig;
     var handed = settled(Hand && Hand.ready ? Hand.ready() : null);
     var signed = settled(Sig && Sig.ready ? Sig.ready() : null);
+    /* A signature image carried from the composer or an earlier batch (&sigrun=). */
+    var Up = window.ScrolleryUploadedSig;
+    var imaged = settled(Up && Up.ready ? Up.ready() : null);
 
-    Promise.all([loaded, fitted, handed, signed]).then(go, go);
+    Promise.all([loaded, fitted, handed, signed, imaged]).then(go, go);
     window.setTimeout(go, FAILSAFE_MS);
 }());
 </script>

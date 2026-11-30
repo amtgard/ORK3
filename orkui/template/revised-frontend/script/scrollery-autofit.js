@@ -1027,15 +1027,42 @@
         }
     }
 
+    /*
+     * The same hole for the certificate's faces. Under "each order's own hand"
+     * ([data-scroll-face="order"]) the face follows the order, so the composer's
+     * first preview of a different order letters in a face nothing has requested
+     * yet — font-display:block, so the fit just measured invisible text. Ask for any
+     * face in use that is not loaded and fit again when it lands; check() is true
+     * once it has, so this settles instead of looping.
+     */
+    function refitOnFaceLoad(root) {
+        var scope = root || doc;
+        if (!scope.querySelectorAll || !doc.fonts || !doc.fonts.check || !global.getComputedStyle) { return; }
+        var wanted = [];
+        var ts = scope.querySelectorAll('.award-template');
+        for (var i = 0; i < ts.length; i++) {
+            var cs = global.getComputedStyle(ts[i]);
+            ['--sc-display-face', '--sc-text-face'].forEach(function (name) {
+                var fam = (cs.getPropertyValue(name) || '').trim();
+                if (fam && wanted.indexOf(fam) === -1 && !doc.fonts.check('16px ' + fam)) { wanted.push(fam); }
+            });
+        }
+        if (!wanted.length) { return; }
+        Promise.all(wanted.map(function (fam) {
+            return doc.fonts.load('16px ' + fam).then(function () {}, function () {});
+        })).then(function () { fitSoon(root); });
+    }
+
     /* Coalesce bursts — a live preview fires on every keystroke. */
     var pending = null;
     function fitSoon(root) {
-        if (!global.requestAnimationFrame) { fit(root); refitOnFlourishLoad(root); return; }
+        if (!global.requestAnimationFrame) { fit(root); refitOnFlourishLoad(root); refitOnFaceLoad(root); return; }
         if (pending) { global.cancelAnimationFrame(pending); }
         pending = global.requestAnimationFrame(function () {
             pending = null;
             fit(root);
             refitOnFlourishLoad(root);
+            refitOnFaceLoad(root);
         });
     }
 

@@ -256,13 +256,13 @@
         button.textContent = 'Upload Signature';
     }
 
-    function apply(blob, transparent, canvas) {
-        clear();
-        hideRunNote();
-        kept = canvas ? { canvas: canvas, transparent: transparent } : null;
-        url = URL.createObjectURL(blob);
+    /* Put the image on every signature line that does not have it yet, fit them, and
+       watch them. Split out of apply() for the composer, whose preview replaces the
+       certificate wholesale on every redraw and so needs the image put back. */
+    function attach(transparent) {
         var signed = signatories();
         signed.forEach(function (signatory) {
+            if (signatory.querySelector('.ScUploadedSig')) { return; }
             var image = document.createElement('img');
             image.className = 'ScUploadedSig';
             image.alt = 'Signature';
@@ -273,9 +273,19 @@
         fitAll();
         // A later refit of the page (a hand or heading change) moves the line.
         if (window.ResizeObserver) {
+            if (observer) { observer.disconnect(); }
             observer = new ResizeObserver(refitObserved);
             signed.forEach(function (signatory) { observer.observe(signatory); });
         }
+        return signed;
+    }
+
+    function apply(blob, transparent, canvas) {
+        clear();
+        hideRunNote();
+        kept = canvas ? { canvas: canvas, transparent: transparent } : null;
+        url = URL.createObjectURL(blob);
+        var signed = attach(transparent);
         remove.hidden = false;
         button.textContent = 'Replace Signature';
 
@@ -283,7 +293,7 @@
         var decoded = first && first.decode ? first.decode() : Promise.resolve();
         return decoded.then(function () {
             say(transparent
-                ? 'Signature added to ' + signed.length + (signed.length === 1 ? ' scroll.' : ' scrolls.')
+                ? (signed.length > 1 ? 'Signature added to ' + signed.length + ' scrolls.' : 'Signature added.')
                 : 'This image has no transparent background, so it may show a box on the parchment. A transparent PNG will look better.',
                 !transparent);
         });
@@ -340,8 +350,15 @@
     /* For the Heraldry reload in Scrollery_render.tpl. has(): is a signature on the
        page. keepForReload(): stash it for the next load of this run; false when it
        could not be stored (quota, private mode), so the caller can ask first. */
+    /* Settles once a carried signature is drawn (or there was none). Assigned below,
+       read lazily by ready(). */
+    var restored = Promise.resolve();
+
     window.ScrolleryUploadedSig = {
         has: function () { return !!kept; },
+        /* ready() -> Promise. The print gates wait on it, so an auto-print of a
+           carried signature does not open the dialog before the image is on the page. */
+        ready: function () { return restored; },
         keepForReload: function () {
             if (!kept) { return true; }
             try {
@@ -357,27 +374,46 @@
                 var entry = readRun();
                 return !!(entry && !entry.failed && typeof entry.data === 'string');
             }
+        },
+        /* The composer: put the image back after a preview redraw. A no-op with
+           nothing uploaded. Waits two frames so the autofit's rAF pass has set the
+           text the line sits under before the line is measured. */
+        reapply: function () {
+            if (!url || !kept) { return; }
+            var raf = window.requestAnimationFrame || function (f) { return setTimeout(f, 16); };
+            raf(function () { raf(function () { if (url && kept) { attach(kept.transparent); } }); });
+        },
+        /* The composer's Print: write the run entry again so it is fresh (RUN_TTL) for
+           the tab about to open. Returns the run key to send as &sigrun=, or '' when
+           there is nothing to carry. */
+        carryRun: function () {
+            if (!kept || !RUN) { return ''; }
+            storeRun(kept.canvas, kept.transparent);
+            return RUN;
         }
     };
 
-    /* Draw a stored crop ({data, transparent}); onFail when it cannot be. */
+    /* Draw a stored crop ({data, transparent}); onFail when it cannot be. Settles once
+       the image is on the page (or has failed), for the print gates' ready(). */
     function restoreSaved(saved, onFail) {
-        var fail = function () { if (onFail) { onFail(); } };
-        try {
-            if (!saved || typeof saved.data !== 'string' ||
-                saved.data.indexOf('data:image/png;base64,') !== 0) { fail(); return; }
-            var blob = dataUrlToBlob(saved.data);
-            var image = new Image();
-            image.onload = function () {
-                var canvas = document.createElement('canvas');
-                canvas.width = image.naturalWidth;
-                canvas.height = image.naturalHeight;
-                canvas.getContext('2d').drawImage(image, 0, 0);
-                apply(blob, !!saved.transparent, canvas);
-            };
-            image.onerror = fail;
-            image.src = saved.data;
-        } catch (e) { fail(); }
+        return new Promise(function (resolve) {
+            var fail = function () { if (onFail) { onFail(); } resolve(); };
+            try {
+                if (!saved || typeof saved.data !== 'string' ||
+                    saved.data.indexOf('data:image/png;base64,') !== 0) { fail(); return; }
+                var blob = dataUrlToBlob(saved.data);
+                var image = new Image();
+                image.onload = function () {
+                    var canvas = document.createElement('canvas');
+                    canvas.width = image.naturalWidth;
+                    canvas.height = image.naturalHeight;
+                    canvas.getContext('2d').drawImage(image, 0, 0);
+                    apply(blob, !!saved.transparent, canvas).then(resolve, resolve);
+                };
+                image.onerror = fail;
+                image.src = saved.data;
+            } catch (e) { fail(); }
+        });
     }
 
     /* Bring a carried signature back, after the autofit pass so the first fit
@@ -395,7 +431,7 @@
         var saved = null;
         try { saved = JSON.parse(carried); } catch (e) { saved = null; }
         if (saved && saved.run === runKey()) {
-            restore = function () { restoreSaved(saved, null); };
+            restore = function () { return restoreSaved(saved, null); };
         }
     }
     if (!restore && RUN) {
@@ -403,12 +439,14 @@
         if (entry && entry.failed) {
             restore = noteRunLost;
         } else if (entry) {
-            restore = function () { restoreSaved(entry, noteRunLost); };
+            restore = function () { return restoreSaved(entry, noteRunLost); };
         }
     }
     if (restore) {
         var fitted = window.ScrolleryAutofit && window.ScrolleryAutofit.ready;
-        if (fitted && typeof fitted.then === 'function') { fitted.then(restore, restore); } else { restore(); }
+        restored = Promise.resolve(
+            (fitted && typeof fitted.then === 'function') ? fitted.then(restore, restore) : restore()
+        ).then(function () {}, function () {});
     }
 
     var toolbar = document.getElementById('sc-signature-open');

@@ -621,12 +621,57 @@ class Scroll extends Ork3
     public const PALE_RANK_SETS = ['zodiac', 'flame'];
 
     /**
-     * The hand every surface falls back to.
+     * The face a bare .award-template draws, with no hand selecting anything else.
      *
      * BlackChancery over Averia Serif Libre — what the module drew before the
-     * alternates existed, so every certificate printed then reprints identically.
+     * alternates existed. It is the stylesheet's unconditional declaration, and the
+     * hand an order with no theme of its own (the custom scroll) letters in.
      */
-    public const DEFAULT_HAND = 'chancery';
+    public const BASE_HAND = 'chancery';
+
+    /**
+     * The choice every surface falls back to: letter each certificate in its own
+     * order's hand (ORDER_HANDS). Not a face itself — a sentinel that the pickers
+     * offer first and that scrollery.css resolves per certificate off the
+     * .award-template's own data-order, so a mixed run prints each order in its hand.
+     */
+    public const ORDER_HAND = 'order';
+
+    public const DEFAULT_HAND = self::ORDER_HAND;
+
+    /**
+     * Each order's own hand — the face a certificate letters in when nobody has
+     * chosen one. Picked to evoke what the order recognises, and from the period
+     * hands except where noted: the themed ones (berkshire onward) stop at Latin-1,
+     * so a marked letter in a persona prints in the Grenze fallback (scrollery.css
+     * section 1a-iv). Jovious takes Emily's Candy anyway — its whole point is cheer.
+     *
+     * The stylesheet carries the same map as `[data-scroll-face="order"]
+     * .award-template[data-order="…"]` selectors on each hand's block; this copy is
+     * what the print page preloads from. ScrollRecipeTest keeps the two in agreement
+     * and requires every order to appear here.
+     *
+     * @var array<string, string>
+     */
+    public const ORDER_HANDS = [
+        'battle'  => 'rocker',       // heavy blackletter — prowess on the field
+        'crown'   => 'decorative',   // swash capitals — service to the crown
+        'dragon'  => 'uncial',       // illuminated-manuscript hand — the arts
+        'flame'   => 'fondamento',   // a running hand that flickers — the club's culture
+        'garber'  => 'luxurious',    // a pen-made roman with a tailor's elegance — garbing
+        'griffon' => 'cinzel',       // inscriptional capitals — honour cut in stone
+        'hunter'  => 'fell',         // English book face — the longbow
+        'hydra'   => 'kings',        // formal court calligraphy — rulership
+        'jovious' => 'candy',        // curled and sweet — good cheer (a themed hand, on purpose)
+        'lion'    => 'marcellus',    // Roman small caps — steady leadership
+        'mask'    => 'metamorphous', // storybook transformation — roleplay
+        'owl'     => 'garamond',     // the scholar's book face — craft and wisdom
+        'rose'    => 'eagle',        // a warm calligraphic italic — kindness and service
+        'smith'   => 'sharp',        // chiselled, struck letterforms — the forge
+        'warrior' => 'gotisch',      // Landsknecht blackletter — the fighter
+        'zodiac'  => 'unicase',      // engraved, astrolabe-like capitals — the stars
+        'custom'  => self::BASE_HAND,
+    ];
 
     /**
      * The hands, keyed by the value that goes in &face= and [data-scroll-face].
@@ -636,6 +681,29 @@ class Scroll extends Ork3
     public static function Hands(): array
     {
         return self::Recipes()['hands'];
+    }
+
+    /**
+     * What a hand picker offers: the order's-own-hand choice first, then every face.
+     * The ORDER_HAND entry has no family or file — like the signature picker's
+     * "Match the lettering", its option is drawn in the control's own type.
+     *
+     * @return array<string, array{label:string, family:string, file:string, fonts:list<string>}>
+     */
+    public static function HandChoices(): array
+    {
+        return [self::ORDER_HAND => [
+            'label'  => "Each Order's Own Scroll Font",
+            'family' => '',
+            'file'   => '',
+            'fonts'  => [],
+        ]] + self::Hands();
+    }
+
+    /** The hand an order letters in under ORDER_HAND; the base hand for an unknown order. */
+    public static function HandForOrder(string $orderId): string
+    {
+        return self::ORDER_HANDS[$orderId] ?? self::BASE_HAND;
     }
 
     /**
@@ -650,18 +718,29 @@ class Scroll extends Ork3
     {
         $key = strtolower(preg_replace('/[^a-z]/i', '', $face) ?? '');
 
-        return isset(self::Hands()[$key]) ? $key : self::DEFAULT_HAND;
+        return isset(self::HandChoices()[$key]) ? $key : self::DEFAULT_HAND;
     }
 
     /**
-     * The woff2 filenames one hand needs preloaded. Empty for an unknown key, which
-     * cannot happen through NormaliseHand() and is not worth throwing over.
+     * The woff2 filenames a hand needs preloaded. ORDER_HAND has no face of its own,
+     * so pass the order ids on the page and it answers the union of their hands.
      *
+     * @param list<string> $orderIds
      * @return list<string>
      */
-    public static function HandFonts(string $face): array
+    public static function HandFonts(string $face, array $orderIds = []): array
     {
-        return self::Hands()[self::NormaliseHand($face)]['fonts'] ?? [];
+        $face = self::NormaliseHand($face);
+        if ($face !== self::ORDER_HAND) {
+            return self::Hands()[$face]['fonts'] ?? [];
+        }
+
+        $fonts = [];
+        foreach (array_unique($orderIds) as $orderId) {
+            $fonts = array_merge($fonts, self::Hands()[self::HandForOrder((string) $orderId)]['fonts'] ?? []);
+        }
+
+        return array_values(array_unique($fonts));
     }
 
     /**

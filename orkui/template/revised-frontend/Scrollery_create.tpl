@@ -220,6 +220,7 @@ $awardOption = static function (array $c) use ($awardLumAttr, $prefillKaId): str
 .sc-field .sc-hand { display: block; }
 .sc-field .sc-hand-trigger { min-width: 0; }
 .sc-hint        { font-size: 11px; line-height: 1.45; color: var(--rp-text-muted); margin: 4px 0 0; text-align: left; }
+.sc-sigfile-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
 
 /* Preview — the sticky stage in the main column. */
 .sc-preview     { background: #4a4a4a; padding: 14px; border-radius: 6px; position: sticky; top: 12px; }
@@ -460,15 +461,24 @@ html[data-theme="dark"] .sc-key-fwd   { background: linear-gradient(135deg, #345
     <div class="rp-body">
         <div class="rp-sidebar rp-sidebar-wide">
 
-            <?php /* 1 — THE AWARD. First because it decides everything below it: the
-                     rank range, the variant list, and whether this is a custom scroll
-                     with a design block at all. */ ?>
+            <?php /* 1 — THE AWARD: who receives it, which award, at what rank, and why.
+                     The recipient leads; the award below it decides the rank range, the
+                     variant list, and whether this is a custom scroll with a design
+                     block at all. */ ?>
             <div class="rp-filter-card" id="sc-award-card">
                 <button type="button" class="rp-filter-card-header" data-sc-collapse="sc-award-body" aria-expanded="true" aria-controls="sc-award-body">
                     <i class="fa-solid fa-award"></i> Award
                     <i class="fa-solid fa-chevron-down rp-filter-card-chevron" aria-hidden="true"></i>
                 </button>
                 <div class="rp-filter-card-body" id="sc-award-body">
+                    <div class="sc-field">
+                        <label for="sc-player">Recipient</label>
+                        <input type="text" id="sc-player" class="adm-input" autocomplete="off" placeholder="Search players…"
+                               value="<?= scroll_e($pre('Player')) ?>">
+                        <input type="hidden" id="sc-player-id" value="<?= (int) $pre('PlayerId', '0') > 0 ? (int) $pre('PlayerId') : '' ?>">
+                        <div id="sc-player-ac" class="kn-ac-results"></div>
+                    </div>
+
                     <div class="sc-field">
                         <label for="sc-award">Which award</label>
                         <select id="sc-award" class="adm-select">
@@ -522,6 +532,75 @@ html[data-theme="dark"] .sc-key-fwd   { background: linear-gradient(135deg, #345
                     <div class="sc-field" id="sc-variant-field" style="display:none">
                         <label for="sc-variant">Variant</label>
                         <select id="sc-variant" class="adm-select"></select>
+                    </div>
+
+                    <?php /* The rank pills. A hidden input carries the value so the rest
+                             of scrollery.js keeps reading rankEl.value and listening for
+                             'change' exactly as it did when this was a <select>.
+
+                             Painted against the recipient's own held rank once one is
+                             chosen — the same green/blue scheme as the grant and
+                             recommend modals, from the same tnRankPaint(). */ ?>
+                    <?php /* `for` cannot point at a <div> — it is only valid on a labelable
+                             element, so the browser dropped it and the pill group had no
+                             accessible name at all. A role="group" named by the same text
+                             through aria-labelledby is the shape that actually works, and
+                             aria-describedby carries the "click the selected pill again to
+                             clear" affordance that until now existed only as a visual hint. */ ?>
+                    <div class="sc-field" id="sc-rank-field">
+                        <span class="sc-field-label" id="sc-rank-label">Rank</span>
+                        <div class="sc-rank-pills-wrap" id="sc-rank-pills" role="group"
+                             aria-labelledby="sc-rank-label" aria-describedby="sc-rank-hint"></div>
+                        <input type="hidden" id="sc-rank" value="<?= (int) $pre('Rank', '0') ?>">
+                        <div class="sc-rank-legend" id="sc-rank-legend" hidden>
+                            <?php /* A shape as well as a colour: the two keys were a green dot
+                                     and a blue dot, which is the state carried in colour alone
+                                     that WCAG 1.4.1 is about. The glyphs are the same ✓ and →
+                                     the pills themselves already watermark. */ ?>
+                            <span><i class="sc-key sc-key-held" aria-hidden="true">&check;</i> Already earned</span>
+                            <span><i class="sc-key sc-key-fwd" aria-hidden="true">&rarr;</i> Being awarded</span>
+                        </div>
+                        <p class="sc-hint" id="sc-rank-hint"></p>
+                    </div>
+
+                    <?php /* Free text, not a picker. The certificate needs the POSSESSIVE
+                             word ("with HER third"), which is not what a player's pronoun
+                             record holds — and this ORK retired the pronoun picker for free
+                             text on the profile anyway. Left blank the server infers it
+                             from the chosen recipient's profile, exactly as a reprint does;
+                             typed, the officer's correction wins. Per-print only: nothing
+                             is written back to the profile. The datalist is suggestions,
+                             not a closed set, and appears only if the controller passes
+                             any. */ ?>
+                    <div class="sc-field" id="sc-pronoun-field">
+                        <label for="sc-pronoun">Pronoun (possessive)</label>
+                        <input type="text" id="sc-pronoun" class="adm-input" maxlength="20" autocomplete="off"
+                               placeholder="From their profile"
+                               <?= is_array($Pronouns ?? null) && $Pronouns !== [] ? 'list="sc-pronoun-list"' : '' ?>>
+                        <?php if (is_array($Pronouns ?? null) && $Pronouns !== []): ?>
+                            <datalist id="sc-pronoun-list">
+                                <?php foreach ($Pronouns as $p): ?>
+                                    <option value="<?= scroll_e($p) ?>"></option>
+                                <?php endforeach; ?>
+                            </datalist>
+                        <?php endif; ?>
+                    </div>
+
+                    <div class="sc-field">
+                        <label for="sc-reason">Reason</label>
+                        <textarea id="sc-reason" class="adm-textarea" rows="2" placeholder="Left blank to hand-write"><?= scroll_e($pre('Reason')) ?></textarea>
+                    </div>
+
+                    <?php /* The ruled writing lines behind the citation. Next to the
+                             Reason box because that is what it rules, and offered on
+                             EVERY award rather than only a composed one — the six rules
+                             live in the text layer all seventeen orders share. */ ?>
+                    <div class="sc-field">
+                        <label class="sc-check">
+                            <input type="checkbox" id="sc-lines" checked>
+                            <span>Reason lines</span>
+                        </label>
+                        <p class="sc-hint">The ruled lines behind the citation, for finishing a certificate by hand. Per print, and remembered — not stored on the award.</p>
                     </div>
                 </div>
             </div>
@@ -665,9 +744,9 @@ html[data-theme="dark"] .sc-key-fwd   { background: linear-gradient(135deg, #345
                 </div>
             </div>
 
-            <?php /* 2 — THE WORDING, top to bottom exactly as scroll/_text.tpl lays it
-                     out: the issuing line, then the recipient, then the rank phrase
-                     ("with her third"), then the reason, then the date and signature. */ ?>
+            <?php /* 2 — THE WORDING: how the certificate is lettered and who issues it.
+                     The recipient, rank and reason are in the Award box above, and the
+                     date and signature in the Signature Line box below. */ ?>
             <div class="rp-filter-card" id="sc-wording">
                 <button type="button" class="rp-filter-card-header" data-sc-collapse="sc-wording-body" aria-expanded="true" aria-controls="sc-wording-body">
                     <i class="fa-solid fa-feather-pointed"></i> Wording
@@ -696,8 +775,8 @@ html[data-theme="dark"] .sc-key-fwd   { background: linear-gradient(135deg, #345
                     <div class="sc-field">
                         <label for="sc-face">Hand (lettering)</label>
                         <select id="sc-face" class="adm-select">
-                            <?php foreach (Scroll::Hands() as $handKey => $handDef): ?>
-                            <option value="<?= scroll_e($handKey) ?>" data-face-family="<?= scroll_e($handDef['family']) ?>"<?= $handKey === Scroll::DEFAULT_HAND ? ' selected' : '' ?>><?= scroll_e($handDef['label']) ?></option>
+                            <?php foreach (Scroll::HandChoices() as $handKey => $handDef): ?>
+                            <option value="<?= scroll_e($handKey) ?>" <?= $handDef['family'] !== '' ? 'data-face-family="' . scroll_e($handDef['family']) . '"' : '' ?><?= $handKey === Scroll::DEFAULT_HAND ? ' selected' : '' ?>><?= scroll_e($handDef['label']) ?></option>
                             <?php endforeach; ?>
                         </select>
                         <p class="sc-hint">Applies to this print and is remembered for the next one. It is not stored on the award.</p>
@@ -741,83 +820,18 @@ html[data-theme="dark"] .sc-key-fwd   { background: linear-gradient(135deg, #345
                         <label><input type="checkbox" id="sc-use-of" <?= !empty($scope['UseOf']) ? 'checked' : '' ?>> &ldquo;of&rdquo;</label>
                     </div>
 
-                    <div class="sc-field">
-                        <label for="sc-player">Recipient</label>
-                        <input type="text" id="sc-player" class="adm-input" autocomplete="off" placeholder="Search players…"
-                               value="<?= scroll_e($pre('Player')) ?>">
-                        <input type="hidden" id="sc-player-id" value="<?= (int) $pre('PlayerId', '0') > 0 ? (int) $pre('PlayerId') : '' ?>">
-                        <div id="sc-player-ac" class="kn-ac-results"></div>
-                    </div>
+                </div>
+            </div>
 
-                    <?php /* The rank pills. A hidden input carries the value so the rest
-                             of scrollery.js keeps reading rankEl.value and listening for
-                             'change' exactly as it did when this was a <select>.
-
-                             Painted against the recipient's own held rank once one is
-                             chosen — the same green/blue scheme as the grant and
-                             recommend modals, from the same tnRankPaint(). */ ?>
-                    <?php /* `for` cannot point at a <div> — it is only valid on a labelable
-                             element, so the browser dropped it and the pill group had no
-                             accessible name at all. A role="group" named by the same text
-                             through aria-labelledby is the shape that actually works, and
-                             aria-describedby carries the "click the selected pill again to
-                             clear" affordance that until now existed only as a visual hint. */ ?>
-                    <div class="sc-field" id="sc-rank-field">
-                        <span class="sc-field-label" id="sc-rank-label">Rank</span>
-                        <div class="sc-rank-pills-wrap" id="sc-rank-pills" role="group"
-                             aria-labelledby="sc-rank-label" aria-describedby="sc-rank-hint"></div>
-                        <input type="hidden" id="sc-rank" value="<?= (int) $pre('Rank', '0') ?>">
-                        <div class="sc-rank-legend" id="sc-rank-legend" hidden>
-                            <?php /* A shape as well as a colour: the two keys were a green dot
-                                     and a blue dot, which is the state carried in colour alone
-                                     that WCAG 1.4.1 is about. The glyphs are the same ✓ and →
-                                     the pills themselves already watermark. */ ?>
-                            <span><i class="sc-key sc-key-held" aria-hidden="true">&check;</i> Already earned</span>
-                            <span><i class="sc-key sc-key-fwd" aria-hidden="true">&rarr;</i> Being awarded</span>
-                        </div>
-                        <p class="sc-hint" id="sc-rank-hint"></p>
-                    </div>
-
-                    <?php /* Free text, not a picker. The certificate needs the POSSESSIVE
-                             word ("with HER third"), which is not what a player's pronoun
-                             record holds — and this ORK retired the pronoun picker for free
-                             text on the profile anyway. Left blank the server infers it
-                             from the chosen recipient's profile, exactly as a reprint does;
-                             typed, the officer's correction wins. Per-print only: nothing
-                             is written back to the profile. The datalist is suggestions,
-                             not a closed set, and appears only if the controller passes
-                             any. */ ?>
-                    <div class="sc-field" id="sc-pronoun-field">
-                        <label for="sc-pronoun">Pronoun (possessive)</label>
-                        <input type="text" id="sc-pronoun" class="adm-input" maxlength="20" autocomplete="off"
-                               placeholder="From their profile"
-                               <?= is_array($Pronouns ?? null) && $Pronouns !== [] ? 'list="sc-pronoun-list"' : '' ?>>
-                        <?php if (is_array($Pronouns ?? null) && $Pronouns !== []): ?>
-                            <datalist id="sc-pronoun-list">
-                                <?php foreach ($Pronouns as $p): ?>
-                                    <option value="<?= scroll_e($p) ?>"></option>
-                                <?php endforeach; ?>
-                            </datalist>
-                        <?php endif; ?>
-                    </div>
-
-                    <div class="sc-field">
-                        <label for="sc-reason">Reason</label>
-                        <textarea id="sc-reason" class="adm-textarea" rows="2" placeholder="Left blank to hand-write"><?= scroll_e($pre('Reason')) ?></textarea>
-                    </div>
-
-                    <?php /* The ruled writing lines behind the citation. Next to the
-                             Reason box because that is what it rules, and offered on
-                             EVERY award rather than only a composed one — the six rules
-                             live in the text layer all seventeen orders share. */ ?>
-                    <div class="sc-field">
-                        <label class="sc-check">
-                            <input type="checkbox" id="sc-lines" checked>
-                            <span>Reason lines</span>
-                        </label>
-                        <p class="sc-hint">The ruled lines behind the citation, for finishing a certificate by hand. Per print, and remembered — not stored on the award.</p>
-                    </div>
-
+            <?php /* 2b — THE SIGNATURE LINE: the foot of the certificate, as _text.tpl lays
+                     it out — the date, who gave it, how that name is lettered, or an image
+                     of the signature in its place. */ ?>
+            <div class="rp-filter-card" id="sc-signature-card">
+                <button type="button" class="rp-filter-card-header" data-sc-collapse="sc-signature-body" aria-expanded="true" aria-controls="sc-signature-body">
+                    <i class="fa-solid fa-signature"></i> Signature Line
+                    <i class="fa-solid fa-chevron-down rp-filter-card-chevron" aria-hidden="true"></i>
+                </button>
+                <div class="rp-filter-card-body" id="sc-signature-body">
                     <div class="sc-row">
                         <div class="sc-field">
                             <label for="sc-date">Date</label>
@@ -847,6 +861,22 @@ html[data-theme="dark"] .sc-key-fwd   { background: linear-gradient(135deg, #345
                         <p class="sc-hint">How the signed name is lettered. Remembered for your next print.</p>
                     </div>
 
+                    <?php /* The signature image, the same control as the print page's options
+                             sheet and the same script (script/scrollery-sig-upload.js). Here it
+                             goes on the preview, survives every preview redraw, and rides to the
+                             print tab through the run carry: <body data-sc-sig-run> below names
+                             this composer's run, and Print sends it as &sigrun=. The file never
+                             leaves the browser. */ ?>
+                    <div class="sc-field" id="sc-sigfile-opt">
+                        <span class="sc-field-label">Signature image</span>
+                        <input type="file" id="sc-sigfile" accept="image/png" hidden>
+                        <div class="sc-sigfile-btns">
+                            <button type="button" class="rp-btn-ghost" id="sc-sigfile-pick">Upload Signature</button>
+                            <button type="button" class="rp-btn-ghost" id="sc-sigfile-remove" hidden>Remove</button>
+                        </div>
+                        <p class="sc-hint">A PNG with a transparent background, in place of the name on the signature line. It is never uploaded: it stays in this browser and carries to the print page.</p>
+                        <p class="sc-hint" id="sc-sigfile-status" role="status" hidden></p>
+                    </div>
                 </div>
             </div>
 
@@ -957,7 +987,7 @@ html[data-theme="dark"] .sc-key-fwd   { background: linear-gradient(135deg, #345
             <div class="sc-preview">
                 <p class="rp-sr-only" id="sc-summary" aria-live="polite"></p>
                 <div class="sc-stage" id="sc-stage" role="img" aria-busy="false"
-                     data-scroll-face="chancery" data-sc-heading="<?= scroll_e(Scroll::DEFAULT_HEADING) ?>"
+                     data-scroll-face="<?= scroll_e(Scroll::DEFAULT_HAND) ?>" data-sc-heading="<?= scroll_e(Scroll::DEFAULT_HEADING) ?>"
                      aria-label="Certificate preview">
                     <svg viewBox="0 0 2550 3300" id="sc-frame" data-scroll-frame
                          style="image-resolution:300dpi;aspect-ratio:8.5/11;width:100%;height:100%;position:relative;overflow:hidden;">
@@ -1065,7 +1095,7 @@ window.ScConfig = {
     if (!stage || !window.ScrolleryHand) { return; }
 
     var Hand = window.ScrolleryHand;
-    Hand.init(<?= json_encode(array_keys(Scroll::Hands())) ?>, <?= json_encode(Scroll::DEFAULT_HAND) ?>);
+    Hand.init(<?= json_encode(array_keys(Scroll::HandChoices())) ?>, <?= json_encode(Scroll::DEFAULT_HAND) ?>);
 
     /* Set the attribute directly for the opening render — Hand.apply() would also
        ask ScrolleryAutofit to re-fit, and on first paint there is nothing mounted in
@@ -1099,6 +1129,25 @@ window.ScConfig = {
     }
 }());
 </script>
+<script>
+/*
+ * The signature image's run key. The print tab is its own document (opened noopener),
+ * so the uploaded image reaches it the way a bulk run's batches do: a localStorage
+ * entry under this key, which Print sends as &sigrun=. Kept in sessionStorage so a
+ * reload of the composer finds its own image again. Set before
+ * scrollery-sig-upload.js, which reads it off <body> once, on load.
+ */
+(function () {
+    var key = '';
+    try { key = window.sessionStorage.getItem('sc-compose-sigrun') || ''; } catch (e) { key = ''; }
+    if (!/^[a-z0-9]{6,40}$/.test(key)) {
+        key = 'cmp' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+        try { window.sessionStorage.setItem('sc-compose-sigrun', key); } catch (e) { /* this load only */ }
+    }
+    document.body.setAttribute('data-sc-sig-run', key);
+}());
+</script>
+<script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/scrollery-sig-upload.js?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/script/scrollery-sig-upload.js') ?>"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <script>
