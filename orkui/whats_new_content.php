@@ -8,17 +8,38 @@
 // Bump WHATS_NEW_VERSION whenever you add new items — every logged-in user will see
 // the modal once on their next page load, then not again until the version changes.
 if (!defined('WHATS_NEW_VERSION')) {
-    define('WHATS_NEW_VERSION', '2026-11-22');
+    define('WHATS_NEW_VERSION', '2026-11-30');
 }
 
 // Application version — shown in the site footer. Change this if you change the above date.
 if (!defined('ORK_VERSION')) {
-    define('ORK_VERSION', '3.5.7 Garber');
+    define('ORK_VERSION', '3.5.8 Dragon II');
 }
 
 // An array of releases, each with a version, date, and array of items. Each item has an icon (Font Awesome class), title, and body. Make sure the latest
 // version matches the ORK_VERSION above, and that the date is in YYYY-MM-DD format and matches the WHATS_NEW_VERSION above.
 $WHATS_NEW_ITEMS = [
+    // The 3.5.8 date is a placeholder until release day. Set the real date here, in
+    // WHATS_NEW_VERSION above, and in Report::_rfuDragonIIRelease(); it must be later
+    // than 3.5.7's or Release Notes sorts the two backwards.
+    ['version' => '3.5.8 Dragon II', 'date' => '2026-11-30', 'items' => [
+        ['icon' => 'fas fa-scroll', 'title' => 'Welcome to the Scrollery', 'body' => 'The ORK now prints award certificates. Open Scrollery: Digital Scroll Builder under Reports and Utilities on the ORK home page. Recipient, rank, date, giver and issuing park all come from the award record, and all sixteen ladder orders have their own design, from Battle to Zodiac, with archery printed under your kingdom\'s own name for it.'],
+        ['icon' => 'fas fa-print', 'title' => 'Print Your Own Scrolls', 'body' => 'Click Print My Scrolls on your profile to print any award on your record the Scrollery can draw. Knighthoods, masterhoods, paragons, noble titles and offices are left to your scribes on purpose, so an award with no Print button is not a fault.'],
+        ['icon' => 'fas fa-layer-group', 'title' => 'One Scroll or a Whole Event', 'body' => 'Officers print a scroll while granting an award, or every certificate from an event or date range, up to 200 at once, from the Scrolls card in Admin Tasks on a kingdom or park page. Awards lists show Print only where you may print, and the Add Award window has one too.'],
+        ['icon' => 'fas fa-gavel', 'title' => 'Court Planner Prints Scrolls and Cards', 'body' => 'Set a court line\'s scroll to Scrollery Print and print them all in running order with Print Scrollery scrolls; the planner checks every line first, carries the court\'s citation onto each scroll, and offers to mark them Complete afterwards. Print Court Docs now adds Court Cards for the herald to hold.'],
+        ['icon' => 'fas fa-heart', 'title' => 'Thank You, Valory Fox and the Arcanyst', 'body' => 'The Scrollery began as the Arcanyst Scroll Generator, created by Valory Fox (aka Ash) with its original artwork, with flavor text credited to Kisa. Every certificate starts there. Thank you, Valory.'],
+
+        // ----- Items flagged notes_only appear on the Release Notes page but NOT in the
+        // What's New modal. Order here is the order both surfaces render in. -----
+        ['icon' => 'fas fa-palette', 'title' => 'Designing a Scroll', 'notes_only' => true, 'body' => 'Print a Scroll reads top to bottom like the certificate: Award (recipient first), Customize Design, Wording, then a Signature Line box. Choose kingdom, park or recipient heraldry and the Overlap, Flank or Seals layouts, recolor the knot border or ribbon, or leave a blank shield to paint by hand. Custom Awards and Titles get a composed scroll of backgrounds, borders, rank symbols and the artist\'s color pairs, and the Owl and Battle let you choose their plate. Sixty-one plates were re-exported at 600 dpi, and Owl, Rose and Smith make much smaller PDFs.'],
+        ['icon' => 'fas fa-pen-fancy', 'title' => 'Lettering and Signatures', 'notes_only' => true, 'body' => 'Each order letters in a hand chosen for it, a heavy blackletter for Battle or an illuminated hand for Dragon, or pick any of 25. A new typesetting engine breaks names and places where a person would and keeps them clear of the art. Sign in one of eight script hands, or upload a transparent PNG of the real signature, which follows the scroll to every print tab and never leaves your browser. Flavor text reads the recipient\'s pronouns, and officers can override them.'],
+        ['icon' => 'fas fa-clone', 'title' => 'Print Court Docs and Court Cards', 'notes_only' => true, 'body' => 'Court Script is now Print Court Docs: the Order of Court, Court Record, Prep Sheet and Court Cards, one at a time or all four. Cards print one per award or item of business, six to a page. Each shows the item\'s place in court and its record number, the recipient with how to say their name, pronouns and home park, the award, the citation (marked From Rec when it is the recommendation\'s), who made the scroll and regalia, and what comes next. Long citations shrink to fit.'],
+        ['icon' => 'fas fa-sort-amount-down-alt', 'title' => 'Arranging a Court', 'notes_only' => true, 'body' => 'Sort a draft By Precedence, By Type (ladders, paragons, titles, masterhoods, knighthoods) or By Recipient, then drag to taste. The Type column now reads Ladder, Paragon, Masterhood, Knighthood, Title, Custom or Note, and a note can name the people it is about. Rows save themselves a few seconds after you stop, with the Save button blue while changes wait and green once they are in, and Expand all opens every row.'],
+        ['icon' => 'fas fa-clipboard-list', 'title' => 'Resource Planning and Tracking', 'notes_only' => true, 'body' => 'A Resource Planning tab lists every scroll and piece of regalia the court needs, with status bars and makers assigned in place. Each line tracks Pending, Assigned, In Progress, Complete or Not Needed, plus Scrollery Print for scrolls.'],
+        ['icon' => 'fas fa-crown', 'title' => 'Kingdom Courts at a Park', 'notes_only' => true, 'body' => 'Set a park court\'s Court Type to Kingdom Court and it stays at its park and event, but its givers, recorder and scrolls are the kingdom\'s and it joins the kingdom\'s court list. Only kingdom officers can change it or record its grants.'],
+        ['icon' => 'fas fa-check-double', 'title' => 'Recommendations and Award History', 'notes_only' => true, 'body' => 'A recommendation closed by a grant is now recorded as granted, not dismissed, links to its award, cannot be granted twice, and marks its court line given. Closed lists filter Granted or Dismissed, the planner and recommendation lists filter by rank, and an info button on every profile award shows its court, giver, makers and the recommendations you may see.'],
+        ['icon' => 'fas fa-plus-circle', 'title' => 'Also in Dragon II', 'notes_only' => true, 'body' => 'Award forms require where an award was given, and Enter Awards says when a grant was refused. A Monarchy Only reason never prints. Officers get a Customize button on profile awards that opens the composer filled in, and rank pickers work with screen readers.'],
+    ]],
     ['version' => '3.5.7 Garber', 'date' => '2026-11-22', 'items' => [
         ['icon' => 'fas fa-square-poll-vertical', 'title' => 'Surveys Come to the ORK', 'body' => 'Amtgard, a kingdom or a park can now ask its players a question and hear back. Build a phone-friendly survey in the ORK, open it, and eligible players answer it from My Amtgard. Every survey ends with the respondent choosing how much of their identity travels with their answers.'],
         ['icon' => 'fas fa-award', 'title' => 'Bonus Credit for Answering', 'body' => 'A kingdom or park can reward everyone who completes a survey and links it to their profile with bonus credit(s) toward class levels.'],

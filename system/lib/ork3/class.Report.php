@@ -7910,6 +7910,8 @@ class Report extends Ork3
             'charts' => array(),
         );
 
+        $release358 = $this->_rfuDragonIIRelease($denom, $pct, $share, $activeKingdoms, $kPct, $activeParks, $courts);
+
         $release357 = array(
             'version' => '3.5.7',
             'name'    => 'Garber',
@@ -8865,7 +8867,246 @@ class Report extends Ork3
                 'players_with_design'    => (int)$playersWithDesign,
                 'active_recommendations' => (int)$activeRecommendations,
             ),
-            'releases' => array($release357, $release356, $release355, $release354, $release353, $release352, $release351, $release350),
+            'releases' => array($release358, $release357, $release356, $release355, $release354, $release353, $release352, $release351, $release350),
+        );
+    }
+
+    /**
+     * RELEASE 3.5.8 - Dragon II (Scrollery and what supports it).
+     *
+     * Built here rather than inline so a neighbouring release can land without
+     * touching it. Everything is new this release, so these are post-launch adoption
+     * counts; before/after impact is deferred for the same reason as Rose and Crown.
+     *
+     * What a "print" is: a certificate reaching the print page, logged insert-only in
+     * ork_scroll_print. The browser never says whether paper came out, so a cancelled
+     * dialog still counts, and only repeats of the same certificate by one person
+     * inside 30 seconds collapse (ScrollPrintLog::DEDUPE_WINDOW_SECONDS).
+     *
+     * Not measured, on purpose: lettering and signature hands (chosen in the browser
+     * after the page is logged), Upload Signature (the file never leaves the browser),
+     * Resource Planning, row autosave and Expand all (no server trace).
+     */
+    private function _rfuDragonIIRelease($denom, $pct, $share, $activeKingdoms, $kPct, $activeParks, $courts)
+    {
+        $p      = DB_PREFIX;
+        $marked = (int)Court::SCROLL_SCROLLERY;
+
+        // --- Certificates printed ---------------------------------------------
+        $prints     = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}scroll_print`");
+        $recipients = $this->_rfuScalar("SELECT COUNT(DISTINCT mundane_id) AS c FROM `{$p}scroll_print` WHERE mundane_id > 0");
+        $selfServe  = $this->_rfuScalar(
+            "SELECT COUNT(DISTINCT printed_by_id) AS c FROM `{$p}scroll_print`
+              WHERE awards_id IS NOT NULL AND printed_by_id = mundane_id"
+        );
+        $officers = $this->_rfuScalar(
+            "SELECT COUNT(DISTINCT printed_by_id) AS c FROM `{$p}scroll_print` WHERE printed_by_id <> mundane_id"
+        );
+        $awardsPrinted = $this->_rfuScalar(
+            "SELECT COUNT(DISTINCT awards_id) AS c FROM `{$p}scroll_print` WHERE awards_id IS NOT NULL"
+        );
+        $awardPrints = $this->_rfuScalar(
+            "SELECT COUNT(*) AS c FROM `{$p}scroll_print` WHERE awards_id IS NOT NULL"
+        );
+        // scope_id is a PARK id on park rows, so the kingdom resolves through the park.
+        $issuingKingdomFrom = "`{$p}scroll_print` sp
+               LEFT JOIN `{$p}park` pk ON sp.scope_type = 'park' AND pk.park_id = sp.scope_id
+               JOIN `{$p}kingdom` k ON k.active = 'Active'
+                AND k.kingdom_id = IF(sp.scope_type = 'park', pk.kingdom_id, sp.scope_id)
+              WHERE sp.scope_type IN ('park', 'kingdom')";
+        $kingdoms = $this->_rfuScalar("SELECT COUNT(DISTINCT k.kingdom_id) AS c FROM {$issuingKingdomFrom}");
+        $parks    = $this->_rfuScalar(
+            "SELECT COUNT(DISTINCT pk.park_id) AS c
+               FROM `{$p}scroll_print` sp
+               JOIN `{$p}park` pk ON pk.park_id = sp.scope_id AND pk.active = 'Active'
+              WHERE sp.scope_type = 'park'"
+        );
+        $routeBreak = $this->_rfuBreakdown(
+            "SELECT CASE
+                        WHEN court_award_id > 0 THEN 'A court run'
+                        WHEN awards_id IS NULL THEN 'The composer'
+                        WHEN printed_by_id = mundane_id THEN 'A player''s own record'
+                        ELSE 'An officer, from the award record'
+                    END AS k, COUNT(*) AS c
+               FROM `{$p}scroll_print`
+              GROUP BY k ORDER BY c DESC"
+        );
+        // Named as the Scrollery names them, not by their art folder.
+        $orderBreak = $this->_rfuBreakdown(
+            "SELECT CASE order_id
+                        WHEN 'hunter'  THEN 'Archery'
+                        WHEN 'griffon' THEN 'Griffin'
+                        WHEN 'jovious' THEN 'Jovius'
+                        WHEN 'custom'  THEN 'Custom scroll'
+                        ELSE CONCAT(UPPER(LEFT(order_id, 1)), SUBSTRING(order_id, 2))
+                    END AS k, COUNT(*) AS c
+               FROM `{$p}scroll_print`
+              WHERE order_id <> ''
+              GROUP BY k ORDER BY c DESC"
+        );
+        $monthBreak = $this->_rfuBreakdown(
+            "SELECT DATE_FORMAT(MIN(printed_at), '%b %Y') AS k, COUNT(*) AS c
+               FROM `{$p}scroll_print`
+              WHERE printed_at >= DATE_SUB(CURDATE(), INTERVAL 12 MONTH)
+              GROUP BY DATE_FORMAT(printed_at, '%Y-%m') ORDER BY MIN(printed_at) ASC"
+        );
+        $featPrints = array(
+            'key'         => 'scrollery_prints',
+            'title'       => 'Certificates Printed',
+            'description' => 'Award certificates sent to print from the Scrollery, from a player\'s own record, an officer\'s award records, the composer or a court.',
+            'kpis' => array(
+                $this->_rfuKpi('Certificates sent to print', $prints, null, null, 'counted when the print page opens, so a cancelled print dialog still counts'),
+                $this->_rfuKpi('Players with a certificate', $recipients, null, null, 'distinct recipients of at least one printed certificate'),
+                $this->_rfuKpi('Players printing their own', $selfServe, $denom, $pct($selfServe), 'distinct players who printed a certificate from their own record'),
+                $this->_rfuKpi('Officers printing for others', $officers, null, null, 'distinct people who printed a certificate for someone else'),
+                $this->_rfuKpi('Award records printed', $awardsPrinted, null, null, number_format($awardPrints - $awardsPrinted) . ' further prints were repeats of an award already printed'),
+                $this->_rfuKpi('Kingdoms issuing scrolls', $kingdoms, $activeKingdoms, $kPct($kingdoms), 'active kingdoms named as the issuer, directly or through one of their parks', null, null, 'of active kingdoms'),
+                $this->_rfuKpi('Parks issuing scrolls', $parks, $activeParks, $share($parks, $activeParks), 'active parks named as the issuer', null, null, 'of active parks'),
+            ),
+            'charts' => array(
+                $this->_rfuChartFromBreakdown('rfu-scroll-month', 'column', 'Certificates by month (last 12 months)', $monthBreak, 'Certificates'),
+                $this->_rfuChartFromBreakdown('rfu-scroll-route', 'pie', 'Where certificates were printed from', $routeBreak, 'Certificates'),
+                $this->_rfuChartFromBreakdown('rfu-scroll-order', 'bar', 'Certificates by order', $orderBreak, 'Certificates'),
+            ),
+            'links' => array(
+                $this->_rfuKingdomTileFromSql(
+                    'Kingdoms issuing scrolls',
+                    "SELECT k.kingdom_id, k.name, COUNT(*) AS c
+                       FROM {$issuingKingdomFrom}
+                      GROUP BY k.kingdom_id, k.name ORDER BY c DESC, k.name ASC",
+                    'certificate',
+                    'certificates'
+                ),
+            ),
+        );
+
+        // --- Scrollery at court -----------------------------------------------
+        // A printed line usually moves on to Complete, so scroll_status alone would
+        // lose every court that finished the job. The log is what keeps it counted.
+        $printedLine = "SELECT DISTINCT court_award_id FROM `{$p}scroll_print` WHERE court_award_id > 0";
+        $linesLive   = "`{$p}court_award` ca
+               JOIN `{$p}court` c ON c.court_id = ca.court_id
+               LEFT JOIN ({$printedLine}) pl ON pl.court_award_id = ca.court_award_id
+              WHERE ca.status <> 'cancelled'";
+        $courtsUsing = $this->_rfuScalar(
+            "SELECT COUNT(DISTINCT ca.court_id) AS c FROM {$linesLive}
+                AND (ca.scroll_status = {$marked} OR pl.court_award_id IS NOT NULL)"
+        );
+        $courtsPrinted = $this->_rfuScalar(
+            "SELECT COUNT(DISTINCT ca.court_id) AS c FROM {$linesLive} AND pl.court_award_id IS NOT NULL"
+        );
+        $linesPrinted = $this->_rfuScalar("SELECT COUNT(*) AS c FROM ({$printedLine}) lines_printed");
+        $linesWaiting = $this->_rfuScalar(
+            "SELECT COUNT(*) AS c FROM {$linesLive} AND ca.scroll_status = {$marked}"
+        );
+        // Lines with a decided scroll: Pending is the default, so counting it would
+        // measure courts that do not track scrolls at all, and Not Needed needs none.
+        $decided = array(Court::SCROLL_ASSIGNED, Court::SCROLL_COMPLETE, Court::SCROLL_SCROLLERY, Court::SCROLL_IN_PROGRESS);
+        $decided = implode(',', array_map('intval', $decided));
+        $linesDecided = $this->_rfuScalar(
+            "SELECT COUNT(*) AS c FROM {$linesLive}
+                AND (ca.scroll_status IN ({$decided}) OR pl.court_award_id IS NOT NULL)"
+        );
+        $linesScrollery = $this->_rfuScalar(
+            "SELECT COUNT(*) AS c FROM {$linesLive}
+                AND (ca.scroll_status = {$marked} OR pl.court_award_id IS NOT NULL)"
+        );
+        $parkHosted    = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}court` WHERE park_id > 0");
+        $kingdomAtPark = $this->_rfuScalar(
+            "SELECT COUNT(*) AS c FROM `{$p}court` WHERE park_id > 0 AND issued_by = 'kingdom'"
+        );
+
+        // Labels and order come from the one definition the planner itself draws from.
+        $statusCounts = array();
+        foreach ($this->_rfuBreakdown(
+            "SELECT ca.scroll_status AS k, COUNT(*) AS c
+               FROM `{$p}court_award` ca
+               JOIN `{$p}court` c ON c.court_id = ca.court_id
+              WHERE ca.status <> 'cancelled'
+              GROUP BY ca.scroll_status"
+        ) as $row) {
+            $statusCounts[(int)$row['k']] = $row['c'];
+        }
+        $statusBreak = array();
+        foreach (Court::trackingStatusDefinitions()['scroll'] as $status) {
+            $statusBreak[] = array('k' => $status['label'], 'c' => $statusCounts[$status['value']] ?? 0);
+        }
+
+        $featCourts = array(
+            'key'         => 'scrollery_courts',
+            'title'       => 'Scrollery at Court',
+            'description' => 'Court lines set to Scrollery Print and printed in one run from the planner, alongside the deeper scroll tracking and Kingdom Courts held at a park.',
+            'kpis' => array(
+                $this->_rfuKpi('Courts using Scrollery Print', $courtsUsing, $courts, $share($courtsUsing, $courts), 'courts with a line set to Scrollery Print now, or one printed from the planner', null, null, 'of courts planned'),
+                $this->_rfuKpi('Courts that printed from the planner', $courtsPrinted, $courtsUsing, $share($courtsPrinted, $courtsUsing), 'courts with at least one line printed in a court run', null, null, 'of courts using Scrollery Print'),
+                $this->_rfuKpi('Court lines printed', $linesPrinted, null, null, 'distinct court lines printed, however many times each was reprinted'),
+                $this->_rfuKpi('Court lines waiting at Scrollery Print', $linesWaiting, null, null, 'lines still set to Scrollery Print; a line leaves this count once marked Complete'),
+                $this->_rfuKpi('Court scrolls going through Scrollery', $linesScrollery, $linesDecided, $share($linesScrollery, $linesDecided), 'of lines with a decided scroll, leaving out Pending and Not Needed', null, null, 'of decided court scrolls'),
+                $this->_rfuKpi('Kingdom Courts held at a park', $kingdomAtPark, $parkHosted, $share($kingdomAtPark, $parkHosted), 'park-hosted courts given from the kingdom', null, null, 'of courts held at a park'),
+            ),
+            'charts' => array(
+                $this->_rfuChartFromBreakdown('rfu-scroll-status', 'bar', 'Court scrolls by status', $statusBreak, 'Court lines'),
+            ),
+        );
+
+        // --- Custom scrolls and design ----------------------------------------
+        // recipe_json holds a 'design' key only when the design differs from the default.
+        // Booleans go through JSON_EXTRACT: JSON_VALUE gives 1 for true on current MariaDB.
+        $customScrolls = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}scroll_print` WHERE order_id = 'custom'");
+        $composed      = $this->_rfuScalar(
+            "SELECT COUNT(*) AS c FROM `{$p}scroll_print`
+              WHERE awards_id IS NULL AND court_award_id IS NULL"
+        );
+        $hasDesign = "recipe_json <> '' AND JSON_EXISTS(recipe_json, '$.design')";
+        $designed  = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}scroll_print` WHERE {$hasDesign}");
+        $choices   = array(
+            'Custom border'    => "JSON_EXTRACT(recipe_json, '$.design.customBorder') = 'true'",
+            'Custom ribbon'    => "JSON_EXTRACT(recipe_json, '$.design.customRibbon') = 'true'",
+            'Heraldry layout'  => "JSON_VALUE(recipe_json, '$.design.heraldryLayout') IN ('overlap', 'flank', 'seals')",
+            'Signature stamp'  => "JSON_EXTRACT(recipe_json, '$.design.heraldryStamp') = 'true'",
+            'Draw In Heraldry' => "JSON_VALUE(recipe_json, '$.design.drawIn') IN ('heater', 'circle')",
+        );
+        $choiceSql = array();
+        foreach ($choices as $label => $test) {
+            $choiceSql[] = "SELECT '{$label}' AS k, COUNT(*) AS c FROM `{$p}scroll_print` WHERE {$hasDesign} AND {$test}";
+        }
+        $choiceBreak = $this->_rfuBreakdown(implode(' UNION ALL ', $choiceSql) . ' ORDER BY c DESC');
+        $sourceBreak = $this->_rfuBreakdown(
+            "SELECT CASE JSON_VALUE(recipe_json, '$.design.heraldrySource')
+                        WHEN 'kingdom' THEN 'Kingdom arms'
+                        WHEN 'park'    THEN 'Park arms'
+                        ELSE 'Recipient\'s arms'
+                    END AS k, COUNT(*) AS c
+               FROM `{$p}scroll_print`
+              WHERE {$hasDesign}
+                AND JSON_VALUE(recipe_json, '$.design.heraldrySource') IN ('kingdom', 'park', 'persona')
+              GROUP BY k ORDER BY c DESC"
+        );
+        $featDesign = array(
+            'key'         => 'scrollery_design',
+            'title'       => 'Custom Scrolls & Design',
+            'description' => 'Custom Award and Custom Title scrolls, certificates composed by hand, and the design choices officers made along the way.',
+            'kpis' => array(
+                $this->_rfuKpi('Custom scrolls printed', $customScrolls, $prints, $share($customScrolls, $prints), 'Custom Award and Custom Title scrolls', null, null, 'of certificates'),
+                $this->_rfuKpi('New scrolls composed', $composed, $prints, $share($composed, $prints), 'printed from the composer rather than from an award or court line', null, null, 'of certificates'),
+                $this->_rfuKpi('Prints with a customized design', $designed, $prints, $share($designed, $prints), 'changed the heraldry source, border, ribbon or layout', null, null, 'of certificates'),
+            ),
+            'charts' => array(
+                $this->_rfuChartFromBreakdown('rfu-scroll-design', 'bar', 'Design choices used', $choiceBreak, 'Certificates'),
+                $this->_rfuChartFromBreakdown('rfu-scroll-heraldry', 'pie', 'Heraldry source, when one was chosen', $sourceBreak, 'Certificates'),
+            ),
+        );
+
+        return array(
+            'version' => '3.5.8',
+            'name'    => 'Dragon II',
+            'date'    => '2026-11-30',
+            'blurb'   => 'The Scrollery: award certificates printed from the ORK record by players, officers and whole courts, with custom scrolls, a new typesetting engine and a deeper Court Planner behind them.',
+            'features' => array(
+                $featPrints,
+                $featCourts,
+                $featDesign,
+            ),
         );
     }
 
