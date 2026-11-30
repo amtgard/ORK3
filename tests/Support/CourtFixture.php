@@ -455,7 +455,15 @@ final class CourtFixture
 
     public function cleanup(): void
     {
-        // Notes are created through Court::addNote, so they are swept by court.
+        // Notes are created through Court::addNote, so they are swept by court — their
+        // associated people first, which hang off the note rather than the court.
+        if ($this->courtIds) {
+            $this->pdo->exec(
+                'DELETE np FROM ' . DB_PREFIX . 'court_note_person np
+                   JOIN ' . DB_PREFIX . 'court_note n ON n.court_note_id = np.court_note_id
+                  WHERE n.court_id IN (' . implode(',', array_map('intval', $this->courtIds)) . ')'
+            );
+        }
         $this->deleteIn('court_note', 'court_id', $this->courtIds);
         $this->deleteIn('court_award', 'court_id', $this->courtIds);
         $this->deleteIn('court_award', 'court_award_id', $this->awardIds);

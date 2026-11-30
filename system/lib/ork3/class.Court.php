@@ -1355,7 +1355,7 @@ class Court
      * Add a note at the 'top' or 'bottom' of a court's running order. Returns the
      * note payload, or false when the title is blank.
      */
-    public function addNote($court_id, $title, $details, $position, $created_by)
+    public function addNote($court_id, $title, $details, $position, $created_by, $people = [])
     {
         $court_id = (int)$court_id;
         $title    = mb_substr(trim((string)$title), 0, 150);
@@ -1378,16 +1378,104 @@ class Court
         if ($court_note_id <= 0) {
             return false;
         }
+        $this->writeNotePeople($court_note_id, $people);
 
         return [
             'CourtNoteId' => $court_note_id,
             'Title'       => $title,
             'Details'     => $details,
             'SortOrder'   => $sort,
+            'People'      => $this->notePeople([$court_note_id])[$court_note_id] ?? [],
         ];
     }
 
-    /** A court's notes in running order: [CourtNoteId, Title, Details, SortOrder]. */
+    /** The most people one note can name. A changeover is two; a list is a dozen. */
+    public const NOTE_PEOPLE_MAX = 20;
+
+    /**
+     * Replace a note's associated people with $people (mundane ids, in the order
+     * given). Ids that are not real players are dropped, as are repeats, and the list
+     * is capped at NOTE_PEOPLE_MAX. Returns the ids actually stored.
+     *
+     * @param array<int|string> $people
+     * @return list<int>
+     */
+    private function writeNotePeople(int $court_note_id, $people): array
+    {
+        $ids = [];
+        foreach (is_array($people) ? $people : [] as $id) {
+            $id = (int)$id;
+            if ($id > 0 && !in_array($id, $ids, true)) {
+                $ids[] = $id;
+            }
+        }
+        $ids = array_slice($ids, 0, self::NOTE_PEOPLE_MAX);
+        if ($ids) {
+            $this->db->Clear();
+            $rs = $this->db->DataSet('SELECT mundane_id FROM ' . DB_PREFIX . 'mundane
+                                      WHERE mundane_id IN (' . implode(',', $ids) . ')');
+            $real = [];
+            if ($rs) {
+                while ($rs->Next()) {
+                    $real[(int)$rs->mundane_id] = true;
+                }
+            }
+            $ids = array_values(array_filter($ids, fn ($id) => isset($real[$id])));
+        }
+
+        $this->db->Clear();
+        $this->db->Execute('DELETE FROM ' . DB_PREFIX . 'court_note_person WHERE court_note_id = ' . $court_note_id);
+        if ($ids) {
+            $values = [];
+            foreach ($ids as $i => $id) {
+                $values[] = '(' . $court_note_id . ', ' . $id . ', ' . ($i + 1) . ')';
+            }
+            $this->db->Clear();
+            $this->db->Execute('INSERT INTO ' . DB_PREFIX . 'court_note_person (court_note_id, mundane_id, sort_order)
+                                VALUES ' . implode(', ', $values));
+        }
+
+        return $ids;
+    }
+
+    /**
+     * Each note's associated people, in the order they were added:
+     * [court_note_id => [[MundaneId, Persona, ParkAbbrev, IsLegend], ...]].
+     *
+     * @param list<int> $noteIds
+     * @return array<int, list<array{MundaneId:int, Persona:string, ParkAbbrev:string, IsLegend:bool}>>
+     */
+    private function notePeople(array $noteIds): array
+    {
+        $noteIds = array_values(array_filter(array_map('intval', $noteIds)));
+        if (!$noteIds) {
+            return [];
+        }
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            'SELECT np.court_note_id, np.mundane_id, m.persona, m.is_legend, p.abbreviation AS park_abbrev
+               FROM ' . DB_PREFIX . 'court_note_person np
+               JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = np.mundane_id
+               LEFT JOIN ' . DB_PREFIX . 'park p ON p.park_id = m.park_id
+              WHERE np.court_note_id IN (' . implode(',', $noteIds) . ')
+              ORDER BY np.court_note_id, np.sort_order, np.mundane_id'
+        );
+        $out = [];
+        if ($rs) {
+            while ($rs->Next()) {
+                $out[(int)$rs->court_note_id][] = [
+                    'MundaneId'  => (int)$rs->mundane_id,
+                    'Persona'    => (string)$rs->persona,
+                    'ParkAbbrev' => (string)($rs->park_abbrev ?? ''),
+                    'IsLegend'   => (int)$rs->is_legend === 1,
+                ];
+            }
+        }
+
+        return $out;
+    }
+
+    /** A court's notes in running order: [CourtNoteId, Title, Details, SortOrder, People]. */
     public function getCourtNotes($court_id)
     {
         $this->db->Clear();
@@ -1405,14 +1493,24 @@ class Court
                     'Title'       => $rs->title,
                     'Details'     => $rs->details ?? '',
                     'SortOrder'   => (int)$rs->sort_order,
+                    'People'      => [],
                 ];
             }
         }
+        $people = $this->notePeople(array_column($notes, 'CourtNoteId'));
+        foreach ($notes as &$note) {
+            $note['People'] = $people[$note['CourtNoteId']] ?? [];
+        }
+        unset($note);
         return $notes;
     }
 
-    /** Rewrite a note's title and details. False when the title is blank or the note is gone. */
-    public function updateNote($court_note_id, $title, $details)
+    /**
+     * Rewrite a note's title, details and — when $people is an array — its associated
+     * people. False when the title is blank or the note is gone. null leaves the people
+     * as they are, for a caller that does not send them.
+     */
+    public function updateNote($court_note_id, $title, $details, $people = null)
     {
         $court_note_id = (int)$court_note_id;
         $title         = mb_substr(trim((string)$title), 0, 150);
@@ -1427,13 +1525,20 @@ class Court
                     row_version = row_version + 1
               WHERE court_note_id = ' . $court_note_id
         );
-        return $rs && $rs->Size() == 1;
+        $ok = $rs && $rs->Size() == 1;
+        if ($ok && is_array($people)) {
+            $this->writeNotePeople($court_note_id, $people);
+        }
+        return $ok;
     }
 
     public function removeNote($court_note_id)
     {
         $this->db->Clear();
         $this->db->Execute('DELETE FROM ' . DB_PREFIX . 'court_note
+                       WHERE court_note_id = ' . (int)$court_note_id);
+        $this->db->Clear();
+        $this->db->Execute('DELETE FROM ' . DB_PREFIX . 'court_note_person
                        WHERE court_note_id = ' . (int)$court_note_id);
     }
 
@@ -2870,12 +2975,81 @@ class Court
     // -----------------------------------------------------------------------
 
     /**
+     * A court line's award kind: one of Award::OptionGroupOrder()'s labels, or
+     * 'Custom Title' / 'Custom Award' for the two custom entries, which the dropdowns
+     * list on their own.
+     */
+    private static function awardGroupFor($rs): string
+    {
+        $group = Award::OptionGroupLabelFor([
+            'AwardName'      => (string)($rs->catalog_award_name ?? ''),
+            'KingdomAwardId' => (int)$rs->kingdomaward_id,
+            'IsLadder'       => (int)$rs->is_ladder,
+            'IsTitle'        => (int)$rs->is_title,
+            'TitleClass'     => (int)$rs->title_class,
+            'Peerage'        => (string)($rs->peerage ?? ''),
+        ], Award::pseudoLadderKingdomAwardIds());
+        if ($group === 'Custom') {
+            return (string)($rs->catalog_award_name ?? '') === 'Custom Title' ? 'Custom Title' : 'Custom Award';
+        }
+
+        return $group;
+    }
+
+    /** @var array<int, array{subject:string, object:string}>|null ork_pronoun, by id */
+    private ?array $pronounRows = null;
+
+    /**
+     * A recipient's pronouns as a herald reads them: "she/her" for one set, "she/they"
+     * when the player chose several. pronoun_custom (a JSON list of ork_pronoun ids per
+     * case) wins over pronoun_id, as it does on the profile. '' when none are set.
+     */
+    private function pronounDisplay(int $pronounId, string $custom): string
+    {
+        if ($this->pronounRows === null) {
+            $this->pronounRows = [];
+            $this->db->Clear();
+            $rs = $this->db->DataSet('SELECT pronoun_id, subject, object FROM ' . DB_PREFIX . 'pronoun');
+            if ($rs) {
+                while ($rs->Next()) {
+                    $this->pronounRows[(int)$rs->pronoun_id] = [
+                        'subject' => (string)$rs->subject,
+                        'object'  => (string)$rs->object,
+                    ];
+                }
+            }
+        }
+        $ids = [];
+        $decoded = $custom !== '' ? json_decode($custom, true) : null;
+        if (is_array($decoded) && is_array($decoded['s'] ?? null)) {
+            foreach ($decoded['s'] as $id) {
+                if (isset($this->pronounRows[(int)$id])) {
+                    $ids[] = (int)$id;
+                }
+            }
+        }
+        if (!$ids && isset($this->pronounRows[$pronounId])) {
+            $ids = [$pronounId];
+        }
+        $ids = array_values(array_unique($ids));
+        if (!$ids) {
+            return '';
+        }
+        if (count($ids) === 1) {
+            $row = $this->pronounRows[$ids[0]];
+            return trim($row['subject'] . '/' . $row['object'], '/');
+        }
+        return implode('/', array_map(fn ($id) => $this->pronounRows[$id]['subject'], $ids));
+    }
+
+    /**
      * Every line on a court, for the planner and the Record view. $caller_uid is the
      * officer viewing it: lines whose Monarchy Only rec they may not see come back
      * without RecReason / RecByPersona (withholdHiddenRecs). 0 = sees none.
      */
     public function getCourtAwards($court_id, $caller_uid = 0)
     {
+        $this->pronounRows = null;   // re-read per call: one small table, once per court
         $this->db->Clear();
         $rs = $this->db->DataSet(
             'SELECT ca.court_award_id, ca.mundane_id, ca.kingdomaward_id, ca.rank,
@@ -2886,7 +3060,9 @@ class Court
                     ca.given_by_mundane_id, gb.persona AS given_by_persona,
                     sm.persona AS scroll_maker_persona, rm.persona AS regalia_maker_persona,
                     m.persona, m.is_legend, p.abbreviation AS park_abbrev,
-                    IFNULL(ka.name, a.name) AS award_name, a.peerage,
+                    p.name AS park_name, m.pronoun_id, m.pronoun_custom, md.pronunciation_guide,
+                    IFNULL(ka.name, a.name) AS award_name, a.name AS catalog_award_name, a.peerage,
+                    COALESCE(ka.title_class, a.title_class, 0) AS title_class,
                     ' . self::sqlEffectiveIsLadder() . ' AS is_ladder,
                     ' . self::SQL_EFFECTIVE_IS_TITLE . ' AS is_title,
                     rec.reason AS rec_reason, rec.mask_giver, IFNULL(rec.monarchy_only, 0) AS rec_monarchy_only,
@@ -2894,6 +3070,7 @@ class Court
              FROM ' . DB_PREFIX . 'court_award ca
              LEFT JOIN ' . DB_PREFIX . 'mundane m      ON m.mundane_id         = ca.mundane_id
              LEFT JOIN ' . DB_PREFIX . 'park p          ON p.park_id            = m.park_id
+             LEFT JOIN ' . DB_PREFIX . 'mundane_design md ON md.mundane_id     = ca.mundane_id
              LEFT JOIN ' . DB_PREFIX . 'kingdomaward ka ON ka.kingdomaward_id   = ca.kingdomaward_id
              LEFT JOIN ' . DB_PREFIX . 'award a         ON a.award_id           = ka.award_id
              LEFT JOIN ' . DB_PREFIX . 'mundane sm      ON sm.mundane_id        = ca.scroll_maker_id
@@ -2914,6 +3091,11 @@ class Court
                     'Persona'           => $rs->persona,
                     'IsLegend'          => (int)$rs->is_legend === 1,
                     'ParkAbbrev'        => $rs->park_abbrev ?? '',
+                    // For Court Cards: the recipient's home park in full, and how to say
+                    // and refer to them — both already public on their profile header.
+                    'ParkName'          => $rs->park_name ?? '',
+                    'Pronouns'          => $this->pronounDisplay((int)($rs->pronoun_id ?? 0), (string)($rs->pronoun_custom ?? '')),
+                    'Pronunciation'     => trim((string)($rs->pronunciation_guide ?? '')),
                     'KingdomAwardId'    => (int)$rs->kingdomaward_id,
                     // Base catalog id, so the Grant modal can look up what the
                     // recipient already holds via PlayerAjax/player/{id}/awardranks.
@@ -2924,6 +3106,10 @@ class Court
                     'IsLadder'          => (bool)(int)$rs->is_ladder,
                     'IsTitle'           => (bool)(int)$rs->is_title,
                     'Peerage'           => $rs->peerage ?? '',
+                    'TitleClass'        => (int)$rs->title_class,
+                    // The award's kind, by the same rule every award dropdown groups by
+                    // (Award::OptionGroupLabelFor), for the planner's By Type sort.
+                    'AwardGroup'        => self::awardGroupFor($rs),
                     'Rank'              => (int)$rs->rank,
                     'RecommendationsId' => $rs->recommendations_id ? (int)$rs->recommendations_id : null,
                     'IsWalkOn'          => $rs->recommendations_id === null,

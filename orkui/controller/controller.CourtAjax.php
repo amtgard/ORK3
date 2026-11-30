@@ -674,9 +674,30 @@ class Controller_CourtAjax extends Controller
         }
     }
 
+    /**
+     * A note's associated people from POST People: a comma-separated list of mundane
+     * ids. null when the field was not sent at all (an older page), so an edit from
+     * it leaves the people alone; [] when it was sent empty, which clears them.
+     */
+    private function postedNotePeople(): ?array
+    {
+        if (!isset($_POST['People'])) {
+            return null;
+        }
+        $ids = [];
+        foreach (explode(',', (string)$_POST['People']) as $id) {
+            $id = (int)trim($id);
+            if ($id > 0) {
+                $ids[] = $id;
+            }
+        }
+        return $ids;
+    }
+
     // -----------------------------------------------------------------------
     // add_note
-    // POST: CourtId, Title, Details (opt), Position ('top' | 'bottom')
+    // POST: CourtId, Title, Details (opt), Position ('top' | 'bottom'),
+    //       People (opt, comma-separated mundane ids)
     // -----------------------------------------------------------------------
     public function add_note($p = null)
     {
@@ -689,7 +710,8 @@ class Controller_CourtAjax extends Controller
             $_POST['Title'] ?? '',
             $_POST['Details'] ?? '',
             ($_POST['Position'] ?? '') === 'top' ? 'top' : 'bottom',
-            $uid
+            $uid,
+            $this->postedNotePeople() ?? []
         );
         if ($note === false) {
             $this->jsonOut(['status' => 1, 'error' => 'A note needs a title.']);
@@ -700,13 +722,13 @@ class Controller_CourtAjax extends Controller
 
     // -----------------------------------------------------------------------
     // update_note
-    // POST: CourtNoteId, Title, Details
+    // POST: CourtNoteId, Title, Details, People (opt, comma-separated mundane ids)
     // -----------------------------------------------------------------------
     public function update_note($p = null)
     {
         $court_note_id = $this->requireNoteAuth();
 
-        if (!$this->Court->update_note($court_note_id, $_POST['Title'] ?? '', $_POST['Details'] ?? '')) {
+        if (!$this->Court->update_note($court_note_id, $_POST['Title'] ?? '', $_POST['Details'] ?? '', $this->postedNotePeople())) {
             $this->jsonOut(['status' => 1, 'error' => 'A note needs a title.']);
         }
 

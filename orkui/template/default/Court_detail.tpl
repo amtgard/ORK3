@@ -58,6 +58,37 @@ $backLabel = ($court['ParkId'] ?? 0) > 0
     ? ($court['ParkName'] ?? 'Park') . ' Courts'
     : ($court['KingdomName'] ?? 'Kingdom') . ' Courts';
 
+// The Type column's badge for a court line: [css class, label, tooltip]. Keyed on the
+// line's AwardGroup (Court::awardGroupFor); a line without one falls back to the old
+// title / ladder / award test. Mirrored by cpTypeBadge() in the page script.
+if (!function_exists('cp_type_badge')) {
+    function cp_type_badge(array $aw): array
+    {
+        $map = [
+            'Ladder Awards'    => ['cp-type-ladder',     'Ladder',     'Ladder award — given in progressive ranks (Rank 1, 2, 3 …).'],
+            'Paragons'         => ['cp-type-paragon',    'Paragon',    'Paragon — the mastery of a class.'],
+            'Masterhoods'      => ['cp-type-masterhood', 'Masterhood', 'Masterhood — the top of an order\'s ladder.'],
+            'Knighthoods'      => ['cp-type-knighthood', 'Knighthood', 'Knighthood — a peerage.'],
+            'Noble Titles'     => ['cp-type-title',      'Title',      'Noble title.'],
+            'Associate Titles' => ['cp-type-title',      'Title',      'Associate title — squire, page, man-at-arms or apprentice.'],
+            'Custom Title'     => ['cp-type-custom',     'Custom',     'Custom title — named for this grant.'],
+            'Custom Award'     => ['cp-type-custom',     'Custom',     'Custom award — named for this grant.'],
+        ];
+        $group = (string)($aw['AwardGroup'] ?? '');
+        if (isset($map[$group])) {
+            return $map[$group];
+        }
+        if ($group === '' && !empty($aw['IsTitle'])) {
+            return $map['Noble Titles'];
+        }
+        if ($group === '' && !empty($aw['IsLadder'])) {
+            return $map['Ladder Awards'];
+        }
+
+        return ['cp-type-award', 'Award', 'Standard award — a one-off honor, not ranked.'];
+    }
+}
+
 // The scroll/regalia tracking statuses: ONE definition, Court::trackingStatusDefinitions()
 // (the controller passes it as $TrackingStatuses), in display order. The PHP label, chip,
 // status bar and About legend below and the JS window.CP_TRACK_DEF all read it; nothing
@@ -65,6 +96,7 @@ $backLabel = ($court['ParkId'] ?? 0) > 0
 // print, assigned, inprogress, done, notneeded) drives colour (data-group) and grouping.
 // Template variables are local to the render, so the definition is loaded once, here.
 if (!function_exists('cp_track_def')) {
+
     function cp_track_def($load = null)
     {
         static $def = ['scroll' => [], 'regalia' => []];
@@ -199,6 +231,11 @@ if (!function_exists('cp_track_chip')) {
 .cp-type-ladder { background: #faf5ff; color: #6b46c1; border: 1px solid #d6bcfa; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; }
 .cp-type-title  { background: #fffff0; color: #975a16; border: 1px solid #f6e05e; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; }
 .cp-type-award  { background: #f0fff4; color: #276749; border: 1px solid #9ae6b4; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; }
+.cp-type-paragon    { background: #e6fffa; color: #234e52; border: 1px solid #81e6d9; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; }
+.cp-type-masterhood { background: #ebf8ff; color: #2c5282; border: 1px solid #90cdf4; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; }
+.cp-type-knighthood { background: #fff5f5; color: #9b2c2c; border: 1px solid #feb2b2; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; }
+.cp-type-custom     { background: #f7fafc; color: #4a5568; border: 1px solid #cbd5e0; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; }
+.cp-type-note       { background: #fff; color: #718096; border: 1px dashed #a0aec0; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; }
 .cp-award-row-expand { display: none; padding: 12px 16px 16px 52px; border-top: 1px solid #edf2f7; background: #f7fafc; }
 .cp-award-row-expand.open { display: block; }
 /* Highlight the main line of the row whose details panel is open, so it's clear
@@ -264,16 +301,6 @@ button.cp-btn-primary.cp-row-save.is-saved { background: #2f855a; border-color: 
 
 /* Empty */
 .cp-award-empty { text-align: center; padding: 36px 24px; color: #a0aec0; font-size: 14px; }
-/* Printing List status headers (cpTogglePrintingList): a swatch in the group colour. */
-.cp-print-group { display: flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #4a5568; background: #f7fafc; border-bottom: 1px solid #e2e8f0; }
-.cp-print-group::before { content: ''; width: 9px; height: 9px; border-radius: 50%; box-sizing: border-box; background: var(--cp-trk-pending-mark); }
-.cp-print-group[data-group="print"]::before      { background: var(--cp-trk-print-mark); }
-.cp-print-group[data-group="assigned"]::before   { background: var(--cp-trk-assigned-mark); }
-.cp-print-group[data-group="inprogress"]::before { background: var(--cp-trk-inprogress-mark); }
-.cp-print-group[data-group="done"]::before       { background: var(--cp-trk-done-mark); }
-.cp-print-group-n { color: #718096; font-weight: 600; }
-html[data-theme="dark"] .cp-print-group { color: #cbd5e0; background: #1f2733; border-bottom-color: #2d3748; }
-html[data-theme="dark"] .cp-print-group-n { color: #a0aec0; }
 
 /* Rank pill picker (ad-hoc Add Award modal) — .cp-rank-pills/.cp-rank-pill live in the
    shared court-planner.css (Task 8 moved them there so Court_record.tpl's rank popover
@@ -440,11 +467,10 @@ html[data-theme="dark"] .cp-send-local-btn[data-tip]:hover::after { background: 
 .cp-sidebar-card-body { padding: 12px 14px; }
 .cp-sb-sort-btn { width: 100%; text-align: left; background: #edf2f7; border: 1px solid #e2e8f0; color: #4a5568; padding: 7px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; font-weight: 600; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; transition: background .1s; }
 .cp-sb-sort-btn:hover { background: #e2e8f0; }
+/* The (?) on a sidebar card header: pushed to the right edge, the header's own muted ink. */
+.cp-sb-help { margin-left: auto; cursor: help; font-size: 12px; opacity: .8; }
+.cp-sb-help:hover, .cp-sb-help:focus-visible { opacity: 1; }
 .cp-sb-sort-btn:last-child { margin-bottom: 0; }
-.cp-sb-toggle-btn { width: 100%; text-align: left; background: #edf2f7; border: 1px solid #e2e8f0; color: #4a5568; padding: 7px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; font-weight: 600; margin-bottom: 0; display: flex; align-items: center; gap: 6px; transition: background .1s, color .1s, border-color .1s; }
-.cp-sb-toggle-btn:hover { background: #e2e8f0; }
-.cp-sb-toggle-btn.active { background: #2c5282; border-color: #2c5282; color: #fff; }
-.cp-sb-toggle-btn.active:hover { background: #2a4a7f; }
 /* House breakpoint (768px). .cp-body has align-items:flex-start, so once it stacks the
    children are shrink-to-fit in the cross axis — .cp-main-content would size to the
    header button row's max-content and overflow the viewport. Force it to the column. */
@@ -489,7 +515,7 @@ html[data-theme="dark"] .cp-send-local-btn[data-tip]:hover::after { background: 
 .cp-script-density button { border: none; background: #fff; color: #4a5568; font-size: 13px; font-weight: 600; padding: 6px 14px; cursor: pointer; }
 .cp-script-density button + button { border-left: 1px solid #cbd5e0; }
 .cp-script-density button.active { background: #2c5282; color: #fff; }
-.cp-script-actions { display: flex; gap: 8px; }
+.cp-script-actions { display: flex; gap: 8px; flex: 1 1 100%; justify-content: center; }
 .cp-script-body { padding: 20px 24px; font-family: Georgia, serif; max-height: 60vh; overflow: auto; }
 .cp-script-empty { color: #718096; text-align: center; padding: 20px; }
 /* compact density */
@@ -590,6 +616,41 @@ html[data-theme="dark"] .cp-prep-status { color: #97a3b4; }
    selector count breaks the tie in its favor) — these dark-scoped duplicates
    have one more class component and reliably win. Confirmed via computed style:
    without this, both headings print/show the dark #374151 pill box (spec 4). */
+/* Court Cards: a 4 x 3.5 in card, six to a Letter page (2 x 3), laid out in physical
+   units so the on-screen preview measures exactly as it prints (cpFitCards relies on
+   it). Cards are paper in either theme — white, dark ink — like the certificates. */
+.cp-cards-hint { font-size: 12px; color: #718096; margin: 0 0 10px; }
+.cp-sheet-cards { overflow-x: auto; }
+/* Two cards across are 8in; widen the dialog while they are previewed (narrower
+   screens scroll the sheet sideways rather than shrinking the cards it measures). */
+.cp-script-modal.cp-cards-wide { max-width: calc(8in + 60px); }
+.cp-card-page { display: grid; grid-template-columns: repeat(2, 4in); grid-auto-rows: 3.48in; width: 8in; margin: 0 0 18px; }
+.cp-card { box-sizing: border-box; display: flex; flex-direction: column; padding: 0.16in 0.2in 0.12in; overflow: hidden;
+    background: #fff; color: #1a202c; border: 1px dashed #a0aec0; margin: 0 -1px -1px 0;
+    font-family: Georgia, 'Times New Roman', serif; font-size: 10pt; line-height: 1.3; }
+.cp-card-head { display: flex; align-items: flex-start; gap: 0.1in; border-bottom: 1.5px solid #2d3748; padding-bottom: 4px; margin-bottom: 5px; }
+.cp-card-num { font: 700 22pt/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; min-width: 0.4in; }
+.cp-card-meta { display: flex; flex-direction: column; min-width: 0; flex: 1; text-align: right; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+.cp-card-kind { font-size: 8pt; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #2d3748; }
+.cp-card-court { font-size: 7.5pt; color: #4a5568; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cp-card-body { flex: 1; min-height: 0; overflow: hidden; }
+.cp-card-name { font-size: 15pt; font-weight: 700; line-height: 1.15; }
+.cp-card-say { font-size: 10pt; color: #2d3748; margin-top: 1px; }
+.cp-card-park { font-size: 9pt; color: #2d3748; margin-top: 2px; }
+.cp-card-people { font-size: 10.5pt; font-weight: 700; margin-top: 3px; }
+.cp-card-award { font-size: 11.5pt; font-weight: 700; margin-top: 4px; }
+.cp-card-award .cp-script-ptl { font-weight: 400; font-size: 9pt; }
+.cp-card-reason { margin-top: 3px; overflow: hidden; }
+.cp-card-reason-none { color: #718096; font-style: italic; font-size: 9pt; }
+.cp-card-fromrec { font: 700 7pt -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; text-transform: uppercase; letter-spacing: .05em; color: #975a16; }
+.cp-card-more { font: italic 8pt Georgia, serif; color: #4a5568; margin-top: 1px; }
+.cp-card-artisans { font-size: 8.5pt; margin-top: 4px; color: #2d3748; }
+.cp-card-label { font: 700 7pt -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; text-transform: uppercase; letter-spacing: .06em; color: #4a5568; margin-right: 3px; }
+.cp-card-legend { font: 700 7pt -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; text-transform: uppercase; letter-spacing: .05em; border: 1px solid #4a5568; border-radius: 3px; padding: 0 3px; vertical-align: middle; }
+.cp-card-next { border-top: 1px solid #cbd5e0; padding-top: 3px; margin-top: 4px; font-size: 8.5pt; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cp-card-dim { color: #4a5568; }
+.cp-card-business .cp-card-head { border-bottom-style: double; border-bottom-width: 3px; }
+html[data-theme="dark"] .cp-cards-hint { color: #a0aec0; }
 /* Shared chrome (printed stamp + court URL footer) every sheet embeds. */
 .cp-sheet-stamp { text-align: right; font-size: 11px; color: #718096; margin-bottom: 6px; }
 .cp-sheet-foot { margin-top: 14px; padding-top: 8px; border-top: 1px solid #e2e8f0; font-size: 11px; color: #718096; word-break: break-all; }
@@ -663,6 +724,17 @@ html[data-theme="dark"] .cp-rec-giver-own { color: #e2e8f0; }
     /* Multi-page records must keep their column labels. */
     body.cp-script-open thead { display: table-header-group; }
     body.cp-script-open tr { break-inside: avoid; }
+    /* Court Cards print on their own page box: a quarter-inch margin so three 3.48in
+       rows fit, and a page break after every six. Printed alone, no packet title above
+       them; in the full packet they follow the Prep Sheet on a fresh page. */
+    body.cp-print-cards .cp-script-chrome { display: none !important; }
+    body.cp-print-cards .cp-script-body { padding: 0 !important; }
+    body.cp-script-open .cp-cards-hint { display: none; }
+    body.cp-script-open .cp-sheet-cards { page: cards; overflow: visible; }
+    body.cp-script-open .cp-card-page { margin: 0; break-after: page; page-break-after: always; }
+    body.cp-script-open .cp-card-page:last-child { break-after: auto; page-break-after: auto; }
+    body.cp-script-open .cp-card { break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    @page cards { size: letter; margin: 0.25in; }
     @page { margin: 0.6in; }
 }
 
@@ -975,14 +1047,24 @@ html[data-theme="dark"] .cp-print-bar-note { color: #e2e8f0; border-top-color: r
 /* Type badge — pill in cozy/comfortable, square chip in compact */
 .cp-cell-type .cp-type-title,
 .cp-cell-type .cp-type-ladder,
-.cp-cell-type .cp-type-award {
+.cp-cell-type .cp-type-award,
+.cp-cell-type .cp-type-paragon,
+.cp-cell-type .cp-type-masterhood,
+.cp-cell-type .cp-type-knighthood,
+.cp-cell-type .cp-type-custom,
+.cp-cell-type .cp-type-note {
     width: 100%; box-sizing: border-box;
     text-align: center; padding: 1px 6px; font-size: 10px;
     letter-spacing: .04em;
 }
 .cp-density-compact .cp-cell-type .cp-type-title,
 .cp-density-compact .cp-cell-type .cp-type-ladder,
-.cp-density-compact .cp-cell-type .cp-type-award { font-size: 9px; padding: 0 4px; border-radius: 3px; }
+.cp-density-compact .cp-cell-type .cp-type-award,
+.cp-density-compact .cp-cell-type .cp-type-paragon,
+.cp-density-compact .cp-cell-type .cp-type-masterhood,
+.cp-density-compact .cp-cell-type .cp-type-knighthood,
+.cp-density-compact .cp-cell-type .cp-type-custom,
+.cp-density-compact .cp-cell-type .cp-type-note { font-size: 9px; padding: 0 4px; border-radius: 3px; }
 
 /* Status badge sizing by density */
 .cp-density-compact .cp-aw-badge { padding: 1px 6px; font-size: 10px; }
@@ -1134,10 +1216,7 @@ html[data-theme="dark"] #cp-award-count { color: #718096 !important; }
 html[data-theme="dark"] .cp-sidebar-card { background: #161b22; border-color: #2d3748; box-shadow: none; }
 html[data-theme="dark"] .cp-sidebar-card-header { background: #1f2733; border-color: #2d3748; color: #a0aec0; }
 html[data-theme="dark"] .cp-sb-sort-btn,
-html[data-theme="dark"] .cp-sb-toggle-btn { background: #1f2733; border-color: #2d3748; color: #cbd5e0; }
 html[data-theme="dark"] .cp-sb-sort-btn:hover,
-html[data-theme="dark"] .cp-sb-toggle-btn:hover { background: #2d3748; }
-html[data-theme="dark"] .cp-sb-toggle-btn.active { background: #2b6cb0; border-color: #2b6cb0; color: #fff; }
 html[data-theme="dark"] .cp-sidebar-card hr { border-top-color: #2d3748 !important; }
 
 /* About card content */
@@ -1157,6 +1236,11 @@ html[data-theme="dark"] .cp-pill-skip      { background: rgba(160,174,192,.15); 
 html[data-theme="dark"] .cp-type-title  { background: rgba(214,158,46,.18);  color: #f6e05e; border-color: rgba(214,158,46,.4); }
 html[data-theme="dark"] .cp-type-ladder { background: rgba(159,122,234,.20); color: #d6bcfa; border-color: rgba(159,122,234,.4); }
 html[data-theme="dark"] .cp-type-award  { background: rgba(72,187,120,.18);  color: #9ae6b4; border-color: rgba(72,187,120,.4); }
+html[data-theme="dark"] .cp-type-paragon    { background: rgba(56,178,172,.18); color: #81e6d9; border-color: rgba(56,178,172,.4); }
+html[data-theme="dark"] .cp-type-masterhood { background: rgba(66,153,225,.18); color: #90cdf4; border-color: rgba(66,153,225,.4); }
+html[data-theme="dark"] .cp-type-knighthood { background: rgba(229,62,62,.18);  color: #feb2b2; border-color: rgba(229,62,62,.4); }
+html[data-theme="dark"] .cp-type-custom     { background: rgba(160,174,192,.16); color: #cbd5e0; border-color: rgba(160,174,192,.4); }
+html[data-theme="dark"] .cp-type-note       { background: transparent; color: #a0aec0; border-color: #4a5568; }
 
 /* Status badge backgrounds use inline styles — apply darker, more readable variants by status class */
 html[data-theme="dark"] .cp-award-row[data-status-tone="given"]      .cp-aw-badge,
@@ -1380,7 +1464,9 @@ html[data-theme="dark"] .cp-script-park { color: #97a3b4; }
 .cp-cn-row { border-bottom: 1px solid #edf2f7; background: #f7fafc; }
 .cp-cn-row:last-child { border-bottom: none; }
 .cp-cn-main {
-    display: grid; grid-template-columns: 28px 32px minmax(0, 1fr) auto;
+    /* The award rows' tracks (.cp-row-grid), so the Note badge sits in the Type column:
+       the title spans Recipient + Award, the actions sit at the far end. */
+    display: grid; grid-template-columns: 28px 32px minmax(110px, 1.3fr) minmax(160px, 1.6fr) 78px 50px 132px 96px 22px;
     align-items: center; column-gap: 8px;
     padding: var(--cp-row-py, 6px) var(--cp-row-px, 12px);
     font-size: var(--cp-row-font, 13px);
@@ -1389,8 +1475,30 @@ html[data-theme="dark"] .cp-script-park { color: #97a3b4; }
 .cp-cn-main .cp-reorder-btns { gap: 0; }
 .cp-cn-main .cp-reorder-btn { width: 18px; height: 13px; font-size: 8px; }
 .cp-cn-row .cp-cn-mark { color: #a0aec0; font-size: 12px; text-align: right; padding-right: 2px; }
-.cp-cn-body { min-width: 0; padding: 2px 0; }
+.cp-cn-body { min-width: 0; padding: 2px 0; grid-column: 3 / 5; }
+.cp-cn-type { grid-column: 5; }
+.cp-cn-main .cp-cn-actions { grid-column: 6 / -1; justify-content: flex-end; }
+.cp-list-published .cp-cn-main { grid-template-columns: 28px 32px minmax(110px, 1.3fr) minmax(160px, 1.6fr) 78px 50px 132px 178px 22px; }
 .cp-cn-title { font-weight: 700; color: #2d3748; overflow-wrap: anywhere; }
+.cp-cn-people { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; font-size: 12px; color: #718096; }
+.cp-cn-person { display: inline-flex; align-items: center; gap: 4px; background: #edf2f7; color: #2d3748; border-radius: 10px; padding: 1px 8px; font-weight: 600; }
+.cp-cn-person-park { color: #718096; font-weight: 400; font-size: 11px; }
+/* The note dialog's people field: pills and the search box together in one input-looking box. */
+.cp-cn-people-box { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 6px; border: 1px solid #cbd5e0; border-radius: 5px; background: #fff; cursor: text; min-height: 36px; box-sizing: border-box; }
+.cp-cn-people-box:focus-within { border-color: #3182ce; box-shadow: 0 0 0 2px rgba(49,130,206,.2); }
+.cp-cn-pills { display: contents; }
+.cp-cn-pill { display: inline-flex; align-items: center; gap: 2px; background: #ebf4ff; color: #2c5282; border: 1px solid #bee3f8; border-radius: 12px; padding: 1px 4px 1px 9px; font-size: 12px; font-weight: 600; }
+.cp-cn-pill-x { background: none; border: none; color: inherit; cursor: pointer; font-size: 15px; line-height: 1; padding: 0 3px; border-radius: 50%; min-width: 20px; min-height: 20px; }
+.cp-cn-pill-x:hover, .cp-cn-pill-x:focus-visible { background: rgba(44,82,130,.15); }
+.cp-cn-person-wrap { flex: 1 1 140px; min-width: 140px; }
+.cp-cn-people-box input#cp-cn-person { border: none; outline: none; box-shadow: none; width: 100%; padding: 4px 2px; background: transparent; }
+.cp-optional { font-weight: 400; color: #a0aec0; }
+html[data-theme="dark"] .cp-cn-people { color: #a0aec0; }
+html[data-theme="dark"] .cp-cn-person { background: #2d3748; color: #e2e8f0; }
+html[data-theme="dark"] .cp-cn-person-park { color: #a0aec0; }
+html[data-theme="dark"] .cp-cn-people-box { background: #1a202c; border-color: #4a5568; }
+html[data-theme="dark"] .cp-cn-pill { background: rgba(66,153,225,.18); color: #bee3f8; border-color: rgba(66,153,225,.4); }
+html[data-theme="dark"] .cp-cn-people-box input#cp-cn-person { color: #e2e8f0; background: transparent; border: none; box-shadow: none; }
 .cp-cn-details { margin-top: 2px; font-size: 12px; line-height: 1.45; color: #4a5568; white-space: pre-line; overflow-wrap: anywhere; }
 .cp-cn-actions { display: flex; align-items: center; gap: 2px; }
 .cp-cn-act { background: none; border: none; border-radius: 4px; width: 26px; height: 26px; color: #a0aec0; font-size: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
@@ -1417,14 +1525,16 @@ html[data-theme="dark"] .cp-script-note-title { color: #e2e8f0; }
     body.cp-script-open .cp-script-note-title { color: #000; }
 }
 @media (max-width: 600px) {
-    .cp-cn-main { grid-template-columns: auto auto minmax(0, 1fr); align-items: start; gap: 6px 8px; padding: 12px 14px; }
+    .cp-cn-main, .cp-list-published .cp-cn-main { grid-template-columns: auto auto minmax(0, 1fr); align-items: start; gap: 6px 8px; padding: 12px 14px; }
+    .cp-cn-body { grid-column: auto; }
+    .cp-cn-type { display: none; }   /* the sticky-note mark already says it on a phone */
     /* The stacked award card reorders its cells with `order`, which applies to grid
        items too — unset here or the arrows drop below the note's text. */
     .cp-cn-main .cp-cell-order { order: 0; }
     .cp-cn-row .cp-cn-mark { padding-top: 3px; }
     .cp-cn-title { font-size: 15px; }
     .cp-cn-details { font-size: 14px; }
-    .cp-cn-actions { grid-column: 1 / -1; justify-content: flex-end; gap: 8px; }
+    .cp-cn-main .cp-cn-actions { grid-column: 1 / -1; justify-content: flex-end; gap: 8px; }
     .cp-cn-act { width: 44px; height: 44px; font-size: 15px; }
     .cp-cn-main .cp-reorder-btns { gap: 8px; }
     .cp-cn-main .cp-reorder-btn { width: 44px; height: 36px; font-size: 13px; }
@@ -2081,15 +2191,23 @@ $_stat_html = function ($type) use ($_track_counts) {
         </div>
         <?php if ($courtSt === 'draft'): ?>
         <div class="cp-sidebar-card">
-            <div class="cp-sidebar-card-header"><i class="fas fa-sort"></i> Sort Order</div>
+            <div class="cp-sidebar-card-header"><i class="fas fa-sort" aria-hidden="true"></i> Sort Order
+                <i class="fas fa-circle-question cp-sb-help" tabindex="0" role="img"
+                   aria-label="About sorting: You can pre-sort this court plan into different arrangements. Hover over each sort option to see what it does. Your kingdom's precedence and preferences may vary, so feel free to rearrange the court plan after the ORK sorts it!"
+                   data-tip="You can pre-sort this court plan into different arrangements. Hover over each sort option to see what it does. Your kingdom's precedence and preferences may vary, so feel free to rearrange the court plan after the ORK sorts it!"></i>
+            </div>
             <div class="cp-sidebar-card-body">
                 <button class="cp-sb-sort-btn" onclick="cpSortByPrecedence()"
                         data-tip="Orders the court the way it is read: plain awards first, then ladder awards by rank, then titles, then peerages. A recipient's lines stay together, placed by their highest honor.">
-                    <i class="fas fa-sort-amount-down-alt"></i> Sort by Precedence
+                    <i class="fas fa-sort-amount-down-alt" aria-hidden="true"></i> By Precedence
                 </button>
-                <hr style="border:none;border-top:1px solid #e2e8f0;margin:8px 0">
-                <button class="cp-sb-toggle-btn" id="cp-printing-list-btn" onclick="cpTogglePrintingList()">
-                    <i class="fas fa-list"></i> Printing List
+                <button class="cp-sb-sort-btn" onclick="cpSortByType()"
+                        data-tip="Groups every award of a kind together: ladders, then paragons, titles (noble and custom), masterhoods and knighthoods. Each award's lines sit together, by rank.">
+                    <i class="fas fa-layer-group" aria-hidden="true"></i> By Type
+                </button>
+                <button class="cp-sb-sort-btn" onclick="cpSortByRecipient()"
+                        data-tip="Recipients in alphabetical order, each with their awards in precedence order: ladders by rank, then titles, then peerages.">
+                    <i class="fas fa-sort-alpha-down" aria-hidden="true"></i> By Recipient
                 </button>
             </div>
         </div>
@@ -2110,13 +2228,24 @@ $_stat_html = function ($type) use ($_track_counts) {
 
                     <div class="cp-about-section">Building Your List</div>
                     <ul class="cp-about-list">
-                        <li>Add awards from pending <strong>Recommendations</strong> or create an <strong>Ad-hoc</strong> entry for any recipient.</li>
-                        <li>Use the <strong>Sort Order</strong> buttons above to quickly arrange awards, then fine-tune with the <i class="fas fa-arrow-up cp-about-arrow"></i><i class="fas fa-arrow-down cp-about-arrow"></i> arrows on each row.</li>
-                        <li>Click any row to expand it and add <strong>notes</strong>, set <strong>Pass to Local</strong>, or credit <strong>artisans</strong> who made scrolls or tokens.</li>
+                        <li>Pull awards from <strong>Add from Recs</strong>, or use <strong>+ Award</strong> and <strong>+ Title</strong> for anyone. <strong>+ Note</strong> puts non-award business on the order, such as announcements or an officer changeover, and can name the people it is about.</li>
+                        <li>The <strong>Sort Order</strong> buttons set a reading order in one click: <strong>By Precedence</strong>, <strong>By Type</strong> or <strong>By Recipient</strong>. Then drag a row by <i class="fas fa-grip-vertical cp-about-arrow"></i> or use its <i class="fas fa-arrow-up cp-about-arrow"></i><i class="fas fa-arrow-down cp-about-arrow"></i> arrows.</li>
+                        <li>Expand a row, or use <strong>Expand all</strong>, for the <strong>Public Comment</strong> (published on the Court Report), <strong>Internal Notes</strong>, <strong>Pass to Local</strong> and the <strong>artisans</strong> to thank. Changes save themselves a few seconds after you stop.</li>
+                        <li>On a court held at a park, <strong>Edit Details</strong> sets the <strong>Court Type</strong>: a Kingdom Court gives its awards from the kingdom.</li>
                     </ul>
 
                     <div class="cp-about-section">Running Court</div>
-                    <p class="cp-about-p">Click <strong>Publish</strong> when the list is final. During court, use the <span class="cp-pill cp-pill-grant"><i class="fas fa-check"></i> Grant</span> and <span class="cp-pill cp-pill-skip"><i class="fas fa-forward"></i> Skip</span> buttons on each award to track progress in real time.</p>
+                    <p class="cp-about-p">Click <strong>Publish</strong> when the list is final. Then either switch to <strong>Run at Court</strong> and use <span class="cp-pill cp-pill-grant"><i class="fas fa-check"></i> Grant</span> and <span class="cp-pill cp-pill-skip"><i class="fas fa-forward"></i> Skip</span> as each award is called, or work from paper and type it in afterwards with <strong>Record Court</strong>. Nothing reaches a player&rsquo;s record until <strong>Complete Court</strong>.</p>
+
+                    <div class="cp-about-section">Printing</div>
+                    <ul class="cp-about-list">
+                        <li><strong>Print Court Docs</strong> prints the <strong>Order of Court</strong> for the herald, the <strong>Court Record</strong> for the recorder and the <strong>Prep Sheet</strong> for scribes and regalia makers.</li>
+                        <li>It also prints <strong>Court Cards</strong>: one card per award or item of business, six to a page, cut apart so the herald holds a stack instead of sheets.</li>
+                        <li>Lines whose scroll is set to <strong>Scrollery Print</strong> print together with <strong>Print Scrollery scrolls</strong>, in running order.</li>
+                    </ul>
+
+                    <div class="cp-about-section">Resource Planning</div>
+                    <p class="cp-about-p">The <strong>Resource Planning</strong> tab lists every scroll and piece of regalia this court needs, with status bars for each and a place to assign who makes it.</p>
 
                     <div class="cp-about-section">Scroll &amp; Regalia Tracking</div>
                     <p class="cp-about-p" style="margin-bottom:8px">Each row has two status chips. Click one to choose its state:</p>
@@ -2173,14 +2302,14 @@ $_stat_html = function ($type) use ($_track_counts) {
                 <i class="fas fa-star"></i> Add from Recs
             </button>
             <?php endif; ?>
-            <button class="cp-btn-primary cp-btn-sm" onclick="cpOpenAdhocModal('award')">
-                <i class="fas fa-plus"></i> Add Award
+            <button class="cp-btn-primary cp-btn-sm" onclick="cpOpenAdhocModal('award')" aria-label="Add award">
+                <i class="fas fa-plus" aria-hidden="true"></i> Award
             </button>
-            <button class="cp-btn-primary cp-btn-sm" onclick="cpOpenAdhocModal('title')">
-                <i class="fas fa-plus"></i> Add Title
+            <button class="cp-btn-primary cp-btn-sm" onclick="cpOpenAdhocModal('title')" aria-label="Add title">
+                <i class="fas fa-plus" aria-hidden="true"></i> Title
             </button>
-            <button class="cp-btn-primary cp-btn-sm" onclick="cpCnOpen()" data-tip="Put a non-award line item on the order, such as autocrat announcements, officer changeover, etc.">
-                <i class="fas fa-plus"></i> Add Note
+            <button class="cp-btn-primary cp-btn-sm" onclick="cpCnOpen()" aria-label="Add note" data-tip="Put a non-award line item on the order, such as autocrat announcements, officer changeover, etc.">
+                <i class="fas fa-plus" aria-hidden="true"></i> Note
             </button>
         </div>
         <?php elseif ($courtSt === 'published'): ?>
@@ -2191,19 +2320,20 @@ $_stat_html = function ($type) use ($_track_counts) {
                 <i class="fas fa-star"></i> Add from Rec
             </button>
             <?php endif; ?>
-            <button class="cp-btn-primary cp-btn-sm" onclick="cpOpenAdhocModal('award')" data-tip="Add a walk-on award (inserts as Planned)">
-                <i class="fas fa-plus"></i> Add Award
+            <button class="cp-btn-primary cp-btn-sm" onclick="cpOpenAdhocModal('award')" aria-label="Add award" data-tip="Add a walk-on award (inserts as Planned)">
+                <i class="fas fa-plus" aria-hidden="true"></i> Award
             </button>
-            <button class="cp-btn-primary cp-btn-sm" onclick="cpOpenAdhocModal('title')" data-tip="Add a walk-on title (inserts as Planned)">
-                <i class="fas fa-plus"></i> Add Title
+            <button class="cp-btn-primary cp-btn-sm" onclick="cpOpenAdhocModal('title')" aria-label="Add title" data-tip="Add a walk-on title (inserts as Planned)">
+                <i class="fas fa-plus" aria-hidden="true"></i> Title
             </button>
-            <button class="cp-btn-primary cp-btn-sm" onclick="cpCnOpen()" data-tip="Put a non-award line item on the order, such as autocrat announcements, officer changeover, etc.">
-                <i class="fas fa-plus"></i> Add Note
+            <button class="cp-btn-primary cp-btn-sm" onclick="cpCnOpen()" aria-label="Add note" data-tip="Put a non-award line item on the order, such as autocrat announcements, officer changeover, etc.">
+                <i class="fas fa-plus" aria-hidden="true"></i> Note
             </button>
         </div>
         <?php endif; ?>
-        <button class="cp-btn cp-btn-outline" id="cp-script-btn" onclick="cpOpenScript()">
-            <i class="fas fa-scroll"></i> Court Script
+        <button class="cp-btn cp-btn-outline" id="cp-script-btn" onclick="cpOpenScript()"
+                data-tip="Order of Court, Court Record, Prep Sheet and Court Cards">
+            <i class="fas fa-print" aria-hidden="true"></i> Print Court Docs
         </button>
     </div>
 
@@ -2307,7 +2437,13 @@ $_stat_html = function ($type) use ($_track_counts) {
                 <div class="cp-cn-body">
                     <div class="cp-cn-title"><?= htmlspecialchars($cpLine['Title']) ?></div>
                     <?php if ($cpLine['Details'] !== ''): ?><div class="cp-cn-details"><?= htmlspecialchars($cpLine['Details']) ?></div><?php endif; ?>
+                    <?php if (!empty($cpLine['People'])): ?>
+                    <div class="cp-cn-people"><i class="fas fa-user-friends" aria-hidden="true"></i>
+                        <?php foreach ($cpLine['People'] as $cnP): ?><span class="cp-cn-person"><?= htmlspecialchars($cnP['Persona']) ?><?php if ($cnP['ParkAbbrev'] !== ''): ?> <span class="cp-cn-person-park"><?= htmlspecialchars($cnP['ParkAbbrev']) ?></span><?php endif; ?></span><?php endforeach; ?>
+                    </div>
+                    <?php endif; ?>
                 </div>
+                <div class="cp-cell cp-cell-type cp-cn-type"><span class="cp-type-note" data-tip="Note — a line on the order that is not an award, such as an announcement.">Note</span></div>
                 <?php if ($courtSt !== 'complete'): ?>
                 <div class="cp-cn-actions">
                     <button class="cp-cn-act" data-tip="Edit note" aria-label="Edit note" onclick="cpCnOpen(<?= $cnId ?>)"><i class="fas fa-pen"></i></button>
@@ -2335,17 +2471,9 @@ $_stat_html = function ($type) use ($_track_counts) {
             $albl = $awardStatusLabel[$adisp] ?? $adisp;
             $aclr = $awardStatusColor[$adisp] ?? '#4a5568';
             $abg  = $awardStatusBg[$adisp]    ?? '#edf2f7';
-            // Type badge
-            if ($aw['IsTitle']) {
-                $typeClass = 'cp-type-title';  $typeLabel = 'Title';
-                $typeTip   = 'Title or peerage — a bestowed title/rank.';
-            } elseif ($aw['IsLadder']) {
-                $typeClass = 'cp-type-ladder'; $typeLabel = 'Ladder';
-                $typeTip   = 'Ladder award — given in progressive ranks (Rank 1, 2, 3 …).';
-            } else {
-                $typeClass = 'cp-type-award';  $typeLabel = 'Award';
-                $typeTip   = 'Standard award — a one-off honor, not ranked.';
-            }
+            // Type badge: the award's kind (AwardGroup, Award::OptionGroupLabelFor), in
+            // the same words as the By Type sort. cpTypeBadge() in the script mirrors it.
+            [$typeClass, $typeLabel, $typeTip] = cp_type_badge($aw);
         ?>
         <div class="cp-award-row<?= $adisp === 'given' ? ' cp-granted' : ($adisp === 'cancelled' ? ' cp-skipped' : ($adisp === 'staged' ? ' cp-staged' : '')) ?> cp-aw-type-<?= $aw['IsTitle'] ? 'title' : ($aw['IsLadder'] ? 'ladder' : 'award') ?>"
              id="cp-aw-<?= (int)$aw['CourtAwardId'] ?>"
@@ -2933,6 +3061,22 @@ $_stat_html = function ($type) use ($_track_counts) {
             <div class="cp-field">
                 <label for="cp-cn-details">Note Details</label>
                 <textarea id="cp-cn-details" rows="4" placeholder="What happens at this point in court…"></textarea>
+            </div>
+            <?php /* Who the note is about — the outgoing and incoming champion, the autocrat.
+                     Picked people show as pills inside the box; the search is the planner's
+                     own (cpAcSearch), so it floats this kingdom's players to the top. */ ?>
+            <div class="cp-field">
+                <label for="cp-cn-person">Associated Person(s) <span class="cp-optional">(optional)</span></label>
+                <div class="cp-cn-people-box" onclick="if(event.target===this)document.getElementById('cp-cn-person').focus()">
+                    <span class="cp-cn-pills" id="cp-cn-pills"></span>
+                    <span class="cp-ac-wrap cp-cn-person-wrap">
+                        <input type="text" id="cp-cn-person" placeholder="Search player name…" autocomplete="off"
+                               oninput="cpAcSearch(this,'cp-cn-person-ac','cp-cn-person-id',cpCnAddPerson,true)"
+                               onkeydown="cpCnPersonKey(event)">
+                        <div class="cp-ac-dropdown" id="cp-cn-person-ac"></div>
+                    </span>
+                </div>
+                <input type="hidden" id="cp-cn-person-id">
             </div>
             <div class="cp-error" id="cp-cn-error"></div>
         </div>
@@ -3619,7 +3763,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
 
     // ---- Reorder ----
     function cpMoveLine(row, dir) {
-        if (!row || cpReorderBlocked()) return;
+        if (!row) return;
         var rows = cpLineRows();
         var idx  = rows.indexOf(row);
         var swap = idx + dir;
@@ -3656,7 +3800,6 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
     }
 
     window.cpSortByPrecedence = function() {
-        if (cpReorderBlocked()) return;
         var byMundane = {};
         var order = [];
         courtAwards.forEach(function(aw) {
@@ -3683,88 +3826,85 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         cpRenumberRows();
     };
 
-    // ---- Printing List toggle ----
-    var cpPrintingListActive = false;
-
-    // The Printing List is a temporary VIEW: it physically reorders the DOM (scroll rows
-    // grouped by status in display order under status headers, work to do before
-    // Complete) and display:none's the rest (Not Needed scrolls and notes).
-    // cpSaveOrder() serialises every .cp-award-row including the hidden ones, so a
-    // reorder saved while this view is active would overwrite the court's real
-    // running order with the filtered arrangement — rows the officer never saw,
-    // in an order they never chose. Refuse and say why.
-    function cpReorderBlocked() {
-        if (!cpPrintingListActive) return false;
-        cpAlert('Turn off the Printing List view before reordering. It shows a filtered view, not the court running order.');
-        return true;
+    // ---- By Type: every award of a kind together ----
+    // Ladders first, then Paragons, Titles (noble and custom), Masterhoods and
+    // Knighthoods, so the ceremony climbs to its peerages. The two kinds the request
+    // did not name sit where they read best: other awards (offices, Custom Award,
+    // Weaponmaster…) right after the ladders, and the associate belts (Squire, Page,
+    // Man-at-Arms, Apprentice) just before the Knighthoods they serve.
+    // The kind is the server's (AwardGroup, by Award::OptionGroupLabelFor — the rule
+    // every award dropdown groups by); a line added since the page loaded is
+    // classified here by the same rule's main branches.
+    var CP_TYPE_ORDER = ['Ladder Awards', 'Other', 'Custom Award', 'Paragons',
+                         'Noble Titles', 'Custom Title', 'Masterhoods', 'Associate Titles', 'Knighthoods'];
+    var CP_TYPE_RANK  = { 'Custom Award': 1, 'Custom Title': 4 };   // fold into their neighbours
+    function cpAwardGroup(aw) {
+        if (aw.AwardGroup) return aw.AwardGroup;
+        var peerage = aw.Peerage || '';
+        if (cpIsLadder(aw)) return 'Ladder Awards';
+        if (peerage === 'Knight')  return 'Knighthoods';
+        if (peerage === 'Paragon') return 'Paragons';
+        if (peerage === 'Master' || (aw.IsTitle && (parseInt(aw.TitleClass, 10) || 0) === 10)) return 'Masterhoods';
+        if (['Squire', 'Man-At-Arms', 'Page', 'Lords-Page'].indexOf(peerage) !== -1) return 'Associate Titles';
+        if (aw.IsTitle) return 'Noble Titles';
+        return 'Other';
     }
-    var cpPrintingListSavedOrder = null;
+    function cpTypeIndex(aw) {
+        var g = cpAwardGroup(aw);
+        if (CP_TYPE_RANK[g] !== undefined) return CP_TYPE_RANK[g];
+        var i = CP_TYPE_ORDER.indexOf(g);
+        return i === -1 ? 1 : i;   // an unknown kind reads as Other
+    }
+    // The Type column's badge — mirrors cp_type_badge() in PHP, from the same kind.
+    window.cpTypeBadge = function(aw) {
+        var map = {
+            'Ladder Awards':    ['cp-type-ladder',     'Ladder',     'Ladder award — given in progressive ranks (Rank 1, 2, 3 …).'],
+            'Paragons':         ['cp-type-paragon',    'Paragon',    'Paragon — the mastery of a class.'],
+            'Masterhoods':      ['cp-type-masterhood', 'Masterhood', 'Masterhood — the top of an order\'s ladder.'],
+            'Knighthoods':      ['cp-type-knighthood', 'Knighthood', 'Knighthood — a peerage.'],
+            'Noble Titles':     ['cp-type-title',      'Title',      'Noble title.'],
+            'Associate Titles': ['cp-type-title',      'Title',      'Associate title — squire, page, man-at-arms or apprentice.'],
+            'Custom Title':     ['cp-type-custom',     'Custom',     'Custom title — named for this grant.'],
+            'Custom Award':     ['cp-type-custom',     'Custom',     'Custom award — named for this grant.']
+        };
+        return map[cpAwardGroup(aw)] || ['cp-type-award', 'Award', 'Standard award — a one-off honor, not ranked.'];
+    };
+    window.cpSortByType = function() {
+        var pos = {};
+        courtAwards.forEach(function(aw, i) { pos[aw.CourtAwardId] = i; });
+        var sorted = courtAwards.slice().sort(function(a, b) {
+            var d = cpTypeIndex(a) - cpTypeIndex(b);
+            if (d) return d;
+            // Within a kind: titles climb by rank of title, every award's lines sit
+            // together, and a ladder climbs by rank; else the current running order.
+            d = (parseInt(a.TitleClass, 10) || 0) - (parseInt(b.TitleClass, 10) || 0);
+            if (d && a.IsTitle && b.IsTitle) return d;
+            d = String(a.AwardName || '').localeCompare(String(b.AwardName || ''), undefined, { sensitivity: 'base' });
+            if (d) return d;
+            d = (parseInt(a.Rank, 10) || 0) - (parseInt(b.Rank, 10) || 0);
+            return d || (pos[a.CourtAwardId] - pos[b.CourtAwardId]);
+        });
+        cpLayAwardsAroundNotes(sorted.map(function(aw) { return gid('cp-aw-' + aw.CourtAwardId); }));
+        cpSaveOrder();
+        cpRenumberRows();
+    };
 
-    window.cpTogglePrintingList = function() {
-        var list = gid('cp-award-list');
-        var btn  = gid('cp-printing-list-btn');
-        cpPrintingListActive = !cpPrintingListActive;
-        if (btn) btn.classList.toggle('active', cpPrintingListActive);
-
-        if (cpPrintingListActive) {
-            // Snapshot current DOM order so we can restore it
-            cpPrintingListSavedOrder = cpLineRows().map(cpLineKey);
-
-            // Bucket rows by scroll status in the definition's display order, keeping
-            // running order within each bucket, under a header naming the status: Pending,
-            // Assigned and In Progress are work to do, Scrollery Print is its own group,
-            // Complete is done. Not Needed rows (and notes, which have no scroll) are hidden.
-            var rows = Array.from(list.querySelectorAll('.cp-award-row'));
-            var buckets = {};
-            CP_TRACK_STATES.scroll.forEach(function(st) { buckets[st] = []; });
-            rows.forEach(function(row) {
-                var chip = row.querySelector('.cp-chip[data-type="scroll"]');
-                var e = cpTrackDef('scroll', chip ? chip.dataset.status : 0);
-                var b = buckets[parseInt(e.value, 10) || 0];
-                if (e.group === 'notneeded' || !b) return;
-                b.push(row);
-            });
-
-            cpLineRows().forEach(function(r) { r.style.display = 'none'; });
-            var shown = 0;
-            CP_TRACK_STATES.scroll.forEach(function(st) {
-                var b = buckets[st];
-                if (!b.length) return;
-                var head = document.createElement('div');
-                head.className = 'cp-print-group';
-                head.setAttribute('data-group', cpTrackGroup('scroll', st));
-                head.innerHTML = '<span class="cp-print-group-label">' + esc(cpTrackLabel('scroll', st)) + '</span> <span class="cp-print-group-n">' + b.length + '</span>';
-                list.appendChild(head);
-                b.forEach(function(r) { r.style.display = ''; list.appendChild(r); });
-                shown += b.length;
-            });
-
-            // If nothing to show, show a hint inside the list
-            if (shown === 0) {
-                var hint = document.createElement('div');
-                hint.className = 'cp-award-empty';
-                hint.id = 'cp-print-empty';
-                hint.innerHTML = '<i class="fas fa-scroll" style="font-size:24px;opacity:.3;margin-bottom:8px;display:block"></i>' + (rows.length
-                    ? 'Every scroll on this court is marked ' + esc(cpTrackLabel('scroll', cpTrackValue('scroll', 'notneeded'))) + '. Click the <strong>Scroll</strong> chip on any row to choose a status.'
-                    : 'No awards on this court yet.');
-                list.appendChild(hint);
-            }
-        } else {
-            // Remove hint if present
-            var hint = gid('cp-print-empty');
-            if (hint) hint.remove();
-            list.querySelectorAll('.cp-print-group').forEach(function(h) { h.remove(); });
-
-            // Restore all rows visible, in saved order
-            cpLineRows().forEach(function(r) { r.style.display = ''; });
-            if (cpPrintingListSavedOrder) {
-                cpPrintingListSavedOrder.forEach(function(key) {
-                    var row = cpLineRow(key);
-                    if (row) list.appendChild(row);
-                });
-            }
-            cpPrintingListSavedOrder = null;
-        }
+    // ---- By Recipient: people alphabetically, each one's awards by precedence ----
+    window.cpSortByRecipient = function() {
+        var pos = {};
+        courtAwards.forEach(function(aw, i) { pos[aw.CourtAwardId] = i; });
+        var sorted = courtAwards.slice().sort(function(a, b) {
+            var d = String(a.Persona || '').localeCompare(String(b.Persona || ''), undefined, { sensitivity: 'base', numeric: true });
+            if (d) return d;
+            // Two players with the same persona stay apart, never interleaved.
+            d = (parseInt(a.MundaneId, 10) || 0) - (parseInt(b.MundaneId, 10) || 0);
+            if (d) return d;
+            d = cpPrecedenceKey(a) - cpPrecedenceKey(b);
+            return d || (pos[a.CourtAwardId] - pos[b.CourtAwardId]);
+        });
+        cpLayAwardsAroundNotes(sorted.map(function(aw) { return gid('cp-aw-' + aw.CourtAwardId); }));
+        cpSaveOrder();
+        cpRenumberRows();
     };
 
     // ---- Tracking statuses: everything reads window.CP_TRACK_DEF ----
@@ -4476,8 +4616,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         // end. Both removal paths (cpDoRemoveAward and cpRemoveAwardRow/Send-to-Local)
         // now splice the model alongside the DOM row, so a removed award never lands
         // here. What can still reach it is the legacy light reconcile payload, which
-        // has no removal handling of its own — not a filtered view: cpSaveOrder reads
-        // querySelectorAll, which includes the rows the Printing List hides.
+        // has no removal handling of its own.
         awards.forEach(function(a) { if (ordered.indexOf(a) === -1) { a.SortOrder = ++pos; ordered.push(a); } });
         awards.length = 0;
         Array.prototype.push.apply(awards, ordered);
@@ -6037,9 +6176,8 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         var recBadge = aw.RecommendationsId ? '<span class="cp-flag-rec" data-tip="This award came from a submitted recommendation."><i class="fas fa-star"></i></span>' : '';
         var rankStr  = cpRankPillHtml(aw);
         var noteBtn  = aw.Notes ? '<button class="cp-note-btn" data-note="' + esc(aw.Notes) + '" onclick="event.stopPropagation();cpShowNote(this)" data-tip="View note" aria-label="View internal note"><i class="fas fa-comment-alt"></i></button>' : '';
-        var typeClass = aw.IsTitle ? 'cp-type-title' : (aw.IsLadder ? 'cp-type-ladder' : 'cp-type-award');
-        var typeLabel = aw.IsTitle ? 'Title' : (aw.IsLadder ? 'Ladder' : 'Award');
-        var typeTip   = aw.IsTitle ? 'Title or peerage — a bestowed title/rank.' : (aw.IsLadder ? 'Ladder award — given in progressive ranks (Rank 1, 2, 3 …).' : 'Standard award — a one-off honor, not ranked.');
+        var typeBadge = window.cpTypeBadge(aw);
+        var typeClass = typeBadge[0], typeLabel = typeBadge[1], typeTip = typeBadge[2];
         var typeRow   = aw.IsTitle ? 'title'  : (aw.IsLadder ? 'ladder' : 'award');
         var html = '<div class="cp-award-row cp-aw-type-' + typeRow + '" id="cp-aw-' + aw.CourtAwardId + '" data-court-award-id="' + aw.CourtAwardId + '" data-rowversion="' + (aw.RowVersion || 0) + '" data-sort="' + aw.SortOrder + '">' +
             '<div class="cp-award-row-main cp-row-grid" onclick="cpToggleAward(' + aw.CourtAwardId + ')">' +
@@ -6104,7 +6242,21 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
     }
     function cpCnBodyHtml(n) {
         return '<div class="cp-cn-title">' + esc(n.Title || '') + '</div>' +
-            (n.Details ? '<div class="cp-cn-details">' + esc(n.Details) + '</div>' : '');
+            (n.Details ? '<div class="cp-cn-details">' + esc(n.Details) + '</div>' : '') +
+            cpCnPeopleHtml(n);
+    }
+    // A note's associated people on its row: small pills, as picked. Mirrors the PHP row.
+    function cpCnPeopleHtml(n) {
+        var people = Array.isArray(n.People) ? n.People : [];
+        if (!people.length) return '';
+        return '<div class="cp-cn-people"><i class="fas fa-user-friends" aria-hidden="true"></i> ' +
+            people.map(function(p) {
+                return '<span class="cp-cn-person">' + esc(p.Persona || '') +
+                    (p.ParkAbbrev ? ' <span class="cp-cn-person-park">' + esc(p.ParkAbbrev) + '</span>' : '') + '</span>';
+            }).join('') + '</div>';
+    }
+    function cpCnPeopleKey(n) {
+        return (Array.isArray(n.People) ? n.People : []).map(function(p) { return p.MundaneId; }).join(',');
     }
     // JS twin of the PHP note row. Only ever called on a draft or published court
     // (a complete court refuses note writes and does not poll), so the actions
@@ -6122,6 +6274,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
                 '</div>' +
                 '<div class="cp-cell cp-cn-mark" data-tip="Note — a line on the order that is not an award"><i class="fas fa-sticky-note"></i></div>' +
                 '<div class="cp-cn-body">' + cpCnBodyHtml(n) + '</div>' +
+                '<div class="cp-cell cp-cell-type cp-cn-type"><span class="cp-type-note" data-tip="Note — a line on the order that is not an award, such as an announcement.">Note</span></div>' +
                 '<div class="cp-cn-actions">' +
                     '<button class="cp-cn-act" data-tip="Edit note" aria-label="Edit note" onclick="cpCnOpen(' + id + ')"><i class="fas fa-pen"></i></button>' +
                     '<button class="cp-cn-act cp-cn-act-danger" data-tip="Remove note" aria-label="Remove note" onclick="cpCnRemove(' + id + ')"><i class="fas fa-trash"></i></button>' +
@@ -6136,14 +6289,6 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         var first = position === 'top' ? cpLineRows()[0] : null;
         if (first) first.insertAdjacentHTML('beforebegin', cpCnRowHtml(n));
         else       gid('cp-award-list').insertAdjacentHTML('beforeend', cpCnRowHtml(n));
-        // The Printing List is a filtered, reordered view that snapshots the real
-        // order and restores it on exit. A note added meanwhile joins that snapshot
-        // at the end it was added to, and stays hidden like every other note.
-        if (cpPrintingListSavedOrder) {
-            if (position === 'top') cpPrintingListSavedOrder.unshift('n' + n.CourtNoteId);
-            else                    cpPrintingListSavedOrder.push('n' + n.CourtNoteId);
-            gid('cp-cn-' + n.CourtNoteId).style.display = 'none';
-        }
         cpSyncEmptyState();
     }
     function cpCnRemoveRow(noteId) {
@@ -6162,13 +6307,14 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
             seen[String(sn.CourtNoteId)] = true;
             var n = cpCnFind(sn.CourtNoteId);
             if (!n) {
-                courtNotes.push({ CourtNoteId: sn.CourtNoteId, Title: sn.Title, Details: sn.Details || '', SortOrder: sn.SortOrder });
+                courtNotes.push({ CourtNoteId: sn.CourtNoteId, Title: sn.Title, Details: sn.Details || '', SortOrder: sn.SortOrder, People: sn.People || [] });
                 cpCnInsertRow(sn, 'bottom');
                 return;
             }
-            if (n.Title !== sn.Title || n.Details !== (sn.Details || '')) {
+            if (n.Title !== sn.Title || n.Details !== (sn.Details || '') || cpCnPeopleKey(n) !== cpCnPeopleKey(sn)) {
                 n.Title = sn.Title;
                 n.Details = sn.Details || '';
+                n.People = sn.People || [];
                 var body = document.querySelector('#cp-cn-' + sn.CourtNoteId + ' .cp-cn-body');
                 if (body) body.innerHTML = cpCnBodyHtml(n);
             }
@@ -6180,12 +6326,51 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
     }
 
     var cpCnEditingId = 0;   // 0 = adding a new note
+    // The note dialog's associated people: [{MundaneId, Persona, ParkAbbrev, IsLegend}],
+    // in the order they were picked. Shown as pills; sent as People=<ids> on save.
+    var cpCnPeople = [];
+    function cpCnRenderPills() {
+        var box = gid('cp-cn-pills');
+        if (!box) return;
+        box.innerHTML = cpCnPeople.map(function(p, i) {
+            return '<span class="cp-cn-pill">' + esc(p.Persona || '') +
+                '<button type="button" class="cp-cn-pill-x" aria-label="Remove ' + esc(p.Persona || '') + '"' +
+                ' onclick="cpCnRemovePerson(' + i + ')">&times;</button></span>';
+        }).join('');
+    }
+    // onPick from cpAcSearch: add the player (once) and clear the box for the next.
+    window.cpCnAddPerson = function(p) {
+        var id = parseInt(p.MundaneId, 10) || 0;
+        var input = gid('cp-cn-person');
+        if (id && !cpCnPeople.some(function(x) { return parseInt(x.MundaneId, 10) === id; })) {
+            cpCnPeople.push({ MundaneId: id, Persona: p.Persona || '', ParkAbbrev: p.PAbbr || '', IsLegend: !!p.Legend });
+            cpCnRenderPills();
+        }
+        input.value = '';
+        gid('cp-cn-person-id').value = '';
+        input.focus();
+    };
+    window.cpCnRemovePerson = function(i) {
+        cpCnPeople.splice(i, 1);
+        cpCnRenderPills();
+        gid('cp-cn-person').focus();
+    };
+    // Backspace in an empty search box takes off the last pill, as tag fields do.
+    window.cpCnPersonKey = function(e) {
+        if (e.key === 'Backspace' && !e.target.value && cpCnPeople.length) {
+            cpCnPeople.pop();
+            cpCnRenderPills();
+        }
+    };
     window.cpCnOpen = function(noteId) {
         var n = noteId ? cpCnFind(noteId) : null;
         cpCnEditingId = n ? n.CourtNoteId : 0;
         gid('cp-cn-modal-title-text').textContent = n ? 'Edit Note' : 'Add Note to Court';
         gid('cp-cn-title').value   = n ? n.Title : '';
         gid('cp-cn-details').value = n ? n.Details : '';
+        cpCnPeople = n && Array.isArray(n.People) ? n.People.slice() : [];
+        gid('cp-cn-person').value = '';
+        cpCnRenderPills();
         // Adding offers the two ends of the order; editing leaves the note where it is.
         document.querySelectorAll('#cp-cn-modal .cp-cn-add').forEach(function(b) { b.style.display = n ? 'none' : ''; });
         gid('cp-cn-save').style.display  = n ? '' : 'none';
@@ -6196,6 +6381,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
     };
     window.cpCnClose = function() {
         gid('cp-cn-modal').style.display = 'none';
+        cpHideAcDropdowns();
         cpSyncScrollLock();
         if (typeof window.cpRestoreFocus === 'function') window.cpRestoreFocus();
     };
@@ -6216,6 +6402,8 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         var fd = new FormData();
         fd.append('Title', title);
         fd.append('Details', details);
+        var people = cpCnPeople.slice();
+        fd.append('People', people.map(function(p) { return p.MundaneId; }).join(','));
         if (editingId) {
             fd.append('CourtNoteId', editingId);
         } else {
@@ -6236,6 +6424,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
                 if (n) {
                     n.Title = title;
                     n.Details = details;
+                    n.People = people;
                     var body = document.querySelector('#cp-cn-' + editingId + ' .cp-cn-body');
                     if (body) body.innerHTML = cpCnBodyHtml(n);
                 }
@@ -7272,7 +7461,6 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         if (document.querySelector('.cp-award-row-expand.open')) return true;
         if (cpTrackMenuChip) return true;   // the scroll/regalia picker is open
         if (cpDrag) return true;            // a drag-reorder is moving a row
-        if (cpPrintingListActive) return true;   // its exit restores a pre-toggle row snapshot
         if (document.querySelector('.ork-dialog-overlay')) return true;   // a confirm (remove note/award/artisan)
         return false;
     }
@@ -7614,7 +7802,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
             cpDrag.row.classList.remove('cp-cp-dragging');
             try { cpDrag.handle.releasePointerCapture(cpDrag.pointerId); } catch (err) {}
             cpDrag = null;
-            if (moved && !cpReorderBlocked()) { cpSaveOrder(); cpRenumberRows(); }
+            if (moved) { cpSaveOrder(); cpRenumberRows(); }
             cpFlushOwedPoll();
         }
         list.addEventListener('pointerup', endDrag);
@@ -7748,6 +7936,14 @@ window.cpApplyHeroColor = function(img) {
     function cpScriptPtlMark(a) {
         return a.PassToLocal ? ' <span class="cp-script-ptl">(pass to local)</span>' : '';
     }
+    // A note's associated people for the printed sheets: "People: A, B (PK)".
+    function cpScriptNotePeople(n, cls) {
+        var people = Array.isArray(n.People) ? n.People : [];
+        if (!people.length) return '';
+        return '<div class="' + cls + '"><strong>People:</strong> ' + people.map(function(p) {
+            return esc(p.Persona || '') + (p.ParkAbbrev ? ' <span class="cp-script-park">' + esc(p.ParkAbbrev) + '</span>' : '');
+        }).join(', ') + '</div>';
+    }
     function cpScriptArtisans(a) {
         var parts = [];
         if (a.ScrollMakerPersona)  parts.push(esc(a.ScrollMakerPersona) + ' (scroll)');
@@ -7800,10 +7996,26 @@ window.cpApplyHeroColor = function(img) {
             b.classList.toggle('active', on);
             b.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
+        // Court Cards are their own print, not part of the three-sheet packet: say so on
+        // the one-sheet button, and fit the cards now that they can be measured.
+        // The one-sheet button names the sheet it prints, so Print's scope reads off the
+        // button itself rather than off the preview switcher above it.
+        var one = document.getElementById('cp-script-print-one');
+        if (one) {
+            var cards = cpSheet === 'cards';
+            var names = { order: 'Print order of court', record: 'Print court record', prep: 'Print prep sheet', cards: 'Print court cards' };
+            one.innerHTML = '<i class="fas fa-print" aria-hidden="true"></i> ' + (names[cpSheet] || names.order);
+            one.setAttribute('data-tip', cards
+                ? 'Prints one card per award and item of business, six to a page. The court is not marked printed.'
+                : 'Prints only this sheet. The court is not marked printed.');
+            var modal = document.querySelector('#cp-script-overlay .cp-script-modal');
+            if (modal) modal.classList.toggle('cp-cards-wide', cards);
+            if (cards) cpFitCards();
+        }
     }
 
     function cpSetSheet(name) {
-        cpSheet = (name === 'record' || name === 'prep') ? name : 'order';
+        cpSheet = (name === 'record' || name === 'prep' || name === 'cards') ? name : 'order';
         // Item 15 follow-up: a tab switch used to rebuild the packet from courtAwards.
         // Once cpRenderSheet() moved to cpOpenScript() only, a line another reeve granted
         // while the packet was open was never picked up. Rebuild on the switch (which
@@ -7830,6 +8042,7 @@ window.cpApplyHeroColor = function(img) {
                 return '<div class="cp-script-cite cp-script-note">' +
                     '<div class="cp-script-cite-head"><span class="cp-script-note-title">' + esc(line.note.Title || '') + '</span></div>' +
                     (line.note.Details ? '<div class="cp-script-cite-text">' + esc(line.note.Details) + '</div>' : '') +
+                    cpScriptNotePeople(line.note, 'cp-script-cite-artisans') +
                     '</div>';
             }
             var a = line.award, i = line.num;
@@ -7980,6 +8193,159 @@ window.cpApplyHeroColor = function(img) {
                (regalia ? '<h3 class="cp-prep-head">Regalia</h3>' + regalia : '');
     }
 
+    // ---- Court Cards ----
+    // The herald's hand-held stack: one card per item of court, six to a US Letter page,
+    // cut along the dashed lines. Every line the Order of Court reads from gets a card —
+    // awards AND court business — in the same running order, so the stack IS the order
+    // of court. A skipped award gets no card: nobody is going to call it. Each card says
+    // what comes next, so a herald who loses their place in the stack finds it again.
+    //
+    // Two numbers, on purpose. The big one is the item's place in the court (business
+    // included), which is how the stack is ordered and how a herald says "we're on 12".
+    // An award also carries its Record number — its row on the Court Record sheet and in
+    // Record Court — which skips business, so the recorder can match card to row.
+    function cpCardLines(awards) {
+        var lines = awards.map(function (a, i) { return { award: a, rec: i + 1, sort: a.SortOrder, kind: 0, num: i }; })
+            .concat((window.courtNotes || []).map(function (n) {
+                return { note: n, sort: n.SortOrder, kind: 1, num: n.CourtNoteId };
+            }));
+        lines.sort(function (x, y) { return (x.sort - y.sort) || (x.kind - y.kind) || (x.num - y.num); });
+        return lines.filter(function (l) { return !(l.award && l.award.Status === 'cancelled'); });
+    }
+
+    // Who made it, by role. A Scrollery Print scroll has no maker to thank, and a Not
+    // Needed one has nothing to thank anyone for.
+    function cpCardArtisans(a) {
+        var rows = [];
+        var def = typeof window.cpTrackDef === 'function' ? window.cpTrackDef : function () { return {}; };
+        var se = def('scroll', a.ScrollStatus) || {}, re = def('regalia', a.RegaliaStatus) || {};
+        if (se.group === 'print') {
+            rows.push(['Scroll', 'printed with the Scrollery']);
+        } else if (a.ScrollMakerPersona && se.group !== 'notneeded') {
+            rows.push(['Scroll', esc(a.ScrollMakerPersona)]);
+        }
+        if (a.RegaliaMakerPersona && re.group !== 'notneeded') rows.push(['Regalia', esc(a.RegaliaMakerPersona)]);
+        var also = (a.Artisans || []).map(function (art) {
+            var p = esc(art.Persona || '');
+            return p && art.Contribution ? p + ' (' + esc(art.Contribution) + ')' : p;
+        }).filter(Boolean);
+        if (also.length) rows.push(['Contributing', also.join(', ')]);
+        if (!rows.length) return '';
+        return '<div class="cp-card-artisans">' + rows.map(function (r) {
+            return '<div><span class="cp-card-label">' + r[0] + '</span> ' + r[1] + '</div>';
+        }).join('') + '</div>';
+    }
+
+    // The citation, by the Order of Court's own precedence rule (Item 17): the court's
+    // public comment, else the recommendation's reason marked "From Rec" — never a
+    // cleared or Monarchy Only one.
+    function cpCardReason(a) {
+        if (a.PublicComment) return '<div class="cp-card-reason">' + esc(a.PublicComment) + '</div>';
+        if (a.RecReason && !a.PublicCommentCleared && !a.RecMonarchyOnly) {
+            return '<div class="cp-card-reason"><span class="cp-card-fromrec">From Rec</span> ' +
+                esc(a.RecReason) + '</div>';
+        }
+        return '<div class="cp-card-reason cp-card-reason-none">No citation written.</div>';
+    }
+
+    function cpCardNext(next, nextPos) {
+        if (!next) return '<span class="cp-card-label">Next up</span> End of court';
+        if (next.note) {
+            return '<span class="cp-card-label">Next up</span> <b>' + nextPos + '.</b> ' +
+                esc(next.note.Title || 'Court business') + ' <span class="cp-card-dim">(business)</span>';
+        }
+        return '<span class="cp-card-label">Next up</span> <b>' + nextPos + '.</b> ' +
+            esc(next.award.Persona || '') + ' <span class="cp-card-dim">&middot; ' + cpScriptAwardLabel(next.award) + '</span>';
+    }
+
+    function cpSheetCards(awards) {
+        var lines = cpCardLines(awards);
+        if (!lines.length) return '<p class="cp-script-empty">No awards or court business to put on cards.</p>';
+        var court = esc(courtMeta.name || 'Court');
+        var total = lines.length;
+        var cards = lines.map(function (line, k) {
+            var pos  = k + 1;
+            var head = '<div class="cp-card-head"><span class="cp-card-num">' + pos + '</span>' +
+                '<span class="cp-card-meta"><span class="cp-card-kind">' +
+                    (line.note ? 'Court business' : 'Award &middot; Record #' + line.rec) + '</span>' +
+                    '<span class="cp-card-court">' + court + ' &middot; ' + pos + ' of ' + total + '</span></span></div>';
+            var body;
+            if (line.note) {
+                var people = Array.isArray(line.note.People) ? line.note.People : [];
+                body = '<div class="cp-card-name">' + esc(line.note.Title || 'Court business') + '</div>' +
+                    (people.length ? '<div class="cp-card-people"><span class="cp-card-label">People</span> ' +
+                        people.map(function (p) { return esc(p.Persona || ''); }).join(' &middot; ') + '</div>' : '') +
+                    (line.note.Details ? '<div class="cp-card-reason">' + esc(line.note.Details) + '</div>' : '');
+            } else {
+                var a = line.award;
+                var say = [];
+                if (a.Pronunciation) say.push('<i>&ldquo;' + esc(a.Pronunciation) + '&rdquo;</i>');
+                if (a.Pronouns) say.push(esc(a.Pronouns));
+                var park = a.ParkName || a.ParkAbbrev;
+                body = '<div class="cp-card-name">' + esc(a.Persona || '') +
+                        (a.IsLegend ? ' <span class="cp-card-legend">Legend</span>' : '') + '</div>' +
+                    (say.length ? '<div class="cp-card-say">' + say.join(' &middot; ') + '</div>' : '') +
+                    (park ? '<div class="cp-card-park"><span class="cp-card-label">Home park</span> ' + esc(park) + '</div>' : '') +
+                    '<div class="cp-card-award">' + cpScriptAwardLabel(a) + cpScriptPtlMark(a) + '</div>' +
+                    cpCardReason(a) + cpCardArtisans(a);
+            }
+            return '<article class="cp-card' + (line.note ? ' cp-card-business' : '') + '">' + head +
+                '<div class="cp-card-body">' + body + '</div>' +
+                '<div class="cp-card-next">' + cpCardNext(lines[k + 1], pos + 1) + '</div>' +
+                '</article>';
+        });
+        var pages = [];
+        for (var i = 0; i < cards.length; i += 6) {
+            pages.push('<div class="cp-card-page">' + cards.slice(i, i + 6).join('') + '</div>');
+        }
+        var skipped = awards.filter(function (a) { return a.Status === 'cancelled'; }).length;
+        return '<p class="cp-cards-hint">' + total + ' card' + (total === 1 ? '' : 's') + ', six to a page. ' +
+            'Cut along the dashed lines.' + (skipped ? ' Skipped awards (' + skipped + ') get no card.' : '') + '</p>' +
+            '<div class="cp-sheet-cards">' + pages.join('') + '</div>';
+    }
+
+    // A card is a fixed 4 x 3.5 inch box, and a long citation does not fit one at the
+    // default size. Step the citation down until the card's body holds it, and only if
+    // the smallest legible size still overflows, cut it and point at the Order of Court,
+    // which always prints it in full. Measured on screen: the cards are laid out in
+    // physical units, so what fits here fits on paper. Needs the sheet visible.
+    function cpFitCards() {
+        // A hidden sheet has no layout to measure. When the cards are not the sheet on
+        // screen (a full-packet print from another tab), lay them out unseen for the fit.
+        var sheet = document.querySelector('#cp-script-body .cp-sheet[data-sheet="cards"]');
+        var unseen = sheet && !sheet.classList.contains('cp-sheet-active');
+        if (unseen) { sheet.style.cssText = 'display:block;position:absolute;left:-10000px;top:0;visibility:hidden'; }
+        document.querySelectorAll('#cp-script-body .cp-card').forEach(function (card) {
+            var body = card.querySelector('.cp-card-body');
+            var reason = body && body.querySelector('.cp-card-reason');
+            if (!body || !reason) return;
+            var more = reason.querySelector('.cp-card-more');
+            if (more) more.remove();
+            reason.style.maxHeight = '';
+            reason.classList.remove('cp-card-cut');
+            var size = 10;
+            reason.style.fontSize = size + 'pt';
+            while (body.scrollHeight > body.clientHeight + 1 && size > 7) {
+                size -= 0.5;
+                reason.style.fontSize = size + 'pt';
+            }
+            if (body.scrollHeight > body.clientHeight + 1) {
+                var over = body.scrollHeight - body.clientHeight;
+                // Whole lines only: a cut through the middle of a line prints half a row
+                // of letters above the "continued" note.
+                var lh = parseFloat(getComputedStyle(reason).lineHeight) || 13;
+                var room = reason.clientHeight - over - 16;
+                reason.style.maxHeight = Math.max(lh, Math.floor(room / lh) * lh) + 'px';
+                reason.classList.add('cp-card-cut');
+                var note = document.createElement('div');
+                note.className = 'cp-card-more';
+                note.textContent = 'Continued on the Order of Court';
+                reason.insertAdjacentElement('afterend', note);
+            }
+        });
+        if (unseen) { sheet.style.cssText = ''; }
+    }
+
     function cpBuildSheet(key, awards) {
         return key === 'record' ? cpSheetRecord(awards)
              : key === 'prep'   ? cpSheetPrep(awards)
@@ -7999,12 +8365,16 @@ window.cpApplyHeroColor = function(img) {
         body.innerHTML = CP_SHEETS.map(function (sh, i) {
             // Each sheet carries its own identifying line: on paper these are three
             // separate pages that get separated, handed around, and written on.
-            var label = '<div class="cp-sheet-label">Sheet ' + (i + 1) + ' of ' + CP_SHEETS.length +
+            var label = '<div class="cp-sheet-label">Sheet ' + (i + 1) + ' of ' + (CP_SHEETS.length + 1) +
                         ' &middot; ' + esc(sh.label) + '</div>';
             return '<section class="cp-sheet" data-sheet="' + sh.key + '" aria-label="' + esc(sh.label) + '">' +
                    label + chrome.head + cpBuildSheet(sh.key, awards) + chrome.foot +
                    '</section>';
-        }).join('');
+        }).join('') +
+            // Court Cards: the packet's fourth sheet. Built here rather than in CP_SHEETS
+            // because it carries no sheet label, stamp or URL footer — every inch of a
+            // card is the card — and it prints on its own page box (@page cards).
+            '<section class="cp-sheet" data-sheet="cards" aria-label="Court Cards">' + cpSheetCards(awards) + '</section>';
         cpSyncSheetPreview();
     }
 
@@ -8038,6 +8408,7 @@ window.cpApplyHeroColor = function(img) {
         if (overlay) overlay.hidden = true;
         document.body.classList.remove('cp-script-open');
         document.body.classList.remove('cp-print-all');
+        document.body.classList.remove('cp-print-cards');
         // Hand focus back to whatever opened it (the Court Script button), not <body>.
         if (typeof window.cpRestoreFocus === 'function') window.cpRestoreFocus();
     }
@@ -8048,6 +8419,9 @@ window.cpApplyHeroColor = function(img) {
     function cpPrintScript(all) {
         var body = document.body;
         body.classList.toggle('cp-print-all', !!all);
+        // Cards print on their own page geometry with no packet chrome above them.
+        body.classList.toggle('cp-print-cards', !all && cpSheet === 'cards');
+        if (all || cpSheet === 'cards') cpFitCards();
         if (all) {
             // Fire-and-forget: a failed stamp must never block printing.
             try {
@@ -8059,7 +8433,7 @@ window.cpApplyHeroColor = function(img) {
                 }).catch(function() {});
             } catch (e) {}
         }
-        function clear() { body.classList.remove('cp-print-all'); }
+        function clear() { body.classList.remove('cp-print-all'); body.classList.remove('cp-print-cards'); }
         // afterprint is the correct hook; the timeout is the belt for engines that never
         // fire it (and it is harmless if afterprint already cleared the class).
         window.addEventListener('afterprint', clear, { once: true });
@@ -8093,14 +8467,16 @@ window.cpApplyHeroColor = function(img) {
                         <button type="button" data-sheet="order"  class="active" aria-pressed="true"  onclick="cpSetSheet('order')">Order of Court</button>
                         <button type="button" data-sheet="record"           aria-pressed="false" onclick="cpSetSheet('record')">Court Record</button>
                         <button type="button" data-sheet="prep"             aria-pressed="false" onclick="cpSetSheet('prep')">Prep Sheet</button>
+                        <button type="button" data-sheet="cards"            aria-pressed="false" onclick="cpSetSheet('cards')">Court Cards</button>
                     </div>
                 </div>
                 <div class="cp-script-actions">
-                    <button type="button" class="cp-btn cp-btn-outline cp-btn-sm" onclick="cpCloseScript()">Close</button>
-                    <button type="button" class="cp-btn cp-btn-outline cp-btn-sm" onclick="cpPrintScript(false)"
-                            data-tip="Prints only the sheet shown above. The court is not marked printed.">Print this sheet</button>
+                    <!-- No Close here: the corner X and Esc close the dialog, and a Close in
+                         this row read as one of the print buttons. -->
+                    <button type="button" class="cp-btn cp-btn-outline cp-btn-sm" id="cp-script-print-one" onclick="cpPrintScript(false)"
+                            data-tip="Prints only this sheet. The court is not marked printed."><i class="fas fa-print" aria-hidden="true"></i> Print order of court</button>
                     <button type="button" class="cp-btn cp-btn-primary cp-btn-sm" id="cp-script-print-all" onclick="cpPrintScript(true)"
-                            data-tip="Prints the full packet — Order of Court, Court Record and Prep Sheet — and marks this court printed.">Print all 3 sheets</button>
+                            data-tip="Prints the full packet — Order of Court, Court Record, Prep Sheet and Court Cards — and marks this court printed."><i class="fas fa-print" aria-hidden="true"></i> Print all 4 sheets</button>
                 </div>
             </div>
         </div>

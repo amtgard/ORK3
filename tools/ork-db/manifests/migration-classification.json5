@@ -129,6 +129,7 @@
     "2026-11-23-recommendation-granted-award-backfill.sql": { "class": "PB", "render": "skip", "notes": "Ties historic granted recs to their backing award (court line, else the backing_award_id rule); only touches granted rows still at 0, re-runnable" },
     "2026-11-15-online-attendance.sql": { "class": "S+RC", "render": "full", "notes": "Online flag on ork_attendance/ork_attendance_link plus per-kingdom CountOnlineAttendance config seed; idempotent" },
     "2026-10-30-legend-status.sql": { "class": "S", "render": "full", "notes": "Legend (deceased player) status: ork_mundane.is_legend/legend_year/legend_wall, ork_legend_log audit snapshots, ork_legend_memory wall; ADD COLUMN/INDEX and CREATE TABLE IF NOT EXISTS, idempotent" },
-    "2026-11-22-survey-allow-edit.sql": { "class": "S", "render": "full", "notes": "Survey Update My Answers: ork_survey.allow_edit (TINYINT NOT NULL DEFAULT 0); ork_survey_response.edit_key CHAR(64) (unique uq_edit_key), edit_answers_json MEDIUMTEXT, all nullable and wiped at close; DDL only, no data; idempotent" }
+    "2026-11-22-survey-allow-edit.sql": { "class": "S", "render": "full", "notes": "Survey Update My Answers: ork_survey.allow_edit (TINYINT NOT NULL DEFAULT 0); ork_survey_response.edit_key CHAR(64) (unique uq_edit_key), edit_answers_json MEDIUMTEXT, all nullable and wiped at close; DDL only, no data; idempotent" },
+    "2026-11-30-court-note-people.sql": { "class": "S", "render": "full", "notes": "ork_court_note_person: the players a court note is about (court_note_id, mundane_id, sort_order); CREATE TABLE IF NOT EXISTS, DDL only, idempotent" }
   }
 }

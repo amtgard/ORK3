@@ -176,14 +176,14 @@ class Model_Court extends Model
         return $this->_court()->getCourtNotes($court_id);
     }
 
-    public function add_note($court_id, $title, $details, $position, $created_by)
+    public function add_note($court_id, $title, $details, $position, $created_by, $people = [])
     {
-        return $this->_court()->addNote($court_id, $title, $details, $position, $created_by);
+        return $this->_court()->addNote($court_id, $title, $details, $position, $created_by, $people);
     }
 
-    public function update_note($court_note_id, $title, $details)
+    public function update_note($court_note_id, $title, $details, $people = null)
     {
-        return $this->_court()->updateNote($court_note_id, $title, $details);
+        return $this->_court()->updateNote($court_note_id, $title, $details, $people);
     }
 
     public function remove_note($court_note_id)
