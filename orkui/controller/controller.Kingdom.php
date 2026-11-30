@@ -209,7 +209,8 @@ class Controller_Kingdom extends Controller
         // Same-slug kingdom-original ladders, so the rank pickers can say when the
         // recipient already holds the equivalent ladder in another kingdom.
         // Informational only -- see Award::pseudoLadderSiblings().
-        $this->data['PseudoLadderSiblings'] = (new Award())->pseudoLadderSiblings();
+        $this->load_model('Award');
+        $this->data['PseudoLadderSiblings'] = $this->Award->pseudo_ladder_siblings();
         $this->template = '../revised-frontend/Kingdomnew_index.tpl';
         $kingdom_id = preg_replace('/[^0-9]/', '', $kingdom_id);
         if (!valid_id($kingdom_id)) {
@@ -543,7 +544,8 @@ class Controller_Kingdom extends Controller
             $this->data['SystemAwards'] = $sysAwards;
         }
 
-        $this->data['CallerIsOrkAdmin']    = $uid > 0 && Ork3::$Lib->authorization->HasAuthority($uid, AUTH_ADMIN, 0, AUTH_EDIT);
+        $this->load_model('Authorization');
+        $this->data['CallerIsOrkAdmin']    = $uid > 0 && $this->Authorization->has_authority((int) $uid, AUTH_ADMIN, 0, AUTH_EDIT);
         $this->data['CanManageCourt']      = $uid > 0 && $this->Court->can_manage($uid, (int)$kingdom_id, 0);
         $this->load_model('Player');
         // Offered to any officer in the kingdom (its own or any of its parks'); the modal

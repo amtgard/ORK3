@@ -27,6 +27,8 @@ class Controller_Reports extends Controller
             // The PAGE (award_explorer) is NOT listed, so it redirects to Login like
             // every other gated report -- which is the whole point of gating it.
             'award_explorer_json',
+            // Same fetch() reason: answers status:5 itself when logged out.
+            'ladder_new_players',
         ];
         if (!isset($this->session->user_id) && !in_array($this->method, $public_reports)) {
             header('Location: ' . UIR . 'Login');
@@ -402,10 +404,54 @@ class Controller_Reports extends Controller
         if (count($params) > 4 && preg_match('/^\d{4}-\d{2}-\d{2}$/', $params[4])) {
             $from_date = $params[4];
         }
-        $this->data['attendance_summary'] = $this->Reports->get_attendance_summary($type, $id, $period, $num_periods, $from_date);
-        $this->data['attendance_periodical'] = $this->Reports->get_periodical_summary($type, $id, $period, $num_periods, 'week', $from_date);
-        $this->data['distinct_stats'] = $this->Reports->get_distinct_player_stats($type, $id, $period, $num_periods, $from_date);
-        $this->data['monthly_chart_data'] = $this->Reports->get_monthly_chart_data($type, $id, $period, $num_periods, $from_date);
+        // Heavy = reads a kingdom's (or the whole game's) entire sign-in history.
+        // A park's or an event's history is small; those stay as they were.
+        $whole_game = !in_array($type, ['Kingdom', 'Principality', 'Park', 'Event'], true);
+        $heavy = $whole_game || ($period === 'All' && !in_array($type, ['Park', 'Event'], true));
+        $route = 'Reports/attendance/' . implode('/', array_map('rawurlencode', $params));
+        $back = (isset($this->data['menu']['reports']['url'])) ? $this->data['menu']['reports']['url'] : UIR . 'Reports';
+        $heavy_key = null;
+        if ($heavy) {
+            // The link to these is only shown to signed-in players; the address
+            // itself was open to anyone, crawlers included.
+            if (!isset($this->session->user_id)) {
+                header('Location: ' . UIR . 'Login/login&return=' . rawurlencode($route));
+                exit;
+            }
+            // Let this player's other tabs keep working while the report builds:
+            // PHP runs one request per session at a time until the session is released.
+            if (session_status() === PHP_SESSION_ACTIVE) {
+                session_write_close();
+            }
+            $heavy_key = implode('|', [$type, $id, $period, $num_periods, $from_date ?? '']);
+            $built = $this->Reports->heavy_report_cached($heavy_key);
+            if (!is_array($built) && !$this->Reports->heavy_report_begin($heavy_key)) {
+                // Someone (often the same player, clicking twice) is already
+                // building this exact report. Do not start a second copy.
+                $this->_attendance_notice('building', $route, $back);
+                return;
+            }
+        }
+        if (!isset($built) || !is_array($built)) {
+            $built = [
+                'attendance_summary' => $this->Reports->get_attendance_summary($type, $id, $period, $num_periods, $from_date),
+                'attendance_periodical' => $this->Reports->get_periodical_summary($type, $id, $period, $num_periods, 'week', $from_date),
+                'distinct_stats' => $this->Reports->get_distinct_player_stats($type, $id, $period, $num_periods, $from_date),
+                'monthly_chart_data' => $this->Reports->get_monthly_chart_data($type, $id, $period, $num_periods, $from_date),
+            ];
+            $timed_out = $this->Reports->attendance_timed_out();
+            if ($heavy_key !== null) {
+                $this->Reports->heavy_report_finish($heavy_key, $timed_out ? null : $built);
+            }
+            if ($timed_out) {
+                $this->_attendance_notice('timeout', $route, $back);
+                return;
+            }
+        }
+        $this->data['attendance_summary'] = $built['attendance_summary'];
+        $this->data['attendance_periodical'] = $built['attendance_periodical'];
+        $this->data['distinct_stats'] = $built['distinct_stats'];
+        $this->data['monthly_chart_data'] = $built['monthly_chart_data'];
         $this->data['Type'] = $type;
         $this->data['AttendancePeriod'] = $period;
         $this->data['AttendanceNumPeriods'] = (int)$num_periods;
@@ -414,6 +460,19 @@ class Controller_Reports extends Controller
         if ($type === 'Park' || $type === 'Kingdom') {
             $this->data['AttendanceDates'] = $this->Reports->get_attendance_dates($type, $id);
         }
+    }
+
+    /**
+     * Show a short notice in place of the attendance report: 'building' when
+     * another request is already building the same report (the page retries by
+     * itself), 'timeout' when the database ended the report for running too long.
+     */
+    private function _attendance_notice(string $kind, string $route, string $back): void
+    {
+        $this->template = 'Reports_attendance_notice.tpl';
+        $this->data['NoticeKind'] = $kind;
+        $this->data['NoticeRetryUrl'] = UIR . $route;
+        $this->data['NoticeBackUrl'] = $back;
     }
 
     private function kingdom_config($type)
@@ -1701,6 +1760,9 @@ class Controller_Reports extends Controller
         $this->template = 'Reports_laddergrid.tpl';
         $this->data['report_type'] = $type;
         $this->data['report_id']   = $id;
+        // As the URL gave them: New Players must ask with the grid's own request shape.
+        $this->data['grid_kingdom_id'] = $kingdom_id;
+        $this->data['grid_park_id']    = $park_id;
 
         $assembly = $this->Reports->ladder_award_grid($type, $kingdom_id, $park_id);
         $scopeName = $assembly['ScopeName'] ?? '';
@@ -1712,9 +1774,81 @@ class Controller_Reports extends Controller
         } elseif ($type === 'Kingdom') {
             $this->data['menu']['reports']['url'] = UIR . 'Kingdom/profile/' . $kingdom_id . '&tab=reports';
         }
+        // Kingdom and park crumbs follow the grid's scope, not the session's. A park
+        // grid's ScopeName is "Kingdom — Park", so the park crumb takes the bare name.
+        $this->load_model('Park');
+        $this->_pe_scope_breadcrumb($type, $id, $type === 'Park' ? (string)$this->Park->get_park_name($park_id) : $scopeName);
 
         $this->data['LadderAwards'] = $assembly['LadderAwards'] ?? [];
         $this->data['GridRows'] = $assembly['GridRows'] ?? [];
+        $this->data['SmartCourt'] = $this->smart_court_config($_uid, $park_id, $assembly);
+    }
+
+    /**
+     * Smart Court config for the page's scope, or null for a viewer without court
+     * authority there. Nothing here holds recommendations: those load through
+     * CourtAjax/smart_grid_state. A park's kingdom comes from the park, because the
+     * URL may carry any KingdomId beside a ParkId.
+     */
+    private function smart_court_config(int $uid, int $park_id, array $assembly): ?array
+    {
+        $kingdom_id = (int)($assembly['KingdomId'] ?? 0);
+        if ($uid <= 0 || $kingdom_id <= 0) {
+            return null;
+        }
+        $this->load_model('Court');
+        if ($park_id > 0) {
+            $kingdom_id = (int)$this->Court->get_park_kingdom_id($park_id);
+        }
+        if (!$this->Court->can_manage($uid, $kingdom_id, $park_id)) {
+            return null;
+        }
+
+        $courts = [];
+        foreach ($this->Court->get_court_list($kingdom_id, $park_id, false) as $court) {
+            if ($court['Status'] !== 'complete') {
+                $courts[] = [
+                    'CourtId'    => $court['CourtId'],
+                    'Name'       => $court['Name'],
+                    'CourtDate'  => $court['CourtDate'],
+                    'Status'     => $court['Status'],
+                    'AwardCount' => $court['AwardCount'],
+                ];
+            }
+        }
+        $columns = $this->Court->get_smart_grid_columns($kingdom_id, $assembly['LadderAwards'] ?? []);
+
+        return [
+            'KingdomId'    => $kingdom_id,
+            'ParkId'       => $park_id,
+            'Uid'          => $uid,
+            'ColumnAwards' => $columns['ColumnAwards'],
+            'KaToColumn'   => $columns['KaToColumn'],
+            'Courts'       => $courts,
+            'Events'       => $this->Court->get_upcoming_events($kingdom_id),
+        ];
+    }
+
+    /**
+     * New Players box data for the Smart Planning Grid: JSON, status 0 + players,
+     * or status 5 when logged out.
+     */
+    public function ladder_new_players()
+    {
+        header('Content-Type: application/json');
+        if (!isset($this->session->user_id) || !isset($this->session->token)) {
+            echo json_encode(['status' => 5, 'error' => 'Not logged in']);
+            exit;
+        }
+        $kingdom_id = (int)$this->request->KingdomId;
+        $park_id    = (int)$this->request->ParkId;
+        if (!valid_id($kingdom_id) && !valid_id($park_id)) {
+            echo json_encode(['status' => 1, 'error' => 'Invalid parameters']);
+            exit;
+        }
+        $players = $this->Reports->ladder_grid_new_players($kingdom_id, $park_id);
+        echo json_encode(['status' => 0, 'players' => $players]);
+        exit;
     }
 
     public function park_distance_matrix($type = null)

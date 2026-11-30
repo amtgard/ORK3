@@ -32,19 +32,56 @@ class Controller_Admin extends Controller
         unset($this->data['menu']['kingdom']);
         unset($this->data['menu']['park']);
 
+        // Admin > Refresh stats: drop the cached hero/trend figures, then reload clean.
+        $this->load_model('AdminDashboard');
+        if (($this->request->refresh ?? '') === '1') {
+            $this->AdminDashboard->bust_dashboard_cache();
+            header('Location: ' . UIR . 'Admin');
+            exit;
+        }
+
         // Kingdom Overview In-Person / Online / All; the domain normalizes the value.
         $this->load_model('Admin');
         $this->data['AttendanceType'] = is_string($this->request->AttendanceType ?? null) ? $this->request->AttendanceType : 'all';
         $this->data['ActiveKingdomSummary'] = $this->Admin->get_active_kingdoms_summary($this->data['AttendanceType']);
         $this->data['TotalActivePlayers'] = $this->Report->GetDistinctActivePlayerCount(26);
 
-        $this->load_model('AdminDashboard');
         $dashboard = $this->AdminDashboard->dashboard_stats();
         $this->data['TrendStats'] = $dashboard['TrendStats'];
         $this->data['PrevWeekly'] = $dashboard['PrevWeekly'];
         $this->data['PrevMonthly'] = $dashboard['PrevMonthly'];
+        $this->data['StatsAsOf'] = (int) ($dashboard['AsOf'] ?? 0);
 
         $this->template = '../revised-frontend/Admin_index.tpl';
+    }
+
+    /**
+     * Admin/guide — the ORK Administrator Guide (docs/admin-guide.md) as a
+     * full page with linkable sections. Global admins only, like the panel.
+     */
+    public function guide($duh = null)
+    {
+        $uid = (int) ($this->session->user_id ?? 0);
+        if (!$this->Authorization->has_authority($uid, AUTH_ADMIN, 0, AUTH_ADMIN)) {
+            header('Location: ' . UIR . 'Admin');
+            exit;
+        }
+        $this->data['page_title'] = 'ORK Administrator Guide';
+
+        $path = DIR_BASENAME . 'docs/admin-guide.md';
+        if (!is_readable($path)) {
+            $this->data['GuideHtml']    = '';
+            $this->data['GuideToc']     = [];
+            $this->data['GuideUpdated'] = null;
+            $this->data['Error']        = 'The guide is missing from this install (docs/admin-guide.md).';
+        } else {
+            require_once DIR_SYSTEM . 'lib/ork3/class.GuideDoc.php';
+            $doc = GuideDoc::render((string) file_get_contents($path));
+            $this->data['GuideHtml']    = $doc['html'];
+            $this->data['GuideToc']     = $doc['toc'];
+            $this->data['GuideUpdated'] = (int) filemtime($path);
+        }
+        $this->template = '../revised-frontend/Admin_guide.tpl';
     }
 
     public function mergepark($submit = null)
@@ -943,6 +980,12 @@ class Controller_Admin extends Controller
         $_is_self_post = ($_uid === $id
             && isset($action) && $action === 'update'
             && in_array($this->request->Update, ['Update Media', 'Update Details'], true));
+        // A Legend's account and media are editable only by kingdom officers and ORK admins.
+        $this->load_model('Legend');
+        if ($this->Legend->blocks_edit($_uid, $id)) {
+            header('Location: ' . UIR . 'Player/profile/' . $id);
+            exit;
+        }
         if (!$_is_self_post
             && !$this->Authorization->has_authority($_uid, AUTH_ADMIN, 0, AUTH_EDIT)
             && !(valid_id($_target_park) && $this->Authorization->has_authority($_uid, AUTH_PARK, $_target_park, AUTH_EDIT))) {
@@ -1464,6 +1507,9 @@ class Controller_Admin extends Controller
     public function moveplayer($post = null)
     {
         $this->load_model('Player');
+        // Only an ORK admin may move a Legend, so only their Move Player search asks for Legends.
+        $_uid = (int)($this->session->user_id ?? 0);
+        $this->data['IsOrkAdmin'] = $_uid > 0 && $this->Authorization->has_authority($_uid, AUTH_ADMIN, 0, AUTH_ADMIN);
         if (strlen($post) > 0) {
             $this->request->save('Admin_moveplayer', true);
             if (!isset($this->session->user_id)) {
