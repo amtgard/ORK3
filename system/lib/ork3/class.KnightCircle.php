@@ -18,8 +18,9 @@
  *
  * Authority. ORK admins can do everything. The kingdom's Guildmaster of Knights
  * (GMoK) and its deputies (ork_knight_circle_admin) view and manage. Kingdom
- * CREATE may view and appoint the GMoK and deputies. Kingdom EDIT officers may
- * view. Resident knights may view (the pipeline hides their own candidacies;
+ * CREATE may view and appoint the GMoK and deputies. The GMoK may also add
+ * deputies and remove deputy rows (never a GMoK row); deputies appoint no one.
+ * Kingdom EDIT officers may view. Resident knights may view (the pipeline hides their own candidacies;
  * that is KnightCandidate's job). Everyone else sees nothing.
  *
  * startup.php instantiates every class in this directory, so
@@ -139,6 +140,26 @@ class KnightCircle
             || $this->isOrkAdmin($uid);
     }
 
+    /** Is $uid this kingdom's Guildmaster of Knights (its role 'gmok' row)? ORK admins are not, by this test. */
+    public function isGmok(int $uid, int $kingdomId): bool
+    {
+        if ($uid <= 0 || !valid_id($kingdomId)) {
+            return false;
+        }
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            'SELECT circle_admin_id FROM ' . DB_PREFIX . 'knight_circle_admin
+             WHERE kingdom_id = ' . (int) $kingdomId . ' AND mundane_id = ' . (int) $uid . " AND role = 'gmok' LIMIT 1"
+        );
+        return (bool) ($rs && $rs->Next());
+    }
+
+    /** May $uid add deputies and remove deputy rows? Whoever may appoint, or the kingdom's own GMoK. */
+    public function canDeputize(int $uid, int $kingdomId): bool
+    {
+        return $this->canAppoint($uid, $kingdomId) || $this->isGmok($uid, $kingdomId);
+    }
+
     /** The kingdom's GMoK or one of its deputies, or an ORK admin. */
     public function isCircleAdmin(int $uid, int $kingdomId): bool
     {
@@ -176,7 +197,7 @@ class KnightCircle
     public function access(int $uid, int $kingdomId): array
     {
         $none = [
-            'CanView' => false, 'CanManage' => false, 'CanAppoint' => false,
+            'CanView' => false, 'CanManage' => false, 'CanAppoint' => false, 'CanDeputize' => false,
             'IsKnight' => false, 'IsOfficer' => false, 'IsOrkAdmin' => false, 'IsCircleAdmin' => false,
         ];
         if ($uid <= 0 || !valid_id($kingdomId)) {
@@ -185,6 +206,7 @@ class KnightCircle
         $orkAdmin    = $this->isOrkAdmin($uid);
         $circleAdmin = $orkAdmin || $this->isCircleAdmin($uid, $kingdomId);
         $canAppoint  = $orkAdmin || $this->canAppoint($uid, $kingdomId);
+        $canDeputize = $canAppoint || $this->isGmok($uid, $kingdomId);
         $officer     = $orkAdmin
             || (bool) Ork3::$Lib->authorization->HasAuthority($uid, AUTH_KINGDOM, $kingdomId, AUTH_EDIT);
         $knight      = $this->isResidentKnight($uid, $kingdomId);
@@ -192,6 +214,7 @@ class KnightCircle
             'CanView'       => $circleAdmin || $canAppoint || $officer || $knight,
             'CanManage'     => $circleAdmin,
             'CanAppoint'    => $canAppoint,
+            'CanDeputize'   => $canDeputize,
             'IsKnight'      => $knight,
             'IsOfficer'     => $officer,
             'IsOrkAdmin'    => $orkAdmin,
@@ -410,10 +433,10 @@ class KnightCircle
         return ['Status' => 0, 'Admins' => $post];
     }
 
-    /** Add a deputy. Kingdom CREATE or ORK admin. A GMoK stays a GMoK; an existing deputy is a no-op. */
+    /** Add a deputy. Kingdom CREATE, ORK admin, or the kingdom's GMoK. A GMoK stays a GMoK; an existing deputy is a no-op. */
     public function addDeputy(int $uid, int $kingdomId, int $mundaneId): array
     {
-        $gate = $this->appointGate($uid, $kingdomId, $mundaneId);
+        $gate = $this->appointGate($uid, $kingdomId, $mundaneId, true);
         if ($gate !== null) {
             return $gate;
         }
@@ -436,24 +459,31 @@ class KnightCircle
         return ['Status' => 0, 'Admins' => $post];
     }
 
-    /** Remove the GMoK or a deputy by row id. Kingdom CREATE or ORK admin. Idempotent. */
+    /**
+     * Remove the GMoK or a deputy by row id. Kingdom CREATE or ORK admin may remove
+     * either; the kingdom's GMoK may remove deputy rows only. Idempotent.
+     */
     public function removeAdmin(int $uid, int $kingdomId, int $circleAdminId): array
     {
         if (!valid_id($kingdomId)) {
             return $this->fail('That Kingdom does not exist.');
         }
-        if (!$this->canAppoint($uid, $kingdomId)) {
-            return $this->denied('Only Kingdom officers with CREATE authority can remove Circle officers.');
+        $canAppoint = $this->canAppoint($uid, $kingdomId);
+        if (!$canAppoint && !$this->isGmok($uid, $kingdomId)) {
+            return $this->denied('Only the Guildmaster of Knights, Kingdom officers with CREATE authority, or an ORK admin can remove Circle officers.');
         }
         $prior = $this->adminRows($kingdomId);
-        $found = false;
+        $found = null;
         foreach ($prior as $row) {
             if ($row['CircleAdminId'] === $circleAdminId) {
-                $found = true;
+                $found = $row;
             }
         }
-        if (!$found) {
+        if ($found === null) {
             return ['Status' => 0, 'Admins' => $prior];
+        }
+        if ($found['Role'] !== 'deputy' && !$canAppoint) {
+            return $this->denied('Only Kingdom officers with CREATE authority, or an ORK admin, can remove the Guildmaster of Knights.');
         }
         $this->db->Clear();
         $ok = $this->db->ExecuteChecked(
@@ -619,44 +649,113 @@ class KnightCircle
             . ' GROUP BY ma.mundane_id, COALESCE(alias.award_id, ka.award_id)';
     }
 
-    private function buildRoster(int $kingdomId, array $config): array
+    /**
+     * The attendance and dues scoping the roster's facts are counted under, for a
+     * kingdom and config. Kingdom scope is by PARK membership plus kingdom-only
+     * events (park_id = 0); online attendance follows the kingdom's own setting
+     * unless the Circle overrides it, as GetVotingEligible does.
+     *
+     * @return array{family:int[], fam:string, start:string, inScope:string, attScope:string, expr:string, online:string, duesLive:string}
+     */
+    private function factScope(int $kingdomId, array $config): array
     {
         $family = $this->kingdomFamily($kingdomId, (bool) $config['include_principalities']);
         $fam    = implode(',', array_map('intval', $family));
-        $start  = $this->windowStart($config);
 
         $famParks = 'SELECT park_id FROM ' . DB_PREFIX . 'park WHERE kingdom_id IN (' . $fam . ')';
         $inScope  = '(a.park_id IN (' . $famParks . ') OR (a.park_id = 0 AND a.kingdom_id IN (' . $fam . ')))';
 
-        // Online attendance, as GetVotingEligible does it: the kingdom's own CountOnlineAttendance
-        // setting decides unless the Circle overrides it.
         $excludeOnline = $config['online_mode'] === 'exclude'
             || ($config['online_mode'] === 'kingdom_setting' && !Ork3::$Lib->kingdom->CountsOnlineAttendance($kingdomId));
-        $onlineClause = $excludeOnline ? ' AND a.online = 0' : '';
-
-        $expr = ['count' => 'COUNT(*)', 'days' => 'COUNT(DISTINCT a.date)',
-                 'weeks' => "COUNT(DISTINCT CONCAT(a.date_year, '-', a.date_week3))"][$config['signin_mode']];
-        $attScope = $config['signin_scope'] === 'anywhere' ? '1 = 1' : $inScope;
 
         $duesPark = $config['dues_scope'] === 'anywhere' ? '' : ' AND d.park_id IN (' . $famParks . ')';
-        $duesLive = 'd.mundane_id = m.mundane_id' . $duesPark . ' AND d.revoked != 1 AND (d.dues_until >= CURDATE() OR d.dues_for_life = 1)';
+
+        return [
+            'family'   => $family,
+            'fam'      => $fam,
+            'start'    => $this->windowStart($config),
+            'inScope'  => $inScope,
+            'attScope' => $config['signin_scope'] === 'anywhere' ? '1 = 1' : $inScope,
+            'expr'     => ['count' => 'COUNT(*)', 'days' => 'COUNT(DISTINCT a.date)',
+                           'weeks' => "COUNT(DISTINCT CONCAT(a.date_year, '-', a.date_week3))"][$config['signin_mode']],
+            'online'   => $excludeOnline ? ' AND a.online = 0' : '',
+            'duesLive' => 'd.mundane_id = m.mundane_id' . $duesPark . ' AND d.revoked != 1 AND (d.dues_until >= CURDATE() OR d.dues_for_life = 1)',
+        ];
+    }
+
+    /** The fact columns over mundane alias m and attendance aggregate att: signins, in_fam, dues_paid, dues_until, waivered, suspended. */
+    private function factColumnsSql(array $scope): string
+    {
+        return 'm.waivered, m.suspended,
+                COALESCE(att.cnt, 0) AS signins, COALESCE(att.in_fam, 0) AS in_fam,
+                CASE WHEN EXISTS (SELECT 1 FROM ' . DB_PREFIX . 'dues d WHERE ' . $scope['duesLive'] . ') THEN 1 ELSE 0 END AS dues_paid,
+                (SELECT CASE WHEN MAX(d.dues_for_life) = 1 THEN \'9999-12-31\' ELSE MAX(d.dues_until) END
+                   FROM ' . DB_PREFIX . 'dues d WHERE ' . $scope['duesLive'] . ') AS dues_until';
+    }
+
+    /** LEFT JOIN of the in-window, in-scope sign-in aggregate (alias att) for the players $playersSql selects (a mundane_id column). */
+    private function attendanceJoinSql(array $scope, string $playersSql): string
+    {
+        return 'LEFT JOIN (SELECT a.mundane_id, ' . $scope['expr'] . ' AS cnt, MAX(CASE WHEN ' . $scope['inScope'] . ' THEN 1 ELSE 0 END) AS in_fam
+                             FROM ' . DB_PREFIX . 'attendance a
+                             JOIN (' . $playersSql . ') hk ON hk.mundane_id = a.mundane_id
+                            WHERE ' . $scope['attScope'] . ' AND a.date >= \'' . $this->esc($scope['start']) . '\'' . $scope['online'] . '
+                            GROUP BY a.mundane_id) att ON att.mundane_id = m.mundane_id';
+    }
+
+    /**
+     * One player's standing facts under this kingdom's Circle rules, counted exactly
+     * as the roster counts them (no eligibility verdict). Null when the player does
+     * not exist.
+     *
+     * @return array{SignIns:int, WindowMonths:int, SignInMode:string, SignInScope:string, MinSignIns:int, DuesPaid:bool, DuesUntil:?string, Waivered:bool, Suspended:bool, Resident:bool}|null
+     */
+    public function playerFacts(int $kingdomId, int $mundaneId, ?array $config = null): ?array
+    {
+        if (!valid_id($kingdomId) || !valid_id($mundaneId)) {
+            return null;
+        }
+        $config = $config ?? $this->config($kingdomId);
+        $scope  = $this->factScope($kingdomId, $config);
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            'SELECT m.mundane_id, m.kingdom_id AS home_kingdom_id, ' . $this->factColumnsSql($scope) . '
+             FROM ' . DB_PREFIX . 'mundane m
+             ' . $this->attendanceJoinSql($scope, 'SELECT ' . (int) $mundaneId . ' AS mundane_id') . '
+             WHERE m.mundane_id = ' . (int) $mundaneId . ' LIMIT 1'
+        );
+        if (!$rs || !$rs->Next()) {
+            return null;
+        }
+        return [
+            'SignIns'      => (int) $rs->signins,
+            'WindowMonths' => (int) $config['window_months'],
+            'SignInMode'   => (string) $config['signin_mode'],
+            'SignInScope'  => (string) $config['signin_scope'],
+            'MinSignIns'   => (int) $config['min_signins'],
+            'DuesPaid'     => (int) $rs->dues_paid === 1,
+            'DuesUntil'    => $rs->dues_until ? (string) $rs->dues_until : null,
+            'Waivered'     => (int) $rs->waivered === 1,
+            'Suspended'    => (int) $rs->suspended === 1,
+            'Resident'     => in_array((int) $rs->home_kingdom_id, $scope['family'], true),
+        ];
+    }
+
+    private function buildRoster(int $kingdomId, array $config): array
+    {
+        $scope  = $this->factScope($kingdomId, $config);
+        $family = $scope['family'];
+        $fam    = $scope['fam'];
+        $start  = $scope['start'];
 
         $sql = 'SELECT m.mundane_id, m.persona, m.park_id, p.name AS park_name, m.kingdom_id AS home_kingdom_id,
-                       m.waivered, m.suspended, h.orders, h.since,
-                       TIMESTAMPDIFF(MONTH, h.since, CURDATE()) AS knight_months,
-                       COALESCE(att.cnt, 0) AS signins, COALESCE(att.in_fam, 0) AS in_fam,
-                       CASE WHEN EXISTS (SELECT 1 FROM ' . DB_PREFIX . 'dues d WHERE ' . $duesLive . ') THEN 1 ELSE 0 END AS dues_paid,
-                       (SELECT CASE WHEN MAX(d.dues_for_life) = 1 THEN \'9999-12-31\' ELSE MAX(d.dues_until) END
-                          FROM ' . DB_PREFIX . 'dues d WHERE ' . $duesLive . ') AS dues_until
+                       h.orders, h.since, TIMESTAMPDIFF(MONTH, h.since, CURDATE()) AS knight_months,
+                       ' . $this->factColumnsSql($scope) . '
                 FROM ' . DB_PREFIX . 'mundane m
                 JOIN (SELECT x.mundane_id, GROUP_CONCAT(x.order_id ORDER BY x.order_id) AS orders, MIN(x.since) AS since
                         FROM (' . $this->holdingsSql() . ') x GROUP BY x.mundane_id) h ON h.mundane_id = m.mundane_id
                 LEFT JOIN ' . DB_PREFIX . 'park p ON p.park_id = m.park_id
-                LEFT JOIN (SELECT a.mundane_id, ' . $expr . ' AS cnt, MAX(CASE WHEN ' . $inScope . ' THEN 1 ELSE 0 END) AS in_fam
-                             FROM ' . DB_PREFIX . 'attendance a
-                             JOIN (SELECT DISTINCT y.mundane_id FROM (' . $this->holdingsSql() . ') y) hk ON hk.mundane_id = a.mundane_id
-                            WHERE ' . $attScope . ' AND a.date >= \'' . $this->esc($start) . '\'' . $onlineClause . '
-                            GROUP BY a.mundane_id) att ON att.mundane_id = m.mundane_id
+                ' . $this->attendanceJoinSql($scope, 'SELECT DISTINCT y.mundane_id FROM (' . $this->holdingsSql() . ') y') . '
                 WHERE m.active = 1 AND m.is_legend = 0
                   AND (m.kingdom_id IN (' . $fam . ') OR COALESCE(att.in_fam, 0) = 1)
                 ORDER BY m.persona, m.mundane_id';
@@ -724,13 +823,16 @@ class KnightCircle
         return ['Knights' => $out, 'WindowStart' => $start];
     }
 
-    private function appointGate(int $uid, int $kingdomId, int $mundaneId): ?array
+    /** $deputy: the appointment is a deputy, which the kingdom's GMoK may also make. */
+    private function appointGate(int $uid, int $kingdomId, int $mundaneId, bool $deputy = false): ?array
     {
         if (!valid_id($kingdomId) || !$this->kingdomExists($kingdomId)) {
             return $this->fail('That Kingdom does not exist.');
         }
-        if (!$this->canAppoint($uid, $kingdomId)) {
-            return $this->denied('Only Kingdom officers with CREATE authority, or an ORK admin, can appoint Circle officers.');
+        if ($deputy ? !$this->canDeputize($uid, $kingdomId) : !$this->canAppoint($uid, $kingdomId)) {
+            return $this->denied($deputy
+                ? 'Only the Guildmaster of Knights, Kingdom officers with CREATE authority, or an ORK admin can add deputies.'
+                : 'Only Kingdom officers with CREATE authority, or an ORK admin, can appoint the Guildmaster of Knights.');
         }
         if (!valid_id($mundaneId)) {
             return $this->fail('Choose a player.');

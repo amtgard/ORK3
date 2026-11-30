@@ -75,6 +75,7 @@ final class KnightCircleTest extends TestCase
             if ($this->mundaneIds) {
                 $in = implode(',', $this->mundaneIds);
                 $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'knight_circle_admin WHERE mundane_id IN (' . $in . ')');
+                $this->pdo->exec('DELETE FROM ' . DB_PREFIX . "danger_audit WHERE method_call LIKE 'KnightCircle::%' AND by_whom_id IN (" . $in . ')');
             }
             if (!$this->hadConfigRow && $this->kingdom > 0) {
                 $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'knight_circle_config WHERE kingdom_id = ' . $this->kingdom);
@@ -208,7 +209,7 @@ final class KnightCircleTest extends TestCase
         $this->assertFalse($this->circle->isCircleAdmin($knight, $this->kingdom), 'the old GMoK lost the role');
     }
 
-    public function testDeputiesAreAddedAndRemovedByKingdomCreateOnly(): void
+    public function testKingdomCreateAddsAndRemovesDeputiesAndDeputiesCannot(): void
     {
         $creator = $this->kingdomCreate();
         $deputy  = $this->player('deputy');
@@ -234,6 +235,143 @@ final class KnightCircleTest extends TestCase
         $this->assertSame(0, $this->circle->removeAdmin($creator, $this->kingdom, $rowId)['Status'], 'idempotent');
     }
 
+    /** Name $mid GMoK of $kingdomId through an ORK admin; returns the gmok row id. */
+    private function makeGmok(int $mid, ?int $kingdomId = null): int
+    {
+        $kingdomId ??= $this->kingdom;
+        $r = $this->circle->setGmok($this->orkAdmin(), $kingdomId, $mid);
+        $this->assertSame(0, $r['Status'], $r['Error'] ?? '');
+        foreach ($r['Admins'] as $a) {
+            if ($a['Role'] === 'gmok') {
+                return $a['CircleAdminId'];
+            }
+        }
+        $this->fail('no gmok row');
+    }
+
+    private function rowIdFor(array $admins, int $mid): int
+    {
+        foreach ($admins as $a) {
+            if ($a['MundaneId'] === $mid) {
+                return $a['CircleAdminId'];
+            }
+        }
+        return 0;
+    }
+
+    private function auditCount(string $method, int $byWhom): int
+    {
+        return (int) $this->pdo->query(
+            'SELECT COUNT(*) FROM ' . DB_PREFIX . "danger_audit WHERE method_call = 'KnightCircle::" . $method . "' AND by_whom_id = " . $byWhom
+        )->fetchColumn();
+    }
+
+    public function testGmokAddsAndRemovesDeputiesAndIsAudited(): void
+    {
+        $gmok = $this->player('gmok');
+        $this->knight($gmok);
+        $gmokRow = $this->makeGmok($gmok);
+        $deputy = $this->player('deputy');
+
+        $a = $this->circle->access($gmok, $this->kingdom);
+        $this->assertTrue($a['CanDeputize']);
+        $this->assertFalse($a['CanAppoint'], 'CanAppoint keeps its meaning: Kingdom CREATE or ORK admin');
+
+        $added = $this->circle->addDeputy($gmok, $this->kingdom, $deputy);
+        $this->assertSame(0, $added['Status'], $added['Error'] ?? '');
+        $this->assertTrue($this->circle->isCircleAdmin($deputy, $this->kingdom));
+        $this->assertSame(1, $this->auditCount('addDeputy', $gmok));
+        $rowId = $this->rowIdFor($added['Admins'], $deputy);
+        $this->assertGreaterThan(0, $rowId);
+        $this->assertSame($gmok, $added['Admins'][array_search($rowId, array_column($added['Admins'], 'CircleAdminId'), true)]['AddedBy']);
+
+        $removed = $this->circle->removeAdmin($gmok, $this->kingdom, $rowId);
+        $this->assertSame(0, $removed['Status'], $removed['Error'] ?? '');
+        $this->assertFalse($this->circle->isCircleAdmin($deputy, $this->kingdom));
+        $this->assertSame(1, $this->auditCount('removeAdmin', $gmok));
+        $this->assertSame(0, $this->circle->removeAdmin($gmok, $this->kingdom, $rowId)['Status'], 'idempotent');
+        $this->assertTrue($this->circle->isCircleAdmin($gmok, $this->kingdom), 'the GMoK is untouched');
+        $this->assertGreaterThan(0, $gmokRow);
+    }
+
+    public function testGmokKeepsTheGuards(): void
+    {
+        $gmok = $this->player('gmok');
+        $this->knight($gmok);
+        $this->makeGmok($gmok);
+
+        $legend = $this->player('legend');
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . 'mundane SET is_legend = 1 WHERE mundane_id = ' . $legend);
+        $r = $this->circle->addDeputy($gmok, $this->kingdom, $legend);
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . 'mundane SET is_legend = 0 WHERE mundane_id = ' . $legend);
+        $this->assertSame(3, $r['Status']);
+        $this->assertSame(Legend::REFUSED, $r['Error']);
+
+        $inactive = $this->player('inactive');
+        $this->fixture->setPlayerState($inactive, 0, 0);
+        $this->assertSame(1, $this->circle->addDeputy($gmok, $this->kingdom, $inactive)['Status'], 'inactive players are refused');
+        $this->assertSame(1, $this->circle->addDeputy($gmok, $this->kingdom, 0)['Status'], 'target required');
+    }
+
+    public function testGmokCannotNameReplaceOrRemoveAGmok(): void
+    {
+        $gmok = $this->player('gmok');
+        $this->knight($gmok);
+        $gmokRow = $this->makeGmok($gmok);
+        $other = $this->player('other');
+        $this->knight($other);
+
+        $this->assertSame(3, $this->circle->setGmok($gmok, $this->kingdom, $other)['Status'], 'cannot replace the GMoK');
+        $this->assertSame(3, $this->circle->setGmok($gmok, $this->kingdom, $gmok)['Status'], 'cannot re-name themselves either');
+        $this->assertSame(3, $this->circle->removeAdmin($gmok, $this->kingdom, $gmokRow)['Status'], 'cannot remove the gmok row, even their own');
+        $this->assertTrue($this->circle->isCircleAdmin($gmok, $this->kingdom));
+        $this->assertFalse($this->circle->isCircleAdmin($other, $this->kingdom));
+        $this->assertSame(0, $this->auditCount('removeAdmin', $gmok));
+    }
+
+    public function testDeputiesStrangersAndOtherKingdomsGmoksCannotDeputize(): void
+    {
+        $gmok = $this->player('gmok');
+        $this->knight($gmok);
+        $this->makeGmok($gmok);
+        $deputy = $this->player('deputy');
+        $added = $this->circle->addDeputy($gmok, $this->kingdom, $deputy);
+        $this->assertSame(0, $added['Status'], $added['Error'] ?? '');
+        $deputyRow = $this->rowIdFor($added['Admins'], $deputy);
+        $target = $this->player('target');
+
+        // A deputy runs the Circle but appoints no one.
+        $a = $this->circle->access($deputy, $this->kingdom);
+        $this->assertTrue($a['CanManage']);
+        $this->assertFalse($a['CanDeputize']);
+        $this->assertSame(3, $this->circle->addDeputy($deputy, $this->kingdom, $target)['Status']);
+        $this->assertSame(3, $this->circle->removeAdmin($deputy, $this->kingdom, $deputyRow)['Status'], 'not even themselves');
+
+        // A stranger.
+        $stranger = $this->player('stranger');
+        $this->assertFalse($this->circle->access($stranger, $this->kingdom)['CanDeputize']);
+        $this->assertSame(3, $this->circle->addDeputy($stranger, $this->kingdom, $target)['Status']);
+        $this->assertSame(3, $this->circle->removeAdmin($stranger, $this->kingdom, $deputyRow)['Status']);
+
+        // The GMoK of another kingdom.
+        $otherKingdom = (int) $this->pdo->query(
+            'SELECT kingdom_id FROM ' . DB_PREFIX . 'kingdom WHERE kingdom_id <> ' . $this->kingdom . ' ORDER BY kingdom_id LIMIT 1'
+        )->fetchColumn();
+        if ($otherKingdom <= 0) {
+            $this->markTestSkipped('The sandbox needs a second kingdom.');
+        }
+        $foreign = $this->player('foreigngmok');
+        $this->knight($foreign);
+        $this->makeGmok($foreign, $otherKingdom);
+        $this->assertTrue($this->circle->access($foreign, $otherKingdom)['CanDeputize']);
+        $this->assertFalse($this->circle->access($foreign, $this->kingdom)['CanDeputize']);
+        $this->assertSame(3, $this->circle->addDeputy($foreign, $this->kingdom, $target)['Status']);
+        $this->assertSame(3, $this->circle->removeAdmin($foreign, $this->kingdom, $deputyRow)['Status']);
+
+        $this->assertTrue($this->circle->isCircleAdmin($deputy, $this->kingdom), 'the deputy survived every refused removal');
+        $this->assertFalse($this->circle->isCircleAdmin($target, $this->kingdom));
+    }
+
     // ---- access -----------------------------------------------------------
 
     public function testAccessMatrix(): void
@@ -251,23 +389,28 @@ final class KnightCircleTest extends TestCase
         $this->assertFalse($a['CanManage']);
         $this->assertFalse($a['CanAppoint']);
         $this->assertTrue($a['IsKnight']);
+        $this->assertFalse($a['CanDeputize']);
 
         $a = $this->circle->access($officer, $this->kingdom);
         $this->assertTrue($a['CanView']);
         $this->assertFalse($a['CanManage']);
         $this->assertFalse($a['CanAppoint']);
+        $this->assertFalse($a['CanDeputize']);
         $this->assertTrue($a['IsOfficer']);
 
         $a = $this->circle->access($creator, $this->kingdom);
         $this->assertTrue($a['CanView']);
         $this->assertTrue($a['CanAppoint']);
+        $this->assertTrue($a['CanDeputize'], 'whoever appoints may also deputize');
         $this->assertFalse($a['CanManage'], 'kingdom CREATE appoints but does not run the pipeline');
 
         $a = $this->circle->access($admin, $this->kingdom);
-        $this->assertTrue($a['CanView'] && $a['CanManage'] && $a['CanAppoint'] && $a['IsOrkAdmin']);
+        $this->assertTrue($a['CanView'] && $a['CanManage'] && $a['CanAppoint'] && $a['CanDeputize'] && $a['IsOrkAdmin']);
 
         $a = $this->circle->access($stranger, $this->kingdom);
         $this->assertFalse($a['CanView']);
+        $this->assertFalse($a['CanDeputize']);
+        $this->assertArrayHasKey('CanDeputize', $this->circle->access(0, $this->kingdom));
         $this->assertFalse($this->circle->access(0, $this->kingdom)['CanView']);
         $this->assertFalse($this->circle->access($admin, 0)['CanView']);
     }

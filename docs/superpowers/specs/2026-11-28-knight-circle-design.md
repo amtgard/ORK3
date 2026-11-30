@@ -37,6 +37,11 @@ watchlist is computed, not stored. Migration is idempotent; restart the app cont
 * `KnightCandidate`: stages and `TRANSITIONS` (pure `canTransition`), `board`, `suggestions`, idempotent
   `reconcile`, `addCandidate`, `moveCandidate`, notes, and best-effort `onAwardGranted`, called from
   `Player::AddAward` inside try/catch.
+* Candidate facts (`candidate()['Facts']`): `KnightCircle::playerFacts()` runs the roster's own fact SQL
+  (shared `factScope` / `factColumnsSql` / `attendanceJoinSql`, so scoping and config cannot drift) for one
+  player: SignIns, WindowMonths, SignInMode, SignInScope, MinSignIns, DuesPaid, DuesUntil, Waivered,
+  Suspended, Resident. `KnightCandidate::orderLadderFacts()` (pure) adds Ladders [{Name, Rank, Master}] for
+  the ladders that lead to the candidacy's order. No eligibility verdict.
 * Transitions: a person may move a card from any stage to any other (catch-up: Masterhood -> Knight-Elect),
   except into knighted, which the system alone enters; knighted->[]. Revised 2026-11-27 from an
   adjacent-only graph.
@@ -62,6 +67,13 @@ ORK admin: all. GMoK and deputies: view and manage. Kingdom AUTH_CREATE: view an
 AUTH_EDIT officers: view (pipeline when `officers_see_pipeline`). Resident knights: view-only, own
 candidacies hidden. Others: none. GMoK must be an active, non-Legend knight (ORK admin bypass).
 
+Revised 2026-11-30 (user-approved): the kingdom's own GMoK (its `role = 'gmok'` row) may also add deputies
+and remove deputy rows. The GMoK may not name, replace or remove a GMoK (its own row included); deputies
+appoint no one. `access()` gains `CanDeputize` (CanAppoint or the kingdom's GMoK); `CanAppoint` keeps its
+meaning (Kingdom CREATE or ORK admin). The Legend refusal, active-player check and danger audit apply to
+GMoK appointments as before. The page's player picker (`KingdomAjax/playersearch/{kid}&scope=own`) needs
+only a login, so a GMoK with no kingdom office can use it.
+
 ## UI
 
 `KnightCircle_index.tpl` in the `.rp-*` shell with Roster / Candidates / Settings tabs. Candidates is a
@@ -76,6 +88,15 @@ votes, comment), and a side panel for facts, history and notes. Assets `knightci
 Knights link in Reports > Awards when allowed, and a "Circle of Knights: Guildmaster" link
 (`KnightCircle/index/{kid}&tab=settings`) in the Admin tab for CanManageKingdom. A What's New item is
 added to the unreleased block; version constants are not bumped here.
+
+## Deployment
+
+1. Apply `db-migrations/2026-11-28-knight-circle.sql` (idempotent).
+2. Apply the one-time go-live backfill `db-migrations/2026-11-29-knight-circle-recent-knights.sql`.
+3. Restart the app container (or reload php-fpm): yapo holds the schema cache in APCu, so new tables and
+   columns read empty in the web app until it does.
+
+(Moved here from the user guide's Tips, 2026-11-30.)
 
 ## Decisions on open questions
 

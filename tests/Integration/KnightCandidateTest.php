@@ -429,6 +429,77 @@ final class KnightCandidateTest extends TestCase
         $this->assertSame($gmok, (int) $row['deleted_by'], 'soft delete keeps the row');
     }
 
+    // ---- candidate facts --------------------------------------------------
+
+    public function testCandidateDetailCarriesTheRosterFactsAndTheOrdersLadders(): void
+    {
+        $gmok = $this->gmok();
+        $this->assertSame(0, $this->circle->saveConfig($gmok, $this->kingdom, ['min_signins' => 5, 'signin_mode' => 'count'])['Status']);
+
+        $mid = $this->player('facts');
+        $this->fixture->makeVotingReady($mid);
+        for ($i = 1; $i <= 4; $i++) {
+            $this->fixture->insertAttendance($mid, $this->park, $this->kingdom, date('Y-m-d', strtotime("-{$i} days")));
+        }
+        $this->fixture->insertAttendance($mid, $this->park, $this->kingdom, date('Y-m-d', strtotime('-2 years')));
+        $this->fixture->insertDues($mid, $this->park, $this->kingdom, '2099-01-31');
+        // Rose and Lion lead to Flame; Owl leads to Serpent and is left out.
+        $this->fixture->insertAwardOn($mid, $this->park, $this->kingdom, $this->kingdomAward(21, 'KC test rose'), 21, 9, '2021-01-01');
+        $this->fixture->insertAwardOn($mid, $this->park, $this->kingdom, $this->kingdomAward(23, 'KC test lion'), 23, 3, '2021-01-01');
+        $this->fixture->insertAwardOn($mid, $this->park, $this->kingdom, $this->kingdomAward(24, 'KC test owl'), 24, 7, '2021-01-01');
+        $this->master($mid, 1);
+        $cid = $this->add($gmok, $mid, 17);
+
+        $r = $this->kc->candidate($gmok, $cid);
+        $this->assertSame(0, $r['Status'], $r['Error'] ?? '');
+        $f = $r['Facts'];
+        $this->assertSame(
+            ['SignIns', 'WindowMonths', 'SignInMode', 'SignInScope', 'MinSignIns', 'DuesPaid', 'DuesUntil', 'Waivered', 'Suspended', 'Resident', 'Ladders'],
+            array_keys($f)
+        );
+        $this->assertSame(4, $f['SignIns'], 'only sign-ins inside the window count');
+        $this->assertSame(6, $f['WindowMonths']);
+        $this->assertSame('count', $f['SignInMode']);
+        $this->assertSame('kingdom', $f['SignInScope']);
+        $this->assertSame(5, $f['MinSignIns']);
+        $this->assertTrue($f['DuesPaid']);
+        $this->assertSame('2099-01-31', $f['DuesUntil']);
+        $this->assertTrue($f['Waivered']);
+        $this->assertFalse($f['Suspended']);
+        $this->assertTrue($f['Resident']);
+        $this->assertSame([
+            ['Name' => $this->fixture->awardGlobalName(21), 'Rank' => 9, 'Master' => true],
+            ['Name' => $this->fixture->awardGlobalName(23), 'Rank' => 3, 'Master' => false],
+        ], $f['Ladders']);
+        $this->assertArrayNotHasKey('Eligible', $f, 'no eligibility verdict for a non-knight');
+        $this->assertArrayNotHasKey('Reasons', $f);
+
+        // A knight who may view the pipeline sees the same facts.
+        $viewer = $this->player('viewer');
+        $this->knight($viewer, 18);
+        $asViewer = $this->kc->candidate($viewer, $cid);
+        $this->assertSame(0, $asViewer['Status'], $asViewer['Error'] ?? '');
+        $this->assertSame($f, $asViewer['Facts']);
+    }
+
+    public function testCandidateFactsWithNoDuesNoLaddersAndSuspension(): void
+    {
+        $gmok = $this->gmok();
+        $mid  = $this->player('bare');
+        $this->fixture->setPlayerState($mid, 1, 1);
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . 'mundane SET waivered = 0 WHERE mundane_id = ' . $mid);
+        $this->fixture->insertDues($mid, $this->park, $this->kingdom, '2001-01-01');
+        $cid = $this->add($gmok, $mid, 20);
+
+        $f = $this->kc->candidate($gmok, $cid)['Facts'];
+        $this->assertSame(0, $f['SignIns']);
+        $this->assertFalse($f['DuesPaid']);
+        $this->assertNull($f['DuesUntil'], 'lapsed dues are not live dues');
+        $this->assertFalse($f['Waivered']);
+        $this->assertTrue($f['Suspended']);
+        $this->assertSame([], $f['Ladders']);
+    }
+
     // ---- the award hook ---------------------------------------------------
 
     public function testHookKnightsAndPromotesMatchingCandidatesAndNeverCreatesRows(): void

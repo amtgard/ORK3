@@ -156,4 +156,26 @@ final class KnightCandidatePureTest extends TestCase
         $this->assertSame('', KnightCandidate::earliest([]));
         $this->assertSame('', KnightCandidate::earliest(['', '0000-00-00']));
     }
+
+    public function testOrderLadderFactsKeepsOnlyTheOrdersLaddersAndFlagsMasters(): void
+    {
+        $ladders = [
+            ['AwardId' => 23, 'Name' => 'Order of the Lion', 'Rank' => 3, 'OrderAwardId' => 17],
+            ['AwardId' => 24, 'Name' => 'Order of the Owl', 'Rank' => 7, 'OrderAwardId' => 19],
+            ['AwardId' => 21, 'Name' => 'Order of the Rose', 'Rank' => 9, 'OrderAwardId' => 17],
+        ];
+        $masters = [['AwardId' => 1, 'Name' => 'Master Rose', 'Date' => '2020-01-01']];
+        $this->assertSame([
+            ['Name' => 'Order of the Rose', 'Rank' => 9, 'Master' => true],
+            ['Name' => 'Order of the Lion', 'Rank' => 3, 'Master' => false],
+        ], KnightCandidate::orderLadderFacts(17, $ladders, $masters));
+
+        // A Master held without any recorded ladder awards still shows, at rank 0.
+        $this->assertSame(
+            [['Name' => 'Order of the Smith', 'Rank' => 0, 'Master' => true]],
+            KnightCandidate::orderLadderFacts(17, [], [['AwardId' => 2, 'Name' => 'Master Smith', 'Date' => '']])
+        );
+        $this->assertSame([], KnightCandidate::orderLadderFacts(20, $ladders, $masters));
+        $this->assertSame([], KnightCandidate::orderLadderFacts(0, $ladders, $masters));
+    }
 }

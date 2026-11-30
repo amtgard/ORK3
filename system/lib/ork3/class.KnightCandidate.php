@@ -154,6 +154,41 @@ class KnightCandidate
         return ['ok' => true, 'votes' => $out, 'error' => ''];
     }
 
+    /**
+     * The candidate's standing in the ladders that lead to $orderAwardId, for the
+     * Facts block. Pure. $ladders and $masters are a card's Ladders and Masters.
+     * A ladder is listed when the player has a rank in it or holds its Master
+     * (rank 0 then), in KnightCircle::LADDER_ORDER order.
+     *
+     * @return array<int,array{Name:string, Rank:int, Master:bool}>
+     */
+    public static function orderLadderFacts(int $orderAwardId, array $ladders, array $masters): array
+    {
+        $map         = Award::GetLadderMasterMap();
+        $heldMasters = array_map('intval', array_column($masters, 'AwardId'));
+        $byLadder    = [];
+        foreach ($ladders as $l) {
+            $byLadder[(int) $l['AwardId']] = $l;
+        }
+        $out = [];
+        foreach (KnightCircle::LADDER_ORDER as $ladderId => $orderId) {
+            if ((int) $orderId !== $orderAwardId) {
+                continue;
+            }
+            $rank   = (int) ($byLadder[$ladderId]['Rank'] ?? 0);
+            $master = (bool) array_intersect(array_map('intval', (array) ($map[$ladderId]['MasterAwardIds'] ?? [])), $heldMasters);
+            if ($rank <= 0 && !$master) {
+                continue;
+            }
+            $out[] = [
+                'Name'   => (string) ($byLadder[$ladderId]['Name'] ?? ($map[$ladderId]['LadderName'] ?? '')),
+                'Rank'   => $rank,
+                'Master' => $master,
+            ];
+        }
+        return $out;
+    }
+
     /** Trim and cap free text to $max characters. Pure. */
     public static function clipText(string $text, int $max): string
     {
@@ -623,7 +658,12 @@ class KnightCandidate
         return ['Status' => 0, 'CandidateId' => $candidateId, 'From' => $row['Stage'], 'To' => $toStage, 'Votes' => $tally];
     }
 
-    /** One candidate with facts, history and notes. */
+    /**
+     * One candidate with facts, history and notes. Facts: SignIns, WindowMonths,
+     * SignInMode, SignInScope, MinSignIns, DuesPaid, DuesUntil, Waivered, Suspended,
+     * Resident, Ladders [{Name, Rank, Master}] (see KnightCircle::playerFacts and
+     * orderLadderFacts); null only if the player row is gone.
+     */
     public function candidate(int $uid, int $candidateId): array
     {
         $row = $this->loadRow($candidateId);
@@ -696,9 +736,18 @@ class KnightCandidate
                 $allowed[] = $to;
             }
         }
+
+        // The same standing facts the roster shows, counted under this kingdom's rules,
+        // plus the ladders toward this order. No eligibility verdict: they are not a knight.
+        $facts = $this->circle()->playerFacts($row['KingdomId'], $row['MundaneId'], $gate['config']);
+        if ($facts !== null) {
+            $facts['Ladders'] = self::orderLadderFacts($card['OrderAwardId'], $card['Ladders'], $card['Masters']);
+        }
+
         return [
             'Status'      => 0,
             'Candidate'   => $card,
+            'Facts'       => $facts,
             'History'     => $history,
             'Notes'       => $notes,
             'Transitions' => $allowed,
