@@ -11,12 +11,16 @@ final class RequestTest extends TestCase
 {
     private array $server;
     private array $get;
+    private array $post;
+    private array $files;
     private string|false $env;
 
     protected function setUp(): void
     {
         $this->server = $_SERVER;
         $this->get = $_GET;
+        $this->post = $_POST;
+        $this->files = $_FILES;
         $this->env = getenv('ENVIRONMENT');
     }
 
@@ -24,6 +28,8 @@ final class RequestTest extends TestCase
     {
         $_SERVER = $this->server;
         $_GET = $this->get;
+        $_POST = $this->post;
+        $_FILES = $this->files;
         putenv($this->env === false ? 'ENVIRONMENT' : 'ENVIRONMENT=' . $this->env);
     }
 
@@ -100,5 +106,33 @@ final class RequestTest extends TestCase
         $plain = $this->build('/api/v2/players/12/attendance');
         $plain->params = ['player_id' => 12];
         $this->assertSame('/v2/players/12/attendance', $plain->redactedPath());
+    }
+
+    public function testFormFieldsAreKeptForMultipartOnly(): void
+    {
+        $_POST = ['waivered' => '1', 'note' => 'x'];
+        $_FILES = ['file' => ['name' => 'a', 'type' => 'image/png', 'tmp_name' => '/tmp/x', 'error' => 0, 'size' => 1]];
+        $r = $this->build('/api/v2/players/1/waiver', [], ['REQUEST_METHOD' => 'POST', 'CONTENT_TYPE' => 'Multipart/Form-Data; boundary=abc']);
+        $this->assertSame(['waivered' => '1', 'note' => 'x'], $r->form);
+        $this->assertSame($_FILES, $r->files);
+
+        // PHP fills $_POST for url-encoded bodies too; only multipart form fields reach the request
+        $r = $this->build('/api/v2/players/1', [], ['REQUEST_METHOD' => 'POST', 'CONTENT_TYPE' => 'application/x-www-form-urlencoded']);
+        $this->assertSame([], $r->form);
+        $r = $this->build('/api/v2/players/1', [], ['REQUEST_METHOD' => 'POST', 'CONTENT_TYPE' => 'application/json']);
+        $this->assertSame([], $r->form);
+    }
+
+    public function testFormDefaultsToEmptyForDirectConstruction(): void
+    {
+        $r = new Request('PUT', '/v2/x', [], [], '', [], '127.0.0.1', Request::newRequestId());
+        $this->assertSame([], $r->form);
+        $r = new Request('POST', '/v2/x', [], [], '', [], '127.0.0.1', Request::newRequestId(), ['a' => 'b']);
+        $this->assertSame(['a' => 'b'], $r->form);
+    }
+
+    public function testRawBodyReadIsBoundedAboveTheGlobalCap(): void
+    {
+        $this->assertSame(\Ork\Api\Kernel\Middleware\BodyCap::MAX_BYTES + 1, Request::RAW_BODY_READ_LIMIT);
     }
 }
