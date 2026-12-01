@@ -42,6 +42,28 @@ return [
             'ping_url',
         ],
     ],
+    'AttendanceAdjacentDates' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'previous' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+                'visibility' => 'public',
+            ],
+            'next' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'previous',
+            'next',
+        ],
+    ],
     'AttendanceClass' => [
         'type' => 'object',
         'nullable' => false,
@@ -67,6 +89,398 @@ return [
             'class_id',
             'name',
             'active',
+        ],
+    ],
+    'AttendanceDates' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'dates' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'string',
+                    'nullable' => false,
+                    'format' => 'date',
+                ],
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'dates',
+        ],
+    ],
+    'AttendanceEntry' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'attendance_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'persona' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'date' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+                'visibility' => 'public',
+            ],
+            'class_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'class_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'flavor' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'credits' => [
+                'type' => 'number',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'online' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'park_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'kingdom_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'home_park_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'home_park_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'home_kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'home_kingdom_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'event_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'event_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'occurrence_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'note' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'officer',
+            ],
+            'entered_by_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'officer',
+            ],
+            'entered_by' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'officer',
+            ],
+        ],
+        'required' => [
+            'attendance_id',
+            'player_id',
+            'persona',
+            'date',
+            'class_id',
+            'class_name',
+            'credits',
+            'online',
+            'flavor',
+            'park_id',
+            'park_name',
+            'kingdom_id',
+            'kingdom_name',
+            'home_park_id',
+            'home_park_name',
+            'home_kingdom_id',
+            'home_kingdom_name',
+            'event_id',
+            'event_name',
+            'occurrence_id',
+        ],
+    ],
+    'AttendanceExistingSignin' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'signed_in' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'self',
+            ],
+            'attendance_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'self',
+            ],
+            'class_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'self',
+            ],
+            'class_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'self',
+            ],
+        ],
+        'required' => [],
+    ],
+    'AttendanceLastClass' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'class_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'self',
+            ],
+            'class_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'self',
+            ],
+        ],
+        'required' => [],
+    ],
+    'AttendanceLink' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'link_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'link_token' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'credits' => [
+                'type' => 'number',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'expires_at' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date-time',
+                'visibility' => 'public',
+            ],
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'park_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'online' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'link_id',
+            'credits',
+            'expires_at',
+            'online',
+            'park_id',
+            'park_name',
+        ],
+    ],
+    'AttendanceLinkInfo' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'link_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'scope_type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'park',
+                    'kingdom',
+                    'event',
+                ],
+                'visibility' => 'public',
+            ],
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'event_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'event_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'occurrence_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'credits' => [
+                'type' => 'number',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'expires_at' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date-time',
+                'visibility' => 'public',
+            ],
+            'online' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'link_id',
+            'scope_type',
+            'credits',
+            'online',
+            'park_id',
+            'kingdom_id',
+            'event_id',
+            'event_name',
+            'occurrence_id',
+            'expires_at',
+        ],
+    ],
+    'AttendanceRecentAttendee' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'persona' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'last_class_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'last_class_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'last_sign_in' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'player_id',
+            'persona',
+            'last_class_id',
+            'last_class_name',
+            'last_sign_in',
         ],
     ],
     'Authorization' => [
@@ -5016,6 +5430,26 @@ return [
             'description',
         ],
     ],
+    'ParkAverages' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'weekly_average' => [
+                'type' => 'number',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'monthly_average' => [
+                'type' => 'number',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'weekly_average',
+            'monthly_average',
+        ],
+    ],
     'ParkDay' => [
         'type' => 'object',
         'nullable' => false,
@@ -5174,6 +5608,40 @@ return [
             'location_url',
             'latitude',
             'longitude',
+        ],
+    ],
+    'ParkDayType' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'online' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'in_person' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'online',
+            'in_person',
+        ],
+    ],
+    'ParkFieldCount' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'count' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'count',
         ],
     ],
     'ParkMapLocation' => [

@@ -1,6 +1,21 @@
 {
+    "Attendance/GetAdjacentParkDates": [
+        "getParkAttendanceAdjacentDates"
+    ],
+    "Attendance/GetAttendanceLinkInfo": [
+        "getAttendanceLinkByToken"
+    ],
+    "Attendance/GetAttendanceLinks": [
+        "listAttendanceLinks"
+    ],
     "Attendance/GetClasses": [
         "listAttendanceClasses"
+    ],
+    "Attendance/GetExistingSignin": [
+        "getMyAttendanceLinkSignIn"
+    ],
+    "Attendance/GetPlayerLastClass": [
+        "getMyLastAttendanceClass"
     ],
     "Authorization/Authorize": [
         "createSession"
@@ -127,6 +142,9 @@
     "Park/GetOfficers": [
         "listParkOfficers"
     ],
+    "Park/GetParkDayTypeForDate": [
+        "getParkDayType"
+    ],
     "Park/GetParkDays": [
         "listParkDays"
     ],
@@ -138,6 +156,9 @@
     ],
     "Park/PlayAmtgard": [
         "listParksNearby"
+    ],
+    "ParkProfile/GetParkAttendanceAverages": [
+        "getParkAttendanceAverages"
     ],
     "Player/AddNote": [
         "createPlayerNote"
@@ -163,6 +184,12 @@
     "Player/RemoveNote": [
         "deletePlayerNote"
     ],
+    "Report/AttendanceForDate": [
+        "listParkAttendance"
+    ],
+    "Report/AttendanceForEvent": [
+        "listEventOccurrenceAttendance"
+    ],
     "Report/AttendanceSummary": [
         "listReportAttendanceSummary"
     ],
@@ -174,6 +201,9 @@
     ],
     "Report/GetActivePlayers": [
         "listReportActivePlayers"
+    ],
+    "Report/GetAttendanceDates": [
+        "getParkAttendanceDates"
     ],
     "Report/GetDistinctPlayerStats": [
         "getReportDistinctPlayerStats"
@@ -195,6 +225,9 @@
     ],
     "Report/GetNewPlayerAttendanceByKingdom": [
         "getReportNewPlayerAttendance"
+    ],
+    "Report/GetParkFieldCountToday": [
+        "getParkFieldCount"
     ],
     "Report/GetRecapTrendSeries": [
         "getRecapTrend"
@@ -225,6 +258,9 @@
     ],
     "Report/ReadWeeklyRecap": [
         "getRecap"
+    ],
+    "Report/RecentParkAttendees": [
+        "listParkRecentAttendees"
     ],
     "Search/CalendarDetail": [
         "getOccurrence"

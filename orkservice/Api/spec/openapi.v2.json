@@ -171,6 +171,228 @@
                 "x-ork-cache": 300
             }
         },
+        "/v2/attendance-links": {
+            "get": {
+                "tags": [
+                    "Attendance"
+                ],
+                "summary": "List the active attendance links of a park, kingdom or event",
+                "description": "Returns the unexpired, unrevoked sign-in links (at most 20, latest expiry first) of one park, kingdom or event: pass `scope_type` with `scope_id` for a park or kingdom, or `event_id` for an event (never both). Event staff who hold the attendance flag must also pass the `occurrence_id` they hold it on. Each link's secret is `link_token`, shown to callers the route admits (managers and attendance staff); the response is never cached.\n\nAccess: scope `attendance:write`; policy any of: edit authority over the organisation named by type and id (type `query.scope_type`, id `query.scope_id`); or an event planning capability on the event or occurrence (event `query.event_id`, occurrence `query.occurrence_id`, cap attendance); cost 1.",
+                "operationId": "listAttendanceLinks",
+                "parameters": [
+                    {
+                        "name": "scope_type",
+                        "in": "query",
+                        "description": "Whether `scope_id` is a park or a kingdom. Give both or neither.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "park",
+                                "kingdom"
+                            ],
+                            "example": "park"
+                        }
+                    },
+                    {
+                        "name": "scope_id",
+                        "in": "query",
+                        "description": "Id of that park or kingdom.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 7
+                        }
+                    },
+                    {
+                        "name": "event_id",
+                        "in": "query",
+                        "description": "List the links of this event instead.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 12
+                        }
+                    },
+                    {
+                        "name": "occurrence_id",
+                        "in": "query",
+                        "description": "With `event_id`: the occurrence the caller is staff of. It must belong to the event.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 31
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The active links.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AttendanceLinkListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "attendance:write",
+                "x-ork-policy": {
+                    "any": [
+                        {
+                            "name": "org",
+                            "type": "query.scope_type",
+                            "id": "query.scope_id",
+                            "role": "edit"
+                        },
+                        {
+                            "name": "event.cap",
+                            "event": "query.event_id",
+                            "occurrence": "query.occurrence_id",
+                            "cap": "attendance"
+                        }
+                    ]
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Attendance/GetAttendanceLinks"
+                ]
+            }
+        },
+        "/v2/attendance-links/by-token/{link_token}": {
+            "get": {
+                "tags": [
+                    "Attendance"
+                ],
+                "summary": "Get what an attendance link is for",
+                "description": "Returns where a sign-in link signs players in (park, kingdom or event), its credits and expiry, so a sign-in page can show them before the player signs in. Possession of the token is the authorization; the token is never returned. A link that is unknown, expired or revoked answers 404.\n\nAccess: no scope (public); policy holder of the link token in the path (token `path.link_token`); cost 1.",
+                "operationId": "getAttendanceLinkByToken",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/LinkToken"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The link's purpose.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AttendanceLinkInfoEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "link_token",
+                    "token": "path.link_token"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Attendance/GetAttendanceLinkInfo"
+                ]
+            }
+        },
+        "/v2/attendance-links/by-token/{link_token}/sign-ins/me": {
+            "get": {
+                "tags": [
+                    "Attendance"
+                ],
+                "summary": "Get my existing sign-in for an attendance link",
+                "description": "Tells the caller whether they already signed in for the scope of the link (the same event occurrence, or the same park today), and with which class, so a sign-in page can offer to change the class. It looks up the caller only, never another player. The token is never returned; a link that is unknown, expired or revoked answers 404.\n\nAccess: scope `attendance:read`; policy any signed-in user; cost 1.",
+                "operationId": "getMyAttendanceLinkSignIn",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/LinkToken"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The caller's sign-in, or `signed_in` false.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AttendanceExistingSigninEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "attendance:read",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Attendance/GetExistingSignin"
+                ]
+            }
+        },
         "/v2/awards": {
             "get": {
                 "tags": [
@@ -1718,6 +1940,66 @@
                 "x-ork-actor-adds": "occurrences of draft events the caller may manage, and staff capability flags for officers of the event"
             }
         },
+        "/v2/events/{event_id}/occurrences/{occurrence_id}/attendance": {
+            "get": {
+                "tags": [
+                    "Events"
+                ],
+                "summary": "List the attendance of an event occurrence",
+                "description": "Returns every sign-in recorded for the occurrence, by persona (at most 1000; `meta.count` is the full number): who, class, credits and home park. The sign-in note is not carried on this list. An occurrence of a draft event the caller may not manage, an unknown occurrence and an occurrence that is not the event's all answer 404. Any application key may call it.\n\nAccess: scope `attendance:read`; policy any valid application key, no signed-in user needed; cost 1.",
+                "operationId": "listEventOccurrenceAttendance",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/OccurrenceId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The sign-ins.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AttendanceEntryListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": []
+                    },
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "attendance:read",
+                "x-ork-policy": {
+                    "name": "key"
+                },
+                "x-ork-cost": 1,
+                "x-ork-person-level": true,
+                "x-ork-replaces": [
+                    "Report/AttendanceForEvent"
+                ]
+            }
+        },
         "/v2/events/{event_id}/occurrences/{occurrence_id}/dietary-summary": {
             "get": {
                 "tags": [
@@ -3194,6 +3476,51 @@
                 ]
             }
         },
+        "/v2/me/attendance/last-class": {
+            "get": {
+                "tags": [
+                    "Me"
+                ],
+                "summary": "Get the class of my latest sign-in",
+                "description": "Returns the class the caller played at their most recent sign-in, so a sign-in form can preselect it. Both fields are null when the caller has never signed in.\n\nAccess: scope `account`; policy any signed-in user; cost 1.",
+                "operationId": "getMyLastAttendanceClass",
+                "responses": {
+                    "200": {
+                        "description": "The last class.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AttendanceLastClassEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "account",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Attendance/GetPlayerLastClass"
+                ]
+            }
+        },
         "/v2/me/authorization-checks": {
             "post": {
                 "tags": [
@@ -3918,6 +4245,366 @@
                 ]
             }
         },
+        "/v2/parks/{park_id}/attendance": {
+            "get": {
+                "tags": [
+                    "Parks"
+                ],
+                "summary": "List a park's attendance on a date",
+                "description": "Returns every sign-in credited to the park on the date (park days and events held there), ordered by kingdom, park and persona (at most 1000; `meta.count` is the full number): who, class, credits and where they are from. The sign-in note and who entered it are shown only to an officer over the player's home park or kingdom and to admins. The event of a sign-in is left out when the event is a draft the caller may not see. A date with no sign-ins returns an empty list. Any application key may call it.\n\nAccess: scope `attendance:read`; policy any valid application key, no signed-in user needed; cost 1.",
+                "operationId": "listParkAttendance",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ParkId"
+                    },
+                    {
+                        "name": "date",
+                        "in": "query",
+                        "description": "The day.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                            "example": "2026-11-21"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The sign-ins.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AttendanceEntryListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": []
+                    },
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "attendance:read",
+                "x-ork-policy": {
+                    "name": "key"
+                },
+                "x-ork-cost": 1,
+                "x-ork-person-level": true,
+                "x-ork-replaces": [
+                    "Report/AttendanceForDate"
+                ]
+            }
+        },
+        "/v2/parks/{park_id}/attendance/adjacent-dates": {
+            "get": {
+                "tags": [
+                    "Parks"
+                ],
+                "summary": "Get the attendance dates either side of a date",
+                "description": "Returns the latest day before the date and the earliest day after it on which the park has sign-ins, for \"previous\" and \"next\" navigation. Either is null when there is none. Anyone may call it.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.",
+                "operationId": "getParkAttendanceAdjacentDates",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ParkId"
+                    },
+                    {
+                        "name": "date",
+                        "in": "query",
+                        "description": "The day to look around.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                            "example": "2026-11-21"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The neighbouring dates.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AttendanceAdjacentDatesEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 300,
+                "x-ork-replaces": [
+                    "Attendance/GetAdjacentParkDates"
+                ]
+            }
+        },
+        "/v2/parks/{park_id}/attendance/averages": {
+            "get": {
+                "tags": [
+                    "Parks"
+                ],
+                "summary": "Get a park's average attendance",
+                "description": "Returns the park's average distinct players per month over the last year and per week over the last six months, as the park page shows them. `type` splits in-person from online sign-ins (default `all`). The result is cached for ten minutes. Anyone may call it.\n\nAccess: no scope (public); policy public, no credentials needed; cost 5; cached 600 s without a login.",
+                "operationId": "getParkAttendanceAverages",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ParkId"
+                    },
+                    {
+                        "name": "type",
+                        "in": "query",
+                        "description": "Which sign-ins to count.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "all",
+                            "enum": [
+                                "all",
+                                "in_person",
+                                "online"
+                            ],
+                            "example": "all"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The averages.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ParkAveragesEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 5,
+                "x-ork-cache": 600,
+                "x-ork-replaces": [
+                    "ParkProfile/GetParkAttendanceAverages"
+                ]
+            }
+        },
+        "/v2/parks/{park_id}/attendance/dates": {
+            "get": {
+                "tags": [
+                    "Parks"
+                ],
+                "summary": "List the dates a park has attendance",
+                "description": "Returns the distinct days on which at least one sign-in is credited to the park, newest first (at most 5000). The website's public attendance report shows the same list. Anyone may call it.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.",
+                "operationId": "getParkAttendanceDates",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ParkId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The dates.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AttendanceDatesEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 300,
+                "x-ork-replaces": [
+                    "Report/GetAttendanceDates"
+                ]
+            }
+        },
+        "/v2/parks/{park_id}/attendance/field-count": {
+            "get": {
+                "tags": [
+                    "Parks"
+                ],
+                "summary": "Count who is at a park today",
+                "description": "Returns how many distinct players have an in-person sign-in at the park today. The park page shows it on a park day. Anyone may call it; the answer is cached for a minute.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 60 s without a login.",
+                "operationId": "getParkFieldCount",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ParkId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The count.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ParkFieldCountEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 60,
+                "x-ork-replaces": [
+                    "Report/GetParkFieldCountToday"
+                ]
+            }
+        },
+        "/v2/parks/{park_id}/attendance/recent-attendees": {
+            "get": {
+                "tags": [
+                    "Parks"
+                ],
+                "summary": "List who has attended a park lately",
+                "description": "Returns the players who signed in at the park in the last 90 days, by persona (at most 1000; `meta.count` is the full number), each with the class and date of their latest sign-in there. Legends are left out. Any application key may call it.\n\nAccess: scope `attendance:read`; policy any valid application key, no signed-in user needed; cost 1.",
+                "operationId": "listParkRecentAttendees",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ParkId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The recent attendees.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AttendanceRecentAttendeeListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": []
+                    },
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "attendance:read",
+                "x-ork-policy": {
+                    "name": "key"
+                },
+                "x-ork-cost": 1,
+                "x-ork-person-level": true,
+                "x-ork-replaces": [
+                    "Report/RecentParkAttendees"
+                ]
+            }
+        },
         "/v2/parks/{park_id}/calendar": {
             "get": {
                 "tags": [
@@ -3995,6 +4682,70 @@
                 "x-ork-cost": 1,
                 "x-ork-person-level": false,
                 "x-ork-actor-adds": "draft events the caller created (ORK admins see all drafts), and officer-only and locals-only calendar items the caller may see"
+            }
+        },
+        "/v2/parks/{park_id}/day-type": {
+            "get": {
+                "tags": [
+                    "Parks"
+                ],
+                "summary": "Get which kinds of park day fall on a date",
+                "description": "Returns whether an in-person and/or an online park day of the park falls on the date, from its recurring days. Anyone may call it.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.",
+                "operationId": "getParkDayType",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ParkId"
+                    },
+                    {
+                        "name": "date",
+                        "in": "query",
+                        "description": "The day.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                            "example": "2026-11-21"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The day type.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ParkDayTypeEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 300,
+                "x-ork-replaces": [
+                    "Park/GetParkDayTypeForDate"
+                ]
             }
         },
         "/v2/parks/{park_id}/days": {
@@ -7798,6 +8549,67 @@
                     }
                 }
             },
+            "AttendanceAdjacentDates": {
+                "description": "The nearest dates with attendance on either side of a date.",
+                "required": [
+                    "previous",
+                    "next"
+                ],
+                "properties": {
+                    "previous": {
+                        "description": "Latest date before the given date with attendance at the park; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-11-14",
+                        "x-ork-visibility": "public"
+                    },
+                    "next": {
+                        "description": "Earliest date after the given date with attendance at the park; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-11-28",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "AttendanceAdjacentDatesEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `AttendanceAdjacentDates`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/AttendanceAdjacentDates"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
             "AttendanceClass": {
                 "description": "A class a player can sign in as (Archer, Healer, ...).",
                 "required": [
@@ -7842,6 +8654,885 @@
                         "description": "The `AttendanceClass` items of this page.",
                         "items": {
                             "$ref": "#/components/schemas/AttendanceClass"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "AttendanceDates": {
+                "description": "The dates a park has attendance on record, newest first.",
+                "required": [
+                    "dates"
+                ],
+                "properties": {
+                    "dates": {
+                        "description": "Dates with at least one sign-in, newest first (at most 5000).",
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "format": "date"
+                        },
+                        "example": [
+                            "2026-11-21",
+                            "2026-11-14"
+                        ],
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "AttendanceDatesEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `AttendanceDates`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/AttendanceDates"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "AttendanceEntry": {
+                "description": "One sign-in on a park day or at an event occurrence. Public: who, when, class and credits (the website attendance report). Officer over the player's home park or kingdom, or admin: the note and who entered it.",
+                "required": [
+                    "attendance_id",
+                    "player_id",
+                    "persona",
+                    "date",
+                    "class_id",
+                    "class_name",
+                    "credits",
+                    "online",
+                    "flavor",
+                    "park_id",
+                    "park_name",
+                    "kingdom_id",
+                    "kingdom_name",
+                    "home_park_id",
+                    "home_park_name",
+                    "home_kingdom_id",
+                    "home_kingdom_name",
+                    "event_id",
+                    "event_name",
+                    "occurrence_id"
+                ],
+                "properties": {
+                    "attendance_id": {
+                        "description": "Attendance record id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 1203344,
+                        "x-ork-visibility": "public"
+                    },
+                    "player_id": {
+                        "description": "The player who signed in; null for a legacy record with no player.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 4471,
+                        "x-ork-visibility": "public"
+                    },
+                    "persona": {
+                        "description": "Persona of that player.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Sir Reeve",
+                        "x-ork-visibility": "public"
+                    },
+                    "date": {
+                        "description": "Date of the sign-in; null for a legacy record stored without a date.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-11-21",
+                        "x-ork-visibility": "public"
+                    },
+                    "class_id": {
+                        "description": "Class played; null when none is recorded.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 6,
+                        "x-ork-visibility": "public"
+                    },
+                    "class_name": {
+                        "description": "Name of the class played.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Barbarian",
+                        "x-ork-visibility": "public"
+                    },
+                    "flavor": {
+                        "description": "Display label the website shows instead of the class name for a Barbarian sign-in; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "credits": {
+                        "description": "Credits earned.",
+                        "type": "number",
+                        "example": 1,
+                        "x-ork-visibility": "public"
+                    },
+                    "online": {
+                        "description": "True for an online sign-in.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Park credited with the sign-in. Null on an occurrence list, which does not carry it.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Name of that park. Null on an occurrence list.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Mists of Avalon",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "Kingdom credited with the sign-in.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Name of that kingdom. Null on an occurrence list.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Emerald Hills",
+                        "x-ork-visibility": "public"
+                    },
+                    "home_park_id": {
+                        "description": "The player's own home park.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "home_park_name": {
+                        "description": "Name of the home park.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Mists of Avalon",
+                        "x-ork-visibility": "public"
+                    },
+                    "home_kingdom_id": {
+                        "description": "The player's own home kingdom. Null on an occurrence list, which does not carry it.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "home_kingdom_name": {
+                        "description": "Name of the home kingdom.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Emerald Hills",
+                        "x-ork-visibility": "public"
+                    },
+                    "event_id": {
+                        "description": "Event, for an event sign-in; null for a park day, and for an event the caller may not see (a draft).",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "event_name": {
+                        "description": "Name of that event.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "occurrence_id": {
+                        "description": "Occurrence (dated instance) of the event; null otherwise.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "note": {
+                        "description": "Short note recorded on the sign-in; null when none, and always null on an occurrence list. Officer or admin only.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "officer"
+                    },
+                    "entered_by_id": {
+                        "description": "Player who entered the sign-in. Officer or admin only.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 44,
+                        "x-ork-visibility": "officer"
+                    },
+                    "entered_by": {
+                        "description": "Persona of that player; null on an occurrence list. Officer or admin only.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Sir Reeve",
+                        "x-ork-visibility": "officer"
+                    }
+                },
+                "type": "object"
+            },
+            "AttendanceEntryListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `AttendanceEntry`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `AttendanceEntry` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/AttendanceEntry"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "AttendanceExistingSignin": {
+                "description": "The caller's own sign-in for a link's scope today, or none.",
+                "required": [],
+                "properties": {
+                    "signed_in": {
+                        "description": "True when the caller already has a sign-in for the link's scope.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "self"
+                    },
+                    "attendance_id": {
+                        "description": "That sign-in.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 1203344,
+                        "x-ork-visibility": "self"
+                    },
+                    "class_id": {
+                        "description": "Class on it.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 6,
+                        "x-ork-visibility": "self"
+                    },
+                    "class_name": {
+                        "description": "Name of that class.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Barbarian",
+                        "x-ork-visibility": "self"
+                    }
+                },
+                "type": "object"
+            },
+            "AttendanceExistingSigninEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `AttendanceExistingSignin`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/AttendanceExistingSignin"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "AttendanceLastClass": {
+                "description": "The class of the caller's most recent sign-in.",
+                "required": [],
+                "properties": {
+                    "class_id": {
+                        "description": "Class of the latest sign-in; null when the caller has never signed in.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 6,
+                        "x-ork-visibility": "self"
+                    },
+                    "class_name": {
+                        "description": "Name of that class.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Barbarian",
+                        "x-ork-visibility": "self"
+                    }
+                },
+                "type": "object"
+            },
+            "AttendanceLastClassEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `AttendanceLastClass`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/AttendanceLastClass"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "AttendanceLink": {
+                "description": "An active attendance sign-in link of a park, kingdom or event. The link_token is a capability secret and is shown to the callers the route admits.",
+                "required": [
+                    "link_id",
+                    "credits",
+                    "expires_at",
+                    "online",
+                    "park_id",
+                    "park_name"
+                ],
+                "properties": {
+                    "link_id": {
+                        "description": "Link id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 88,
+                        "x-ork-visibility": "public"
+                    },
+                    "link_token": {
+                        "description": "The secret in the link's URL: whoever holds it may sign in with it. Only callers the route's policy admits (officers of the park or kingdom, event staff with the attendance flag) reach it.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a6978",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "credits": {
+                        "description": "Credits a sign-in through the link earns.",
+                        "type": "number",
+                        "example": 1,
+                        "x-ork-visibility": "public"
+                    },
+                    "expires_at": {
+                        "description": "When the link stops working (UTC).",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "example": "2026-12-02T03:00:00Z",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Park of the link; null for a kingdom or event link.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Name of that park.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Mists of Avalon",
+                        "x-ork-visibility": "public"
+                    },
+                    "online": {
+                        "description": "True for an online sign-in link.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "AttendanceLinkInfo": {
+                "description": "What a sign-in link is for, by its token. Never carries the token itself.",
+                "required": [
+                    "link_id",
+                    "scope_type",
+                    "credits",
+                    "online",
+                    "park_id",
+                    "kingdom_id",
+                    "event_id",
+                    "event_name",
+                    "occurrence_id",
+                    "expires_at"
+                ],
+                "properties": {
+                    "link_id": {
+                        "description": "Link id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 88,
+                        "x-ork-visibility": "public"
+                    },
+                    "scope_type": {
+                        "description": "What the link signs players in to.",
+                        "type": "string",
+                        "enum": [
+                            "park",
+                            "kingdom",
+                            "event"
+                        ],
+                        "example": "park",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Park, for a park link.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "Kingdom, for a kingdom link.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "event_id": {
+                        "description": "Event, for an event link.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "event_name": {
+                        "description": "Name of that event.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "occurrence_id": {
+                        "description": "Occurrence, for an event link.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "credits": {
+                        "description": "Credits a sign-in earns.",
+                        "type": "number",
+                        "example": 1,
+                        "x-ork-visibility": "public"
+                    },
+                    "expires_at": {
+                        "description": "When the link stops working (UTC).",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "example": "2026-12-02T03:00:00Z",
+                        "x-ork-visibility": "public"
+                    },
+                    "online": {
+                        "description": "True for an online sign-in link.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "AttendanceLinkInfoEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `AttendanceLinkInfo`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/AttendanceLinkInfo"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "AttendanceLinkListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `AttendanceLink`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `AttendanceLink` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/AttendanceLink"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "AttendanceRecentAttendee": {
+                "description": "A player who signed in at a park in the last 90 days, with their latest class there.",
+                "required": [
+                    "player_id",
+                    "persona",
+                    "last_class_id",
+                    "last_class_name",
+                    "last_sign_in"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "The player.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 4471,
+                        "x-ork-visibility": "public"
+                    },
+                    "persona": {
+                        "description": "Persona of the player.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Sir Reeve",
+                        "x-ork-visibility": "public"
+                    },
+                    "last_class_id": {
+                        "description": "Class of the latest sign-in at the park; null when none is recorded.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 6,
+                        "x-ork-visibility": "public"
+                    },
+                    "last_class_name": {
+                        "description": "Name of that class.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Barbarian",
+                        "x-ork-visibility": "public"
+                    },
+                    "last_sign_in": {
+                        "description": "Date of the latest sign-in at the park.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-11-21",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "AttendanceRecentAttendeeListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `AttendanceRecentAttendee`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `AttendanceRecentAttendee` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/AttendanceRecentAttendee"
                         }
                     },
                     "meta": {
@@ -14635,6 +16326,59 @@
                 },
                 "type": "object"
             },
+            "ParkAverages": {
+                "description": "A park's average attendance over the recent past.",
+                "required": [
+                    "weekly_average",
+                    "monthly_average"
+                ],
+                "properties": {
+                    "weekly_average": {
+                        "description": "Average distinct player-weeks per week over the last six months.",
+                        "type": "number",
+                        "example": 9.5,
+                        "x-ork-visibility": "public"
+                    },
+                    "monthly_average": {
+                        "description": "Average distinct players per month over the last year.",
+                        "type": "number",
+                        "example": 21.3,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ParkAveragesEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `ParkAverages`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/ParkAverages"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
             "ParkDay": {
                 "description": "A recurring park day (meeting) of a park.",
                 "required": [
@@ -14925,6 +16669,59 @@
                     }
                 }
             },
+            "ParkDayType": {
+                "description": "Which kinds of park day fall on a date for a park.",
+                "required": [
+                    "online",
+                    "in_person"
+                ],
+                "properties": {
+                    "online": {
+                        "description": "True when an online park day falls on the date.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "in_person": {
+                        "description": "True when an in-person park day falls on the date.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ParkDayTypeEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `ParkDayType`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/ParkDayType"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
             "ParkEnvelope": {
                 "type": "object",
                 "description": "Envelope of one `Park`.",
@@ -14935,6 +16732,52 @@
                 "properties": {
                     "data": {
                         "$ref": "#/components/schemas/Park"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "ParkFieldCount": {
+                "description": "How many distinct players have signed in at a park today, in person.",
+                "required": [
+                    "count"
+                ],
+                "properties": {
+                    "count": {
+                        "description": "Distinct players credited today at the park (in-person sign-ins only).",
+                        "type": "integer",
+                        "example": 14,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ParkFieldCountEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `ParkFieldCount`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/ParkFieldCount"
                     },
                     "meta": {
                         "type": "object",

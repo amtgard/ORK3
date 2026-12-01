@@ -6,64 +6,66 @@
 return [
     'api_version' => '2.0.0',
     'static' => [
-        'DELETE /v2/me/sessions' => 49,
-        'DELETE /v2/me/sessions/current' => 50,
+        'DELETE /v2/me/sessions' => 54,
+        'DELETE /v2/me/sessions/current' => 55,
         'GET /v2' => 0,
-        'GET /v2/awards' => 1,
-        'GET /v2/calendar' => 2,
-        'GET /v2/court-reports' => 4,
-        'GET /v2/courts' => 6,
-        'GET /v2/courts/stalled' => 7,
-        'GET /v2/courts/unrecorded' => 8,
-        'GET /v2/era-phoenice/holidays' => 14,
-        'GET /v2/era-phoenice/today' => 15,
-        'GET /v2/events' => 16,
-        'GET /v2/events/copy-sources' => 17,
-        'GET /v2/events/nearby' => 18,
-        'GET /v2/kingdoms' => 28,
-        'GET /v2/live/recent' => 42,
-        'GET /v2/live/stats' => 43,
-        'GET /v2/map/parks' => 44,
-        'GET /v2/me' => 45,
-        'GET /v2/me/authorizations' => 47,
-        'GET /v2/me/sessions' => 48,
-        'GET /v2/occurrences/rsvp-counts' => 52,
-        'GET /v2/openapi.json' => 54,
-        'GET /v2/parks' => 55,
-        'GET /v2/parks/nearby' => 56,
-        'GET /v2/ping' => 64,
-        'GET /v2/players' => 65,
-        'GET /v2/recap/trends' => 73,
-        'GET /v2/recap/weeks' => 74,
-        'GET /v2/reference/attendance-classes' => 78,
-        'GET /v2/reference/class-levels' => 79,
-        'GET /v2/reference/pride-flags' => 80,
-        'GET /v2/reference/pronouns' => 81,
-        'GET /v2/reference/schedule-categories' => 82,
-        'GET /v2/reference/survey-question-types' => 83,
-        'GET /v2/reference/voting-rules' => 84,
-        'GET /v2/reports/active-kingdoms' => 85,
-        'GET /v2/reports/active-players' => 86,
-        'GET /v2/reports/attendance-summary' => 87,
-        'GET /v2/reports/distinct-player-stats' => 88,
-        'GET /v2/reports/event-attendance' => 89,
-        'GET /v2/reports/monthly-chart' => 93,
-        'GET /v2/reports/new-player-attendance' => 94,
-        'GET /v2/reports/park-attendance' => 95,
-        'GET /v2/reports/top-parks' => 96,
-        'GET /v2/search' => 97,
-        'GET /v2/search/locations' => 98,
-        'GET /v2/units' => 100,
-        'GET /v2/units/activity' => 101,
-        'GET /v2/weather/archive' => 104,
-        'GET /v2/weather/freshness' => 105,
-        'GET /v2/weather/play' => 106,
-        'GET /v2/weather/severities' => 107,
-        'GET /v2/weather/summary' => 108,
-        'GET /v2/weather/upcoming-events' => 109,
-        'POST /v2/me/authorization-checks' => 46,
-        'POST /v2/me/sessions/current/rotate' => 51,
-        'POST /v2/sessions' => 99,
+        'GET /v2/attendance-links' => 1,
+        'GET /v2/awards' => 4,
+        'GET /v2/calendar' => 5,
+        'GET /v2/court-reports' => 7,
+        'GET /v2/courts' => 9,
+        'GET /v2/courts/stalled' => 10,
+        'GET /v2/courts/unrecorded' => 11,
+        'GET /v2/era-phoenice/holidays' => 17,
+        'GET /v2/era-phoenice/today' => 18,
+        'GET /v2/events' => 19,
+        'GET /v2/events/copy-sources' => 20,
+        'GET /v2/events/nearby' => 21,
+        'GET /v2/kingdoms' => 32,
+        'GET /v2/live/recent' => 46,
+        'GET /v2/live/stats' => 47,
+        'GET /v2/map/parks' => 48,
+        'GET /v2/me' => 49,
+        'GET /v2/me/attendance/last-class' => 50,
+        'GET /v2/me/authorizations' => 52,
+        'GET /v2/me/sessions' => 53,
+        'GET /v2/occurrences/rsvp-counts' => 57,
+        'GET /v2/openapi.json' => 59,
+        'GET /v2/parks' => 60,
+        'GET /v2/parks/nearby' => 61,
+        'GET /v2/ping' => 76,
+        'GET /v2/players' => 77,
+        'GET /v2/recap/trends' => 85,
+        'GET /v2/recap/weeks' => 86,
+        'GET /v2/reference/attendance-classes' => 90,
+        'GET /v2/reference/class-levels' => 91,
+        'GET /v2/reference/pride-flags' => 92,
+        'GET /v2/reference/pronouns' => 93,
+        'GET /v2/reference/schedule-categories' => 94,
+        'GET /v2/reference/survey-question-types' => 95,
+        'GET /v2/reference/voting-rules' => 96,
+        'GET /v2/reports/active-kingdoms' => 97,
+        'GET /v2/reports/active-players' => 98,
+        'GET /v2/reports/attendance-summary' => 99,
+        'GET /v2/reports/distinct-player-stats' => 100,
+        'GET /v2/reports/event-attendance' => 101,
+        'GET /v2/reports/monthly-chart' => 105,
+        'GET /v2/reports/new-player-attendance' => 106,
+        'GET /v2/reports/park-attendance' => 107,
+        'GET /v2/reports/top-parks' => 108,
+        'GET /v2/search' => 109,
+        'GET /v2/search/locations' => 110,
+        'GET /v2/units' => 112,
+        'GET /v2/units/activity' => 113,
+        'GET /v2/weather/archive' => 116,
+        'GET /v2/weather/freshness' => 117,
+        'GET /v2/weather/play' => 118,
+        'GET /v2/weather/severities' => 119,
+        'GET /v2/weather/summary' => 120,
+        'GET /v2/weather/upcoming-events' => 121,
+        'POST /v2/me/authorization-checks' => 51,
+        'POST /v2/me/sessions/current/rotate' => 56,
+        'POST /v2/sessions' => 111,
     ],
     'dynamic' => [
         'DELETE' => [
@@ -72,7 +74,7 @@ return [
                 [
                     'player_id',
                 ],
-                70,
+                82,
             ],
             [
                 '#^/v2/players/(\\d+)/notes/(\\d+)$#D',
@@ -80,296 +82,359 @@ return [
                     'player_id',
                     'note_id',
                 ],
-                71,
+                83,
             ],
         ],
         'GET' => [
+            [
+                '#^/v2/attendance\\-links/by\\-token/([^/]+)$#D',
+                [
+                    'link_token',
+                ],
+                2,
+            ],
             [
                 '#^/v2/era\\-phoenice/dates/([^/]+)$#D',
                 [
                     'date',
                 ],
-                13,
+                16,
             ],
             [
                 '#^/v2/reports/kingdoms/(\\d+)/extended\\-park\\-averages$#D',
                 [
                     'kingdom_id',
                 ],
-                90,
+                102,
             ],
             [
                 '#^/v2/reports/kingdoms/(\\d+)/park\\-averages$#D',
                 [
                     'kingdom_id',
                 ],
-                91,
+                103,
             ],
             [
                 '#^/v2/reports/kingdoms/(\\d+)/park\\-monthly\\-averages$#D',
                 [
                     'kingdom_id',
                 ],
-                92,
+                104,
+            ],
+            [
+                '#^/v2/attendance\\-links/by\\-token/([^/]+)/sign\\-ins/me$#D',
+                [
+                    'link_token',
+                ],
+                3,
             ],
             [
                 '#^/v2/calendar\\-items/(\\d+)$#D',
                 [
                     'calendar_item_id',
                 ],
-                3,
+                6,
             ],
             [
                 '#^/v2/court\\-reports/(\\d+)$#D',
                 [
                     'court_id',
                 ],
-                5,
+                8,
             ],
             [
                 '#^/v2/courts/(\\d+)$#D',
                 [
                     'court_id',
                 ],
-                9,
+                12,
             ],
             [
                 '#^/v2/events/(\\d+)$#D',
                 [
                     'event_id',
                 ],
-                19,
+                22,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)$#D',
                 [
                     'kingdom_id',
                 ],
-                29,
+                33,
             ],
             [
                 '#^/v2/occurrences/(\\d+)$#D',
                 [
                     'occurrence_id',
                 ],
-                53,
+                58,
             ],
             [
                 '#^/v2/parks/(\\d+)$#D',
                 [
                     'park_id',
                 ],
-                57,
+                62,
             ],
             [
                 '#^/v2/players/(\\d+)$#D',
                 [
                     'player_id',
                 ],
-                66,
+                78,
             ],
             [
                 '#^/v2/recap/([^/]+)$#D',
                 [
                     'week_start',
                 ],
-                75,
+                87,
             ],
             [
                 '#^/v2/units/(\\d+)$#D',
                 [
                     'unit_id',
                 ],
-                102,
+                114,
             ],
             [
                 '#^/v2/courts/(\\d+)/lines$#D',
                 [
                     'court_id',
                 ],
-                10,
+                13,
             ],
             [
                 '#^/v2/courts/(\\d+)/notes$#D',
                 [
                     'court_id',
                 ],
-                11,
+                14,
             ],
             [
                 '#^/v2/courts/(\\d+)/state$#D',
                 [
                     'court_id',
                 ],
-                12,
+                15,
             ],
             [
                 '#^/v2/events/(\\d+)/embed$#D',
                 [
                     'event_id',
                 ],
-                20,
+                23,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences$#D',
                 [
                     'event_id',
                 ],
-                21,
+                24,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/award\\-options$#D',
                 [
                     'kingdom_id',
                 ],
-                30,
+                34,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/awards$#D',
                 [
                     'kingdom_id',
                 ],
-                31,
+                35,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/calendar$#D',
                 [
                     'kingdom_id',
                 ],
-                32,
+                36,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/configuration$#D',
                 [
                     'kingdom_id',
                 ],
-                33,
+                37,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/event\\-templates$#D',
                 [
                     'kingdom_id',
                 ],
-                34,
+                38,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/events$#D',
                 [
                     'kingdom_id',
                 ],
-                35,
+                39,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/events\\.ics$#D',
                 [
                     'kingdom_id',
                 ],
-                36,
+                40,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/officers$#D',
                 [
                     'kingdom_id',
                 ],
-                37,
+                41,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/park\\-titles$#D',
                 [
                     'kingdom_id',
                 ],
-                38,
+                42,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/parks$#D',
                 [
                     'kingdom_id',
                 ],
-                39,
+                43,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/principalities$#D',
                 [
                     'kingdom_id',
                 ],
-                40,
+                44,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/voting\\-rules$#D',
                 [
                     'kingdom_id',
                 ],
-                41,
+                45,
+            ],
+            [
+                '#^/v2/parks/(\\d+)/attendance$#D',
+                [
+                    'park_id',
+                ],
+                63,
             ],
             [
                 '#^/v2/parks/(\\d+)/calendar$#D',
                 [
                     'park_id',
                 ],
-                58,
+                69,
+            ],
+            [
+                '#^/v2/parks/(\\d+)/day\\-type$#D',
+                [
+                    'park_id',
+                ],
+                70,
             ],
             [
                 '#^/v2/parks/(\\d+)/days$#D',
                 [
                     'park_id',
                 ],
-                59,
+                71,
             ],
             [
                 '#^/v2/parks/(\\d+)/events$#D',
                 [
                     'park_id',
                 ],
-                60,
+                72,
             ],
             [
                 '#^/v2/parks/(\\d+)/officers$#D',
                 [
                     'park_id',
                 ],
-                61,
+                73,
             ],
             [
                 '#^/v2/parks/(\\d+)/weather$#D',
                 [
                     'park_id',
                 ],
-                62,
+                74,
             ],
             [
                 '#^/v2/players/(\\d+)/attendance$#D',
                 [
                     'player_id',
                 ],
-                67,
+                79,
             ],
             [
                 '#^/v2/players/(\\d+)/notes$#D',
                 [
                     'player_id',
                 ],
-                68,
+                80,
             ],
             [
                 '#^/v2/recap/([^/]+)/kingdoms$#D',
                 [
                     'week_start',
                 ],
-                76,
+                88,
             ],
             [
                 '#^/v2/units/(\\d+)/members$#D',
                 [
                     'unit_id',
                 ],
-                103,
+                115,
+            ],
+            [
+                '#^/v2/parks/(\\d+)/attendance/adjacent\\-dates$#D',
+                [
+                    'park_id',
+                ],
+                64,
+            ],
+            [
+                '#^/v2/parks/(\\d+)/attendance/averages$#D',
+                [
+                    'park_id',
+                ],
+                65,
+            ],
+            [
+                '#^/v2/parks/(\\d+)/attendance/dates$#D',
+                [
+                    'park_id',
+                ],
+                66,
+            ],
+            [
+                '#^/v2/parks/(\\d+)/attendance/field\\-count$#D',
+                [
+                    'park_id',
+                ],
+                67,
+            ],
+            [
+                '#^/v2/parks/(\\d+)/attendance/recent\\-attendees$#D',
+                [
+                    'park_id',
+                ],
+                68,
             ],
             [
                 '#^/v2/parks/(\\d+)/weather/archive$#D',
                 [
                     'park_id',
                 ],
-                63,
+                75,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)$#D',
@@ -377,7 +442,7 @@ return [
                     'event_id',
                     'occurrence_id',
                 ],
-                22,
+                25,
             ],
             [
                 '#^/v2/recap/([^/]+)/kingdoms/(\\d+)$#D',
@@ -385,7 +450,15 @@ return [
                     'week_start',
                     'kingdom_id',
                 ],
-                77,
+                89,
+            ],
+            [
+                '#^/v2/events/(\\d+)/occurrences/(\\d+)/attendance$#D',
+                [
+                    'event_id',
+                    'occurrence_id',
+                ],
+                26,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)/dietary\\-summary$#D',
@@ -393,7 +466,7 @@ return [
                     'event_id',
                     'occurrence_id',
                 ],
-                23,
+                27,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)/rsvps$#D',
@@ -401,7 +474,7 @@ return [
                     'event_id',
                     'occurrence_id',
                 ],
-                24,
+                28,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)/schedule$#D',
@@ -409,7 +482,7 @@ return [
                     'event_id',
                     'occurrence_id',
                 ],
-                25,
+                29,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)/staff$#D',
@@ -417,7 +490,7 @@ return [
                     'event_id',
                     'occurrence_id',
                 ],
-                27,
+                31,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)/schedule/copy\\-sources$#D',
@@ -425,7 +498,7 @@ return [
                     'event_id',
                     'occurrence_id',
                 ],
-                26,
+                30,
             ],
         ],
         'PATCH' => [
@@ -435,7 +508,7 @@ return [
                     'player_id',
                     'note_id',
                 ],
-                72,
+                84,
             ],
         ],
         'POST' => [
@@ -444,7 +517,7 @@ return [
                 [
                     'player_id',
                 ],
-                69,
+                81,
             ],
         ],
     ],
@@ -481,6 +554,183 @@ return [
                 'collection' => false,
             ],
             'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listAttendanceLinks',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\AttendanceLinksResource',
+                'list',
+            ],
+            'scope' => 'attendance:write',
+            'policy' => [
+                'any' => [
+                    [
+                        'name' => 'org',
+                        'type' => 'query.scope_type',
+                        'id' => 'query.scope_id',
+                        'role' => 'edit',
+                    ],
+                    [
+                        'name' => 'event.cap',
+                        'event' => 'query.event_id',
+                        'occurrence' => 'query.occurrence_id',
+                        'cap' => 'attendance',
+                    ],
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'scope_type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'park',
+                            'kingdom',
+                        ],
+                    ],
+                    'scope_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'occurrence_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'AttendanceLink',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Attendance/GetAttendanceLinks',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'getAttendanceLinkByToken',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\AttendanceLinksResource',
+                'byToken',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'link_token',
+                'token' => 'path.link_token',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'link_token' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '^[A-Za-z0-9_-]{8,128}$',
+                        'minLength' => 8,
+                        'maxLength' => 128,
+                    ],
+                ],
+                'required' => [
+                    'link_token',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'AttendanceLinkInfo',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Attendance/GetAttendanceLinkInfo',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'getMyAttendanceLinkSignIn',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\AttendanceLinksResource',
+                'mySignIn',
+            ],
+            'scope' => 'attendance:read',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'link_token' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '^[A-Za-z0-9_-]{8,128}$',
+                        'minLength' => 8,
+                        'maxLength' => 128,
+                    ],
+                ],
+                'required' => [
+                    'link_token',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'AttendanceExistingSignin',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Attendance/GetExistingSignin',
+            ],
             'deprecated' => false,
             'sunset' => null,
         ],
@@ -1673,6 +1923,63 @@ return [
             'replaces' => [],
             'deprecated' => false,
             'sunset' => null,
+        ],
+        [
+            'id' => 'listEventOccurrenceAttendance',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\AttendanceOccurrenceResource',
+                'listForOccurrence',
+            ],
+            'scope' => 'attendance:read',
+            'policy' => [
+                'name' => 'key',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'occurrence_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                    'occurrence_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'AttendanceEntry',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Report/AttendanceForEvent',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => true,
         ],
         [
             'id' => 'listEventOccurrenceDietarySummary',
@@ -2872,6 +3179,43 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'getMyLastAttendanceClass',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\AttendanceOccurrenceResource',
+                'myLastClass',
+            ],
+            'scope' => 'account',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'AttendanceLastClass',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Attendance/GetPlayerLastClass',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'createMyAuthorizationCheck',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\MeResource',
@@ -3470,6 +3814,329 @@ return [
             'person_level' => false,
         ],
         [
+            'id' => 'listParkAttendance',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\AttendanceReadResource',
+                'listForDate',
+            ],
+            'scope' => 'attendance:read',
+            'policy' => [
+                'name' => 'key',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'date' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'pattern' => '^[0-9]{4}-[0-9]{2}-[0-9]{2}$',
+                        'maxLength' => 10,
+                    ],
+                ],
+                'required' => [
+                    'date',
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'AttendanceEntry',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Report/AttendanceForDate',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => true,
+        ],
+        [
+            'id' => 'getParkAttendanceAdjacentDates',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\AttendanceReadResource',
+                'adjacentDates',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => 300,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'date' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'pattern' => '^[0-9]{4}-[0-9]{2}-[0-9]{2}$',
+                        'maxLength' => 10,
+                    ],
+                ],
+                'required' => [
+                    'date',
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'AttendanceAdjacentDates',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Attendance/GetAdjacentParkDates',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'getParkAttendanceAverages',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\AttendanceOccurrenceResource',
+                'averages',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 5,
+            'cache' => 600,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'all',
+                            'in_person',
+                            'online',
+                        ],
+                        'default' => 'all',
+                    ],
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'ParkAverages',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'ParkProfile/GetParkAttendanceAverages',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'getParkAttendanceDates',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\AttendanceReadResource',
+                'dates',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => 300,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'AttendanceDates',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Report/GetAttendanceDates',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'getParkFieldCount',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\AttendanceReadResource',
+                'fieldCount',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => 60,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'ParkFieldCount',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Report/GetParkFieldCountToday',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listParkRecentAttendees',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\AttendanceReadResource',
+                'recentAttendees',
+            ],
+            'scope' => 'attendance:read',
+            'policy' => [
+                'name' => 'key',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'AttendanceRecentAttendee',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Report/RecentParkAttendees',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => true,
+        ],
+        [
             'id' => 'listParkCalendar',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\CalendarResource',
@@ -3534,6 +4201,65 @@ return [
             'deprecated' => false,
             'sunset' => null,
             'person_level' => false,
+        ],
+        [
+            'id' => 'getParkDayType',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\AttendanceOccurrenceResource',
+                'dayType',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => 300,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'date' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'pattern' => '^[0-9]{4}-[0-9]{2}-[0-9]{2}$',
+                        'maxLength' => 10,
+                    ],
+                ],
+                'required' => [
+                    'date',
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'ParkDayType',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Park/GetParkDayTypeForDate',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
         ],
         [
             'id' => 'listParkDays',
