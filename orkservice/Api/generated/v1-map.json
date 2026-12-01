@@ -163,11 +163,47 @@
     "Player/RemoveNote": [
         "deletePlayerNote"
     ],
+    "Report/AttendanceSummary": [
+        "listReportAttendanceSummary"
+    ],
+    "Report/EventAttendanceReport": [
+        "listReportEventAttendance"
+    ],
+    "Report/GetActiveKingdomsSummary": [
+        "listReportActiveKingdoms"
+    ],
+    "Report/GetActivePlayers": [
+        "listReportActivePlayers"
+    ],
+    "Report/GetDistinctPlayerStats": [
+        "getReportDistinctPlayerStats"
+    ],
+    "Report/GetKingdomExtendedParkAverages": [
+        "getReportKingdomExtendedParkAverages"
+    ],
+    "Report/GetKingdomParkAverages": [
+        "listReportKingdomParkAverages"
+    ],
+    "Report/GetKingdomParkMonthlyAverages": [
+        "listReportKingdomParkMonthlyAverages"
+    ],
+    "Report/GetMonthlyChartData": [
+        "listReportMonthlyChart"
+    ],
+    "Report/GetNewPlayerAttendance": [
+        "getReportNewPlayerAttendance"
+    ],
+    "Report/GetNewPlayerAttendanceByKingdom": [
+        "getReportNewPlayerAttendance"
+    ],
     "Report/GetRecapTrendSeries": [
         "getRecapTrend"
     ],
     "Report/GetSigninTrendSeries": [
         "getRecapTrend"
+    ],
+    "Report/GetTopParksByAttendance": [
+        "listReportTopParks"
     ],
     "Report/GetWeeklyActivePlayersSeries": [
         "getRecapTrend"
@@ -180,6 +216,12 @@
     ],
     "Report/ListRecapWeeks": [
         "listRecapWeeks"
+    ],
+    "Report/ParkAttendanceAllParks": [
+        "getReportParkAttendance"
+    ],
+    "Report/ParkAttendanceSinglePark": [
+        "getReportParkAttendance"
     ],
     "Report/ReadWeeklyRecap": [
         "getRecap"

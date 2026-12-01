@@ -5551,6 +5551,1266 @@
                 "x-ork-person-level": false
             }
         },
+        "/v2/reports/active-kingdoms": {
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "Active kingdoms with attendance figures",
+                "description": "Returns every active kingdom and principality with its park count and attendance over rolling windows: player-weeks in the last 26 weeks, player-months and the average distinct players per month in the last 12 months, and the parks with attendance in the last 4 weeks. `attendance_type` narrows the figures to in-person or online sign-ins. The answer names no player and is kept on the server for 10 minutes. Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 5; cached 600 s without a login.",
+                "operationId": "listReportActiveKingdoms",
+                "parameters": [
+                    {
+                        "name": "attendance_type",
+                        "in": "query",
+                        "description": "Count all sign-ins (default), in-person only or online only.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "all",
+                            "enum": [
+                                "all",
+                                "in_person",
+                                "online"
+                            ],
+                            "example": "all"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The kingdoms.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReportActiveKingdomListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 5,
+                "x-ork-cache": 600,
+                "x-ork-replaces": [
+                    "Report/GetActiveKingdomsSummary"
+                ]
+            }
+        },
+        "/v2/reports/active-players": {
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "Active players of a kingdom or park",
+                "description": "Returns the players of a kingdom (`kingdom_id`, with its principalities) or a park (`park_id`) who meet the attendance minimums over a window (the last `months` months, 6 by default, or the last `weeks` weeks), by kingdom, park and persona, with their weeks, days and credits. Whether each player has current dues and a waiver is shown only to an officer over that player (and an admin with the admin:read scope). Suspended players and Legends are left out. This report is members-only: it needs a signed-in caller. At most 5000 players are answered; a wider answer is a 422. The answer is kept on the server for 10 minutes.\n\nAccess: scope `reports:read`; policy any signed-in user; cost 5.",
+                "operationId": "listReportActivePlayers",
+                "parameters": [
+                    {
+                        "name": "kingdom_id",
+                        "in": "query",
+                        "description": "A kingdom and its principalities. Give exactly one of `kingdom_id` and `park_id`.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 3
+                        }
+                    },
+                    {
+                        "name": "park_id",
+                        "in": "query",
+                        "description": "A park (players whose home park it is).",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 7
+                        }
+                    },
+                    {
+                        "name": "months",
+                        "in": "query",
+                        "description": "Window in months, 1 to 24. Default 6. Not with `weeks`.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 24,
+                            "minimum": 1,
+                            "example": 6
+                        }
+                    },
+                    {
+                        "name": "weeks",
+                        "in": "query",
+                        "description": "Window in weeks, 1 to 104. Not with `months`.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 104,
+                            "minimum": 1,
+                            "example": 26
+                        }
+                    },
+                    {
+                        "name": "minimum_weeks",
+                        "in": "query",
+                        "description": "Fewest distinct weeks attended.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 0,
+                            "maximum": 104,
+                            "minimum": 0,
+                            "example": 0
+                        }
+                    },
+                    {
+                        "name": "minimum_days",
+                        "in": "query",
+                        "description": "Fewest days attended.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 6,
+                            "maximum": 1000,
+                            "minimum": 0,
+                            "example": 6
+                        }
+                    },
+                    {
+                        "name": "minimum_credits",
+                        "in": "query",
+                        "description": "Fewest credits earned.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 9,
+                            "maximum": 1000,
+                            "minimum": 0,
+                            "example": 9
+                        }
+                    },
+                    {
+                        "name": "monthly_credit_cap",
+                        "in": "query",
+                        "description": "Most credits counted per month in the capped totals.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 6,
+                            "maximum": 31,
+                            "minimum": 1,
+                            "example": 6
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The active players.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReportActivePlayerListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "reports:read",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 5,
+                "x-ork-replaces": [
+                    "Report/GetActivePlayers"
+                ]
+            }
+        },
+        "/v2/reports/attendance-summary": {
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "Attendance by day or week",
+                "description": "Returns sign-in counts between `from` and `to` (at most 366 days), newest first, grouped by day (`by=date`, the default: one row per day, or per event occurrence on a day) or by week. Give exactly one of `kingdom_id` (with its principalities), `park_id` or `event_id`. At most 5000 rows are answered; a wider answer is a 422 asking for a narrower window or scope. Draft events are left out. The answer names no player and is kept on the server for 10 minutes. Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 5; cached 600 s without a login.",
+                "operationId": "listReportAttendanceSummary",
+                "parameters": [
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "First day of the window, YYYY-MM-DD.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-09-01"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Last day of the window, YYYY-MM-DD. At most 366 days after `from`.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-11-30"
+                        }
+                    },
+                    {
+                        "name": "kingdom_id",
+                        "in": "query",
+                        "description": "A kingdom and its principalities.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 3
+                        }
+                    },
+                    {
+                        "name": "park_id",
+                        "in": "query",
+                        "description": "A park.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 7
+                        }
+                    },
+                    {
+                        "name": "event_id",
+                        "in": "query",
+                        "description": "A published event.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 41
+                        }
+                    },
+                    {
+                        "name": "by",
+                        "in": "query",
+                        "description": "Group by day (default) or by week.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "date",
+                            "enum": [
+                                "date",
+                                "week"
+                            ],
+                            "example": "date"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The rows.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReportAttendanceSummaryRowListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 5,
+                "x-ork-cache": 600,
+                "x-ork-replaces": [
+                    "Report/AttendanceSummary"
+                ]
+            }
+        },
+        "/v2/reports/distinct-player-stats": {
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "Distinct players over a date window",
+                "description": "Returns the number of distinct players with a sign-in between `from` and `to` (at most 366 days), split into in-person and online, and the average per week. Give at most one of `kingdom_id` (with its principalities), `park_id` or `event_id`; with none, the count is site-wide. The answer names no player and is kept on the server for 10 minutes. Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 5; cached 600 s without a login.",
+                "operationId": "getReportDistinctPlayerStats",
+                "parameters": [
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "First day of the window, YYYY-MM-DD.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-06-01"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Last day of the window, YYYY-MM-DD. At most 366 days after `from`.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-11-30"
+                        }
+                    },
+                    {
+                        "name": "kingdom_id",
+                        "in": "query",
+                        "description": "Limit to a kingdom and its principalities.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 3
+                        }
+                    },
+                    {
+                        "name": "park_id",
+                        "in": "query",
+                        "description": "Limit to a park.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 7
+                        }
+                    },
+                    {
+                        "name": "event_id",
+                        "in": "query",
+                        "description": "Limit to a published event.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 41
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The counts.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReportDistinctPlayerStatsEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 5,
+                "x-ork-cache": 600,
+                "x-ork-replaces": [
+                    "Report/GetDistinctPlayerStats"
+                ]
+            }
+        },
+        "/v2/reports/event-attendance": {
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "Attendance and RSVPs of a kingdom's or park's events",
+                "description": "Returns every occurrence of the published events of a kingdom or a park, newest first, with the sign-ins and RSVPs counted for it (at most 1000 occurrences). Give exactly one of `kingdom_id` or `park_id`. Draft events are never listed. The answer names no player and is kept on the server for 10 minutes. Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 5; cached 600 s without a login.",
+                "operationId": "listReportEventAttendance",
+                "parameters": [
+                    {
+                        "name": "kingdom_id",
+                        "in": "query",
+                        "description": "List the events of this kingdom.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 3
+                        }
+                    },
+                    {
+                        "name": "park_id",
+                        "in": "query",
+                        "description": "List the events of this park.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 7
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The event occurrences.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReportEventAttendanceRowListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 5,
+                "x-ork-cache": 600,
+                "x-ork-replaces": [
+                    "Report/EventAttendanceReport"
+                ]
+            }
+        },
+        "/v2/reports/kingdoms/{kingdom_id}/extended-park-averages": {
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "Extended park averages of a kingdom",
+                "description": "Returns, for every park of the kingdom (and its principalities) with figures, weekly attendance over 6 months, the monthly average and the distinct players and home-park members over 12 months, plus the kingdom-wide totals. An ORK admin (with the admin:read scope) also gets the figures for the period before. The answer names no player and is kept on the server for 20 minutes. The signed-in admin form is never shared with other callers. Anyone may call it, with or without a key.\n\nWith a Bearer token: the figures for the previous period, when the caller is an ORK admin whose key has the admin:read scope\n\nAccess: no scope (public); policy public, no credentials needed; cost 5; cached 600 s without a login.",
+                "operationId": "getReportKingdomExtendedParkAverages",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "name": "attendance_type",
+                        "in": "query",
+                        "description": "Count all sign-ins (default), in-person only or online only.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "all",
+                            "enum": [
+                                "all",
+                                "in_person",
+                                "online"
+                            ],
+                            "example": "all"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The averages.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReportKingdomExtendedAveragesEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    },
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 5,
+                "x-ork-cache": 600,
+                "x-ork-actor-adds": "the figures for the previous period, when the caller is an ORK admin whose key has the admin:read scope",
+                "x-ork-replaces": [
+                    "Report/GetKingdomExtendedParkAverages"
+                ]
+            }
+        },
+        "/v2/reports/kingdoms/{kingdom_id}/park-averages": {
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "Weekly attendance of a kingdom's parks",
+                "description": "Returns each active park of the kingdom with its player-weeks of attendance over the last `weeks` weeks (default 26), by park name. The list shows the kingdom's own parks only; principalities have their own. The answer names no player and is kept on the server for 10 minutes. Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 5; cached 600 s without a login.",
+                "operationId": "listReportKingdomParkAverages",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "name": "weeks",
+                        "in": "query",
+                        "description": "Length of the window in weeks, 1 to 104.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 26,
+                            "maximum": 104,
+                            "minimum": 1,
+                            "example": 26
+                        }
+                    },
+                    {
+                        "name": "attendance_type",
+                        "in": "query",
+                        "description": "Count all sign-ins (default), in-person only or online only.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "all",
+                            "enum": [
+                                "all",
+                                "in_person",
+                                "online"
+                            ],
+                            "example": "all"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The parks.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReportParkAverageListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 5,
+                "x-ork-cache": 600,
+                "x-ork-replaces": [
+                    "Report/GetKingdomParkAverages"
+                ]
+            }
+        },
+        "/v2/reports/kingdoms/{kingdom_id}/park-monthly-averages": {
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "Monthly attendance averages of a kingdom's parks",
+                "description": "Returns, for each park of the kingdom with attendance in the last year, the average number of distinct players per month, counted over the months the park had attendance. The answer names no player and is kept on the server for 10 minutes. Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 5; cached 600 s without a login.",
+                "operationId": "listReportKingdomParkMonthlyAverages",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "name": "attendance_type",
+                        "in": "query",
+                        "description": "Count all sign-ins (default), in-person only or online only.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "all",
+                            "enum": [
+                                "all",
+                                "in_person",
+                                "online"
+                            ],
+                            "example": "all"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The averages.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReportParkMonthlyAverageListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 5,
+                "x-ork-cache": 600,
+                "x-ork-replaces": [
+                    "Report/GetKingdomParkMonthlyAverages"
+                ]
+            }
+        },
+        "/v2/reports/monthly-chart": {
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "Distinct players per month",
+                "description": "Returns, for each calendar month with a sign-in between `from` and `to` (at most 366 days), the distinct players, split into in-person and online, oldest month first. Give at most one of `kingdom_id` (with its principalities) or `park_id`; with neither, the counts are site-wide. The answer names no player and is kept on the server for 10 minutes. Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 5; cached 600 s without a login.",
+                "operationId": "listReportMonthlyChart",
+                "parameters": [
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "First day of the window, YYYY-MM-DD.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-01-01"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Last day of the window, YYYY-MM-DD. At most 366 days after `from`.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-11-30"
+                        }
+                    },
+                    {
+                        "name": "kingdom_id",
+                        "in": "query",
+                        "description": "Limit to a kingdom and its principalities.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 3
+                        }
+                    },
+                    {
+                        "name": "park_id",
+                        "in": "query",
+                        "description": "Limit to a park.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 7
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The months.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReportMonthlyChartPointListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 5,
+                "x-ork-cache": 600,
+                "x-ork-replaces": [
+                    "Report/GetMonthlyChartData"
+                ]
+            }
+        },
+        "/v2/reports/new-player-attendance": {
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "New players and how many return",
+                "description": "Returns, for each active park of a kingdom (`kingdom_id`) or for one park (`park_id`), the players whose first ever sign-in falls between `from` and `to` (at most 366 days), how many of them came back, and their visits; with neither id, one row per active kingdom. With `include_player_details=true` it also lists the new players by persona with their first and last sign-in; that form needs a signed-in caller (401 without one) and a `kingdom_id` or `park_id`. At most 5000 players are listed; a wider answer is a 422. The summary names no player; anyone may call it.\n\nWith a Bearer token: the list of new players by persona (`include_player_details`), which needs a signed-in caller\n\nAccess: no scope (public); policy public, no credentials needed; cost 5; cached 300 s without a login.",
+                "operationId": "getReportNewPlayerAttendance",
+                "parameters": [
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "First day of the window, YYYY-MM-DD.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-01-01"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Last day of the window, YYYY-MM-DD. At most 366 days after `from`.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-11-30"
+                        }
+                    },
+                    {
+                        "name": "kingdom_id",
+                        "in": "query",
+                        "description": "A kingdom (and its principalities); one row per active park.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 3
+                        }
+                    },
+                    {
+                        "name": "park_id",
+                        "in": "query",
+                        "description": "A park. Give at most one of `kingdom_id` and `park_id`.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 7
+                        }
+                    },
+                    {
+                        "name": "include_player_details",
+                        "in": "query",
+                        "description": "Also list the new players. Needs a signed-in caller and a `kingdom_id` or `park_id`.",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean",
+                            "default": false,
+                            "example": false
+                        }
+                    },
+                    {
+                        "name": "attendance_type",
+                        "in": "query",
+                        "description": "Count all sign-ins (default), in-person only or online only.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "all",
+                            "enum": [
+                                "all",
+                                "in_person",
+                                "online"
+                            ],
+                            "example": "all"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The new-player attendance.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReportNewPlayerAttendanceEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    },
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 5,
+                "x-ork-cache": 300,
+                "x-ork-actor-adds": "the list of new players by persona (`include_player_details`), which needs a signed-in caller",
+                "x-ork-replaces": [
+                    "Report/GetNewPlayerAttendance",
+                    "Report/GetNewPlayerAttendanceByKingdom"
+                ]
+            }
+        },
+        "/v2/reports/park-attendance": {
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "Park attendance by period",
+                "description": "Without `park_id` (the all-parks form) returns, for the kingdom and its active parks, sign-ins, distinct players and members, and how many home-park members signed in 2, 3 or 4 or more times, per period (`weekly`, `monthly` by default, `quarterly` or `annually`), plus kingdom-wide distinct counts; it names no player and anyone may call it. With `park_id` (the single-park form) returns one row per player and period, with persona and sign-in count, and whether the player has a waiver and current dues (for an officer of the park only); this form needs a signed-in caller (401 without one). `from` and `to` are required (at most 366 days). At most 5000 rows are answered; a wider answer is a 422. `local_players_only` keeps home-park members, `min_sign_ins` (single-park form) keeps players with at least that many sign-ins in the window.\n\nWith a Bearer token: the single-park form (`park_id`), which lists players by persona, and for an officer of the park whether each has a waiver and current dues\n\nAccess: no scope (public); policy public, no credentials needed; cost 5; cached 300 s without a login.",
+                "operationId": "getReportParkAttendance",
+                "parameters": [
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "First day of the window, YYYY-MM-DD.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-01-01"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Last day of the window, YYYY-MM-DD. At most 366 days after `from`.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-11-30"
+                        }
+                    },
+                    {
+                        "name": "kingdom_id",
+                        "in": "query",
+                        "description": "The kingdom (and its principalities) for the all-parks form. Required without `park_id`; with `park_id` it is taken from the park.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 3
+                        }
+                    },
+                    {
+                        "name": "park_id",
+                        "in": "query",
+                        "description": "A park: selects the single-park form, which names players and needs a signed-in caller.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 7
+                        }
+                    },
+                    {
+                        "name": "period",
+                        "in": "query",
+                        "description": "Length of each row's period.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "monthly",
+                            "enum": [
+                                "weekly",
+                                "monthly",
+                                "quarterly",
+                                "annually"
+                            ],
+                            "example": "monthly"
+                        }
+                    },
+                    {
+                        "name": "local_players_only",
+                        "in": "query",
+                        "description": "Count only players whose home park is the park.",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean",
+                            "default": false,
+                            "example": false
+                        }
+                    },
+                    {
+                        "name": "min_sign_ins",
+                        "in": "query",
+                        "description": "Single-park form: only players with at least this many sign-ins in the window.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 0,
+                            "maximum": 1000,
+                            "minimum": 0,
+                            "example": 2
+                        }
+                    },
+                    {
+                        "name": "attendance_type",
+                        "in": "query",
+                        "description": "Count all sign-ins (default), in-person only or online only.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "all",
+                            "enum": [
+                                "all",
+                                "in_person",
+                                "online"
+                            ],
+                            "example": "all"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The attendance.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReportParkAttendanceEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    },
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 5,
+                "x-ork-cache": 300,
+                "x-ork-actor-adds": "the single-park form (`park_id`), which lists players by persona, and for an officer of the park whether each has a waiver and current dues",
+                "x-ork-replaces": [
+                    "Report/ParkAttendanceAllParks",
+                    "Report/ParkAttendanceSinglePark"
+                ]
+            }
+        },
+        "/v2/reports/top-parks": {
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "Top parks by attendance",
+                "description": "Returns the active parks of active kingdoms ranked by player-weeks of attendance in a window (a player counts once per week), highest first. `from` and `to` give the window (at most 366 days; the default is the last 365 days), `limit` the number of parks (default 25). The answer names no player and is kept on the server for 10 minutes. Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 5; cached 600 s without a login.",
+                "operationId": "listReportTopParks",
+                "parameters": [
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "First day of the window, YYYY-MM-DD.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-01-01"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Last day of the window, YYYY-MM-DD. Defaults to today.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-11-30"
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "description": "Most parks to return, 1 to 100.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 25,
+                            "maximum": 100,
+                            "minimum": 1,
+                            "example": 25
+                        }
+                    },
+                    {
+                        "name": "attendance_type",
+                        "in": "query",
+                        "description": "Count all sign-ins (default), in-person only or online only.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "all",
+                            "enum": [
+                                "all",
+                                "in_person",
+                                "online"
+                            ],
+                            "example": "all"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The ranked parks.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReportTopParkListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 5,
+                "x-ork-cache": 600,
+                "x-ork-replaces": [
+                    "Report/GetTopParksByAttendance"
+                ]
+            }
+        },
         "/v2/search": {
             "get": {
                 "tags": [
@@ -16704,6 +17964,1778 @@
                         "description": "The `RecapWeekRef` items of this page.",
                         "items": {
                             "$ref": "#/components/schemas/RecapWeekRef"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "ReportActiveKingdom": {
+                "description": "One active kingdom or principality with its attendance figures (GET /v2/reports/active-kingdoms).",
+                "required": [
+                    "kingdom_id",
+                    "name",
+                    "parent_kingdom_id",
+                    "is_principality",
+                    "park_count",
+                    "attendance",
+                    "monthly",
+                    "monthly_average",
+                    "participation"
+                ],
+                "properties": {
+                    "kingdom_id": {
+                        "description": "Kingdom id.",
+                        "type": "integer",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "name": {
+                        "description": "Kingdom name.",
+                        "type": "string",
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    },
+                    "parent_kingdom_id": {
+                        "description": "Parent kingdom id for a principality; null for a kingdom.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "is_principality": {
+                        "description": "True for a principality.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_count": {
+                        "description": "Active parks; null when the kingdom has none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "attendance": {
+                        "description": "Player-weeks of attendance in the last 26 weeks (a player counts once per week).",
+                        "type": "integer",
+                        "example": 410,
+                        "x-ork-visibility": "public"
+                    },
+                    "monthly": {
+                        "description": "Player-months of attendance in the last 12 months.",
+                        "type": "integer",
+                        "example": 900,
+                        "x-ork-visibility": "public"
+                    },
+                    "monthly_average": {
+                        "description": "Average distinct players per month over the last 12 months.",
+                        "type": "number",
+                        "example": 75.5,
+                        "x-ork-visibility": "public"
+                    },
+                    "participation": {
+                        "description": "Parks with attendance in the last 4 weeks.",
+                        "type": "integer",
+                        "example": 8,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ReportActiveKingdomListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `ReportActiveKingdom`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `ReportActiveKingdom` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/ReportActiveKingdom"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "ReportActivePlayer": {
+                "description": "One active player (GET /v2/reports/active-players). Needs a signed-in caller.",
+                "required": [
+                    "player_id",
+                    "persona",
+                    "park_id",
+                    "park_name",
+                    "kingdom_id",
+                    "kingdom_name",
+                    "total_credits",
+                    "total_monthly_credits",
+                    "weeks_attended",
+                    "local_park_weeks",
+                    "park_days_attended",
+                    "days_attended",
+                    "daily_credits",
+                    "rop_limited_credits"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "Player id.",
+                        "type": "integer",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "persona": {
+                        "description": "Persona.",
+                        "type": "string",
+                        "example": "Bob the Bold",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Home park id; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Home park name; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "Home kingdom id; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Home kingdom name; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    },
+                    "total_credits": {
+                        "description": "Credits earned in the window.",
+                        "type": "number",
+                        "example": 24,
+                        "x-ork-visibility": "public"
+                    },
+                    "total_monthly_credits": {
+                        "description": "Credits earned in the window, each month capped at the monthly credit cap.",
+                        "type": "number",
+                        "example": 18,
+                        "x-ork-visibility": "public"
+                    },
+                    "weeks_attended": {
+                        "description": "Distinct weeks with a sign-in.",
+                        "type": "integer",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "local_park_weeks": {
+                        "description": "Distinct weeks with a sign-in at the home park.",
+                        "type": "integer",
+                        "example": 10,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_days_attended": {
+                        "description": "Park days attended.",
+                        "type": "integer",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "days_attended": {
+                        "description": "Sign-ins in the window.",
+                        "type": "integer",
+                        "example": 14,
+                        "x-ork-visibility": "public"
+                    },
+                    "daily_credits": {
+                        "description": "Daily credits, each month capped at the monthly credit cap.",
+                        "type": "number",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "rop_limited_credits": {
+                        "description": "Credits counting one per day, each month capped.",
+                        "type": "number",
+                        "example": 11,
+                        "x-ork-visibility": "public"
+                    },
+                    "dues_paid": {
+                        "description": "True when the player has current dues in their home kingdom. Officer of the player, or admin.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "officer"
+                    },
+                    "waivered": {
+                        "description": "True when the player has a waiver on file. Officer of the player, or admin.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "officer"
+                    }
+                },
+                "type": "object"
+            },
+            "ReportActivePlayerListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `ReportActivePlayer`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `ReportActivePlayer` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/ReportActivePlayer"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "ReportAttendanceSummaryRow": {
+                "description": "Attendance of one day or week (GET /v2/reports/attendance-summary).",
+                "required": [
+                    "date",
+                    "year",
+                    "week",
+                    "attendees",
+                    "distinct_players",
+                    "distinct_in_person",
+                    "distinct_online",
+                    "distinct_online_only",
+                    "event_id",
+                    "occurrence_id",
+                    "event_name"
+                ],
+                "properties": {
+                    "date": {
+                        "description": "Last day of the group.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-11-14",
+                        "x-ork-visibility": "public"
+                    },
+                    "year": {
+                        "description": "Year of the group.",
+                        "type": "integer",
+                        "example": 2026,
+                        "x-ork-visibility": "public"
+                    },
+                    "week": {
+                        "description": "ISO-style week of the group.",
+                        "type": "integer",
+                        "example": 46,
+                        "x-ork-visibility": "public"
+                    },
+                    "attendees": {
+                        "description": "Sign-ins in the group.",
+                        "type": "integer",
+                        "example": 54,
+                        "x-ork-visibility": "public"
+                    },
+                    "distinct_players": {
+                        "description": "Distinct players in the group.",
+                        "type": "integer",
+                        "example": 50,
+                        "x-ork-visibility": "public"
+                    },
+                    "distinct_in_person": {
+                        "description": "Distinct players with an in-person sign-in.",
+                        "type": "integer",
+                        "example": 48,
+                        "x-ork-visibility": "public"
+                    },
+                    "distinct_online": {
+                        "description": "Distinct players with an online sign-in.",
+                        "type": "integer",
+                        "example": 4,
+                        "x-ork-visibility": "public"
+                    },
+                    "distinct_online_only": {
+                        "description": "Distinct players who signed in online and not in person.",
+                        "type": "integer",
+                        "example": 2,
+                        "x-ork-visibility": "public"
+                    },
+                    "event_id": {
+                        "description": "Event the sign-ins belong to; null for a park day or a weekly group.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 41,
+                        "x-ork-visibility": "public"
+                    },
+                    "occurrence_id": {
+                        "description": "Event occurrence the sign-ins belong to; null for a park day or a weekly group.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 88,
+                        "x-ork-visibility": "public"
+                    },
+                    "event_name": {
+                        "description": "Name of the event; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Spring War",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ReportAttendanceSummaryRowListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `ReportAttendanceSummaryRow`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `ReportAttendanceSummaryRow` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/ReportAttendanceSummaryRow"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "ReportDistinctPlayerStats": {
+                "description": "Distinct players over a window (GET /v2/reports/distinct-player-stats).",
+                "required": [
+                    "total_players",
+                    "total_players_in_person",
+                    "total_players_online",
+                    "average_per_week",
+                    "average_per_week_in_person",
+                    "average_per_week_online"
+                ],
+                "properties": {
+                    "total_players": {
+                        "description": "Distinct players with a sign-in in the window.",
+                        "type": "integer",
+                        "example": 240,
+                        "x-ork-visibility": "public"
+                    },
+                    "total_players_in_person": {
+                        "description": "Of those, players with an in-person sign-in.",
+                        "type": "integer",
+                        "example": 231,
+                        "x-ork-visibility": "public"
+                    },
+                    "total_players_online": {
+                        "description": "Of those, players with an online sign-in.",
+                        "type": "integer",
+                        "example": 30,
+                        "x-ork-visibility": "public"
+                    },
+                    "average_per_week": {
+                        "description": "Average distinct players per week.",
+                        "type": "number",
+                        "example": 98.5,
+                        "x-ork-visibility": "public"
+                    },
+                    "average_per_week_in_person": {
+                        "description": "Average distinct in-person players per week.",
+                        "type": "number",
+                        "example": 95.2,
+                        "x-ork-visibility": "public"
+                    },
+                    "average_per_week_online": {
+                        "description": "Average distinct online players per week.",
+                        "type": "number",
+                        "example": 8.1,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ReportDistinctPlayerStatsEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `ReportDistinctPlayerStats`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/ReportDistinctPlayerStats"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "ReportEventAttendanceRow": {
+                "description": "Attendance and RSVPs of one event occurrence (GET /v2/reports/event-attendance).",
+                "required": [
+                    "event_id",
+                    "event_name",
+                    "has_heraldry",
+                    "park_id",
+                    "park_name",
+                    "park_abbreviation",
+                    "occurrence_id",
+                    "start",
+                    "end",
+                    "price",
+                    "city",
+                    "province",
+                    "attendance_count",
+                    "rsvp_count"
+                ],
+                "properties": {
+                    "event_id": {
+                        "description": "Event id.",
+                        "type": "integer",
+                        "example": 41,
+                        "x-ork-visibility": "public"
+                    },
+                    "event_name": {
+                        "description": "Event name.",
+                        "type": "string",
+                        "example": "Spring War",
+                        "x-ork-visibility": "public"
+                    },
+                    "has_heraldry": {
+                        "description": "True when the event has a heraldry image.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Park the event belongs to; null for a kingdom event.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Park name; null for a kingdom event.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_abbreviation": {
+                        "description": "Park abbreviation; null for a kingdom event.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "DS",
+                        "x-ork-visibility": "public"
+                    },
+                    "occurrence_id": {
+                        "description": "Event occurrence id.",
+                        "type": "integer",
+                        "example": 88,
+                        "x-ork-visibility": "public"
+                    },
+                    "start": {
+                        "description": "Start, wall-clock at the event; null when none is recorded.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2026-12-12T10:00:00",
+                        "x-ork-visibility": "public"
+                    },
+                    "end": {
+                        "description": "End, wall-clock at the event; null when none is recorded.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2026-12-13T16:00:00",
+                        "x-ork-visibility": "public"
+                    },
+                    "price": {
+                        "description": "Base admission price as entered; null when none.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 15,
+                        "x-ork-visibility": "public"
+                    },
+                    "city": {
+                        "description": "City of the occurrence; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Springfield",
+                        "x-ork-visibility": "public"
+                    },
+                    "province": {
+                        "description": "State or province of the occurrence; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "IL",
+                        "x-ork-visibility": "public"
+                    },
+                    "attendance_count": {
+                        "description": "Sign-ins recorded for the occurrence.",
+                        "type": "integer",
+                        "example": 80,
+                        "x-ork-visibility": "public"
+                    },
+                    "rsvp_count": {
+                        "description": "RSVPs for the occurrence.",
+                        "type": "integer",
+                        "example": 95,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ReportEventAttendanceRowListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `ReportEventAttendanceRow`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `ReportEventAttendanceRow` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/ReportEventAttendanceRow"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "ReportKingdomExtendedAverages": {
+                "description": "Park averages for a kingdom with kingdom-wide totals (GET /v2/reports/kingdoms/{kingdom_id}/extended-park-averages).",
+                "required": [
+                    "kingdom_id",
+                    "attendance",
+                    "monthly_average",
+                    "weeks",
+                    "parks"
+                ],
+                "properties": {
+                    "kingdom_id": {
+                        "description": "Kingdom id.",
+                        "type": "integer",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "attendance": {
+                        "description": "Kingdom player-weeks in the last 6 months.",
+                        "type": "integer",
+                        "example": 2100,
+                        "x-ork-visibility": "public"
+                    },
+                    "monthly_average": {
+                        "description": "Kingdom average distinct players per month over the last 12 months.",
+                        "type": "number",
+                        "example": 310.5,
+                        "x-ork-visibility": "public"
+                    },
+                    "weeks": {
+                        "description": "Weeks in the 6-month window.",
+                        "type": "integer",
+                        "example": 27,
+                        "x-ork-visibility": "public"
+                    },
+                    "parks": {
+                        "description": "Every park with figures, by park id.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ReportParkExtendedAverage"
+                        },
+                        "example": [],
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ReportKingdomExtendedAveragesEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `ReportKingdomExtendedAverages`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/ReportKingdomExtendedAverages"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "ReportMonthlyChartPoint": {
+                "description": "Distinct players in one calendar month (GET /v2/reports/monthly-chart).",
+                "required": [
+                    "year",
+                    "month",
+                    "total",
+                    "in_person",
+                    "online",
+                    "online_only"
+                ],
+                "properties": {
+                    "year": {
+                        "description": "Calendar year.",
+                        "type": "integer",
+                        "example": 2026,
+                        "x-ork-visibility": "public"
+                    },
+                    "month": {
+                        "description": "Calendar month, 1 to 12.",
+                        "type": "integer",
+                        "example": 11,
+                        "x-ork-visibility": "public"
+                    },
+                    "total": {
+                        "description": "Distinct players with a sign-in that month.",
+                        "type": "integer",
+                        "example": 120,
+                        "x-ork-visibility": "public"
+                    },
+                    "in_person": {
+                        "description": "Of those, players with an in-person sign-in.",
+                        "type": "integer",
+                        "example": 110,
+                        "x-ork-visibility": "public"
+                    },
+                    "online": {
+                        "description": "Of those, players with an online sign-in.",
+                        "type": "integer",
+                        "example": 15,
+                        "x-ork-visibility": "public"
+                    },
+                    "online_only": {
+                        "description": "Players who signed in online but never in person that month.",
+                        "type": "integer",
+                        "example": 10,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ReportMonthlyChartPointListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `ReportMonthlyChartPoint`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `ReportMonthlyChartPoint` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/ReportMonthlyChartPoint"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "ReportNewPlayer": {
+                "description": "One new player (GET /v2/reports/new-player-attendance with include_player_details). Needs a signed-in caller.",
+                "required": [
+                    "player_id",
+                    "persona",
+                    "park_id",
+                    "park_name",
+                    "first_sign_in",
+                    "visits_in_period",
+                    "last_sign_in"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "Player id.",
+                        "type": "integer",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "persona": {
+                        "description": "Persona.",
+                        "type": "string",
+                        "example": "Bob the Bold",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Park of the first sign-in.",
+                        "type": "integer",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Name of that park.",
+                        "type": "string",
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "first_sign_in": {
+                        "description": "Date of the first sign-in.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-10-03",
+                        "x-ork-visibility": "public"
+                    },
+                    "visits_in_period": {
+                        "description": "Visits in the window.",
+                        "type": "integer",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "last_sign_in": {
+                        "description": "Date of the latest sign-in.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-11-14",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ReportNewPlayerAttendance": {
+                "description": "New-player attendance over a window (GET /v2/reports/new-player-attendance).",
+                "required": [
+                    "summary",
+                    "players"
+                ],
+                "properties": {
+                    "summary": {
+                        "description": "One row per active park of the kingdom (or of the park scope), or per active kingdom when no scope is given.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ReportNewPlayerSummaryRow"
+                        },
+                        "example": [],
+                        "x-ork-visibility": "public"
+                    },
+                    "players": {
+                        "description": "The new players, by park then persona; empty unless include_player_details is true.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ReportNewPlayer"
+                        },
+                        "example": [],
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ReportNewPlayerAttendanceEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `ReportNewPlayerAttendance`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/ReportNewPlayerAttendance"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "ReportNewPlayerSummaryRow": {
+                "description": "New players of one park (or one kingdom) in a window (GET /v2/reports/new-player-attendance).",
+                "required": [
+                    "park_id",
+                    "kingdom_id",
+                    "name",
+                    "new_players",
+                    "returning_players",
+                    "return_percent",
+                    "new_player_visits",
+                    "average_visits_per_new_player"
+                ],
+                "properties": {
+                    "park_id": {
+                        "description": "Park id; null in the all-kingdoms form.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "Kingdom id; set only in the all-kingdoms form.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "name": {
+                        "description": "Park name, or kingdom name in the all-kingdoms form.",
+                        "type": "string",
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "new_players": {
+                        "description": "Players whose first ever sign-in falls in the window.",
+                        "type": "integer",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "returning_players": {
+                        "description": "Of those, players with 2 or more visits in the window.",
+                        "type": "integer",
+                        "example": 5,
+                        "x-ork-visibility": "public"
+                    },
+                    "return_percent": {
+                        "description": "Returning players as a percent of new players, 1 decimal.",
+                        "type": "number",
+                        "example": 41.7,
+                        "x-ork-visibility": "public"
+                    },
+                    "new_player_visits": {
+                        "description": "Visits the new players made in the window.",
+                        "type": "integer",
+                        "example": 30,
+                        "x-ork-visibility": "public"
+                    },
+                    "average_visits_per_new_player": {
+                        "description": "Visits per new player, 2 decimals.",
+                        "type": "number",
+                        "example": 2.5,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ReportParkAttendance": {
+                "description": "Park attendance over a window (GET /v2/reports/park-attendance).",
+                "required": [
+                    "kingdom_id",
+                    "park_id",
+                    "unique_players",
+                    "unique_members",
+                    "parks",
+                    "players"
+                ],
+                "properties": {
+                    "kingdom_id": {
+                        "description": "Kingdom id.",
+                        "type": "integer",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "The park of the single-park form; null for the all-parks form.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "unique_players": {
+                        "description": "All-parks form: distinct players across the whole kingdom in the window; null otherwise.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 240,
+                        "x-ork-visibility": "public"
+                    },
+                    "unique_members": {
+                        "description": "All-parks form: of those, players at their home park; null otherwise.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 150,
+                        "x-ork-visibility": "public"
+                    },
+                    "parks": {
+                        "description": "All-parks form: one row per park and period; empty for the single-park form.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ReportParkAttendancePark"
+                        },
+                        "example": [],
+                        "x-ork-visibility": "public"
+                    },
+                    "players": {
+                        "description": "Single-park form: one row per player and period; empty for the all-parks form.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ReportParkAttendancePlayer"
+                        },
+                        "example": [],
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ReportParkAttendanceEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `ReportParkAttendance`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/ReportParkAttendance"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "ReportParkAttendancePark": {
+                "description": "One park in one period of the park attendance report (GET /v2/reports/park-attendance, all-parks form).",
+                "required": [
+                    "park_id",
+                    "name",
+                    "period",
+                    "total_sign_ins",
+                    "unique_players",
+                    "unique_members",
+                    "weeks_in_period",
+                    "months_in_period",
+                    "members_2plus",
+                    "members_3plus",
+                    "members_4plus"
+                ],
+                "properties": {
+                    "park_id": {
+                        "description": "Park id.",
+                        "type": "integer",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "name": {
+                        "description": "Park name.",
+                        "type": "string",
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "period": {
+                        "description": "Period label: 2026-11 (monthly), 2026-W45 (weekly), 2026-Q4 (quarterly) or 2026 (annually).",
+                        "type": "string",
+                        "example": "2026-11",
+                        "x-ork-visibility": "public"
+                    },
+                    "total_sign_ins": {
+                        "description": "Sign-ins in the period.",
+                        "type": "integer",
+                        "example": 120,
+                        "x-ork-visibility": "public"
+                    },
+                    "unique_players": {
+                        "description": "Distinct players who signed in.",
+                        "type": "integer",
+                        "example": 60,
+                        "x-ork-visibility": "public"
+                    },
+                    "unique_members": {
+                        "description": "Of those, players whose home park it is.",
+                        "type": "integer",
+                        "example": 35,
+                        "x-ork-visibility": "public"
+                    },
+                    "weeks_in_period": {
+                        "description": "Distinct weeks with a sign-in.",
+                        "type": "integer",
+                        "example": 4,
+                        "x-ork-visibility": "public"
+                    },
+                    "months_in_period": {
+                        "description": "Distinct months with a sign-in.",
+                        "type": "integer",
+                        "example": 1,
+                        "x-ork-visibility": "public"
+                    },
+                    "members_2plus": {
+                        "description": "Home-park members with 2 or more sign-ins.",
+                        "type": "integer",
+                        "example": 20,
+                        "x-ork-visibility": "public"
+                    },
+                    "members_3plus": {
+                        "description": "Home-park members with 3 or more sign-ins.",
+                        "type": "integer",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "members_4plus": {
+                        "description": "Home-park members with 4 or more sign-ins.",
+                        "type": "integer",
+                        "example": 8,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ReportParkAttendancePlayer": {
+                "description": "One player in one period of the single-park attendance report (GET /v2/reports/park-attendance with park_id). Needs a signed-in caller.",
+                "required": [
+                    "player_id",
+                    "persona",
+                    "period",
+                    "sign_in_count"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "Player id.",
+                        "type": "integer",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "persona": {
+                        "description": "Persona.",
+                        "type": "string",
+                        "example": "Bob the Bold",
+                        "x-ork-visibility": "public"
+                    },
+                    "period": {
+                        "description": "Period label: 2026-11 (monthly), 2026-W45 (weekly), 2026-Q4 (quarterly) or 2026 (annually).",
+                        "type": "string",
+                        "example": "2026-11",
+                        "x-ork-visibility": "public"
+                    },
+                    "sign_in_count": {
+                        "description": "Sign-ins at the park in the period.",
+                        "type": "integer",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "waivered": {
+                        "description": "True when the player has a waiver on file. Officer of the park, or admin.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "officer"
+                    },
+                    "dues_paid": {
+                        "description": "Dues status: Life, or the date dues run to; null when not paid. Officer of the park, or admin.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "2027-01-31",
+                        "x-ork-visibility": "officer"
+                    }
+                },
+                "type": "object"
+            },
+            "ReportParkAverage": {
+                "description": "One active park of a kingdom with its weekly attendance (GET /v2/reports/kingdoms/{kingdom_id}/park-averages).",
+                "required": [
+                    "park_id",
+                    "name",
+                    "park_title",
+                    "attendance",
+                    "has_heraldry"
+                ],
+                "properties": {
+                    "park_id": {
+                        "description": "Park id.",
+                        "type": "integer",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "name": {
+                        "description": "Park name.",
+                        "type": "string",
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_title": {
+                        "description": "Park title such as Barony; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Barony",
+                        "x-ork-visibility": "public"
+                    },
+                    "attendance": {
+                        "description": "Player-weeks of attendance in the window (a player counts once per week).",
+                        "type": "integer",
+                        "example": 212,
+                        "x-ork-visibility": "public"
+                    },
+                    "has_heraldry": {
+                        "description": "True when the park has a heraldry image.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ReportParkAverageListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `ReportParkAverage`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `ReportParkAverage` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/ReportParkAverage"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "ReportParkExtendedAverage": {
+                "description": "One park in the extended averages overlay (GET /v2/reports/kingdoms/{kingdom_id}/extended-park-averages).",
+                "required": [
+                    "park_id",
+                    "attendance",
+                    "monthly_average",
+                    "total_players",
+                    "total_members"
+                ],
+                "properties": {
+                    "park_id": {
+                        "description": "Park id.",
+                        "type": "integer",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "attendance": {
+                        "description": "Player-weeks in the last 6 months.",
+                        "type": "integer",
+                        "example": 212,
+                        "x-ork-visibility": "public"
+                    },
+                    "monthly_average": {
+                        "description": "Average distinct players per month over the last 12 months.",
+                        "type": "number",
+                        "example": 18.25,
+                        "x-ork-visibility": "public"
+                    },
+                    "total_players": {
+                        "description": "Distinct active players who signed in at the park in the last 12 months.",
+                        "type": "integer",
+                        "example": 60,
+                        "x-ork-visibility": "public"
+                    },
+                    "total_members": {
+                        "description": "Of those, players whose home park it is.",
+                        "type": "integer",
+                        "example": 35,
+                        "x-ork-visibility": "public"
+                    },
+                    "previous_attendance": {
+                        "description": "Player-weeks in the 6 months before that window. Admin only.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 180,
+                        "x-ork-visibility": "admin"
+                    },
+                    "previous_monthly_average": {
+                        "description": "Average distinct players per month in the year before. Admin only.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 16.5,
+                        "x-ork-visibility": "admin"
+                    }
+                },
+                "type": "object"
+            },
+            "ReportParkMonthlyAverage": {
+                "description": "Average distinct players per month of one park over the last year (GET /v2/reports/kingdoms/{kingdom_id}/park-monthly-averages).",
+                "required": [
+                    "park_id",
+                    "monthly_average"
+                ],
+                "properties": {
+                    "park_id": {
+                        "description": "Park id.",
+                        "type": "integer",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "monthly_average": {
+                        "description": "Average distinct players per month with attendance, 2 decimals.",
+                        "type": "number",
+                        "example": 18.25,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ReportParkMonthlyAverageListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `ReportParkMonthlyAverage`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `ReportParkMonthlyAverage` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/ReportParkMonthlyAverage"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "ReportTopPark": {
+                "description": "One park in the top parks by attendance (GET /v2/reports/top-parks).",
+                "required": [
+                    "park_id",
+                    "name",
+                    "kingdom_id",
+                    "kingdom_name",
+                    "park_title",
+                    "attendance",
+                    "has_heraldry"
+                ],
+                "properties": {
+                    "park_id": {
+                        "description": "Park id.",
+                        "type": "integer",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "name": {
+                        "description": "Park name.",
+                        "type": "string",
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "Kingdom id.",
+                        "type": "integer",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Kingdom name.",
+                        "type": "string",
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_title": {
+                        "description": "Park title such as Barony; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Barony",
+                        "x-ork-visibility": "public"
+                    },
+                    "attendance": {
+                        "description": "Player-weeks of attendance in the window (a player counts once per week).",
+                        "type": "integer",
+                        "example": 212,
+                        "x-ork-visibility": "public"
+                    },
+                    "has_heraldry": {
+                        "description": "True when the park has a heraldry image.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ReportTopParkListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `ReportTopPark`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `ReportTopPark` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/ReportTopPark"
                         }
                     },
                     "meta": {

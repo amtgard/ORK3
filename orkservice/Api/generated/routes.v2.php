@@ -42,19 +42,28 @@ return [
         'GET /v2/reference/schedule-categories' => 82,
         'GET /v2/reference/survey-question-types' => 83,
         'GET /v2/reference/voting-rules' => 84,
-        'GET /v2/search' => 85,
-        'GET /v2/search/locations' => 86,
-        'GET /v2/units' => 88,
-        'GET /v2/units/activity' => 89,
-        'GET /v2/weather/archive' => 92,
-        'GET /v2/weather/freshness' => 93,
-        'GET /v2/weather/play' => 94,
-        'GET /v2/weather/severities' => 95,
-        'GET /v2/weather/summary' => 96,
-        'GET /v2/weather/upcoming-events' => 97,
+        'GET /v2/reports/active-kingdoms' => 85,
+        'GET /v2/reports/active-players' => 86,
+        'GET /v2/reports/attendance-summary' => 87,
+        'GET /v2/reports/distinct-player-stats' => 88,
+        'GET /v2/reports/event-attendance' => 89,
+        'GET /v2/reports/monthly-chart' => 93,
+        'GET /v2/reports/new-player-attendance' => 94,
+        'GET /v2/reports/park-attendance' => 95,
+        'GET /v2/reports/top-parks' => 96,
+        'GET /v2/search' => 97,
+        'GET /v2/search/locations' => 98,
+        'GET /v2/units' => 100,
+        'GET /v2/units/activity' => 101,
+        'GET /v2/weather/archive' => 104,
+        'GET /v2/weather/freshness' => 105,
+        'GET /v2/weather/play' => 106,
+        'GET /v2/weather/severities' => 107,
+        'GET /v2/weather/summary' => 108,
+        'GET /v2/weather/upcoming-events' => 109,
         'POST /v2/me/authorization-checks' => 46,
         'POST /v2/me/sessions/current/rotate' => 51,
-        'POST /v2/sessions' => 87,
+        'POST /v2/sessions' => 99,
     ],
     'dynamic' => [
         'DELETE' => [
@@ -81,6 +90,27 @@ return [
                     'date',
                 ],
                 13,
+            ],
+            [
+                '#^/v2/reports/kingdoms/(\\d+)/extended\\-park\\-averages$#D',
+                [
+                    'kingdom_id',
+                ],
+                90,
+            ],
+            [
+                '#^/v2/reports/kingdoms/(\\d+)/park\\-averages$#D',
+                [
+                    'kingdom_id',
+                ],
+                91,
+            ],
+            [
+                '#^/v2/reports/kingdoms/(\\d+)/park\\-monthly\\-averages$#D',
+                [
+                    'kingdom_id',
+                ],
+                92,
             ],
             [
                 '#^/v2/calendar\\-items/(\\d+)$#D',
@@ -150,7 +180,7 @@ return [
                 [
                     'unit_id',
                 ],
-                90,
+                102,
             ],
             [
                 '#^/v2/courts/(\\d+)/lines$#D',
@@ -332,7 +362,7 @@ return [
                 [
                     'unit_id',
                 ],
-                91,
+                103,
             ],
             [
                 '#^/v2/parks/(\\d+)/weather/archive$#D',
@@ -4880,6 +4910,846 @@ return [
             'deprecated' => false,
             'sunset' => null,
             'person_level' => false,
+        ],
+        [
+            'id' => 'listReportActiveKingdoms',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\ReportsAttendanceResource',
+                'listActiveKingdoms',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 5,
+            'cache' => 600,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'attendance_type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'all',
+                            'in_person',
+                            'online',
+                        ],
+                        'default' => 'all',
+                    ],
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'ReportActiveKingdom',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Report/GetActiveKingdomsSummary',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listReportActivePlayers',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\ReportsAttendancePlayersResource',
+                'listActivePlayers',
+            ],
+            'scope' => 'reports:read',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 5,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'months' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 24,
+                    ],
+                    'weeks' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 104,
+                    ],
+                    'minimum_weeks' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 104,
+                        'default' => 0,
+                    ],
+                    'minimum_days' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 1000,
+                        'default' => 6,
+                    ],
+                    'minimum_credits' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 1000,
+                        'default' => 9,
+                    ],
+                    'monthly_credit_cap' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 31,
+                        'default' => 6,
+                    ],
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'ReportActivePlayer',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Report/GetActivePlayers',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listReportAttendanceSummary',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\ReportsAttendanceSeriesResource',
+                'listAttendanceSummary',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 5,
+            'cache' => 600,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'from' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'maxLength' => 10,
+                    ],
+                    'to' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'maxLength' => 10,
+                    ],
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'by' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'date',
+                            'week',
+                        ],
+                        'default' => 'date',
+                    ],
+                ],
+                'required' => [
+                    'from',
+                    'to',
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'ReportAttendanceSummaryRow',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Report/AttendanceSummary',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'getReportDistinctPlayerStats',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\ReportsAttendanceSeriesResource',
+                'getDistinctPlayerStats',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 5,
+            'cache' => 600,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'from' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'maxLength' => 10,
+                    ],
+                    'to' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'maxLength' => 10,
+                    ],
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'from',
+                    'to',
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'ReportDistinctPlayerStats',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Report/GetDistinctPlayerStats',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listReportEventAttendance',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\ReportsAttendanceSeriesResource',
+                'listEventAttendance',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 5,
+            'cache' => 600,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'ReportEventAttendanceRow',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Report/EventAttendanceReport',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'getReportKingdomExtendedParkAverages',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\ReportsAttendanceResource',
+                'getKingdomExtendedParkAverages',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 5,
+            'cache' => 600,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'attendance_type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'all',
+                            'in_person',
+                            'online',
+                        ],
+                        'default' => 'all',
+                    ],
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'ReportKingdomExtendedAverages',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Report/GetKingdomExtendedParkAverages',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listReportKingdomParkAverages',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\ReportsAttendanceResource',
+                'listKingdomParkAverages',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 5,
+            'cache' => 600,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'weeks' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 104,
+                        'default' => 26,
+                    ],
+                    'attendance_type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'all',
+                            'in_person',
+                            'online',
+                        ],
+                        'default' => 'all',
+                    ],
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'ReportParkAverage',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Report/GetKingdomParkAverages',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listReportKingdomParkMonthlyAverages',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\ReportsAttendanceResource',
+                'listKingdomParkMonthlyAverages',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 5,
+            'cache' => 600,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'attendance_type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'all',
+                            'in_person',
+                            'online',
+                        ],
+                        'default' => 'all',
+                    ],
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'ReportParkMonthlyAverage',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Report/GetKingdomParkMonthlyAverages',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listReportMonthlyChart',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\ReportsAttendanceSeriesResource',
+                'listMonthlyChart',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 5,
+            'cache' => 600,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'from' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'maxLength' => 10,
+                    ],
+                    'to' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'maxLength' => 10,
+                    ],
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'from',
+                    'to',
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'ReportMonthlyChartPoint',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Report/GetMonthlyChartData',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'getReportNewPlayerAttendance',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\ReportsAttendancePlayersResource',
+                'getNewPlayerAttendance',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 5,
+            'cache' => 300,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'from' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'maxLength' => 10,
+                    ],
+                    'to' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'maxLength' => 10,
+                    ],
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'include_player_details' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'default' => false,
+                    ],
+                    'attendance_type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'all',
+                            'in_person',
+                            'online',
+                        ],
+                        'default' => 'all',
+                    ],
+                ],
+                'required' => [
+                    'from',
+                    'to',
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'ReportNewPlayerAttendance',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Report/GetNewPlayerAttendance',
+                'Report/GetNewPlayerAttendanceByKingdom',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'getReportParkAttendance',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\ReportsAttendancePlayersResource',
+                'getParkAttendance',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 5,
+            'cache' => 300,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'from' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'maxLength' => 10,
+                    ],
+                    'to' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'maxLength' => 10,
+                    ],
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'period' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'weekly',
+                            'monthly',
+                            'quarterly',
+                            'annually',
+                        ],
+                        'default' => 'monthly',
+                    ],
+                    'local_players_only' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'default' => false,
+                    ],
+                    'min_sign_ins' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 1000,
+                        'default' => 0,
+                    ],
+                    'attendance_type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'all',
+                            'in_person',
+                            'online',
+                        ],
+                        'default' => 'all',
+                    ],
+                ],
+                'required' => [
+                    'from',
+                    'to',
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'ReportParkAttendance',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Report/ParkAttendanceAllParks',
+                'Report/ParkAttendanceSinglePark',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listReportTopParks',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\ReportsAttendanceResource',
+                'listTopParks',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 5,
+            'cache' => 600,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'from' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'maxLength' => 10,
+                    ],
+                    'to' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'maxLength' => 10,
+                    ],
+                    'limit' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 100,
+                        'default' => 25,
+                    ],
+                    'attendance_type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'all',
+                            'in_person',
+                            'online',
+                        ],
+                        'default' => 'all',
+                    ],
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'ReportTopPark',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Report/GetTopParksByAttendance',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
         ],
         [
             'id' => 'searchAll',
