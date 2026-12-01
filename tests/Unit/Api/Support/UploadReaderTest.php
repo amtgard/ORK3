@@ -152,6 +152,13 @@ final class UploadReaderTest extends TestCase
         $this->assertSame(1048576, UploadReader::cap(UploadReader::BANNER));
         $this->assertSame(2000000, UploadReader::cap(UploadReader::SURVEY_IMAGE));
         $this->assertSame(348000 + 16384, UploadReader::maxBody(UploadReader::HERALDRY));
+        foreach (UploadReader::CAPS as $kind => $cap) {
+            $this->assertSame($cap + 16384, UploadReader::MAX_BODY[$kind], $kind);
+            $this->assertSame(UploadReader::MAX_BODY[$kind], UploadReader::maxBody($kind));
+            $this->assertArrayHasKey($kind, UploadReader::TYPES);
+            $this->assertArrayHasKey($kind, UploadReader::MAX_PIXELS);
+        }
+        $this->assertSame(['image/jpeg', 'image/png'], UploadReader::TYPES[UploadReader::SURVEY_IMAGE]);
         $this->expectException(\InvalidArgumentException::class);
         UploadReader::cap('nope');
     }
@@ -250,6 +257,10 @@ final class UploadReaderTest extends TestCase
         $this->assertSame($pdf, $r['bytes']);
         // a PDF with leading junk is not admitted even where finfo might still call it a PDF
         $this->problem(415, fn () => UploadReader::read(self::putFile("\n" . $pdf), UploadReader::WAIVER));
+        // nor one without %%EOF in its last KiB (truncated, or carrying a trailing payload)
+        $this->problem(415, fn () => UploadReader::read(self::putFile(substr($pdf, 0, -6)), UploadReader::WAIVER));
+        $this->problem(415, fn () => UploadReader::read(self::putFile($pdf . str_repeat('x', 1025)), UploadReader::WAIVER));
+        $this->assertSame('application/pdf', UploadReader::read(self::putFile($pdf . str_repeat("\n", 1000)), UploadReader::WAIVER)['mime']);
         // images on the waiver route are re-encoded like any other
         $this->assertSame('image/jpeg', UploadReader::read(self::putFile(self::image('jpeg')), UploadReader::WAIVER)['mime']);
     }
@@ -290,12 +301,33 @@ final class UploadReaderTest extends TestCase
 
     public function testDimensionBombIsRefusedBeforeDecoding(): void
     {
+        // only the IHDR is real, so a 413 (not a 415 from a failed decode) proves the refusal came from the header
         $bomb = self::pngBomb(30000, 30000);
         $this->assertLessThan(2000, strlen($bomb));
-        $before = memory_get_peak_usage();
-        $this->problem(413, fn () => UploadReader::read(self::putFile($bomb), UploadReader::SURVEY_IMAGE));
-        $this->assertLessThan($before + 50_000_000, memory_get_peak_usage());
-        $this->problem(413, fn () => UploadReader::read(self::putFile(self::pngBomb(UploadReader::MAX_SIDE + 1, 1)), UploadReader::HERALDRY));
+        $p = $this->problem(413, fn () => UploadReader::read(self::putFile($bomb), UploadReader::SURVEY_IMAGE));
+        $this->assertStringContainsString('pixels', (string) $p->detail);
+        $this->problem(413, fn () => UploadReader::read(self::putFile(self::pngBomb(UploadReader::MAX_SIDE + 1, 1)), UploadReader::PLAYER_IMAGE));
+    }
+
+    public function testPixelCapIsPerKind(): void
+    {
+        $nineMp = self::pngBomb(3000, 3000);
+        foreach ([UploadReader::HERALDRY, UploadReader::WAIVER] as $kind) {
+            $this->assertSame(8000000, UploadReader::MAX_PIXELS[$kind]);
+            $p = $this->problem(413, fn () => UploadReader::read(self::putFile($nineMp), $kind));
+            $this->assertStringContainsString('8000000 pixels', (string) $p->detail);
+        }
+        // under the 20 MP photo cap the pixel check passes; what refuses the fake image next is the memory guard
+        // (413 under a small memory_limit) or the decode (415), never the per-kind pixel cap
+        foreach ([UploadReader::PLAYER_IMAGE, UploadReader::BANNER] as $kind) {
+            try {
+                UploadReader::read(self::putFile($nineMp), $kind);
+                $this->fail('a header-only PNG cannot decode');
+            } catch (Problem $p) {
+                $this->assertContains($p->status, [413, 415]);
+                $this->assertStringNotContainsString('pixels in all', (string) $p->detail, $kind);
+            }
+        }
     }
 
     public function testEmptyAndMissingFileAre422(): void
@@ -447,6 +479,37 @@ final class UploadReaderTest extends TestCase
         $this->problem(415, fn () => UploadReader::validateOnly(self::post(['file' => $this->phpFile('<svg xmlns="http://www.w3.org/2000/svg"/>')]), UploadReader::SURVEY_IMAGE));
         $this->problem(415, fn () => UploadReader::validateOnly(self::post(['file' => $this->phpFile(substr(self::image('png'), 0, 40))]), UploadReader::SURVEY_IMAGE));
         $this->problem(413, fn () => UploadReader::validateOnly(self::post(['file' => $this->phpFile(self::pngBomb(30000, 30000))]), UploadReader::SURVEY_IMAGE));
+    }
+
+    public function testSurveyImageIsJpegOrPngOnly(): void
+    {
+        foreach (['gif', 'webp'] as $fmt) {
+            $p = $this->problem(415, fn () => UploadReader::validateOnly(self::post(['file' => $this->phpFile(self::image($fmt))]), UploadReader::SURVEY_IMAGE));
+            $this->assertSame('The file must be JPEG or PNG.', $p->detail);
+            $this->problem(415, fn () => UploadReader::read(self::putFile(self::image($fmt)), UploadReader::SURVEY_IMAGE));
+        }
+        foreach (['png' => 'image/png', 'jpeg' => 'image/jpeg'] as $fmt => $mime) {
+            $this->assertSame($mime, UploadReader::validateOnly(self::post(['file' => $this->phpFile(self::image($fmt))]), UploadReader::SURVEY_IMAGE)['mime']);
+        }
+    }
+
+    public function testFilenameStarAloneMakesTheFilePart(): void
+    {
+        $raw = '--' . self::B . "\r\nContent-Disposition: form-data; name=\"file\"; filename*=UTF-8''x.png\r\n\r\n" . self::image('png') . "\r\n--" . self::B . "--\r\n";
+        $this->assertSame('image/png', UploadReader::read(self::put($raw), UploadReader::HERALDRY)['mime']);
+    }
+
+    public function testDeclaredFieldNamesArePlainIdentifiers(): void
+    {
+        foreach (['a.b', '_x', '1a', 'a-b', 'file', ''] as $bad) {
+            try {
+                UploadReader::read(self::putFile(self::image('png')), UploadReader::HERALDRY, [$bad]);
+                $this->fail('accepted declared name ' . $bad);
+            } catch (\InvalidArgumentException $e) {
+                $this->addToAssertionCount(1);
+            }
+        }
+        $this->assertSame([], UploadReader::read(self::putFile(self::image('png')), UploadReader::HERALDRY, ['offset_x', 'Logo2'])['fields']);
     }
 
     public function testValidateOnlyNeedsAPhpUpload(): void

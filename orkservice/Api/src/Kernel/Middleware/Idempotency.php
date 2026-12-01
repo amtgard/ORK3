@@ -154,7 +154,7 @@ final class Idempotency implements MiddlewareContract
                 return 'raw:' . hash('sha256', $request->rawBody);
             }
             foreach ($parts as $part) {
-                if ($part['filename'] === null) {
+                if (!$part['is_file']) { // a file part carries `filename` or `filename*` (Multipart)
                     $fields[$part['name']] = $part['body'];
                 } else {
                     $files[$part['name']] = hash('sha256', $part['body']);

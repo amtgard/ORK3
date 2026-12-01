@@ -16,19 +16,33 @@ use Ork\Api\Kernel\Request;
  * It reads exactly one file part named `file` and, optionally, the scalar fields the route declares:
  * - POST: from PHP's `$_FILES`/`$_POST` (`Request::$files`, `Request::$form`);
  * - PUT/PATCH (PHP 8.1 parses neither): from `Request::$rawBody` through the strict, bounded `Multipart` parser.
- * At most `Multipart::MAX_PARTS` parts; a repeated name is 400; an undeclared part is 422 `unknown_property`.
+ * At most `Multipart::MAX_PARTS` parts; an undeclared part is 422 `unknown_property`.
+ *
+ * POST and PUT/PATCH differ where PHP has already parsed a POST before we see it:
+ * - duplicate names: PUT/PATCH refuses a repeated part name (400). On POST PHP keeps only the last `$_POST` value
+ *   of a repeated name, so a duplicate field cannot be detected; a repeated `file` becomes PHP's last file;
+ * - `file` sent as a plain field: PUT/PATCH answers 422 `invalid` on `body.file` (the part has no `filename` or
+ *   `filename*`). On POST PHP puts it in `$_POST`, where it is an undeclared field (422 `unknown_property` on
+ *   `body.file`), and the missing upload adds 422 `required`;
+ * - a declared field sent as a file: 422 `invalid` on PUT/PATCH; on POST it lands in `$_FILES` under its own
+ *   name, so it is 422 `unknown_property`;
+ * - a field part's `Content-Type`: PUT/PATCH requires `text/plain` when one is sent (422 `invalid`); PHP drops
+ *   part types for `$_POST`, so on POST any field type is read as text. Either way the value must be UTF-8 text
+ *   without control characters, at most FIELD_MAX_BYTES.
  *
  * Nothing the client says about the file is trusted: the filename is ignored, the part `Content-Type` is ignored,
- * PHP's `size` is ignored (the bytes are measured). The type is sniffed with `finfo` on the bytes: JPEG, PNG, GIF
- * and WebP only (SVG and everything else is 415), plus, on the waiver route only, a PDF whose bytes start `%PDF-`.
+ * PHP's `size` is ignored (the bytes are measured). The type is sniffed with `finfo` on the bytes and must be in
+ * the kind's TYPES list (SVG never is): JPEG, PNG, GIF or WebP; the survey image JPEG or PNG only (the domain's
+ * own list); the waiver also a PDF whose bytes start `%PDF-` and end with `%%EOF` in the last KiB.
  * Images are decoded with GD and re-encoded (PNG stays PNG, as does a GIF or WebP with transparency; everything
  * else becomes JPEG), which strips EXIF/GPS and every trailing or embedded payload (polyglots). A JPEG's EXIF
- * orientation is applied before the EXIF is dropped. Declared dimensions are checked before decoding, so a small
- * file cannot expand into gigabytes of pixels.
+ * orientation is applied before the EXIF is dropped. Declared dimensions are checked against the kind's MAX_PIXELS
+ * and MAX_SIDE before decoding, so a small file cannot expand into gigabytes of pixels.
  *
  * Caps (CAPS, decoded bytes; the domain limits are in base64 characters) apply to the input and to the
  * re-encoded output: an output over the cap is 413 "too large after re-encoding" and never reaches the domain.
- * A route's `x-ork-max-body` is `maxBody($kind)` (cap plus 16 KiB of multipart overhead).
+ * A route's `x-ork-max-body` is `UploadReader::MAX_BODY[UploadReader::<KIND>]` (a constant expression, usable in
+ * the attribute): the cap plus 16 KiB of multipart overhead.
  *
  * No temporary files: the parser works on the in-memory body, GD reads from and writes to strings. A POST upload's
  * temp file belongs to PHP, which deletes it at the end of the request; validate-only mode hands its path to the
@@ -53,14 +67,44 @@ final class UploadReader
 
     /** Multipart overhead allowed on top of the file cap in `x-ork-max-body`. */
     public const MULTIPART_OVERHEAD = 16384;
+
+    /** `x-ork-max-body` per kind: the cap plus MULTIPART_OVERHEAD. */
+    public const MAX_BODY = [
+        self::HERALDRY => self::CAPS[self::HERALDRY] + self::MULTIPART_OVERHEAD,
+        self::WAIVER => self::CAPS[self::WAIVER] + self::MULTIPART_OVERHEAD,
+        self::PLAYER_IMAGE => self::CAPS[self::PLAYER_IMAGE] + self::MULTIPART_OVERHEAD,
+        self::BANNER => self::CAPS[self::BANNER] + self::MULTIPART_OVERHEAD,
+        self::SURVEY_IMAGE => self::CAPS[self::SURVEY_IMAGE] + self::MULTIPART_OVERHEAD,
+    ];
+
+    private const IMAGES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+
+    /** Sniffed types each kind accepts. The survey image matches `Survey::imageAdd`'s own JPEG/PNG list. */
+    public const TYPES = [
+        self::HERALDRY => self::IMAGES,
+        self::WAIVER => ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf'],
+        self::PLAYER_IMAGE => self::IMAGES,
+        self::BANNER => self::IMAGES,
+        self::SURVEY_IMAGE => ['image/jpeg', 'image/png'],
+    ];
+
+    /**
+     * Most decoded pixels per kind. Heraldry and waiver outputs must fit 348,000 bytes, so anything past about
+     * 8 MP cannot succeed and only costs GD memory; photos (player image, banner, survey image) keep 20 MP.
+     */
+    public const MAX_PIXELS = [
+        self::HERALDRY => 8000000,
+        self::WAIVER => 8000000,
+        self::PLAYER_IMAGE => 20000000,
+        self::BANNER => 20000000,
+        self::SURVEY_IMAGE => 20000000,
+    ];
     /** Longest declared field value, in bytes. */
     public const FIELD_MAX_BYTES = 1024;
     /** Decoded-image bounds, checked from the header before GD allocates anything. */
     public const MAX_SIDE = 12000;
-    public const MAX_PIXELS = 20000000;
     public const JPEG_QUALITY = 90;
 
-    private const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
     /** Bytes GD needs per pixel, generously: a truecolor buffer plus the flattening canvas. */
     private const BYTES_PER_PIXEL = 10;
 
@@ -76,7 +120,8 @@ final class UploadReader
     /** The `x-ork-max-body` for an upload route of this kind. */
     public static function maxBody(string $kind): int
     {
-        return self::cap($kind) + self::MULTIPART_OVERHEAD;
+        self::cap($kind);
+        return self::MAX_BODY[$kind];
     }
 
     /** True when the request body is multipart/form-data (for routes that also accept JSON, such as the waiver). */
@@ -110,7 +155,7 @@ final class UploadReader
         if ($mime === 'application/pdf') {
             return ['bytes' => $bytes, 'mime' => $mime, 'base64' => base64_encode($bytes), 'fields' => $values];
         }
-        [$out, $outMime] = self::reencode($bytes, $mime);
+        [$out, $outMime] = self::reencode($bytes, $mime, $kind);
         unset($bytes);
         if (strlen($out) > $cap) {
             throw new Problem(413, ErrorCodes::PAYLOAD_TOO_LARGE, 'Payload too large', 'too large after re-encoding');
@@ -142,7 +187,7 @@ final class UploadReader
         $bytes = self::readUpload($path, $cap);
         $mime = self::sniff($bytes, $kind);
         if ($mime !== 'application/pdf') {
-            self::decode($bytes, $mime);
+            self::decode($bytes, $mime, $kind);
         }
         return ['path' => $path, 'mime' => $mime, 'size' => strlen($bytes), 'fields' => $values];
     }
@@ -164,7 +209,7 @@ final class UploadReader
         foreach (Multipart::parse((string) $request->header('content-type'), $request->rawBody) as $part) {
             $name = $part['name'];
             if ($name === 'file') {
-                if ($part['filename'] === null) {
+                if (!$part['is_file']) {
                     $errors[] = self::error('body.file', 'invalid', 'The `file` part must be a file part (with a filename parameter).');
                     continue;
                 }
@@ -174,7 +219,7 @@ final class UploadReader
                 $file = $part['body'];
             } elseif (!in_array($name, $declared, true)) {
                 $errors[] = self::error('body.' . $name, 'unknown_property', 'Unknown property.');
-            } elseif ($part['filename'] !== null) {
+            } elseif ($part['is_file']) {
                 $errors[] = self::error('body.' . $name, 'invalid', 'This field must be a plain form field, not a file.');
             } elseif ($part['type'] !== null && $part['type'] !== 'text/plain') {
                 $errors[] = self::error('body.' . $name, 'invalid', 'This field must be text/plain.');
@@ -315,18 +360,26 @@ final class UploadReader
     private static function sniff(string $bytes, string $kind): string
     {
         $mime = (string) (new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes);
-        if (in_array($mime, self::IMAGE_TYPES, true)) {
-            return $mime;
+        $accepted = self::TYPES[$kind];
+        if ($mime === 'application/pdf') {
+            // a whole PDF: the header at the start and the end-of-file marker in the last KiB
+            $ok = in_array($mime, $accepted, true) && strncmp($bytes, '%PDF-', 5) === 0
+                && str_contains(substr($bytes, -1024), '%%EOF');
+        } else {
+            $ok = in_array($mime, $accepted, true);
         }
-        if ($kind === self::WAIVER && $mime === 'application/pdf' && strncmp($bytes, '%PDF-', 5) === 0) {
-            return $mime;
+        if (!$ok) {
+            $names = ['image/jpeg' => 'JPEG', 'image/png' => 'PNG', 'image/gif' => 'GIF', 'image/webp' => 'WebP', 'application/pdf' => 'PDF'];
+            $list = array_map(static fn (string $t): string => $names[$t], $accepted);
+            $last = array_pop($list);
+            throw new Problem(415, ErrorCodes::UNSUPPORTED_MEDIA_TYPE, 'Unsupported media type', 'The file must be '
+                . ($list === [] ? '' : implode(', ', $list) . ' or ') . $last . '.');
         }
-        throw new Problem(415, ErrorCodes::UNSUPPORTED_MEDIA_TYPE, 'Unsupported media type', 'The file must be a JPEG, PNG, GIF or WebP image'
-            . ($kind === self::WAIVER ? ', or a PDF' : '') . '.');
+        return $mime;
     }
 
     /** Decodes after checking the declared dimensions; 415 when GD cannot, 413 when it is too big to try. */
-    private static function decode(string $bytes, string $mime): \GdImage
+    private static function decode(string $bytes, string $mime, string $kind): \GdImage
     {
         $info = @getimagesizefromstring($bytes);
         if (!is_array($info) || ($info['mime'] ?? '') !== $mime || (int) $info[0] < 1 || (int) $info[1] < 1) {
@@ -334,9 +387,10 @@ final class UploadReader
         }
         $w = (int) $info[0];
         $h = (int) $info[1];
-        if ($w > self::MAX_SIDE || $h > self::MAX_SIDE || $w * $h > self::MAX_PIXELS) {
+        $maxPixels = self::MAX_PIXELS[$kind];
+        if ($w > self::MAX_SIDE || $h > self::MAX_SIDE || $w * $h > $maxPixels) {
             throw new Problem(413, ErrorCodes::PAYLOAD_TOO_LARGE, 'Payload too large', 'The image is larger than '
-                . self::MAX_SIDE . ' pixels on a side or ' . self::MAX_PIXELS . ' pixels in all.');
+                . self::MAX_SIDE . ' pixels on a side or ' . $maxPixels . ' pixels in all.');
         }
         $limit = self::memoryLimit();
         if ($limit > 0 && memory_get_usage() + $w * $h * self::BYTES_PER_PIXEL > $limit) {
@@ -350,9 +404,9 @@ final class UploadReader
     }
 
     /** @return array{0: string, 1: string} re-encoded bytes and their type (image/png or image/jpeg) */
-    private static function reencode(string $bytes, string $mime): array
+    private static function reencode(string $bytes, string $mime, string $kind): array
     {
-        $im = self::decode($bytes, $mime);
+        $im = self::decode($bytes, $mime, $kind);
         if ($mime === 'image/jpeg') {
             $im = self::orient($im, $bytes);
         }
@@ -467,7 +521,8 @@ final class UploadReader
     private static function checkDeclared(array $fields): void
     {
         foreach ($fields as $f) {
-            if (!is_string($f) || $f === 'file' || preg_match(Multipart::NAME_PATTERN, $f) !== 1) {
+            // a letter, then letters, digits and underscores: PHP leaves such a name unchanged in $_POST
+            if (!is_string($f) || $f === 'file' || strlen($f) > 64 || preg_match('/^[A-Za-z][A-Za-z0-9_]*$/D', $f) !== 1) {
                 throw new \InvalidArgumentException('Invalid declared upload field');
             }
         }

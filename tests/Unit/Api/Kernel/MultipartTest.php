@@ -43,8 +43,9 @@ final class MultipartTest extends TestCase
             . self::close();
         $parts = Multipart::parse(self::CT, $body);
         $this->assertCount(2, $parts);
-        $this->assertSame(['name' => 'waivered', 'filename' => null, 'type' => null, 'body' => '1'], $parts[0]);
+        $this->assertSame(['name' => 'waivered', 'is_file' => false, 'filename' => null, 'type' => null, 'body' => '1'], $parts[0]);
         $this->assertSame('file', $parts[1]['name']);
+        $this->assertTrue($parts[1]['is_file']);
         $this->assertSame('a b.png', $parts[1]['filename']);
         $this->assertSame('image/png', $parts[1]['type']);
         $this->assertSame($bin, $parts[1]['body']);
@@ -57,6 +58,20 @@ final class MultipartTest extends TestCase
         $parts = Multipart::parse($ct, $body);
         $this->assertSame('x', $parts[0]['name']);
         $this->assertSame('v', $parts[0]['body']);
+    }
+
+    public function testFilenameStarMarksAFilePartAndIsNeverDecoded(): void
+    {
+        // .NET MultipartFormDataContent sends both parameters
+        $both = Multipart::parse(self::CT, self::part("Content-Disposition: form-data; name=file; filename=a.png; filename*=utf-8''%E2%82%AC.png", 'B') . self::close());
+        $this->assertTrue($both[0]['is_file']);
+        $this->assertSame('a.png', $both[0]['filename']);
+        $star = Multipart::parse(self::CT, self::part("Content-Disposition: form-data; name=\"file\"; filename*=UTF-8''a.png", 'B') . self::close());
+        $this->assertTrue($star[0]['is_file']);
+        $this->assertNull($star[0]['filename']);
+        $this->assertSame('B', $star[0]['body']);
+        $plain = Multipart::parse(self::CT, self::part('Content-Disposition: form-data; name="file"', 'B') . self::close());
+        $this->assertFalse($plain[0]['is_file']);
     }
 
     public function testEmptyBodyPartAndZeroParts(): void
@@ -112,7 +127,6 @@ final class MultipartTest extends TestCase
             'empty name' => [self::CT, "--XyZ123\r\nContent-Disposition: form-data; name=\"\"\r\n\r\nv\r\n--XyZ123--", 400],
             'odd name' => [self::CT, "--XyZ123\r\nContent-Disposition: form-data; name=\"<script>\"\r\n\r\nv\r\n--XyZ123--", 400],
             'duplicate param' => [self::CT, "--XyZ123\r\nContent-Disposition: form-data; name=\"x\"; name=\"y\"\r\n\r\nv\r\n--XyZ123--", 400],
-            'filename star' => [self::CT, "--XyZ123\r\nContent-Disposition: form-data; name=\"file\"; filename*=UTF-8''a.png\r\n\r\nv\r\n--XyZ123--", 400],
             'unbalanced quote' => [self::CT, "--XyZ123\r\nContent-Disposition: form-data; name=\"x\r\n\r\nv\r\n--XyZ123--", 400],
             'duplicate name' => [self::CT, $ok . $ok . "--XyZ123--", 400],
             'nested multipart' => [self::CT, "--XyZ123\r\n$cd\r\nContent-Type: multipart/mixed; boundary=inner\r\n\r\n--inner\r\n\r\nx\r\n--inner--\r\n--XyZ123--", 415],

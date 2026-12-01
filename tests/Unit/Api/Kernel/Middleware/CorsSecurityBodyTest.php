@@ -225,6 +225,26 @@ echo json_encode(["code" => http_response_code(), "bad" => $bad, "ork3" => class
         }
     }
 
+    public function testMultipartPostWithoutFilesIsStillABody(): void
+    {
+        // PHP parsed the POST, so rawBody is '': fields alone, or a zero-part body, must still meet the route's types
+        $mp = ['content-type' => 'multipart/form-data; boundary=x'];
+        $fieldsOnly = new Request('POST', '/v2/x', [], $mp, '', [], '127.0.0.1', '01HZZZZZZZZZZZZZZZZZZZZZZZ', ['a' => '1']);
+        $zeroParts = new Request('POST', '/v2/x', [], $mp + ['content-length' => '7'], '', [], '127.0.0.1', '01HZZZZZZZZZZZZZZZZZZZZZZZ');
+        foreach (['fields only' => $fieldsOnly, 'zero parts' => $zeroParts] as $what => $r) {
+            $r->route = $this->route();
+            try {
+                $this->limits($r);
+                $this->fail('expected 415 for ' . $what);
+            } catch (Problem $e) {
+                $this->assertSame(415, $e->status, $what);
+            }
+        }
+        // the same requests pass a route that declares multipart
+        $fieldsOnly->route = $this->route(65536, ['multipart/form-data']);
+        $this->assertSame(['a' => '1'], $this->limits($fieldsOnly)->form);
+    }
+
     public function testBodyTypesEnforcedAndMultipartOnlyWhereDeclared(): void
     {
         $files = ['avatar' => ['name' => 'a.png', 'tmp_name' => '/tmp/x', 'size' => 3, 'error' => 0, 'type' => 'image/png']];

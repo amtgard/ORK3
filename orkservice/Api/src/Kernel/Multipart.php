@@ -17,8 +17,9 @@ namespace Ork\Api\Kernel;
  * - a delimiter that is followed by anything other than CRLF or `--` is malformed (no boundary-prefix games);
  * - at most MAX_PARTS parts, MAX_HEADERS_PER_PART header lines per part, each at most MAX_HEADER_LINE bytes,
  *   terminated by CRLF; bare CR, bare LF, NUL, control characters and folded lines are refused;
- * - every part has exactly one `Content-Disposition: form-data` with a `name` matching NAME_PATTERN; `filename*`,
- *   duplicate parameters and duplicate part names are refused;
+ * - every part has exactly one `Content-Disposition: form-data` with a `name` matching NAME_PATTERN; duplicate
+ *   parameters and duplicate part names are refused. A part is a file part (`is_file`) when it carries `filename`
+ *   or `filename*` (.NET's MultipartFormDataContent sends both); the `filename*` value is never decoded or used;
  * - a part whose `Content-Type` is `multipart/*` (nested multipart) or whose `Content-Transfer-Encoding` is not
  *   7bit, 8bit or binary is 415.
  *
@@ -68,7 +69,8 @@ final class Multipart
     /**
      * Parses a whole multipart/form-data body.
      *
-     * @return list<array{name: string, filename: ?string, type: ?string, body: string}> in body order
+     * @return list<array{name: string, is_file: bool, filename: ?string, type: ?string, body: string}> in body order;
+     *         `filename` is the plain `filename` parameter (null when absent, even if `filename*` was sent)
      * @throws Problem 400 for any malformed or over-limit body, 415 for nested multipart or an encoded part
      */
     public static function parse(string $contentType, string $body, int $maxParts = self::MAX_PARTS): array
@@ -112,7 +114,7 @@ final class Multipart
         }
     }
 
-    /** @return array{name: string, filename: ?string, type: ?string, body: string} */
+    /** @return array{name: string, is_file: bool, filename: ?string, type: ?string, body: string} */
     private static function part(string $body, int $start, int $end): array
     {
         // The header block is bounded: never search further than the most headers a part may carry.
@@ -151,9 +153,6 @@ final class Multipart
             throw self::bad('A multipart part is not form-data.');
         }
         $params = self::params($semi === false ? '' : substr($disposition, $semi));
-        if (array_key_exists('filename*', $params)) {
-            throw self::bad('The filename* parameter is not accepted (RFC 7578 section 4.2).');
-        }
         $partName = $params['name'] ?? null;
         if (!is_string($partName) || preg_match(self::NAME_PATTERN, $partName) !== 1) {
             throw self::bad('A multipart part has a missing or invalid name.');
@@ -174,6 +173,7 @@ final class Multipart
         $contentStart = $start + $hEnd + 4;
         return [
             'name' => $partName,
+            'is_file' => array_key_exists('filename', $params) || array_key_exists('filename*', $params),
             'filename' => $params['filename'] ?? null,
             'type' => $type,
             'body' => $contentStart >= $end ? '' : substr($body, $contentStart, $end - $contentStart),

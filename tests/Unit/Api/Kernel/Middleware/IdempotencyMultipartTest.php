@@ -89,6 +89,24 @@ final class IdempotencyMultipartTest extends TestCase
         $this->assertNotSame($a, $mw->requestHash(self::raw('b1', ['x' => '1', 'y' => '2'], 'PNGDATA', 'PATCH')));
     }
 
+    public function testFilenameStarAloneMakesAFilePart(): void
+    {
+        $mw = new Idempotency();
+        $mk = fn (string $disp): Request => new Request(
+            'PUT',
+            '/v2/up',
+            [],
+            ['content-type' => 'multipart/form-data; boundary=b'],
+            "--b\r\nContent-Disposition: form-data; name=\"file\"$disp\r\n\r\nDATA\r\n--b--\r\n",
+            [],
+            '127.0.0.1',
+            '01HZZZZZZZZZZZZZZZZZZZZZZZ'
+        );
+        $star = $mw->requestHash($mk("; filename*=UTF-8''x.png"));
+        $this->assertSame($mw->requestHash($mk('; filename="y.png"')), $star, 'a file either way');
+        $this->assertNotSame($mw->requestHash($mk('')), $star, 'a plain field is not a file');
+    }
+
     public function testPostAndPutOfTheSameContentHashAlikeApartFromTheMethod(): void
     {
         $mw = new Idempotency();

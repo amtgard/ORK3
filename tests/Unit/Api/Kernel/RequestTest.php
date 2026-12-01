@@ -134,5 +134,46 @@ final class RequestTest extends TestCase
     public function testRawBodyReadIsBoundedAboveTheGlobalCap(): void
     {
         $this->assertSame(\Ork\Api\Kernel\Middleware\BodyCap::MAX_BYTES + 1, Request::RAW_BODY_READ_LIMIT);
+
+        // php://input replaced by an endless stream: fromGlobals must stop at the limit, not read until memory runs out
+        EndlessInputStream::$served = 0;
+        stream_wrapper_unregister('php');
+        stream_wrapper_register('php', EndlessInputStream::class);
+        try {
+            $r = $this->build('/api/v2/players/1/heraldry', [], ['REQUEST_METHOD' => 'PUT', 'CONTENT_TYPE' => 'multipart/form-data; boundary=b']);
+        } finally {
+            stream_wrapper_restore('php');
+        }
+        $this->assertSame(Request::RAW_BODY_READ_LIMIT, strlen($r->rawBody));
+        $this->assertLessThan(Request::RAW_BODY_READ_LIMIT + 65536, EndlessInputStream::$served, 'read stops near the limit');
+    }
+}
+
+/** A `php://` stand-in whose `input` never ends (RequestTest::testRawBodyReadIsBoundedAboveTheGlobalCap). */
+final class EndlessInputStream
+{
+    public static int $served = 0;
+    /** @var resource|null */
+    public $context;
+
+    public function stream_open(string $path, string $mode, int $options, ?string &$opened): bool
+    {
+        return $path === 'php://input';
+    }
+
+    public function stream_read(int $count): string
+    {
+        self::$served += $count;
+        return str_repeat('a', $count);
+    }
+
+    public function stream_eof(): bool
+    {
+        return false;
+    }
+
+    public function stream_stat(): array
+    {
+        return [];
     }
 }
