@@ -157,7 +157,7 @@ final class ReportsDirectoryTest extends ApiTestCase
         $this->assertGreaterThan($j1['data'][0]['awards_id'], $second['data'][0]['awards_id']);
         $this->assertNull($second['meta']['next_cursor'] ?? null);
 
-        $bad = $this->get('/v2/reports/player-awards', $q + ['limit' => 1, 'cursor' => $j1['meta']['next_cursor'] . 'x']);
+        $bad = $this->get('/v2/reports/player-awards', $q + ['limit' => 1, 'cursor' => 'x!' . $j1['meta']['next_cursor']]);
         $this->assertSame(400, $bad->status);
         $other = $this->get('/v2/reports/player-awards', ['kingdom_id' => $this->kingdom, 'limit' => 1, 'cursor' => $j1['meta']['next_cursor'], 'include_titles' => 'true']);
         $this->assertSame(400, $other->status, 'a cursor is bound to its filters');

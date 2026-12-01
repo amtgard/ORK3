@@ -188,6 +188,64 @@ class ApiDataReports extends Ork3
         return ['items' => $items, 'next' => $next];
     }
 
+    /**
+     * Tournaments for the Tournaments report (replaces Report::TournamentReport, whose filters mix AND and OR
+     * without grouping, read some filters from the wrong request key and listed the names of draft events).
+     * Each given filter narrows: the kingdom or park of the tournament or of its event, the event, or one
+     * occurrence. A tournament of a draft event (P2-28) is listed without its event. Newest first, at most $limit.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function tournament_rows(int $kingdom_id, int $park_id, int $event_id, int $occurrence_id, int $limit): array
+    {
+        $limit = max(1, min(200, $limit));
+        $where = ['1 = 1'];
+        $this->db->Clear();
+        if ($kingdom_id > 0) {
+            $this->db->kid = $kingdom_id;
+            $this->db->kid2 = $kingdom_id;
+            $where[] = '(t.kingdom_id = :kid OR e.kingdom_id = :kid2)';
+        }
+        if ($park_id > 0) {
+            $this->db->pid = $park_id;
+            $this->db->pid2 = $park_id;
+            $where[] = '(t.park_id = :pid OR e.park_id = :pid2)';
+        }
+        if ($event_id > 0) {
+            $this->db->eid = $event_id;
+            $where[] = 'e.event_id = :eid';
+        }
+        if ($occurrence_id > 0) {
+            $this->db->oid = $occurrence_id;
+            $where[] = 'd.event_calendardetail_id = :oid';
+        }
+        $rs = $this->db->DataSet(
+            'SELECT t.tournament_id, t.name, t.description, t.url, t.date_time, t.kingdom_id, k.name AS kingdom_name,'
+            . ' t.park_id, pk.name AS park_name, t.event_calendardetail_id AS occurrence_id,'
+            . " CASE WHEN COALESCE(e.status, 'published') = 'published' THEN e.name ELSE NULL END AS event_name"
+            . ' FROM ' . DB_PREFIX . 'tournament t'
+            . ' LEFT JOIN ' . DB_PREFIX . 'event_calendardetail d ON d.event_calendardetail_id = t.event_calendardetail_id'
+            . ' LEFT JOIN ' . DB_PREFIX . 'event e ON e.event_id = d.event_id'
+            . ' LEFT JOIN ' . DB_PREFIX . 'kingdom k ON k.kingdom_id = t.kingdom_id'
+            . ' LEFT JOIN ' . DB_PREFIX . 'park pk ON pk.park_id = t.park_id'
+            . ' WHERE ' . implode(' AND ', $where)
+            . ' ORDER BY t.date_time DESC, t.tournament_id DESC LIMIT ' . (int)$limit
+        );
+        $this->assertOk($rs, 'tournament_rows');
+        $rows = [];
+        while ($rs && $rs->Next()) {
+            $rows[] = [
+                'tournament_id' => (int)$rs->tournament_id, 'name' => (string)$rs->name, 'description' => (string)$rs->description,
+                'url' => (string)$rs->url, 'date_time' => (string)$rs->date_time,
+                'kingdom_id' => (int)$rs->kingdom_id, 'kingdom_name' => $rs->kingdom_name === null ? null : (string)$rs->kingdom_name,
+                'park_id' => (int)$rs->park_id, 'park_name' => $rs->park_name === null ? null : (string)$rs->park_name,
+                'occurrence_id' => (int)$rs->occurrence_id, 'event_name' => $rs->event_name === null ? null : (string)$rs->event_name,
+            ];
+        }
+
+        return $rows;
+    }
+
     /** The effective-ladder SQL fragment (Award::sqlEffectiveIsLadder: literals and intval() ids only) for aliases ka and a. */
     private function ladder_sql(): string
     {
