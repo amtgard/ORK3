@@ -201,9 +201,16 @@ final class PolicyEngine
         $spec = defined($policy::class . '::ARGS') ? $policy::ARGS : ['required' => [], 'optional' => []];
         $given = array_diff(array_keys($node), ['name']);
         $problem = null;
+        foreach ($node as $k => $v) {
+            if ($k !== 'name' && is_array($v) && array_key_exists('fact', $v) && isset($v['parent']) && is_array($v['parent'])) {
+                $problem = "argument {$k} uses a fact reference as its parent; a parent must be a path/query/body reference";
+            }
+        }
         $unknown = array_diff($given, $spec['required'], $spec['optional']);
         $missing = array_diff($spec['required'], $given);
-        if ($unknown !== []) {
+        if ($problem !== null) {
+            // route-config error already found
+        } elseif ($unknown !== []) {
             $problem = 'unknown argument(s) ' . implode(', ', $unknown);
         } elseif ($missing !== []) {
             $problem = 'missing argument(s) ' . implode(', ', $missing);

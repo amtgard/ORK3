@@ -366,12 +366,11 @@ final class Linter
                 }
             }
         }
-        if ($depth < 8) {
-            foreach (['id', 'parent'] as $key) {
-                if (isset($fact[$key]) && is_array($fact[$key]) && array_key_exists('fact', $fact[$key])) {
-                    $this->factReference($where, $policy, $arg, $fact[$key], $depth + 1);
-                }
-            }
+        if (isset($fact['parent']) && is_array($fact['parent'])) {
+            $this->add('OP-14', $where, "$at parent must be a path./query./body. reference, not a fact reference");
+        }
+        if ($depth < 8 && isset($fact['id']) && is_array($fact['id']) && array_key_exists('fact', $fact['id'])) {
+            $this->factReference($where, $policy, $arg, $fact['id'], $depth + 1);
         }
     }
 
