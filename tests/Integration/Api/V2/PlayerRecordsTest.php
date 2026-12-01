@@ -1,0 +1,280 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * R-09 (Players read II): awards, revoked awards, reconciliation, classes, milestones, ladder progress, officer
+ * roles, beltline, voting eligibility, grants, dues, dues standing and dietary preferences, through the real kernel
+ * and the compiled routes (run `php tools/api-spec/build.php` first). Personal data: every route has a leak canary
+ * (the player's username, email and real name never appear) and one test per policy tier.
+ */
+final class PlayerRecordsTest extends ApiTestCase
+{
+    private const KEY = ['key_type' => 'secret', 'scopes' => ['players:read', 'players:sensitive', 'awards:write']];
+
+    private ApiFactsFixture $fx;
+    private int $kingdom;
+    private int $park;
+    private int $farPark;
+    private int $target;     // home park $park
+    private int $stranger;
+    private int $officer;    // edit over $park
+    private int $farOfficer;
+    private int $admin;
+    private int $restricted; // a restricted player of $park
+    private int $legend;     // a Legend of $park
+    private int $ladder;     // kingdom award row of a ladder award
+    /** @var list<int> */
+    private array $awards = []; // target's award ids, oldest first
+    private int $revoked;
+    private int $historical;
+    private string $tag;
+    /** @var list<string> strings that must never appear in a response */
+    private array $canary = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->fx = new ApiFactsFixture($this->pdo);
+        $this->tag = bin2hex(random_bytes(2));
+        $tag = $this->tag;
+        $this->kingdom = $this->fx->insert('kingdom', ['name' => "PRK$tag", 'abbreviation' => 'PR', 'parent_kingdom_id' => 0, 'active' => 'Active']);
+        $this->park = $this->fx->insert('park', ['kingdom_id' => $this->kingdom, 'name' => "PRKpark$tag", 'abbreviation' => 'PP', 'active' => 'Active']);
+        $farKingdom = $this->fx->insert('kingdom', ['name' => "PRKfar$tag", 'abbreviation' => 'PF', 'parent_kingdom_id' => 0, 'active' => 'Active']);
+        $this->farPark = $this->fx->insert('park', ['kingdom_id' => $farKingdom, 'name' => "PRKfarpark$tag", 'abbreviation' => 'PF', 'active' => 'Active']);
+
+        $home = ['kingdom_id' => $this->kingdom, 'park_id' => $this->park];
+        $plain = ['has_heraldry' => 0, 'has_image' => 0, 'is_legend' => 0, 'legend_year' => 0, 'waivered' => 0, 'suspended_at' => null, 'suspension' => ''];
+        $this->target = $this->fx->player([
+            'persona' => "Target$tag", 'given_name' => "CanaryGiven$tag", 'surname' => "CanarySur$tag", 'email' => "canary$tag@example.org",
+        ] + $home + $plain);
+        $this->stranger = $this->fx->player(['kingdom_id' => 0, 'park_id' => 0] + $plain);
+        $this->officer = $this->fx->player($home + $plain);
+        $this->farOfficer = $this->fx->player(['kingdom_id' => $farKingdom, 'park_id' => $this->farPark] + $plain);
+        $this->admin = $this->fx->player(['kingdom_id' => $farKingdom, 'park_id' => $this->farPark] + $plain);
+        $this->restricted = $this->fx->player(['restricted' => 1, 'given_name' => "RestrictedGiven$tag", 'surname' => "RestrictedSur$tag"] + $home + $plain);
+        $this->legend = $this->fx->player(['is_legend' => 1, 'legend_year' => 2020] + $home + array_diff_key($plain, ['is_legend' => 1, 'legend_year' => 1]));
+        $grant = fn (int $p, array $scope, string $role) => $this->fx->insert('authorization', $scope + ['mundane_id' => $p, 'park_id' => 0, 'kingdom_id' => 0, 'event_id' => 0, 'unit_id' => 0, 'role' => $role]);
+        $grant($this->officer, ['park_id' => $this->park], 'edit');
+        $grant($this->farOfficer, ['park_id' => $this->farPark], 'edit');
+        $grant($this->admin, [], 'admin');
+        $this->canary = [
+            (string) $this->pdo->query('SELECT username FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = ' . $this->target)->fetchColumn(),
+            "CanaryGiven$tag", "CanarySur$tag", "canary$tag@example.org", "RestrictedGiven$tag", "RestrictedSur$tag",
+        ];
+
+        $rose = (int) $this->pdo->query("SELECT award_id FROM " . DB_PREFIX . "award WHERE name = 'Order of the Rose' LIMIT 1")->fetchColumn();
+        $this->ladder = $this->fx->insert('kingdomaward', ['kingdom_id' => $this->kingdom, 'award_id' => $rose, 'name' => "Rose$tag"]);
+
+        $this->pdo->exec("SET SESSION sql_mode = REPLACE(REPLACE(@@sql_mode, 'NO_ZERO_DATE', ''), 'NO_ZERO_IN_DATE', '')");
+        foreach ([['2025-01-10', 1, 'Plain <b>note</b> & more'], ['2025-06-10', 2, ''], ['2025-06-10', 3, ''], ['0000-00-00', 4, '']] as [$date, $rank, $note]) {
+            $this->awards[] = $this->award($this->target, $rose, $date, $rank, $note);
+        }
+        $this->historical = $this->award($this->stranger, $rose, '2015-06-01', 0, '', 0, 0);
+        $this->revoked = $this->award(0, $rose, '2024-02-03', 2, '', $this->officer, $this->officer, [
+            'stripped_from' => $this->target, 'revoked' => 1, 'revoked_at' => '2026-02-01', 'revocation' => "Revoked reason$tag", 'revoked_by_id' => $this->officer,
+        ]);
+        $this->fx->insert('awards', ['mundane_id' => $this->restricted, 'kingdomaward_id' => $this->ladder, 'award_id' => $rose, 'rank' => 1, 'date' => '2025-02-02', 'given_by_id' => $this->officer, 'by_whom_id' => $this->officer, 'at_park_id' => 0, 'at_kingdom_id' => 0, 'at_event_id' => 0, 'custom_name' => '', 'note' => '', 'entered_at' => '2025-02-02 10:00:00']);
+    }
+
+    protected function tearDown(): void
+    {
+        if (isset($this->fx)) {
+            $this->fx->cleanup();
+            unset($this->fx);
+        }
+        parent::tearDown();
+    }
+
+    private function award(int $player, int $awardId, string $date, int $rank, string $note, ?int $givenBy = null, ?int $byWhom = null, array $extra = []): int
+    {
+        return $this->fx->insert('awards', $extra + [
+            'mundane_id' => $player, 'kingdomaward_id' => $this->ladder, 'award_id' => $awardId, 'rank' => $rank, 'date' => $date,
+            'given_by_id' => $givenBy ?? $this->officer, 'by_whom_id' => $byWhom ?? $this->officer, 'note' => $note,
+            'at_park_id' => $this->park, 'at_kingdom_id' => $this->kingdom, 'at_event_id' => 0, 'custom_name' => '', 'entered_at' => '2025-01-10 10:00:00',
+        ]);
+    }
+
+    private function get(string $path, ?int $actor = null, array $opts = []): \Ork\Api\Kernel\Response
+    {
+        return $this->call('GET', $path, $opts + ['key' => self::KEY] + ($actor !== null ? ['actor' => $actor] : []));
+    }
+
+    private function assertNoCanary(\Ork\Api\Kernel\Response $r): void
+    {
+        foreach ($this->canary as $c) {
+            $this->assertStringNotContainsString($c, (string) $r->body, "leaked $c");
+        }
+    }
+
+    // ---- boundary --------------------------------------------------------------------------------------------
+
+    public function testBoundaryCasesDispatch1(): void
+    {
+        foreach (['listPlayerAwards', 'listPlayerClasses', 'listPlayerMilestones', 'listPlayerRevokedAwards', 'getPlayerAwardReconciliation'] as $op) {
+            $this->assertBoundary($op, ['player_id' => $this->target]);
+        }
+    }
+
+    // ---- awards ----------------------------------------------------------------------------------------------
+
+    public function testAwardsAnonymousKeyPageOne(): void
+    {
+        $r = $this->get("/v2/players/{$this->target}/awards");
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'PlayerAward');
+        $this->assertNoCanary($r);
+        $data = $this->json($r)['data'];
+        $this->assertCount(4, $data, 'revoked and other players\' awards are not listed');
+        $this->assertSame([$this->awards[2], $this->awards[1], $this->awards[0], $this->awards[3]], array_column($data, 'awards_id'));
+        $this->assertNull($data[3]['date'], 'a zero date is null');
+        $this->assertSame('Plain <b>note</b> & more', $data[2]['note'], 'the note is plain text, public');
+        $this->assertSame("Rose{$this->tag}", $data[0]['name']);
+        $this->assertTrue($data[0]['is_ladder']);
+        $this->assertSame(3, $data[0]['rank']);
+        $this->assertSame($this->park, $data[0]['park_id']);
+        $this->assertNotContains($this->revoked, array_column($data, 'awards_id'));
+    }
+
+    public function testAwardsKeysetPagesNeverRepeatOrSkip(): void
+    {
+        $seen = [];
+        $cursor = null;
+        for ($i = 0; $i < 6; $i++) {
+            $r = $this->get("/v2/players/{$this->target}/awards", null, ['query' => ['limit' => 1] + ($cursor !== null ? ['cursor' => $cursor] : [])]);
+            $this->assertSame(200, $r->status, (string) $r->body);
+            $body = $this->json($r);
+            $seen = array_merge($seen, array_column($body['data'], 'awards_id'));
+            $cursor = $body['meta']['next_cursor'] ?? null;
+            if ($cursor === null) {
+                break;
+            }
+        }
+        $this->assertSame([$this->awards[2], $this->awards[1], $this->awards[0], $this->awards[3]], $seen);
+    }
+
+    public function testAwardsCursorAndLimitValidation(): void
+    {
+        $r = $this->get("/v2/players/{$this->target}/awards", null, ['query' => ['limit' => 1]]);
+        $cursor = $this->json($r)['meta']['next_cursor'];
+        $this->assertProblem($this->get("/v2/players/{$this->target}/awards", null, ['query' => ['cursor' => $cursor . 'x']]), 400, 'invalid_cursor');
+        // a cursor of another player's list is refused
+        $this->assertProblem($this->get("/v2/players/{$this->stranger}/awards", null, ['query' => ['cursor' => $cursor]]), 400, 'invalid_cursor');
+        $this->assertSame(422, $this->get("/v2/players/{$this->target}/awards", null, ['query' => ['limit' => 201]])->status);
+    }
+
+    public function testAwardsUnknownPlayerAndRestrictedAndLegend(): void
+    {
+        $this->assertSame(404, $this->get('/v2/players/2147000000/awards')->status);
+        $r = $this->get("/v2/players/{$this->restricted}/awards", $this->stranger);
+        $this->assertSame(200, $r->status, 'a restricted player is never hidden');
+        $this->assertNoCanary($r);
+        $this->assertCount(1, $this->json($r)['data']);
+        $this->assertSame(200, $this->get("/v2/players/{$this->legend}/awards")->status, 'a Legend\'s awards stay visible');
+    }
+
+    public function testAwardsNeedThePlayersReadScope(): void
+    {
+        $this->assertProblem($this->call('GET', "/v2/players/{$this->target}/awards", ['key' => ['key_type' => 'secret', 'scopes' => ['account']]]), 403, 'insufficient_scope');
+    }
+
+    // ---- classes ---------------------------------------------------------------------------------------------
+
+    public function testClassesListEveryActiveClassAndAreCachedPrivately(): void
+    {
+        $classId = (int) $this->pdo->query('SELECT class_id FROM ' . DB_PREFIX . 'class WHERE active = 1 ORDER BY class_id LIMIT 1')->fetchColumn();
+        $this->fx->insert('attendance', [
+            'mundane_id' => $this->target, 'class_id' => $classId, 'date' => '2026-10-03', 'park_id' => $this->park, 'kingdom_id' => $this->kingdom,
+            'event_id' => 0, 'event_calendardetail_id' => 0, 'credits' => 1, 'persona' => '', 'flavor' => '', 'note' => 'ATTNOTE',
+            'by_whom_id' => $this->officer, 'entry_method' => 'manual', 'online' => 0, 'entered_at' => '2026-10-01 10:00:00',
+        ]);
+        $r = $this->get("/v2/players/{$this->target}/classes");
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'PlayerClass');
+        $this->assertNoCanary($r);
+        $this->assertStringNotContainsString('ATTNOTE', (string) $r->body);
+        $rows = array_column($this->json($r)['data'], null, 'class_id');
+        $this->assertGreaterThan(1, count($rows));
+        $this->assertSame(1, $rows[$classId]['attendances']);
+        $this->assertEquals(1.0, $rows[$classId]['credits']);
+        $this->assertStringStartsWith('private, max-age=60', $this->header($r, 'Cache-Control'));
+        $etag = $this->header($r, 'ETag');
+        $this->assertNotSame('', $etag);
+        $this->assertSame(304, $this->get("/v2/players/{$this->target}/classes", null, ['headers' => ['If-None-Match' => $etag]])->status);
+        $signed = $this->get("/v2/players/{$this->target}/classes", $this->stranger);
+        $this->assertStringContainsString('no-store', $this->header($signed, 'Cache-Control'));
+        $this->assertSame(404, $this->get('/v2/players/2147000000/classes')->status);
+    }
+
+    // ---- milestones ------------------------------------------------------------------------------------------
+
+    public function testMilestonesIncludeFirstSigninAndCustomEntries(): void
+    {
+        $classId = (int) $this->pdo->query('SELECT class_id FROM ' . DB_PREFIX . 'class ORDER BY class_id LIMIT 1')->fetchColumn();
+        $this->fx->insert('attendance', [
+            'mundane_id' => $this->target, 'class_id' => $classId, 'date' => '2019-05-04', 'park_id' => $this->park, 'kingdom_id' => $this->kingdom,
+            'event_id' => 0, 'event_calendardetail_id' => 0, 'credits' => 1, 'persona' => '', 'flavor' => '', 'note' => '',
+            'by_whom_id' => $this->officer, 'entry_method' => 'manual', 'online' => 0, 'entered_at' => '2019-05-04 10:00:00',
+        ]);
+        $this->fx->insert('player_milestones', ['mundane_id' => $this->target, 'icon' => 'fa-star', 'description' => "Custom$this->tag", 'milestone_date' => '2022-02-02']);
+        $r = $this->get("/v2/players/{$this->target}/milestones");
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'PlayerMilestone');
+        $this->assertNoCanary($r);
+        $types = array_column($this->json($r)['data'], 'type');
+        $this->assertContains('first_signin', $types);
+        $this->assertContains('custom', $types);
+        $this->assertSame(404, $this->get('/v2/players/2147000000/milestones')->status);
+    }
+
+    // ---- revoked awards (self_or_officer) --------------------------------------------------------------------
+
+    public function testRevokedAwardsPerTier(): void
+    {
+        $path = "/v2/players/{$this->target}/awards/revoked";
+        $this->assertSame(403, $this->get($path, $this->stranger)->status);
+        $this->assertSame(403, $this->get($path, $this->farOfficer)->status);
+        foreach ([$this->target, $this->officer, $this->admin] as $actor) {
+            $r = $this->get($path, $actor);
+            $this->assertSame(200, $r->status, "actor $actor: " . $r->body);
+            $this->assertMatchesSchema($r, 'PlayerRevokedAward');
+            $this->assertNoCanary($r);
+            $row = $this->json($r)['data'][0];
+            $this->assertSame($this->revoked, $row['awards_id']);
+            $this->assertSame("Revoked reason{$this->tag}", $row['revocation']);
+            $this->assertSame('award', $row['kind']);
+        }
+        $this->assertSame(404, $this->get('/v2/players/2147000000/awards/revoked', $this->officer)->status);
+    }
+
+    public function testRevokedAwardsKeyWithoutSensitiveScopeIsRefused(): void
+    {
+        $r = $this->call('GET', "/v2/players/{$this->target}/awards/revoked", ['key' => ['key_type' => 'secret', 'scopes' => ['players:read']], 'actor' => $this->target]);
+        $this->assertProblem($r, 403, 'insufficient_scope');
+    }
+
+    // ---- reconciliation (player.officer edit) ----------------------------------------------------------------
+
+    public function testReconciliationPerTier(): void
+    {
+        $path = "/v2/players/{$this->stranger}/awards/reconciliation";
+        $this->assertSame(403, $this->get($path, $this->stranger)->status, 'a player may not reconcile their own awards');
+        $this->assertSame(403, $this->get($path, $this->farOfficer)->status);
+        $r = $this->get($path, $this->admin);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'PlayerAwardReconciliation');
+        $d = $this->json($r)['data'];
+        $this->assertSame(1, $d['total_count']);
+        $this->assertSame($this->historical, $d['historical_awards'][0]['awards_id']);
+        $this->assertSame(1, $d['historical_awards'][0]['suggested_rank']);
+        $this->assertNoCanary($r);
+    }
+
+    public function testReconciliationHomeOfficerSeesItForAHomePlayer(): void
+    {
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'mundane SET park_id = ?, kingdom_id = ? WHERE mundane_id = ?')->execute([$this->park, $this->kingdom, $this->stranger]);
+        $r = $this->get("/v2/players/{$this->stranger}/awards/reconciliation", $this->officer);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame(404, $this->get('/v2/players/2147000000/awards/reconciliation', $this->officer)->status);
+    }
+}
