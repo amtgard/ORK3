@@ -101,13 +101,14 @@ The reference implementation is the Players family (`orkservice/Api/src/V2/Resou
 `orkservice/Api/src/V2/Schemas/Player*.php`, `system/lib/ork3/class.ApiDataPlayers.php`, and
 `tests/Integration/Api/V2/PlayersTest.php`). Copy its shape:
 
-- [ ] Catalog row found; scope, policy and notes match it. No row: stop and ask.
+- [ ] Catalog row found; scope, policy and notes match it. No row: stop and ask; once told to proceed, add the row to the catalog in the same PR, beside its neighbours.
+- [ ] A public route with a path id throws its own 404 in the handler (`PlayersResource::noteOf`); public org-data defaults (policy and scope `public`, cost 1, cache 300, `x-ork-person-level` false) are in `orkservice/Api/README.md` step 4.
 - [ ] Schema per response: every property has `description`, `type`, `example` and `x-ork-visibility`; `public` properties are `required`, higher tiers are not; nullable as `type: [T, 'null']`.
 - [ ] `x-ork-policy` with the argument names of plan section 3.6; a child id under a parent path uses a fact reference with `parent`.
 - [ ] `x-ork-scope`, `x-ork-cost`, `x-ork-person-level` (on every `key`-policy route), `x-ork-replaces` where a v1 method exists, `x-ork-cache` only on public or `key` GETs.
 - [ ] Domain results unwrapped explicitly: `DomainResult::nested`, `::flat` (flat `Status`, e.g. `AddAward`, `Player::AddNote`) or `::raw`; `->orThrow()`.
-- [ ] New SQL only in `system/lib/ork3/class.ApiData<Family>.php` with bound parameters or `(int)` casts; snake_case method names with an underscore.
-- [ ] Test extends `ApiTestCase` (call `parent::tearDown()` if you override it); one test per viewer tier plus `assertBoundary` for the generic cases. A test class that extends PHPUnit's `TestCase` directly and opens its own connections must `use ApiReleasesConnections;`.
+- [ ] New SQL only in `system/lib/ork3/class.ApiData<Family>.php` with bound parameters or `(int)` casts; snake_case method names with an underscore. A new family class is top-level (no namespace), extends `Ork3`, checks the SQLSTATE and reads rows with `->Next()` (README step 7).
+- [ ] Test extends `ApiTestCase` (call `parent::tearDown()` if you override it); one test per viewer tier plus `assertBoundary` for the generic cases. Seed with `ApiFactsFixture`; an out-of-range path id (0) is a 404 from the router, not 422; the per-policy matrix is README step 8. A test class that extends PHPUnit's `TestCase` directly and opens its own connections must `use ApiReleasesConnections;`.
 - [ ] `php tools/api-spec/build.php`, `--check`, Redocly lint, `sh tools/api-spec/gates.sh`, the tests. Commit with `ORK_API_SPEC_STAGE=0` on a task branch so generated files stay out of it; the orchestrator regenerates once per wave.
 
 ## 8. Project rules that apply to API work
