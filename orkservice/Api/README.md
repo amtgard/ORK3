@@ -183,6 +183,35 @@ Open it beside this list and copy its shape.
     step: the in-app explorer (`Route=ApiDocs`, F-26) reads the committed spec, so the endpoint appears there with its
     attributes, its example and the generated `Access:` line.
 
+## Shared value and existence helpers (`src/V2/Support/Values.php`, `Exists.php`)
+
+Never write a private `id()`, `text()`, `date()` or `requirePark()` in a resource or mapper (ruling J-7); call these.
+Both are static and pure of side effects other than the 404.
+
+`Values` (input normalisers; legacy "none" becomes null):
+
+| Method | Returns | Rule |
+|---|---|---|
+| `Values::id(mixed): ?int` | positive int | numeric strings count; zero, negative, junk (`3abc`), arrays and bools are null |
+| `Values::text(mixed): ?string` | trimmed string | `''`, whitespace, null, arrays and bools are null. Trimmed, unlike nine older copies (R16-2) |
+| `Values::date(mixed): ?string` | `Y-m-d` | a real calendar date (`checkdate`); a datetime's date part is taken; zero, impossible and non-string values are null |
+| `Values::dateTime(mixed): ?string` | `Y-m-d\TH:i:s` | from the space or `T` form, valid clock time, no offset (event-local); zero and malformed are null |
+
+`Exists` (404 `not_found` when the row is missing; an id below 1 is a miss without a query). Each returns the row's
+`ApiFacts` scope, so use it instead of a second lookup. The optional last argument replaces the 404 title.
+
+| Method | Row | Scope returned |
+|---|---|---|
+| `Exists::kingdom($ctx, $id, $title?)` | kingdom or principality | `parent_kingdom_id`, `active` |
+| `Exists::park($ctx, $id, $title?)` | park | `kingdom_id`, `active` |
+| `Exists::player($ctx, $id, $title?)` | player (memoised per request) | `Context::playerScope` row |
+| `Exists::unit($ctx, $id, $title?)` | unit | `type`, `active` |
+| `Exists::publishedEvent($ctx, $id, $title?)` | event, published only (via `EventDraftRule::isPublished`) | `kingdom_id`, `park_id`, `unit_id`, `owner_player_id`, `status` |
+
+`Exists` answers existence, not visibility. A route whose object can be hidden from the caller (a draft event for a
+single-event read) uses `EventVisibility::visibleEvent` and the policy layer. `publishedEvent` is the viewer-independent
+form for aggregate and cached reports: a draft is 404 for every caller.
+
 ## Tooling installs
 
 - `composer install --ignore-platform-req=ext-redis` (the lockfile needs PHP 8.4; the runtime is 8.1, so everything

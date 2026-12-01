@@ -16,13 +16,13 @@ final class PlayersTest extends ApiTestCase
 {
     private const KEY = ['key_type' => 'secret', 'scopes' => ['players:read', 'attendance:read', 'players:sensitive']];
 
-    /** Properties every viewer sees (the schema's `public` set). */
+    /** Properties every viewer sees (the schema's `public` set; `suspended_until` is public under J-5). */
     private const PUBLIC = [
-        'player_id', 'persona', 'park_id', 'kingdom_id', 'active', 'suspended', 'is_legend', 'legend_year', 'pronouns',
+        'player_id', 'persona', 'park_id', 'kingdom_id', 'active', 'suspended', 'suspended_until', 'is_legend', 'legend_year', 'pronouns',
         'park_member_since', 'about_persona', 'about_story', 'heraldry_url', 'image_url',
     ];
     /** Properties behind player.self_or_officer. */
-    private const PRIVATE = ['other_name', 'waivered', 'restricted', 'suspended_at', 'suspended_until', 'suspension_reason'];
+    private const PRIVATE = ['other_name', 'waivered', 'restricted', 'suspended_at', 'suspension_reason'];
 
     private ApiFactsFixture $fx;
     private int $kingdom;

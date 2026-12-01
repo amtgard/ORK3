@@ -571,7 +571,10 @@ final class CompilerTest extends TestCase
         $truncated = $schema['allOf'][1]['properties']['meta']['properties']['truncated'];
         $this->assertSame(['type' => 'boolean', 'description' => 'True when the list was cut at the cap.', 'example' => false], $truncated);
         // the shared envelope component is untouched, and an operation without the declaration keeps its bare $ref
-        $this->assertSame(['count', 'next_cursor'], (function (array $p): array { ksort($p); return array_keys($p); })($spec['components']['schemas']['FixturePlayerListEnvelope']['properties']['meta']['properties']));
+        $this->assertSame(['count', 'next_cursor'], (function (array $p): array {
+            ksort($p);
+            return array_keys($p);
+        })($spec['components']['schemas']['FixturePlayerListEnvelope']['properties']['meta']['properties']));
         $this->assertSame(['$ref' => '#/components/schemas/FixturePlayerEnvelope'], $spec['paths']['/v2/fixture-players/{player_id}']['get']['responses']['200']['content']['application/json']['schema']);
         $this->assertArrayNotHasKey('meta', self::op('getFixturePlayer')['response']);
     }
@@ -641,7 +644,7 @@ final class CompilerTest extends TestCase
         $this->assertSame(OpenApi::VERSION, $spec['info']['version']);
         $this->assertSame([['url' => 'https://ork.amtgard.com/api', 'description' => $spec['servers'][0]['description']]], $spec['servers']);
         $this->assertSame([
-            'Meta', 'Reference', 'Sessions', 'Me', 'Account', 'Players', 'Player awards', 'Player records', 'Kingdoms', 'Parks',
+            'Meta', 'Reference', 'Sessions', 'Me', 'Account', 'Players', 'Kingdoms', 'Parks',
             'Units', 'Events', 'Calendar', 'Attendance', 'Recommendations', 'Courts', 'Media', 'Reports', 'Recap', 'Explorers',
             'Search', 'Weather', 'Era Phoenice', 'Live', 'Surveys', 'Qualification tests', 'Bonus credits', 'IdP', 'Admin',
         ], array_column($spec['tags'], 'name'));
