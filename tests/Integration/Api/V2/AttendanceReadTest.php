@@ -410,9 +410,8 @@ final class AttendanceReadTest extends ApiTestCase
         $withOcc = $this->get('/v2/attendance-links', ['key' => self::WRITE_KEY, 'actor' => $staff, 'query' => ['event_id' => $w->published, 'occurrence_id' => $w->publishedOcc]]);
         $this->assertSame(200, $withOcc->status, (string) $withOcc->body);
         $this->assertCount(1, $this->json($withOcc)['data']);
-        // Known limitation (R-10 report, concern 2): link_token is officer tier and event staff are not officers (edit authority) of the
-        // event, so they get the link without its secret. Change this assertion with the tier if the orchestrator rules otherwise.
-        $this->assertArrayNotHasKey('link_token', $this->json($withOcc)['data'][0]);
+        // link_token is authenticated tier (fix round 1): everyone the policy admits, event staff included, sees it.
+        $this->assertSame([$this->tok['event']], array_column($this->json($withOcc)['data'], 'link_token'));
         $this->assertArrayHasKey('link_token', $this->json($e)['data'][0]);
         $noOcc = $this->get('/v2/attendance-links', ['key' => self::WRITE_KEY, 'actor' => $staff, 'query' => ['event_id' => $w->published]]);
         $this->assertContains($noOcc->status, [403, 404], (string) $noOcc->body);
@@ -456,7 +455,9 @@ final class AttendanceReadTest extends ApiTestCase
         $this->assertSame($w->park, $d['park_id']);
         $this->assertSame(2.5, (float) $d['credits']);
         $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/', $d['expires_at']);
-        $this->assertStringNotContainsString($this->tok['park'], json_encode($d)); // the token is not in data
+        $this->assertStringNotContainsString($this->tok['park'], (string) $r->body); // nowhere in the body, links.self included
+        $this->assertStringNotContainsString($this->tok['park'], json_encode($r->headers));
+        $this->assertSame('/api/v2/attendance-links/by-token/{link_token}', $this->json($r)['links']['self']);
         $this->assertStringContainsString('no-store', $this->header($r, 'Cache-Control'));
         $e = $this->json($this->get('/v2/attendance-links/by-token/' . $this->tok['event']))['data'];
         $this->assertSame(['event', $w->published, $w->publishedOcc, "{$w->tag} Published Melee"], [$e['scope_type'], $e['event_id'], $e['occurrence_id'], $e['event_name']]);
@@ -491,7 +492,9 @@ final class AttendanceReadTest extends ApiTestCase
         // Somebody else, who has not signed in: none. The lookup is only ever the actor's (no player id is read).
         $none = $this->get($path('park'), $k + ['actor' => $w->scheduleStaff, 'query' => ['player_id' => $w->stranger, 'MundaneId' => $w->stranger]]);
         $this->assertSame(['signed_in' => false, 'attendance_id' => null, 'class_id' => null, 'class_name' => null], $this->json($none)['data']);
-        $this->assertStringNotContainsString($this->tok['park'], json_encode($this->json($park)['data']));
+        $this->assertStringNotContainsString($this->tok['park'], (string) $park->body);
+        $this->assertStringNotContainsString($this->tok['park'], json_encode($park->headers));
+        $this->assertSame('/api/v2/attendance-links/by-token/{link_token}/sign-ins/me', $this->json($park)['links']['self']);
         // A dead link is a 404 for a signed-in caller too.
         $this->assertProblem($this->get($path('expired'), $k + ['actor' => $w->stranger]), 404, 'not_found');
     }

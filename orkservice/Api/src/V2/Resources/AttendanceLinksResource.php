@@ -18,7 +18,7 @@ use Ork\Api\V2\Support\AttendanceMapping as M;
  * Attendance reads, part 3 (catalog section 9; task R-10.3): the active sign-in links of a park, kingdom or event, what
  * a link is for by its token, and the caller's own existing sign-in for a link.
  *
- * Link secrets (P2-38): the list route is the only place a secret is emitted, as `link_token` (officer tier, the route is
+ * Link secrets (P2-38): the list route is the only place a secret is emitted, as `link_token` (authenticated tier: the route's policy admits only managers, and the route is
  * never cached). The by-token routes take the secret in the path and never put it, or any domain text, in a body or a
  * problem: every link that is unknown, expired or revoked answers the same generic 404, so a probe learns nothing.
  */
@@ -31,7 +31,7 @@ final class AttendanceLinksResource
         description: 'Returns the unexpired, unrevoked sign-in links (at most 20, latest expiry first) of one park, kingdom or event: '
             . 'pass `scope_type` with `scope_id` for a park or kingdom, or `event_id` for an event (never both). Event staff who hold the '
             . 'attendance flag must also pass the `occurrence_id` they hold it on. Each link\'s secret is `link_token`, shown to '
-            . 'officers only; the response is never cached.',
+            . 'callers the route admits (managers and attendance staff); the response is never cached.',
         tags: ['Attendance'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
