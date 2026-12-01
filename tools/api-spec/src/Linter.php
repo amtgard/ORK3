@@ -487,7 +487,7 @@ final class Linter
         if ($declared && !is_bool($op['x-ork-person-level'])) {
             $this->add('OP-13', $where, 'x-ork-person-level must be true or false');
         } elseif ($declared && !in_array('key', $leaves, true)) {
-            $this->add('OP-13', $where, 'x-ork-person-level is only for operations whose policy includes key (omit it elsewhere)');
+            $this->add('OP-16', $where, 'x-ork-person-level is only for operations whose policy includes key (omit it elsewhere)');
         } elseif (!$declared && in_array('key', $leaves, true)) {
             $this->add('OP-13', $where, 'operations whose policy includes key declare x-ork-person-level: true|false (anonymous cost 5 on person-level routes)');
         }

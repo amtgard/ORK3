@@ -271,8 +271,8 @@ final class LinterTest extends TestCase
                 unset($d['paths']['/v2/things.csv']['get']['x-ork-person-level']);
                 return $d;
             }],
-            'OP-13 flag on a public route' => ['OP-13', $op($set('x-ork-person-level', false))],
-            'OP-13 flag on a user-policy route' => ['OP-13', $op($set('x-ork-person-level', true), '/v2/things/{player_id}', 'patch')],
+            'OP-16 flag on a public route' => ['OP-16', $op($set('x-ork-person-level', false))],
+            'OP-16 flag on a user-policy route' => ['OP-16', $op($set('x-ork-person-level', true), '/v2/things/{player_id}', 'patch')],
             'OP-13 flag is not a boolean' => ['OP-13', static function (array $d): array {
                 $d['paths']['/v2/things.csv']['get']['x-ork-person-level'] = 'yes';
                 return $d;
