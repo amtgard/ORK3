@@ -148,7 +148,7 @@ The shared schemas (`PlayerSummary`, `ParkSummary`, `KingdomSummary`, `UnitSumma
 | R-11 | **Opus** | 8 | 2 | .1 kingdom players, park players (roster keyset), officer-directory · .2 rosters/authorizations, rosters/dues-paid, voting-eligible, player-status-reconciliation (new query), ladder-grid |
 | R-12 | Sonnet | 12 | 3 | .1 active-kingdoms, top-parks, park-averages, park-monthly-averages, extended-park-averages · .2 distinct-player-stats, monthly-chart, attendance-summary, event-attendance · .3 park-attendance, new-player-attendance, active-players |
 | R-13 | Sonnet | 13 | 3 | .1 class-masters, crown-qualified, guilds, heraldry (enum Type), reeve-qualified · .2 corpora-qualified, closest-parks, unit-summary, player-awards (keyset), custom-awards · .3 beltline, tournaments, park-distance-matrix (cost 25, cap) |
-| R-14 | Sonnet | 5 | 1 | weeks, week, week kingdoms, week kingdom, trends/{series} |
+| R-14 | Sonnet | 5 | 1 | weeks, week, week kingdoms, week kingdom, trends?series= |
 | R-15 | **Opus** | 7 | 2 | .1 `/recommendations` (P2-13), count, deleted, peers · .2 `/{rec_id}`, `/{rec_id}/seconds`, export.csv (stream, formula-escape) |
 | R-16 | Sonnet | 9 | 2 | .1 `/courts`, unrecorded, stalled, `/courts/{id}`, state (ETag) · .2 lines (`etag` in body), notes, court-reports, court-reports/{id} (authenticated, P2-08) |
 | R-17 | **Opus** (P2-48) | 14 | 3 | .1 `/surveys`, `/surveys/{id}`, survey-scopes, event-options, activity (new reader) · .2 by-slug preview, definition (pure compose), eligibility, `/me/surveys/available`, credit · .3 results, results/kingdoms, responses (rows), export.csv |
