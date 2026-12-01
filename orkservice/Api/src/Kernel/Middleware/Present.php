@@ -140,6 +140,12 @@ final class Present implements Middleware
             }
         }
         $qs = $clean === [] ? '' : '?' . http_build_query($clean, '', '&', PHP_QUERY_RFC3986);
-        return '/api' . $request->path . $qs;
+        // A capability token in the path is never echoed: `links.self` shows the route's own placeholder instead.
+        $path = $request->path;
+        $token = $request->params['link_token'] ?? null;
+        if (is_string($token) && $token !== '') {
+            $path = str_replace([$token, rawurlencode($token)], '{link_token}', $path);
+        }
+        return '/api' . $path . $qs;
     }
 }
