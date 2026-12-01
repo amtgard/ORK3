@@ -12797,7 +12797,7 @@
             "AttendanceLink": {
                 "description": "An active attendance sign-in link of a park, kingdom or event. The link_token is a capability secret and is shown to the callers the route admits.",
                 "required": [
-                    "link_id",
+                    "attendance_link_id",
                     "credits",
                     "expires_at",
                     "online",
@@ -12805,7 +12805,7 @@
                     "park_name"
                 ],
                 "properties": {
-                    "link_id": {
+                    "attendance_link_id": {
                         "description": "Link id.",
                         "type": "integer",
                         "format": "int64",
@@ -12868,7 +12868,7 @@
             "AttendanceLinkInfo": {
                 "description": "What a sign-in link is for, by its token. Never carries the token itself.",
                 "required": [
-                    "link_id",
+                    "attendance_link_id",
                     "scope_type",
                     "credits",
                     "online",
@@ -12880,7 +12880,7 @@
                     "expires_at"
                 ],
                 "properties": {
-                    "link_id": {
+                    "attendance_link_id": {
                         "description": "Link id.",
                         "type": "integer",
                         "format": "int64",
@@ -21836,7 +21836,7 @@
             "PlayerAward": {
                 "description": "One active award or title a player holds (GET /v2/players/{player_id}/awards). Awards stripped from the player are a separate, officer-only list.",
                 "required": [
-                    "awards_id",
+                    "player_award_id",
                     "award_id",
                     "kingdom_award_id",
                     "name",
@@ -21860,7 +21860,7 @@
                     "peerage"
                 ],
                 "properties": {
-                    "awards_id": {
+                    "player_award_id": {
                         "description": "Award record id.",
                         "type": "integer",
                         "format": "int64",
@@ -22205,7 +22205,7 @@
                 "description": "A historical ladder award with no giver, with the rank the website suggests (inside PlayerAwardReconciliation).",
                 "required": [],
                 "properties": {
-                    "awards_id": {
+                    "player_award_id": {
                         "description": "Award record id.",
                         "type": "integer",
                         "format": "int64",
@@ -23144,7 +23144,7 @@
                     "max_rank",
                     "has_master",
                     "approximate",
-                    "awards_ids"
+                    "player_award_ids"
                 ],
                 "properties": {
                     "award_id": {
@@ -23190,7 +23190,7 @@
                         "example": false,
                         "x-ork-visibility": "public"
                     },
-                    "awards_ids": {
+                    "player_award_ids": {
                         "description": "Ids of the player's award records that count toward this ladder.",
                         "type": "array",
                         "items": {
@@ -23723,7 +23723,7 @@
                 "description": "An award or title stripped from a player (GET /v2/players/{player_id}/awards/revoked). Visible to officers over the player and admins only (the website does not show revocations to the player).",
                 "required": [],
                 "properties": {
-                    "awards_id": {
+                    "player_award_id": {
                         "description": "Award record id.",
                         "type": "integer",
                         "format": "int64",
@@ -29696,7 +29696,7 @@
             "ReportPlayerAward": {
                 "description": "One award record in the Player Awards report: a knighthood, masterhood, ladder award or title held by an active player.",
                 "required": [
-                    "awards_id",
+                    "player_award_id",
                     "player_id",
                     "persona",
                     "park_id",
@@ -29711,7 +29711,7 @@
                     "is_legend"
                 ],
                 "properties": {
-                    "awards_id": {
+                    "player_award_id": {
                         "description": "Id of the award record; the report is ordered by it.",
                         "type": "integer",
                         "format": "int64",

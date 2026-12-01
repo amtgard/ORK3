@@ -315,7 +315,7 @@ return [
         'type' => 'object',
         'nullable' => false,
         'properties' => [
-            'link_id' => [
+            'attendance_link_id' => [
                 'type' => 'integer',
                 'nullable' => false,
                 'format' => 'int64',
@@ -355,7 +355,7 @@ return [
             ],
         ],
         'required' => [
-            'link_id',
+            'attendance_link_id',
             'credits',
             'expires_at',
             'online',
@@ -367,7 +367,7 @@ return [
         'type' => 'object',
         'nullable' => false,
         'properties' => [
-            'link_id' => [
+            'attendance_link_id' => [
                 'type' => 'integer',
                 'nullable' => false,
                 'format' => 'int64',
@@ -430,7 +430,7 @@ return [
             ],
         ],
         'required' => [
-            'link_id',
+            'attendance_link_id',
             'scope_type',
             'credits',
             'online',
@@ -6331,7 +6331,7 @@ return [
         'type' => 'object',
         'nullable' => false,
         'properties' => [
-            'awards_id' => [
+            'player_award_id' => [
                 'type' => 'integer',
                 'nullable' => false,
                 'format' => 'int64',
@@ -6472,7 +6472,7 @@ return [
             ],
         ],
         'required' => [
-            'awards_id',
+            'player_award_id',
             'award_id',
             'kingdom_award_id',
             'name',
@@ -6507,7 +6507,7 @@ return [
                     'type' => 'object',
                     'nullable' => false,
                     'properties' => [
-                        'awards_id' => [
+                        'player_award_id' => [
                             'type' => 'integer',
                             'nullable' => false,
                             'format' => 'int64',
@@ -6567,7 +6567,7 @@ return [
         'type' => 'object',
         'nullable' => false,
         'properties' => [
-            'awards_id' => [
+            'player_award_id' => [
                 'type' => 'integer',
                 'nullable' => false,
                 'format' => 'int64',
@@ -7302,7 +7302,7 @@ return [
                 'nullable' => false,
                 'visibility' => 'public',
             ],
-            'awards_ids' => [
+            'player_award_ids' => [
                 'type' => 'array',
                 'nullable' => false,
                 'items' => [
@@ -7321,7 +7321,7 @@ return [
             'max_rank',
             'has_master',
             'approximate',
-            'awards_ids',
+            'player_award_ids',
         ],
     ],
     'PlayerMilestone' => [
@@ -7500,7 +7500,7 @@ return [
         'type' => 'object',
         'nullable' => false,
         'properties' => [
-            'awards_id' => [
+            'player_award_id' => [
                 'type' => 'integer',
                 'nullable' => false,
                 'format' => 'int64',
@@ -12667,7 +12667,7 @@ return [
         'type' => 'object',
         'nullable' => false,
         'properties' => [
-            'awards_id' => [
+            'player_award_id' => [
                 'type' => 'integer',
                 'nullable' => false,
                 'format' => 'int64',
@@ -12751,7 +12751,7 @@ return [
             ],
         ],
         'required' => [
-            'awards_id',
+            'player_award_id',
             'player_id',
             'persona',
             'park_id',
