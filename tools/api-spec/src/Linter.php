@@ -477,12 +477,17 @@ final class Linter
         }
     }
 
-    /** OP-13: every operation whose policy tree includes `key` declares x-ork-person-level (boolean). */
+    /**
+     * OP-13: every operation whose policy tree includes `key` declares x-ork-person-level (boolean), and no other
+     * operation declares it (the flag only prices anonymous `key` calls, J-4).
+     */
     private function opPersonLevel(string $where, array $op, array $leaves): void
     {
         $declared = array_key_exists('x-ork-person-level', $op);
         if ($declared && !is_bool($op['x-ork-person-level'])) {
             $this->add('OP-13', $where, 'x-ork-person-level must be true or false');
+        } elseif ($declared && !in_array('key', $leaves, true)) {
+            $this->add('OP-13', $where, 'x-ork-person-level is only for operations whose policy includes key (omit it elsewhere)');
         } elseif (!$declared && in_array('key', $leaves, true)) {
             $this->add('OP-13', $where, 'operations whose policy includes key declare x-ork-person-level: true|false (anonymous cost 5 on person-level routes)');
         }

@@ -45,7 +45,7 @@ final class ReportsDirectoryResource
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
             new OA\Response(response: 503, ref: '#/components/responses/Problem503'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 5, 'ork-cache' => 600, 'ork-person-level' => false, 'ork-list-meta' => ['origin_park' => ['type' => ['string', 'null'], 'description' => 'Name of the park the distances are from.', 'example' => 'Dragonspire']], 'ork-replaces' => ['Report/GetClosestParks']]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 5, 'ork-cache' => 600, 'ork-list-meta' => ['origin_park' => ['type' => ['string', 'null'], 'description' => 'Name of the park the distances are from.', 'example' => 'Dragonspire']], 'ork-replaces' => ['Report/GetClosestParks']]
     )]
     public function closestParks(Request $request, Context $ctx): Result
     {
@@ -97,7 +97,7 @@ final class ReportsDirectoryResource
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
             new OA\Response(response: 503, ref: '#/components/responses/Problem503'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 5, 'ork-cache' => 600, 'ork-person-level' => false, 'ork-replaces' => ['Report/UnitSummary']]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 5, 'ork-cache' => 600, 'ork-replaces' => ['Report/UnitSummary']]
     )]
     public function unitSummary(Request $request, Context $ctx): Result
     {

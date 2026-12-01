@@ -50,7 +50,7 @@ final class CalendarResource
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 300, 'ork-person-level' => false, 'ork-replaces' => ['Calendar/Next'],
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 300, 'ork-replaces' => ['Calendar/Next'],
             'ork-list-meta' => ['truncated' => ['type' => 'boolean', 'description' => 'True when more entries existed than the 2000-entry cap returned.', 'example' => false]]]
     )]
     public function list(Request $request, Context $ctx): Result
@@ -88,7 +88,6 @@ final class CalendarResource
             'ork-scope' => 'public',
             'ork-policy' => ['name' => 'calendar_item.view', 'item' => 'path.calendar_item_id'],
             'ork-cost' => 1,
-            'ork-person-level' => false,
             'ork-actor-adds' => 'officer-only and locals-only items the caller may see, and their restriction flags when the caller is an officer',
         ]
     )]
@@ -145,7 +144,6 @@ final class CalendarResource
             'ork-scope' => 'public',
             'ork-policy' => ['name' => 'public'],
             'ork-cost' => 1,
-            'ork-person-level' => false,
             'ork-actor-adds' => 'draft events the caller created (ORK admins see all drafts), and officer-only and locals-only calendar items the caller may see',
             'ork-replaces' => ['KingdomProfile/GetKingdomCalendarFeed'],
         ]
@@ -187,7 +185,6 @@ final class CalendarResource
             'ork-scope' => 'public',
             'ork-policy' => ['name' => 'public'],
             'ork-cost' => 1,
-            'ork-person-level' => false,
             'ork-actor-adds' => 'draft events the caller created (ORK admins see all drafts), and officer-only and locals-only calendar items the caller may see',
         ]
     )]

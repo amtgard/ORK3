@@ -52,7 +52,6 @@ final class SurveysRespondentResource
             'ork-policy' => ['name' => 'public'],
             'ork-cost' => 1,
             'ork-cache' => 300,
-            'ork-person-level' => false,
         ]
     )]
     public function getSurveysBySlugPreview(Request $request, Context $ctx): Result

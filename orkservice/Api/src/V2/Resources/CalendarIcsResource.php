@@ -40,7 +40,6 @@ final class CalendarIcsResource
             'ork-cost' => 1,
             'ork-cache' => 900,
             'ork-stream' => true,
-            'ork-person-level' => false,
             'ork-replaces' => ['KingdomProfile/ExportKingdomEventsIcs'],
         ]
     )]

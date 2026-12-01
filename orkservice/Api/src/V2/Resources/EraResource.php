@@ -29,7 +29,7 @@ final class EraResource
             new OA\Response(response: 200, description: 'Today in the in-world calendars.', content: new OA\JsonContent(ref: '#/components/schemas/EraPhoeniceDateEnvelope')),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 300, 'ork-person-level' => false, 'ork-replaces' => ['EraPhoenice/GetToday']]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 300, 'ork-replaces' => ['EraPhoenice/GetToday']]
     )]
     public function today(Request $request, Context $ctx): Result
     {
@@ -53,7 +53,7 @@ final class EraResource
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 86400, 'ork-person-level' => false, 'ork-replaces' => ['EraPhoenice/GetDate']]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 86400, 'ork-replaces' => ['EraPhoenice/GetDate']]
     )]
     public function date(Request $request, Context $ctx): Result
     {
@@ -77,7 +77,7 @@ final class EraResource
             new OA\Response(response: 200, description: 'The holidays.', content: new OA\JsonContent(ref: '#/components/schemas/EraPhoeniceHolidayListEnvelope')),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 86400, 'ork-person-level' => false, 'ork-replaces' => ['EraPhoenice/GetHolidays']]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 86400, 'ork-replaces' => ['EraPhoenice/GetHolidays']]
     )]
     public function holidays(Request $request, Context $ctx): Result
     {

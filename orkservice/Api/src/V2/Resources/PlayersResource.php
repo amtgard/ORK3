@@ -189,7 +189,7 @@ final class PlayersResource
             new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'players:sensitive', 'ork-policy' => self::NOTE_POLICY, 'ork-cost' => 1, 'ork-person-level' => true, 'ork-replaces' => ['Player/GetNotes']]
+        x: ['ork-scope' => 'players:sensitive', 'ork-policy' => self::NOTE_POLICY, 'ork-cost' => 1, 'ork-replaces' => ['Player/GetNotes']]
     )]
     public function listNotes(Request $request, Context $ctx): Result
     {
@@ -241,7 +241,7 @@ final class PlayersResource
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'players:sensitive', 'ork-policy' => self::NOTE_POLICY, 'ork-cost' => 1, 'ork-person-level' => true, 'ork-idempotent' => 'optional', 'ork-replaces' => ['Player/AddNote']]
+        x: ['ork-scope' => 'players:sensitive', 'ork-policy' => self::NOTE_POLICY, 'ork-cost' => 1, 'ork-idempotent' => 'optional', 'ork-replaces' => ['Player/AddNote']]
     )]
     public function createNote(Request $request, Context $ctx): Result
     {
@@ -287,7 +287,7 @@ final class PlayersResource
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'players:sensitive', 'ork-policy' => self::NOTE_CHILD_POLICY, 'ork-cost' => 1, 'ork-person-level' => true, 'ork-replaces' => ['Player/EditNote']]
+        x: ['ork-scope' => 'players:sensitive', 'ork-policy' => self::NOTE_CHILD_POLICY, 'ork-cost' => 1, 'ork-replaces' => ['Player/EditNote']]
     )]
     public function updateNote(Request $request, Context $ctx): Result
     {
@@ -332,7 +332,7 @@ final class PlayersResource
             new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'players:sensitive', 'ork-policy' => self::NOTE_CHILD_POLICY, 'ork-cost' => 1, 'ork-person-level' => true, 'ork-replaces' => ['Player/RemoveNote']]
+        x: ['ork-scope' => 'players:sensitive', 'ork-policy' => self::NOTE_CHILD_POLICY, 'ork-cost' => 1, 'ork-replaces' => ['Player/RemoveNote']]
     )]
     public function deleteNote(Request $request, Context $ctx): Result
     {
@@ -361,7 +361,7 @@ final class PlayersResource
             new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'players:sensitive', 'ork-policy' => self::NOTE_POLICY, 'ork-cost' => 1, 'ork-person-level' => true, 'ork-replaces' => ['Player/ClearNotes']]
+        x: ['ork-scope' => 'players:sensitive', 'ork-policy' => self::NOTE_POLICY, 'ork-cost' => 1, 'ork-replaces' => ['Player/ClearNotes']]
     )]
     public function deleteNotes(Request $request, Context $ctx): Result
     {
