@@ -108,6 +108,11 @@ final class Cursor
         }
         $d = base64_decode(strtr($s, '-_', '+/'), true);
 
-        return $d === false ? null : $d;
+        if ($d === false) {
+            return null;
+        }
+        // Reject non-canonical encodings: base64_decode ignores unused trailing bits, so a cursor's last
+        // character could be swapped for a twin that decodes to the same bytes.
+        return self::b64($d) === $s ? $d : null;
     }
 }
