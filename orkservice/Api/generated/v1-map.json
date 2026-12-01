@@ -257,6 +257,9 @@
     "Report/GetAttendanceDates": [
         "getParkAttendanceDates"
     ],
+    "Report/GetAuthorizations": [
+        "listReportsRostersAuthorizations"
+    ],
     "Report/GetClosestParks": [
         "listReportsClosestParks"
     ],
@@ -266,14 +269,23 @@
     "Report/GetDistinctPlayerStats": [
         "getReportDistinctPlayerStats"
     ],
+    "Report/GetDuesPaidList": [
+        "listReportsRostersDuesPaid"
+    ],
     "Report/GetKingdomExtendedParkAverages": [
         "getReportKingdomExtendedParkAverages"
+    ],
+    "Report/GetKingdomOfficerDirectoryMerged": [
+        "listReportsOfficerDirectory"
     ],
     "Report/GetKingdomParkAverages": [
         "listReportKingdomParkAverages"
     ],
     "Report/GetKingdomParkMonthlyAverages": [
         "listReportKingdomParkMonthlyAverages"
+    ],
+    "Report/GetLadderAwardGrid": [
+        "listReportsLadderGrid"
     ],
     "Report/GetMonthlyChartData": [
         "listReportMonthlyChart"
@@ -290,6 +302,13 @@
     "Report/GetParkFieldCountToday": [
         "getParkFieldCount"
     ],
+    "Report/GetPlayerRoster": [
+        "listKingdomPlayers",
+        "listParkPlayers"
+    ],
+    "Report/GetPlayerStatusReconciliation": [
+        "listReportsPlayerStatusReconciliation"
+    ],
     "Report/GetRecapTrendSeries": [
         "getRecapTrend"
     ],
@@ -301,6 +320,9 @@
     ],
     "Report/GetTopParksByAttendance": [
         "listReportTopParks"
+    ],
+    "Report/GetVotingEligible": [
+        "listReportsVotingEligible"
     ],
     "Report/GetVotingEligibleForPlayer": [
         "getPlayerVotingEligibility"
@@ -316,6 +338,9 @@
     ],
     "Report/HeraldryReport": [
         "listReportsHeraldry"
+    ],
+    "Report/KingdomOfficerDirectory": [
+        "listReportsOfficerDirectory"
     ],
     "Report/ListRecapKingdoms": [
         "listRecapKingdoms"

@@ -3193,6 +3193,105 @@
                 ]
             }
         },
+        "/v2/kingdoms/{kingdom_id}/players": {
+            "get": {
+                "tags": [
+                    "Kingdoms"
+                ],
+                "summary": "List a kingdom's player roster",
+                "description": "Returns the players whose home is in the kingdom (and, when the kingdom counts its principalities in its statistics, in those principalities), ordered by player id, one page at a time: persona, home park, status, last sign-in and the kingdom offices each holds. Active players only unless `include_inactive=true`; Legends (whatever their active flag) only with `include_legends=true`; `suspended` narrows to players under a current suspension (true) or the others (false). Real names follow each player's own rules (always for officers over that player's home park or kingdom and admins); the waiver and ban flags are for those officers and admins only. There is no email and never a username. A read only: nothing is written. Any application key with `reports:read` may call it.\n\nAccess: scope `reports:read`; policy any valid application key, no signed-in user needed; cost 1.",
+                "operationId": "listKingdomPlayers",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "name": "include_inactive",
+                        "in": "query",
+                        "description": "True also lists retired (inactive) players.",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean",
+                            "example": false
+                        }
+                    },
+                    {
+                        "name": "include_legends",
+                        "in": "query",
+                        "description": "True also lists Legends (In Memoriam profiles), retired or not; other retired players still need `include_inactive`.",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean",
+                            "example": false
+                        }
+                    },
+                    {
+                        "name": "suspended",
+                        "in": "query",
+                        "description": "True keeps only players under a current suspension; false keeps only the others.",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean",
+                            "example": true
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/Limit"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Cursor"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "One page of the roster.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RosterPlayerListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": []
+                    },
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "reports:read",
+                "x-ork-policy": {
+                    "name": "key"
+                },
+                "x-ork-cost": 1,
+                "x-ork-person-level": true,
+                "x-ork-replaces": [
+                    "Report/GetPlayerRoster"
+                ]
+            }
+        },
         "/v2/kingdoms/{kingdom_id}/principalities": {
             "get": {
                 "tags": [
@@ -4928,6 +5027,105 @@
                     "Park/GetOfficers"
                 ],
                 "x-ork-actor-adds": "the officers' real given names and surnames when the caller holds officer authority over them"
+            }
+        },
+        "/v2/parks/{park_id}/players": {
+            "get": {
+                "tags": [
+                    "Parks"
+                ],
+                "summary": "List a park's player roster",
+                "description": "Returns the players whose home park is the park, ordered by player id, one page at a time: persona, status, last sign-in and the park offices each holds. Active players only unless `include_inactive=true`; Legends (whatever their active flag) only with `include_legends=true`; `suspended` narrows to players under a current suspension (true) or the others (false). Real names follow each player's own rules (always for officers over that player's home park or kingdom and admins); the waiver and ban flags are for those officers and admins only. There is no email and never a username. A read only: nothing is written. Any application key with `reports:read` may call it.\n\nAccess: scope `reports:read`; policy any valid application key, no signed-in user needed; cost 1.",
+                "operationId": "listParkPlayers",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ParkId"
+                    },
+                    {
+                        "name": "include_inactive",
+                        "in": "query",
+                        "description": "True also lists retired (inactive) players.",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean",
+                            "example": false
+                        }
+                    },
+                    {
+                        "name": "include_legends",
+                        "in": "query",
+                        "description": "True also lists Legends (In Memoriam profiles), retired or not; other retired players still need `include_inactive`.",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean",
+                            "example": false
+                        }
+                    },
+                    {
+                        "name": "suspended",
+                        "in": "query",
+                        "description": "True keeps only players under a current suspension; false keeps only the others.",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean",
+                            "example": true
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/Limit"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Cursor"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "One page of the roster.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RosterPlayerListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": []
+                    },
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "reports:read",
+                "x-ork-policy": {
+                    "name": "key"
+                },
+                "x-ork-cost": 1,
+                "x-ork-person-level": true,
+                "x-ork-replaces": [
+                    "Report/GetPlayerRoster"
+                ]
             }
         },
         "/v2/parks/{park_id}/weather": {
@@ -9257,6 +9455,203 @@
                 ]
             }
         },
+        "/v2/reports/ladder-grid": {
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "List the ladder award grid of a kingdom or park",
+                "description": "Returns one row per active player (and Legend) of the kingdom or park who holds at least one ladder award, with their standing in each ladder column, ordered by persona, at most 2500 (the largest kingdom has about 2000; when the cap cuts the list `meta.truncated` is true and `meta.count` holds the full number); `meta.columns` describes the columns (the kingdom's ladders, kingdom-original ones included) and `meta.scope_name` names the scope. Pass exactly one of `kingdom_id` and `park_id`. Persona-level award data that player profiles already show. Any signed-in caller may call it, as on the website.\n\nAccess: scope `reports:read`; policy any signed-in user; cost 1.",
+                "operationId": "listReportsLadderGrid",
+                "parameters": [
+                    {
+                        "name": "kingdom_id",
+                        "in": "query",
+                        "description": "The kingdom whose players to list.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 3
+                        }
+                    },
+                    {
+                        "name": "park_id",
+                        "in": "query",
+                        "description": "The park whose players to list.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 7
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The grid.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/RosterLadderGridRowListEnvelope"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "description": "Adds this operation's own `meta` keys to the list envelope.",
+                                            "properties": {
+                                                "meta": {
+                                                    "type": "object",
+                                                    "description": "Paging metadata plus the keys this operation documents.",
+                                                    "properties": {
+                                                        "truncated": {
+                                                            "type": "boolean",
+                                                            "description": "True when the grid was cut at 2500 rows; `count` is then the full number of rows.",
+                                                            "example": false
+                                                        },
+                                                        "scope_name": {
+                                                            "type": "string",
+                                                            "description": "Name of the kingdom, or \"kingdom — park\" for a park.",
+                                                            "example": "Rising Winds — Dragonspire"
+                                                        },
+                                                        "columns": {
+                                                            "type": "array",
+                                                            "description": "The ladder columns, in display order.",
+                                                            "example": [
+                                                                {
+                                                                    "key": "25",
+                                                                    "name": "Order of the Rose",
+                                                                    "display_name": "Rose",
+                                                                    "knight_group": "crown"
+                                                                }
+                                                            ],
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "key": {
+                                                                        "type": "string",
+                                                                        "description": "Column key, as `ranks[].column`.",
+                                                                        "example": "25"
+                                                                    },
+                                                                    "name": {
+                                                                        "type": "string",
+                                                                        "description": "Full award name.",
+                                                                        "example": "Order of the Rose"
+                                                                    },
+                                                                    "display_name": {
+                                                                        "type": "string",
+                                                                        "description": "Short name without \"Order of the\".",
+                                                                        "example": "Rose"
+                                                                    },
+                                                                    "knight_group": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ],
+                                                                        "description": "The knighthood this ladder leads to; null when none.",
+                                                                        "example": "crown"
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "reports:read",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Report/GetLadderAwardGrid"
+                ],
+                "x-ork-list-meta": {
+                    "truncated": {
+                        "type": "boolean",
+                        "description": "True when the grid was cut at 2500 rows; `count` is then the full number of rows.",
+                        "example": false
+                    },
+                    "scope_name": {
+                        "type": "string",
+                        "description": "Name of the kingdom, or \"kingdom — park\" for a park.",
+                        "example": "Rising Winds — Dragonspire"
+                    },
+                    "columns": {
+                        "type": "array",
+                        "description": "The ladder columns, in display order.",
+                        "example": [
+                            {
+                                "key": "25",
+                                "name": "Order of the Rose",
+                                "display_name": "Rose",
+                                "knight_group": "crown"
+                            }
+                        ],
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "key": {
+                                    "type": "string",
+                                    "description": "Column key, as `ranks[].column`.",
+                                    "example": "25"
+                                },
+                                "name": {
+                                    "type": "string",
+                                    "description": "Full award name.",
+                                    "example": "Order of the Rose"
+                                },
+                                "display_name": {
+                                    "type": "string",
+                                    "description": "Short name without \"Order of the\".",
+                                    "example": "Rose"
+                                },
+                                "knight_group": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "description": "The knighthood this ladder leads to; null when none.",
+                                    "example": "crown"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/v2/reports/monthly-chart": {
             "get": {
                 "tags": [
@@ -9488,6 +9883,78 @@
                 "x-ork-replaces": [
                     "Report/GetNewPlayerAttendance",
                     "Report/GetNewPlayerAttendanceByKingdom"
+                ]
+            }
+        },
+        "/v2/reports/officer-directory": {
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "List the officer directory",
+                "description": "Returns every held office with its holder. Without `kingdom_id`: the kingdom-seat officers (monarch, regent, prime minister, champion, GMR) of every active top-level kingdom except the Freeholds, by kingdom name. With `kingdom_id`: the officers of each active park of that kingdom and, when it counts them in its statistics, of its principalities, the kingdom's own parks first, then by park name. A vacant office is not listed; at most 1000 rows. Office, org and persona are public; real names and email are shown only to ORK admins on a key that holds `admin:read`. Never a username. Any application key with `reports:read` may call it.\n\nAccess: scope `reports:read`; policy any valid application key, no signed-in user needed; cost 1; cached 300 s without a login (private cache only).",
+                "operationId": "listReportsOfficerDirectory",
+                "parameters": [
+                    {
+                        "name": "kingdom_id",
+                        "in": "query",
+                        "description": "List the park officers of this kingdom instead of the kingdom seats.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 3
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The directory.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OfficerDirectoryEntryListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": []
+                    },
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "reports:read",
+                "x-ork-policy": {
+                    "name": "key"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 300,
+                "x-ork-person-level": true,
+                "x-ork-replaces": [
+                    "Report/KingdomOfficerDirectory",
+                    "Report/GetKingdomOfficerDirectoryMerged"
                 ]
             }
         },
@@ -9873,6 +10340,112 @@
                 ]
             }
         },
+        "/v2/reports/player-status-reconciliation": {
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "List players whose active flag disagrees with their attendance",
+                "description": "Returns, one page at a time ordered by player id, the players of the park or kingdom (principalities included where it counts them in its statistics) in one `category`: `inactive_with_attendance` (marked inactive, but signed in during the last 6 months) or `active_without_attendance` (marked active, no sign-in for 24 months, member for longer than that). Legends, suspended players and players without a persona are left out. Real names are shown to officers over each player's home park or kingdom and to admins. Only officers with edit authority over the org (and admins) may call it.\n\nAccess: scope `reports:read`; policy edit authority over the organisation named by type and id (type `query.scope_type`, id `query.scope_id`); cost 5.",
+                "operationId": "listReportsPlayerStatusReconciliation",
+                "parameters": [
+                    {
+                        "name": "scope_type",
+                        "in": "query",
+                        "description": "Whether `scope_id` is a park or a kingdom.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "park",
+                                "kingdom"
+                            ],
+                            "example": "park"
+                        }
+                    },
+                    {
+                        "name": "scope_id",
+                        "in": "query",
+                        "description": "Id of that park or kingdom.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 7
+                        }
+                    },
+                    {
+                        "name": "category",
+                        "in": "query",
+                        "description": "Which mismatch to list.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "inactive_with_attendance",
+                                "active_without_attendance"
+                            ],
+                            "example": "inactive_with_attendance"
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/Limit"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Cursor"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "One page of players.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RosterStatusEntryListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "reports:read",
+                "x-ork-policy": {
+                    "name": "org",
+                    "type": "query.scope_type",
+                    "id": "query.scope_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 5,
+                "x-ork-replaces": [
+                    "Report/GetPlayerStatusReconciliation"
+                ]
+            }
+        },
         "/v2/reports/reeve-qualified": {
             "get": {
                 "tags": [
@@ -9980,6 +10553,174 @@
                 },
                 "x-ork-replaces": [
                     "Report/GetReeveQualified"
+                ]
+            }
+        },
+        "/v2/reports/rosters/authorizations": {
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "List the authorization grants over a park, kingdom, event or unit",
+                "description": "Returns every grant held over the org named by `scope_type` and `scope_id` (at most 500; an org has about 16): the role, the holder's persona and the office it backs, if any. Real names are shown to officers over each holder's home park or kingdom and to admins. Never a username. Only officers with edit authority over the org (and admins) may call it.\n\nAccess: scope `reports:read`; policy edit authority over the organisation named by type and id (type `query.scope_type`, id `query.scope_id`); cost 1.",
+                "operationId": "listReportsRostersAuthorizations",
+                "parameters": [
+                    {
+                        "name": "scope_type",
+                        "in": "query",
+                        "description": "The kind of org.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "park",
+                                "kingdom",
+                                "event",
+                                "unit"
+                            ],
+                            "example": "park"
+                        }
+                    },
+                    {
+                        "name": "scope_id",
+                        "in": "query",
+                        "description": "Id of that park, kingdom, event or unit.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 7
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The grants.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RosterAuthorizationListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "reports:read",
+                "x-ork-policy": {
+                    "name": "org",
+                    "type": "query.scope_type",
+                    "id": "query.scope_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Report/GetAuthorizations"
+                ]
+            }
+        },
+        "/v2/reports/rosters/dues-paid": {
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "List the players with dues paid in a park or kingdom",
+                "description": "Returns each player whose dues paid to the park or kingdom are current or for life (at most 2000; production has at most about 300), with the latest paid-through date; Legends and revoked dues are left out. Real names are shown to officers over each player's home park or kingdom and to admins. Only officers with edit authority over the org (and admins) may call it.\n\nAccess: scope `reports:read`; policy edit authority over the organisation named by type and id (type `query.scope_type`, id `query.scope_id`); cost 1.",
+                "operationId": "listReportsRostersDuesPaid",
+                "parameters": [
+                    {
+                        "name": "scope_type",
+                        "in": "query",
+                        "description": "Whether `scope_id` is a park or a kingdom.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "park",
+                                "kingdom"
+                            ],
+                            "example": "park"
+                        }
+                    },
+                    {
+                        "name": "scope_id",
+                        "in": "query",
+                        "description": "Id of that park or kingdom.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 7
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The paid players.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DuesPaidEntryListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "reports:read",
+                "x-ork-policy": {
+                    "name": "org",
+                    "type": "query.scope_type",
+                    "id": "query.scope_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Report/GetDuesPaidList"
                 ]
             }
         },
@@ -10322,6 +11063,117 @@
                 "x-ork-replaces": [
                     "Report/UnitSummary"
                 ]
+            }
+        },
+        "/v2/reports/voting-eligible": {
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "List a park's or kingdom's players against the voting rules",
+                "description": "Returns every active player living in the park or kingdom, evaluated against the kingdom's stored voting rules: attendance in the window, membership time, waiver, dues and suspension, and whether that makes them eligible. `meta.supported` is false (and the list empty) for a kingdom with no stored voting rules, as on the website. The waiver and dues columns are officer tier. Only officers with edit authority over the org (and admins) may call it.\n\nAccess: scope `reports:read`; policy edit authority over the organisation named by type and id (type `query.scope_type`, id `query.scope_id`); cost 5.",
+                "operationId": "listReportsVotingEligible",
+                "parameters": [
+                    {
+                        "name": "scope_type",
+                        "in": "query",
+                        "description": "Whether `scope_id` is a park or a kingdom.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "park",
+                                "kingdom"
+                            ],
+                            "example": "kingdom"
+                        }
+                    },
+                    {
+                        "name": "scope_id",
+                        "in": "query",
+                        "description": "Id of that park or kingdom.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 3
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The players.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/VotingEligiblePlayerListEnvelope"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "description": "Adds this operation's own `meta` keys to the list envelope.",
+                                            "properties": {
+                                                "meta": {
+                                                    "type": "object",
+                                                    "description": "Paging metadata plus the keys this operation documents.",
+                                                    "properties": {
+                                                        "supported": {
+                                                            "type": "boolean",
+                                                            "description": "False when the kingdom has no stored voting rules (the list is then empty).",
+                                                            "example": true
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "reports:read",
+                "x-ork-policy": {
+                    "name": "org",
+                    "type": "query.scope_type",
+                    "id": "query.scope_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 5,
+                "x-ork-replaces": [
+                    "Report/GetVotingEligible"
+                ],
+                "x-ork-list-meta": {
+                    "supported": {
+                        "type": "boolean",
+                        "description": "False when the kingdom has no stored voting rules (the list is then empty).",
+                        "example": true
+                    }
+                }
             }
         },
         "/v2/search": {
@@ -14827,6 +15679,197 @@
                     }
                 }
             },
+            "DuesPaidEntry": {
+                "description": "A player whose dues are paid up in the org: who, where the dues were paid, and until when.",
+                "required": [
+                    "dues_id",
+                    "player_id",
+                    "persona",
+                    "kingdom_id",
+                    "kingdom_name",
+                    "park_id",
+                    "park_name",
+                    "dues_from",
+                    "dues_until",
+                    "dues_for_life",
+                    "waivered"
+                ],
+                "properties": {
+                    "dues_id": {
+                        "description": "Id of the dues record that runs latest.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 9001,
+                        "x-ork-visibility": "public"
+                    },
+                    "player_id": {
+                        "description": "Player id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "persona": {
+                        "description": "Persona.",
+                        "type": "string",
+                        "example": "Bob the Bold",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "Kingdom the dues were paid to; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Name of that kingdom.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Park the dues were paid to; null for kingdom-level dues.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Name of that park.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "dues_from": {
+                        "description": "Start of that dues period; null when not recorded.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-06-01",
+                        "x-ork-visibility": "public"
+                    },
+                    "dues_until": {
+                        "description": "Latest paid-through date; null for dues for life.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2027-06-01",
+                        "x-ork-visibility": "public"
+                    },
+                    "dues_for_life": {
+                        "description": "True for dues paid for life.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "waivered": {
+                        "description": "True when a signed waiver is on file.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    },
+                    "given_name": {
+                        "description": "Real given name. Officer over the player's home park or kingdom, or admin.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Robert",
+                        "x-ork-visibility": "officer"
+                    },
+                    "surname": {
+                        "description": "Real surname. Officer over the player's home park or kingdom, or admin.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Smith",
+                        "x-ork-visibility": "officer"
+                    }
+                },
+                "type": "object"
+            },
+            "DuesPaidEntryListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `DuesPaidEntry`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `DuesPaidEntry` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/DuesPaidEntry"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
             "EraPhoeniceDate": {
                 "description": "A calendar date written in Era Phoenice and Era Imperium, with the holiday on it and the nearest ones either side.",
                 "required": [
@@ -18906,6 +19949,181 @@
                     }
                 },
                 "type": "object"
+            },
+            "OfficerDirectoryEntry": {
+                "description": "An office held at a kingdom seat or a park, and its holder. Real names and email are for admins only.",
+                "required": [
+                    "org_type",
+                    "kingdom_id",
+                    "kingdom_name",
+                    "park_id",
+                    "park_name",
+                    "role",
+                    "player_id",
+                    "persona"
+                ],
+                "properties": {
+                    "org_type": {
+                        "description": "Whether the office is a kingdom seat or a park office.",
+                        "type": "string",
+                        "enum": [
+                            "kingdom",
+                            "park"
+                        ],
+                        "example": "park",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "The kingdom (or principality) of the office; for a park office, the park's kingdom.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Name of that kingdom.",
+                        "type": "string",
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "The park of a park office; null for a kingdom seat.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Name of that park; null for a kingdom seat.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "role": {
+                        "description": "The office held.",
+                        "type": "string",
+                        "enum": [
+                            "monarch",
+                            "regent",
+                            "prime_minister",
+                            "champion",
+                            "gmr"
+                        ],
+                        "example": "monarch",
+                        "x-ork-visibility": "public"
+                    },
+                    "player_id": {
+                        "description": "Player id of the officer.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "persona": {
+                        "description": "Officer persona.",
+                        "type": "string",
+                        "example": "Bob the Bold",
+                        "x-ork-visibility": "public"
+                    },
+                    "given_name": {
+                        "description": "Real given name. Admin only.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Robert",
+                        "x-ork-visibility": "admin"
+                    },
+                    "surname": {
+                        "description": "Real surname. Admin only.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Smith",
+                        "x-ork-visibility": "admin"
+                    },
+                    "email": {
+                        "description": "Email address. Admin only.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "bob@example.org",
+                        "x-ork-visibility": "admin"
+                    }
+                },
+                "type": "object"
+            },
+            "OfficerDirectoryEntryListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `OfficerDirectoryEntry`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `OfficerDirectoryEntry` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/OfficerDirectoryEntry"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
             },
             "OfficerListEnvelope": {
                 "type": "object",
@@ -29276,6 +30494,779 @@
                     }
                 }
             },
+            "RosterAuthorization": {
+                "description": "A grant held over the org: the role, the holder and the office it backs, if any.",
+                "required": [
+                    "authorization_id",
+                    "role",
+                    "player_id",
+                    "persona",
+                    "officer_role"
+                ],
+                "properties": {
+                    "authorization_id": {
+                        "description": "Grant id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 77,
+                        "x-ork-visibility": "public"
+                    },
+                    "role": {
+                        "description": "The role granted over the org.",
+                        "type": "string",
+                        "enum": [
+                            "edit",
+                            "create",
+                            "admin"
+                        ],
+                        "example": "edit",
+                        "x-ork-visibility": "public"
+                    },
+                    "player_id": {
+                        "description": "Player id of the holder.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "persona": {
+                        "description": "Persona of the holder.",
+                        "type": "string",
+                        "example": "Bob the Bold",
+                        "x-ork-visibility": "public"
+                    },
+                    "officer_role": {
+                        "description": "The office this grant backs; null for a grant that is not an office.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "enum": [
+                            "monarch",
+                            "regent",
+                            "prime_minister",
+                            "champion",
+                            "gmr",
+                            null
+                        ],
+                        "example": "monarch",
+                        "x-ork-visibility": "public"
+                    },
+                    "given_name": {
+                        "description": "Real given name. Officer over the holder's home park or kingdom, or admin.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Robert",
+                        "x-ork-visibility": "officer"
+                    },
+                    "surname": {
+                        "description": "Real surname. Officer over the holder's home park or kingdom, or admin.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Smith",
+                        "x-ork-visibility": "officer"
+                    }
+                },
+                "type": "object"
+            },
+            "RosterAuthorizationListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `RosterAuthorization`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `RosterAuthorization` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/RosterAuthorization"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "RosterLadderGridRank": {
+                "description": "A player's standing in one ladder award column.",
+                "required": [
+                    "column",
+                    "rank",
+                    "is_master",
+                    "last_date"
+                ],
+                "properties": {
+                    "column": {
+                        "description": "Key of the column in `meta.columns`.",
+                        "type": "string",
+                        "example": "25",
+                        "x-ork-visibility": "public"
+                    },
+                    "rank": {
+                        "description": "Highest rank held (or the number of grants for a ladder tracked by repeats); null when unranked.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 6,
+                        "x-ork-visibility": "public"
+                    },
+                    "is_master": {
+                        "description": "True when the player also holds the matching masterhood.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "last_date": {
+                        "description": "Date of the latest grant in the column; null when unknown.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2025-09-13",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "RosterLadderGridRow": {
+                "description": "A player with at least one ladder award in the scope, and their standing in each ladder column.",
+                "required": [
+                    "player_id",
+                    "persona",
+                    "park_id",
+                    "park_name",
+                    "suspended",
+                    "is_legend",
+                    "recent_sign_in",
+                    "last_sign_in",
+                    "last_award_date",
+                    "knight_groups",
+                    "ranks"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "Player id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "persona": {
+                        "description": "Persona.",
+                        "type": "string",
+                        "example": "Bob the Bold",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Home park id; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Home park name; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "suspended": {
+                        "description": "True while the player is suspended.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "is_legend": {
+                        "description": "True for a Legend (an In Memoriam profile).",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "recent_sign_in": {
+                        "description": "True when the player signed in during the last 12 months (always true for a Legend).",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    },
+                    "last_sign_in": {
+                        "description": "Latest sign-in; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-11-22",
+                        "x-ork-visibility": "public"
+                    },
+                    "last_award_date": {
+                        "description": "Date of the latest award of any kind; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-09-13",
+                        "x-ork-visibility": "public"
+                    },
+                    "knight_groups": {
+                        "description": "Knighthoods held.",
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "enum": [
+                                "battle",
+                                "sword",
+                                "crown",
+                                "flame",
+                                "serpent"
+                            ]
+                        },
+                        "example": [
+                            "sword"
+                        ],
+                        "x-ork-visibility": "public"
+                    },
+                    "ranks": {
+                        "description": "Standing in each column where the player holds the award.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RosterLadderGridRank"
+                        },
+                        "example": [
+                            {
+                                "column": "25",
+                                "rank": 6,
+                                "is_master": false,
+                                "last_date": "2025-09-13"
+                            }
+                        ],
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "RosterLadderGridRowListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `RosterLadderGridRow`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `RosterLadderGridRow` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/RosterLadderGridRow"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "RosterPlayer": {
+                "description": "A player on a roster: identity, home park and kingdom, status, last sign-in and the offices held in the roster's org. Real names follow the player's own rules; there is no email and never a username.",
+                "required": [
+                    "player_id",
+                    "persona",
+                    "park_id",
+                    "park_name",
+                    "kingdom_id",
+                    "kingdom_name",
+                    "active",
+                    "suspended",
+                    "suspended_until",
+                    "is_legend",
+                    "last_sign_in",
+                    "officer_roles"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "Player id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "persona": {
+                        "description": "Persona (the name the player is known by in game).",
+                        "type": "string",
+                        "example": "Bob the Bold",
+                        "x-ork-visibility": "public"
+                    },
+                    "given_name": {
+                        "description": "Real given name. Rule `player.given_name`: self, officer or admin; any other signed-in viewer only when the player opted in and is not restricted.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Robert",
+                        "x-ork-visibility": "player.given_name"
+                    },
+                    "surname": {
+                        "description": "Real surname. Rule `player.surname`: as `given_name`, with its own opt-in.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Smith",
+                        "x-ork-visibility": "player.surname"
+                    },
+                    "park_id": {
+                        "description": "Home park id; null when the player has no home park.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Home park name; null when the player has no home park.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "Home kingdom id; null when the player has no home kingdom.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Home kingdom name; null when the player has no home kingdom.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    },
+                    "active": {
+                        "description": "False when the player is retired (inactive).",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    },
+                    "suspended": {
+                        "description": "True while the player is under a current suspension (one whose end date has passed counts as lifted). The website roster shows it to everyone.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "suspended_until": {
+                        "description": "Last day of a current suspension; null when not suspended or suspended indefinitely.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2027-03-01",
+                        "x-ork-visibility": "public"
+                    },
+                    "is_legend": {
+                        "description": "True for a Legend (an In Memoriam profile); listed only with `include_legends=true`.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "last_sign_in": {
+                        "description": "Date of the player's latest sign-in anywhere; null when none is recorded.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-11-22",
+                        "x-ork-visibility": "public"
+                    },
+                    "officer_roles": {
+                        "description": "Offices the player holds in the roster's own org (the kingdom seat for a kingdom roster, the park for a park roster), in office order; empty when none.",
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "enum": [
+                                "monarch",
+                                "regent",
+                                "prime_minister",
+                                "champion",
+                                "gmr"
+                            ]
+                        },
+                        "example": [
+                            "monarch"
+                        ],
+                        "x-ork-visibility": "public"
+                    },
+                    "waivered": {
+                        "description": "True when a signed waiver is on file. Officer or admin only.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "officer"
+                    },
+                    "banned": {
+                        "description": "True while the player is banned. Officer or admin only.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "officer"
+                    }
+                },
+                "type": "object"
+            },
+            "RosterPlayerListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `RosterPlayer`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `RosterPlayer` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/RosterPlayer"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "RosterStatusEntry": {
+                "description": "A player whose active flag looks wrong: an inactive player who signs in, or an active player who has not for two years.",
+                "required": [
+                    "player_id",
+                    "persona",
+                    "park_id",
+                    "park_name",
+                    "kingdom_id",
+                    "kingdom_name",
+                    "last_sign_in",
+                    "sign_in_count",
+                    "member_since"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "Player id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "persona": {
+                        "description": "Persona.",
+                        "type": "string",
+                        "example": "Bob the Bold",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Home park id; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Home park name; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "Home kingdom id; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Home kingdom name; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    },
+                    "last_sign_in": {
+                        "description": "Inactive with attendance: the latest sign-in of the last 6 months. Active without attendance: the latest sign-in ever; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-10-04",
+                        "x-ork-visibility": "public"
+                    },
+                    "sign_in_count": {
+                        "description": "Inactive with attendance: distinct sign-in days in the last 6 months. Null for the other category.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 4,
+                        "x-ork-visibility": "public"
+                    },
+                    "member_since": {
+                        "description": "Active without attendance: when the player joined the home park; null when not recorded or for the other category.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2019-05-01",
+                        "x-ork-visibility": "public"
+                    },
+                    "given_name": {
+                        "description": "Real given name. Officer over the player's home park or kingdom, or admin.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Robert",
+                        "x-ork-visibility": "officer"
+                    },
+                    "surname": {
+                        "description": "Real surname. Officer over the player's home park or kingdom, or admin.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Smith",
+                        "x-ork-visibility": "officer"
+                    }
+                },
+                "type": "object"
+            },
+            "RosterStatusEntryListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `RosterStatusEntry`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `RosterStatusEntry` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/RosterStatusEntry"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
             "ScheduleCategory": {
                 "description": "A category an event schedule item can carry, with the colours and icon the website draws it in.",
                 "required": [
@@ -30683,6 +32674,222 @@
                         "description": "The `UnitSummary` items of this page.",
                         "items": {
                             "$ref": "#/components/schemas/UnitSummary"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "VotingEligiblePlayer": {
+                "description": "An active player of the org and how they stand against each voting requirement of their kingdom.",
+                "required": [
+                    "player_id",
+                    "persona",
+                    "park_id",
+                    "park_name",
+                    "kingdom_id",
+                    "kingdom_name",
+                    "eligible",
+                    "attendance_count",
+                    "member_since",
+                    "membership_ok",
+                    "suspended",
+                    "suspended_until",
+                    "province_eligible",
+                    "active_member",
+                    "active_knight"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "Player id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "persona": {
+                        "description": "Persona.",
+                        "type": "string",
+                        "example": "Bob the Bold",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Home park id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Home park name.",
+                        "type": "string",
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "Home kingdom id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Home kingdom name.",
+                        "type": "string",
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    },
+                    "eligible": {
+                        "description": "True when the player meets every kingdom voting requirement.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    },
+                    "attendance_count": {
+                        "description": "Attendance counted in the rules' window, in the rules' unit (weeks, days or sign-ins).",
+                        "type": "integer",
+                        "example": 9,
+                        "x-ork-visibility": "public"
+                    },
+                    "member_since": {
+                        "description": "Membership date the rules count from; null when not recorded.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2024-02-10",
+                        "x-ork-visibility": "public"
+                    },
+                    "membership_ok": {
+                        "description": "True when the minimum membership time is met.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    },
+                    "suspended": {
+                        "description": "True while the player is suspended.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "suspended_until": {
+                        "description": "Last day of the suspension; null when not suspended or indefinite.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "province_eligible": {
+                        "description": "Eligibility at the home park alone, for kingdoms with province voting; null otherwise.",
+                        "type": [
+                            "boolean",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "active_member": {
+                        "description": "Active-member standing, for kingdoms that define it; null otherwise.",
+                        "type": [
+                            "boolean",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "active_knight": {
+                        "description": "True for a knight who meets the kingdom's active-knight threshold.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "waivered": {
+                        "description": "True when a signed waiver is on file. Officer or admin only.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "officer"
+                    },
+                    "dues_paid": {
+                        "description": "True when dues count as paid (or an office stands in for them, where the kingdom allows). Officer or admin only.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "officer"
+                    },
+                    "dues_until": {
+                        "description": "Paid-through date; null when unpaid or paid for life. Officer or admin only.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2027-06-01",
+                        "x-ork-visibility": "officer"
+                    }
+                },
+                "type": "object"
+            },
+            "VotingEligiblePlayerListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `VotingEligiblePlayer`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `VotingEligiblePlayer` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/VotingEligiblePlayer"
                         }
                     },
                     "meta": {
