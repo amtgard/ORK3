@@ -1,0 +1,232 @@
+<?php
+
+/**
+ * Event queries for API v2 (orkservice/Api/src/V2/Resources/Events*Resource.php). New SQL for the Events family
+ * lives here, never in the API layer: bound parameters or (int) casts only (gate 5), public methods have an
+ * underscore in their name, the constructor does no I/O, and there is no authorization logic.
+ *
+ * Drafts (P2-28): every LIST query here applies the one list predicate PUBLISHED below and nothing else (no
+ * "manageable ids" parameter). Callers that need a viewer-dependent draft decision use
+ * Ork\Api\V2\Support\EventVisibility, which asks the domain predicate (EventPlanning::IsDraftBlockedForViewer).
+ */
+class ApiDataEvents extends Ork3
+{
+    /**
+     * The one list predicate for published events (P2-28b), for any query that aliases ork_event as `e`.
+     * `status` is NOT NULL DEFAULT 'published' today; COALESCE keeps a NULL (pre-migration rows) published.
+     * Other ApiData classes may concatenate this constant into their SQL (gate 5 accepts class constants).
+     */
+    public const PUBLISHED = "COALESCE(e.status, 'published') = 'published'";
+
+    /** Columns every event list row carries (EventSummary plus what the handlers need). */
+    private const SUMMARY_COLUMNS = 'e.event_id, e.name, e.kingdom_id, k.name AS kingdom_name, e.park_id, p.name AS park_name,'
+        . ' e.unit_id, u.name AS unit_name, e.mundane_id, e.status, e.has_heraldry';
+
+    private const SUMMARY_JOINS = ' LEFT JOIN ' . DB_PREFIX . 'kingdom k ON k.kingdom_id = e.kingdom_id AND e.kingdom_id > 0'
+        . ' LEFT JOIN ' . DB_PREFIX . 'park p ON p.park_id = e.park_id AND e.park_id > 0'
+        . ' LEFT JOIN ' . DB_PREFIX . 'unit u ON u.unit_id = e.unit_id AND e.unit_id > 0';
+
+    public function __construct()
+    {
+        parent::__construct();
+    }
+
+    /**
+     * One page of PUBLISHED events, newest first (event_id DESC), keyset-paginated.
+     *
+     * Filters (all optional, combined with AND): `q` (name contains, LIKE with the wildcards escaped), `kingdom_id`,
+     * `park_id`, `unit_id`, and a window `from`/`to` (Y-m-d, inclusive) matching events that have at least one
+     * occurrence starting in it. Served by the primary key (and the kingdom_id / park_id / unit_id indexes, which
+     * InnoDB extends with the primary key); the window is an EXISTS over idx_eventcd_event_start (event_id, event_start).
+     *
+     * @param array{q?:?string,kingdom_id?:?int,park_id?:?int,unit_id?:?int,from?:?string,to?:?string} $filters
+     * @param array{id:int}|null $after position of the last row of the previous page
+     * @return array{items: list<array<string,mixed>>, next: array{id:int}|null}
+     */
+    public function event_page(array $filters, int $limit, ?array $after): array
+    {
+        $limit = max(1, min(200, $limit));
+        if ($after !== null && !is_int($after['id'] ?? null)) {
+            throw new \InvalidArgumentException('event_page: malformed position');
+        }
+        foreach (['from', 'to'] as $d) {
+            if (isset($filters[$d]) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$filters[$d]) !== 1) {
+                throw new \InvalidArgumentException("event_page: malformed $d");
+            }
+        }
+
+        $this->db->Clear();
+        $where = [self::PUBLISHED];
+        if (isset($filters['q']) && $filters['q'] !== '') {
+            $this->db->q = '%' . self::likeEscape((string)$filters['q']) . '%';
+            $where[] = 'e.name LIKE :q';
+        }
+        if (!empty($filters['kingdom_id'])) {
+            $this->db->kid = (int)$filters['kingdom_id'];
+            $where[] = 'e.kingdom_id = :kid';
+        }
+        if (!empty($filters['park_id'])) {
+            $this->db->pid = (int)$filters['park_id'];
+            $where[] = 'e.park_id = :pid';
+        }
+        if (!empty($filters['unit_id'])) {
+            $this->db->uid = (int)$filters['unit_id'];
+            $where[] = 'e.unit_id = :uid';
+        }
+        if (isset($filters['from']) || isset($filters['to'])) {
+            $window = [];
+            if (isset($filters['from'])) {
+                $this->db->wfrom = $filters['from'] . ' 00:00:00';
+                $window[] = 'cd.event_start >= :wfrom';
+            }
+            if (isset($filters['to'])) {
+                $this->db->wto = $filters['to'] . ' 23:59:59';
+                $window[] = 'cd.event_start <= :wto';
+            }
+            $where[] = 'EXISTS (SELECT 1 FROM ' . DB_PREFIX . 'event_calendardetail cd WHERE cd.event_id = e.event_id AND '
+                . implode(' AND ', $window) . ')';
+        }
+        if ($after !== null) {
+            $this->db->aid = (int)$after['id'];
+            $where[] = 'e.event_id < :aid';
+        }
+        $rs = $this->db->DataSet(
+            'SELECT ' . self::SUMMARY_COLUMNS . ' FROM ' . DB_PREFIX . 'event e' . self::SUMMARY_JOINS
+            . ' WHERE ' . implode(' AND ', $where)
+            . ' ORDER BY e.event_id DESC LIMIT ' . (int)($limit + 1)
+        );
+        $rows = $this->rows($rs, 'event_page');
+
+        $next = null;
+        if (count($rows) > $limit) {
+            $rows = array_slice($rows, 0, $limit);
+            $next = ['id' => (int)$rows[$limit - 1]['event_id']];
+        }
+        return ['items' => $rows, 'next' => $next];
+    }
+
+    /**
+     * Events by id, ANY status (the caller decides visibility through EventVisibility), keyed by event id.
+     * Unknown ids are absent. At most 200 ids.
+     *
+     * @param list<int> $event_ids
+     * @return array<int,array<string,mixed>>
+     */
+    public function event_rows(array $event_ids): array
+    {
+        $ids = [];
+        foreach (array_unique(array_map('intval', $event_ids)) as $id) {
+            if ($id > 0) {
+                $ids[] = (int)$id;
+            }
+        }
+        if ($ids === [] || count($ids) > 200) {
+            return [];
+        }
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            'SELECT ' . self::SUMMARY_COLUMNS . ' FROM ' . DB_PREFIX . 'event e' . self::SUMMARY_JOINS
+            . ' WHERE e.event_id IN (' . implode(',', $ids) . ')'
+        );
+        $out = [];
+        foreach ($this->rows($rs, 'event_rows') as $r) {
+            $out[(int)$r['event_id']] = $r;
+        }
+        return $out;
+    }
+
+    /**
+     * One page of a kingdom's events as templates (the tournament and copy pickers), by name then id, ANY status:
+     * the handler drops the drafts the viewer may not see row by row (P2-28c). Replaces
+     * Event::GetEventTemplatesForKingdom, which returns every event of the kingdom in one list (8,145 rows for the
+     * largest kingdom in the production copy, P2-33). Served by the kingdom_id index.
+     *
+     * @param array{name:string,id:int}|null $after
+     * @return array{items: list<array<string,mixed>>, next: array{name:string,id:int}|null}
+     */
+    public function template_page(int $kingdom_id, int $limit, ?array $after): array
+    {
+        $limit = max(1, min(200, $limit));
+        if ($after !== null && (!is_string($after['name'] ?? null) || !is_int($after['id'] ?? null))) {
+            throw new \InvalidArgumentException('template_page: malformed position');
+        }
+        $this->db->Clear();
+        $this->db->kid = $kingdom_id;
+        if ($after !== null) {
+            $this->db->n1 = $after['name'];
+            $this->db->n2 = $after['name'];
+            $this->db->aid = (int)$after['id'];
+        }
+        $rs = $this->db->DataSet(
+            'SELECT ' . self::SUMMARY_COLUMNS . ' FROM ' . DB_PREFIX . 'event e' . self::SUMMARY_JOINS
+            . ' WHERE e.kingdom_id = :kid'
+            . ($after !== null ? ' AND (e.name > :n1 OR (e.name = :n2 AND e.event_id > :aid))' : '')
+            . ' ORDER BY e.name ASC, e.event_id ASC LIMIT ' . (int)($limit + 1)
+        );
+        $rows = $this->rows($rs, 'template_page');
+
+        $next = null;
+        if (count($rows) > $limit) {
+            $rows = array_slice($rows, 0, $limit);
+            $last = $rows[$limit - 1];
+            $next = ['name' => (string)$last['name'], 'id' => (int)$last['event_id']];
+        }
+        return ['items' => $rows, 'next' => $next];
+    }
+
+    /**
+     * A player's own staff flags on an event: on one occurrence when $occurrence_id > 0, otherwise OR-ed over every
+     * occurrence of the event. Input for EventPlanning::IsDraftBlockedForViewer's `StaffCaps` (the same four flags
+     * GetOccurrencePageData reads for the website); this method decides nothing.
+     *
+     * @return array{CanManage:bool,CanAttendance:bool,CanSchedule:bool,CanFeast:bool}
+     */
+    public function staff_caps(int $event_id, int $occurrence_id, int $player_id): array
+    {
+        $caps = ['CanManage' => false, 'CanAttendance' => false, 'CanSchedule' => false, 'CanFeast' => false];
+        if ($event_id <= 0 || $player_id <= 0) {
+            return $caps;
+        }
+        $this->db->Clear();
+        $this->db->eid = $event_id;
+        $this->db->mid = $player_id;
+        if ($occurrence_id > 0) {
+            $this->db->oid = $occurrence_id;
+        }
+        $rs = $this->db->DataSet(
+            'SELECT MAX(s.can_manage) AS m, MAX(s.can_attendance) AS a, MAX(s.can_schedule) AS s, MAX(s.can_feast) AS f'
+            . ' FROM ' . DB_PREFIX . 'event_staff s'
+            . ' JOIN ' . DB_PREFIX . 'event_calendardetail cd ON cd.event_calendardetail_id = s.event_calendardetail_id'
+            . ' WHERE cd.event_id = :eid AND s.mundane_id = :mid'
+            . ($occurrence_id > 0 ? ' AND s.event_calendardetail_id = :oid' : '')
+        );
+        $rows = $this->rows($rs, 'staff_caps');
+        $r = $rows[0] ?? [];
+        return [
+            'CanManage' => (int)($r['m'] ?? 0) === 1,
+            'CanAttendance' => (int)($r['a'] ?? 0) === 1,
+            'CanSchedule' => (int)($r['s'] ?? 0) === 1,
+            'CanFeast' => (int)($r['f'] ?? 0) === 1,
+        ];
+    }
+
+    /** `\`, `%` and `_` are literal in a LIKE pattern built from caller text (the value itself is bound). */
+    private static function likeEscape(string $s): string
+    {
+        return str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $s);
+    }
+
+    /** Rows of a result set; a failed query (db->query never returns false) is an exception, never "no rows". */
+    private function rows($rs, string $what): array
+    {
+        $err = is_object($rs) && isset($rs->__ERROR[0]) ? $rs->__ERROR[0] : null;
+        if (is_array($err) && ($err[1] ?? '00000') !== '00000') {
+            throw new \RuntimeException('ApiDataEvents::' . $what . ' failed: SQLSTATE ' . $err[1]);
+        }
+        $rows = [];
+        while ($rs && $rs->Next()) {
+            $rows[] = $rs->CurrentFieldSet();
+        }
+        return $rows;
+    }
+}
