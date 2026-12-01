@@ -268,7 +268,7 @@ class ApiKey extends Ork3 {
     public static function parse_key(string $presented): ?array;          // ['type','env','prefix'] or null
     public static function hash_key(string $presented, int $version = ORK_API_KEY_PEPPER_VERSION): string; // HMAC-SHA256 hex; current version -> ORK_API_KEY_PEPPER, current-1 -> ORK_API_KEY_PEPPER_PREVIOUS
     public static function pepper_ok(): bool;                             // false outside DEV/TEST when the pepper is empty, under 32 bytes or equal to ORK_API_DEV_PEPPER; KeyAuth then answers 503 unavailable and bin/api-key refuses to run
-    public static function generate_key(string $type, string $env): array; // ['key','prefix'] in the overview 5.1 format; the only key generator (ApiKeyFixture uses it too); prefix uniqueness is checked by the caller
+    public static function generate_key(string $type, string $env, ?string $prefix = null): array; // ["key","prefix"] in the overview 5.1 format; $prefix (12 base62, validated) lets confirm_owner_key reuse the requested prefix (F-30 G-11); the only key generator (ApiKeyFixture uses it too); prefix uniqueness is checked by the caller
     public function issue_key(array $spec, int $actor_id): array;         // ['ok','error','key' (once),'record']; refuses acts_as_owner (use request_owner_key)
     public function request_owner_key(array $spec, int $actor_id): array; // acts_as_owner: 'pending' row, no secret generated; ['ok','error','record'] (overview 5.2)
     public function confirm_owner_key(int $id, int $owner_id): array;     // owner only, caller has verified the owner's password; generates the secret; ['ok','error','key' (once),'record']
