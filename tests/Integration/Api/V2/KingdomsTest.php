@@ -24,6 +24,10 @@ final class KingdomsTest extends ApiTestCase
     private int $farOfficer;  // edit authority over another kingdom
     private int $stranger;
     private int $admin;
+    private int $monarch;
+    private int $minister;
+    /** @var array<string,int> kingdomaward ids by role: ladder, knight, custom, plain */
+    private array $award = [];
 
     protected function setUp(): void
     {
@@ -58,6 +62,21 @@ final class KingdomsTest extends ApiTestCase
         $grant($this->officer, ['kingdom_id' => $this->kingdom], 'edit');
         $grant($this->farOfficer, ['kingdom_id' => $this->emptyKingdom], 'edit');
         $grant($this->admin, [], 'admin');
+
+        // park titles (one per class so the order is visible), officers and an award catalogue
+        $this->fx->insert('parktitle', ['kingdom_id' => $this->kingdom, 'title' => 'Shire', 'class' => 10, 'minimumattendance' => 5, 'minimumcutoff' => 1, 'period' => 'month', 'period_length' => 6]);
+        $this->fx->insert('parktitle', ['kingdom_id' => $this->kingdom, 'title' => 'Barony', 'class' => 20, 'minimumattendance' => 12, 'minimumcutoff' => 2, 'period' => 'week', 'period_length' => 26]);
+        $this->monarch = $this->fx->player(['persona' => "{$this->tag} Monarch", 'given_name' => 'Rowena', 'surname' => 'Rch', 'email' => 'monarch@example.org', 'username' => "{$this->tag}-monarch-login", 'kingdom_id' => $this->kingdom, 'park_id' => $this->park] + $plain);
+        $this->minister = $this->fx->player(['persona' => "{$this->tag} Minister", 'given_name' => 'Minnie', 'surname' => 'Ster', 'restricted' => 1, 'kingdom_id' => $this->kingdom, 'park_id' => $this->park] + $plain);
+        $this->fx->insert('officer', ['kingdom_id' => $this->kingdom, 'park_id' => 0, 'mundane_id' => $this->minister, 'role' => 'Prime Minister', 'authorization_id' => 0]);
+        $this->fx->insert('officer', ['kingdom_id' => $this->kingdom, 'park_id' => 0, 'mundane_id' => $this->monarch, 'role' => 'Monarch', 'authorization_id' => 0]);
+        $awardId = fn (string $name) => (int) $this->pdo->query('SELECT award_id FROM ' . DB_PREFIX . "award WHERE name = '$name' LIMIT 1")->fetchColumn();
+        $ka = fn (string $name, int $award, array $v = []) => $this->fx->insert('kingdomaward', $v + ['kingdom_id' => $this->kingdom, 'award_id' => $award, 'name' => "{$this->tag} $name", 'reign_limit' => 0, 'month_limit' => 0, 'is_title' => 0, 'title_class' => 0]);
+        $this->award = [
+            'ladder' => $ka('Order of the Test', $awardId('Order of the Rose'), ['reign_limit' => 3, 'month_limit' => 1]),
+            'knight' => $ka('Knight of Tests', $awardId('Knight of the Flame'), ['is_title' => 1, 'title_class' => 20]),
+            'custom' => $ka('Custom Thing', $awardId('Custom Award')),
+        ];
     }
 
     protected function tearDown(): void
@@ -91,6 +110,10 @@ final class KingdomsTest extends ApiTestCase
         $this->assertBoundary('listKingdomConfiguration', ['kingdom_id' => $this->kingdom]);
         $this->assertBoundary('listKingdomPrincipalities', ['kingdom_id' => $this->kingdom]);
         $this->assertBoundary('listKingdomParks', ['kingdom_id' => $this->kingdom]);
+        $this->assertBoundary('listKingdomParkTitles', ['kingdom_id' => $this->kingdom]);
+        $this->assertBoundary('listKingdomOfficers', ['kingdom_id' => $this->kingdom]);
+        $this->assertBoundary('listKingdomAwards', ['kingdom_id' => $this->kingdom]);
+        $this->assertBoundary('listKingdomAwardOptions', ['kingdom_id' => $this->kingdom]);
     }
 
     // ---- GET /kingdoms ---------------------------------------------------------------------------------------
@@ -276,6 +299,141 @@ final class KingdomsTest extends ApiTestCase
         $before = $count();
         $this->get("/v2/kingdoms/{$this->kingdom}");
         $this->get("/v2/kingdoms/{$this->kingdom}/parks");
+        $this->assertSame($before, $count());
+    }
+
+    // ---- GET /kingdoms/{kingdom_id}/park-titles --------------------------------------------------------------
+
+    public function testParkTitlesListHighestClassFirst(): void
+    {
+        $d = $this->ok("/v2/kingdoms/{$this->kingdom}/park-titles", 'KingdomParkTitle')['data'];
+        $this->assertSame(['Barony', 'Shire'], array_column($d, 'title'));
+        $this->assertSame(['class' => 20, 'minimum_attendance' => 12, 'minimum_cutoff' => 2, 'period' => 'week', 'period_length' => 26], array_diff_key($d[0], ['park_title_id' => 1, 'title' => 1]));
+        $this->assertSame([], $this->ok("/v2/kingdoms/{$this->emptyKingdom}/park-titles", 'KingdomParkTitle')['data']);
+        $this->assertProblem($this->get('/v2/kingdoms/2147000000/park-titles'), 404, 'not_found');
+    }
+
+    // ---- GET /kingdoms/{kingdom_id}/officers -----------------------------------------------------------------
+
+    public function testOfficersShowPersonasToEveryoneAndNamesToOfficersOnly(): void
+    {
+        $r = $this->get("/v2/kingdoms/{$this->kingdom}/officers");
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'Officer');
+        $d = $this->json($r)['data'];
+        $this->assertSame(['monarch', 'prime_minister'], array_column($d, 'role'), 'in office order');
+        $this->assertSame([$this->monarch, $this->minister], array_column($d, 'player_id'));
+        $this->assertSame("{$this->tag} Monarch", $d[0]['persona']);
+        $this->assertSame(['role', 'player_id', 'persona'], array_keys($d[0]));
+        // leak canary: no real name, email or username in an anonymous answer, nested or not
+        foreach (['Rowena', 'Rch', 'Minnie', 'Ster', 'monarch@example.org', 'monarch-login', 'email', 'username'] as $secret) {
+            $this->assertStringNotContainsString($secret, (string) $r->body);
+        }
+        $this->assertStringContainsString('no-store', $this->header($r, 'Cache-Control'));
+    }
+
+    public function testStrangersAndOtherKingdomOfficersSeeNoNames(): void
+    {
+        foreach ([$this->stranger, $this->farOfficer, $this->monarch] as $actor) {
+            $d = $this->json($this->get("/v2/kingdoms/{$this->kingdom}/officers", ['key' => self::PUBLIC_KEY, 'actor' => $actor]))['data'];
+            $this->assertSame(['role', 'player_id', 'persona'], array_keys($d[0]), "actor $actor");
+        }
+    }
+
+    public function testKingdomOfficersAndAdminsSeeTheRealNames(): void
+    {
+        foreach ([$this->officer, $this->admin] as $actor) {
+            $r = $this->get("/v2/kingdoms/{$this->kingdom}/officers", ['key' => self::PUBLIC_KEY, 'actor' => $actor]);
+            $this->assertMatchesSchema($r, 'Officer');
+            $d = $this->json($r)['data'];
+            $this->assertSame(['role', 'player_id', 'persona', 'given_name', 'surname'], array_keys($d[0]), "actor $actor");
+            $this->assertSame(['Rowena', 'Rch'], [$d[0]['given_name'], $d[0]['surname']]);
+            // a restricted player's names follow the same officer rule
+            $this->assertSame(['Minnie', 'Ster'], [$d[1]['given_name'], $d[1]['surname']]);
+            $this->assertStringNotContainsString('monarch@example.org', (string) $r->body);
+            $this->assertStringNotContainsString('monarch-login', (string) $r->body);
+        }
+    }
+
+    public function testAKingdomWithoutOfficersListsNothing(): void
+    {
+        $r = $this->get("/v2/kingdoms/{$this->emptyKingdom}/officers");
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame([], $this->json($r)['data']);
+        $this->assertProblem($this->get('/v2/kingdoms/2147000000/officers'), 404, 'not_found');
+    }
+
+    // ---- GET /kingdoms/{kingdom_id}/awards -------------------------------------------------------------------
+
+    public function testAwardCatalogue(): void
+    {
+        $r = $this->get("/v2/kingdoms/{$this->kingdom}/awards");
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'KingdomAward');
+        $byId = array_column($this->json($r)['data'], null, 'kingdom_award_id');
+        $this->assertCount(3, $byId);
+        $this->assertSame([$this->award['custom'], $this->award['knight'], $this->award['ladder']], array_keys($byId), 'plain awards, then titles, then ladders');
+        $ladder = $byId[$this->award['ladder']];
+        $this->assertSame(["{$this->tag} Order of the Test", 'Order of the Rose', 3, 1, true, false], [$ladder['name'], $ladder['award_name'], $ladder['reign_limit'], $ladder['month_limit'], $ladder['is_ladder'], $ladder['is_title']]);
+        $knight = $byId[$this->award['knight']];
+        $this->assertSame([true, 20, 'Knight', false], [$knight['is_title'], $knight['title_class'], $knight['peerage'], $knight['is_ladder']]);
+        $this->assertNull($byId[$this->award['custom']]['peerage']);
+        $this->assertNull($byId[$this->award['custom']]['officer_role']);
+        $this->assertSame('public, max-age=300', $this->header($r, 'Cache-Control'));
+    }
+
+    public function testAwardFiltersDoNotOverwriteEachOther(): void
+    {
+        $ids = fn (array $q) => array_column($this->ok("/v2/kingdoms/{$this->kingdom}/awards", 'KingdomAward', ['query' => $q])['data'], 'kingdom_award_id');
+        $this->assertSame([$this->award['ladder']], $ids(['is_ladder' => 'true']));
+        $this->assertEqualsCanonicalizing([$this->award['knight'], $this->award['custom']], $ids(['is_ladder' => 'false']));
+        $this->assertSame([$this->award['knight']], $ids(['is_title' => 'true']));
+        $this->assertSame([], $ids(['is_ladder' => 'true', 'is_title' => 'true']));
+        $this->assertSame([$this->award['custom']], $ids(['is_ladder' => 'false', 'is_title' => 'false']));
+        $r = $this->get("/v2/kingdoms/{$this->kingdom}/awards", ['query' => ['is_ladder' => 'yes']]);
+        $this->assertSame(422, $r->status);
+        $this->assertContains('query.is_ladder', array_column($this->json($r)['errors'] ?? [], 'field'));
+    }
+
+    public function testAwardCatalogueOfAnotherKingdomIsNotMixedIn(): void
+    {
+        $this->assertSame([], $this->ok("/v2/kingdoms/{$this->emptyKingdom}/awards", 'KingdomAward')['data']);
+        $this->assertProblem($this->get('/v2/kingdoms/2147000000/awards'), 404, 'not_found');
+    }
+
+    // ---- GET /kingdoms/{kingdom_id}/award-options ------------------------------------------------------------
+
+    public function testAwardOptionsAreGroupedLikeThePickers(): void
+    {
+        $r = $this->get("/v2/kingdoms/{$this->kingdom}/award-options");
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'KingdomAwardOptionGroup');
+        $groups = array_column($this->json($r)['data'], null, 'label');
+        $this->assertSame(['Ladder Awards', 'Knighthoods', 'Custom'], array_keys($groups));
+        $this->assertSame([$this->award['ladder']], array_column($groups['Ladder Awards']['items'], 'kingdom_award_id'));
+        $this->assertTrue($groups['Ladder Awards']['items'][0]['is_ladder']);
+        $this->assertSame([$this->award['knight']], array_column($groups['Knighthoods']['items'], 'kingdom_award_id'));
+        $this->assertTrue($groups['Custom']['standalone']);
+        $this->assertFalse($groups['Knighthoods']['standalone']);
+        $this->assertSame('public, max-age=300', $this->header($r, 'Cache-Control'));
+        $this->assertStringNotContainsString('<option', (string) $r->body);
+    }
+
+    public function testAKingdomWithoutAwardsHasNoOptionGroups(): void
+    {
+        $r = $this->get("/v2/kingdoms/{$this->emptyKingdom}/award-options");
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame([], $this->json($r)['data']);
+        $this->assertProblem($this->get('/v2/kingdoms/2147000000/award-options'), 404, 'not_found');
+    }
+
+    public function testCatalogueReadsWriteNothing(): void
+    {
+        $count = fn () => (int) $this->pdo->query('SELECT (SELECT COUNT(*) FROM ' . DB_PREFIX . "kingdomaward WHERE kingdom_id = {$this->kingdom}) + (SELECT COUNT(*) FROM " . DB_PREFIX . "officer WHERE kingdom_id = {$this->kingdom}) + (SELECT COUNT(*) FROM " . DB_PREFIX . "parktitle WHERE kingdom_id = {$this->kingdom})")->fetchColumn();
+        $before = $count();
+        foreach (['park-titles', 'officers', 'awards', 'award-options'] as $leaf) {
+            $this->get("/v2/kingdoms/{$this->kingdom}/$leaf");
+        }
         $this->assertSame($before, $count());
     }
 }
