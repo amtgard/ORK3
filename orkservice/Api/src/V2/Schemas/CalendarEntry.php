@@ -22,7 +22,7 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'kingdom_id', type: ['integer', 'null'], format: 'int64', description: 'Owning or hosting kingdom id; null when none.', example: 3, x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'park_id', type: ['integer', 'null'], format: 'int64', description: 'Owning or hosting park id; null for a kingdom-level entry.', example: 7, x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'color', type: ['string', 'null'], description: 'Hex colour of a calendar item (`#rrggbb`); null for other kinds.', example: '#64748b', x: ['ork-visibility' => 'public']),
-        new OA\Property(property: 'is_draft', type: 'boolean', description: 'True for a draft event. Only the kingdom and park calendars can show a draft, and only to its creator, a manager or an admin; always false elsewhere.', example: false, x: ['ork-visibility' => 'public']),
+        new OA\Property(property: 'is_draft', type: 'boolean', description: 'True for a draft event. Only the kingdom and park calendars can show a draft, and only to the drafts the caller created (ORK admins see all drafts); always false elsewhere.', example: false, x: ['ork-visibility' => 'public']),
     ]
 )]
 final class CalendarEntry

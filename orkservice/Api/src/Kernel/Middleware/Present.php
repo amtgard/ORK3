@@ -24,12 +24,6 @@ use Ork\Api\Kernel\Tier;
  */
 final class Present implements Middleware
 {
-    /**
-     * Wave-2A routes that emitted undeclared meta before A-1 existed. Each is removed when its task declares the keys
-     * with `x-ork-list-meta` (B-3 for the calendar lists, the RSVP task for the dietary summary); nothing is added.
-     */
-    private const UNDECLARED_META_DEBT = ['listCalendar', 'listKingdomCalendar', 'listParkCalendar', 'listEventOccurrenceDietarySummary'];
-
     public function __construct(private readonly Presenter $presenter)
     {
     }
@@ -96,9 +90,6 @@ final class Present implements Middleware
      */
     private function assertMetaDeclared(Request $request, Result $result): void
     {
-        if (in_array($request->route['id'] ?? '', self::UNDECLARED_META_DEBT, true)) {
-            return;
-        }
         $declared = (array) ($request->route['response']['meta'] ?? []);
         $undeclared = array_diff(array_map('strval', array_keys($result->meta)), Result::BASE_LIST_META, $declared);
         if ($undeclared === []) {

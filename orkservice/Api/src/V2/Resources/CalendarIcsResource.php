@@ -26,7 +26,7 @@ final class CalendarIcsResource
             . 'today to twelve months ahead, soonest first: title, start and end (wall-clock, no zone), description, location and link. '
             . 'Draft events are never listed. The answer carries an `ETag` (send it back as `If-None-Match` for a 304) that changes when an event '
             . 'is added, edited or removed, and is cached for fifteen minutes. Any application key may call it.',
-        tags: ['Calendar'],
+        tags: ['Kingdoms'],
         security: [[], ['orkKey' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId')],
         responses: [
