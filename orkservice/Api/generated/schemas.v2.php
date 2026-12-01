@@ -2221,23 +2221,23 @@ return [
                 'type' => 'string',
                 'nullable' => true,
                 'format' => 'date',
-                'visibility' => 'public',
+                'visibility' => 'officer',
             ],
             'dues_until' => [
                 'type' => 'string',
                 'nullable' => true,
                 'format' => 'date',
-                'visibility' => 'public',
+                'visibility' => 'officer',
             ],
             'dues_for_life' => [
                 'type' => 'boolean',
                 'nullable' => false,
-                'visibility' => 'public',
+                'visibility' => 'officer',
             ],
             'waivered' => [
                 'type' => 'boolean',
                 'nullable' => false,
-                'visibility' => 'public',
+                'visibility' => 'officer',
             ],
             'given_name' => [
                 'type' => 'string',
@@ -2258,10 +2258,6 @@ return [
             'kingdom_name',
             'park_id',
             'park_name',
-            'dues_from',
-            'dues_until',
-            'dues_for_life',
-            'waivered',
         ],
     ],
     'EraPhoeniceDate' => [
@@ -13324,7 +13320,7 @@ return [
             'waivered' => [
                 'type' => 'boolean',
                 'nullable' => false,
-                'visibility' => 'officer',
+                'visibility' => 'player.self_or_officer',
             ],
             'banned' => [
                 'type' => 'boolean',

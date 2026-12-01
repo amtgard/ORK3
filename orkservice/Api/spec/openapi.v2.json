@@ -3191,7 +3191,7 @@
                     "Kingdoms"
                 ],
                 "summary": "List a kingdom's player roster",
-                "description": "Returns the players whose home is in the kingdom (and, when the kingdom counts its principalities in its statistics, in those principalities), ordered by player id, one page at a time: persona, home park, status, last sign-in and the kingdom offices each holds. Active players only unless `include_inactive=true`; Legends (whatever their active flag) only with `include_legends=true`; `suspended` narrows to players under a current suspension (true) or the others (false). Real names follow each player's own rules (always for officers over that player's home park or kingdom and admins); the waiver and ban flags are for those officers and admins only. There is no email and never a username. A read only: nothing is written. Any application key with `reports:read` may call it.\n\nAccess: scope `reports:read`; policy any valid application key, no signed-in user needed; cost 1.",
+                "description": "Returns the players whose home is in the kingdom (and, when the kingdom counts its principalities in its statistics, in those principalities), ordered by player id, one page at a time: persona, home park, status, last sign-in and the kingdom offices each holds. Active players only unless `include_inactive=true`; Legends (whatever their active flag) only with `include_legends=true`; `suspended` narrows to players under a current suspension (true) or the others (false). Real names follow each player's own rules (always for officers over that player's home park or kingdom and admins); the waiver flag is for the player, those officers and admins only (rule `player.self_or_officer`) and the ban flag for those officers and admins only. There is no email and never a username. A read only: nothing is written. Any application key with `reports:read` may call it.\n\nAccess: scope `reports:read`; policy any valid application key, no signed-in user needed; cost 1.",
                 "operationId": "listKingdomPlayers",
                 "parameters": [
                     {
@@ -5027,7 +5027,7 @@
                     "Parks"
                 ],
                 "summary": "List a park's player roster",
-                "description": "Returns the players whose home park is the park, ordered by player id, one page at a time: persona, status, last sign-in and the park offices each holds. Active players only unless `include_inactive=true`; Legends (whatever their active flag) only with `include_legends=true`; `suspended` narrows to players under a current suspension (true) or the others (false). Real names follow each player's own rules (always for officers over that player's home park or kingdom and admins); the waiver and ban flags are for those officers and admins only. There is no email and never a username. A read only: nothing is written. Any application key with `reports:read` may call it.\n\nAccess: scope `reports:read`; policy any valid application key, no signed-in user needed; cost 1.",
+                "description": "Returns the players whose home park is the park, ordered by player id, one page at a time: persona, status, last sign-in and the park offices each holds. Active players only unless `include_inactive=true`; Legends (whatever their active flag) only with `include_legends=true`; `suspended` narrows to players under a current suspension (true) or the others (false). Real names follow each player's own rules (always for officers over that player's home park or kingdom and admins); the waiver flag is for the player, those officers and admins only (rule `player.self_or_officer`) and the ban flag for those officers and admins only. There is no email and never a username. A read only: nothing is written. Any application key with `reports:read` may call it.\n\nAccess: scope `reports:read`; policy any valid application key, no signed-in user needed; cost 1.",
                 "operationId": "listParkPlayers",
                 "parameters": [
                     {
@@ -10338,7 +10338,7 @@
                     "Reports"
                 ],
                 "summary": "List players whose active flag disagrees with their attendance",
-                "description": "Returns, one page at a time ordered by player id, the players of the park or kingdom (principalities included where it counts them in its statistics) in one `category`: `inactive_with_attendance` (marked inactive, but signed in during the last 6 months) or `active_without_attendance` (marked active, no sign-in for 24 months, member for longer than that). Legends, suspended players and players without a persona are left out. Real names are shown to officers over each player's home park or kingdom and to admins. Only officers with edit authority over the org (and admins) may call it.\n\nAccess: scope `reports:read`; policy edit authority over the organisation named by type and id (type `query.scope_type`, id `query.scope_id`); cost 5.",
+                "description": "Returns, one page at a time ordered by player id, the players of the park or kingdom (principalities included where it counts them in its statistics) in one `category`: `inactive_with_attendance` (marked inactive, but signed in during the last 6 months) or `active_without_attendance` (marked active, no sign-in for 24 months, member for longer than that). Legends, suspended players and players without a persona are left out. Real names are shown to officers over the org the report is for (whatever the player's home park) and to admins. Only officers with edit authority over the org (and admins) may call it.\n\nAccess: scope `reports:read`; policy edit authority over the organisation named by type and id (type `query.scope_type`, id `query.scope_id`); cost 5.",
                 "operationId": "listReportsPlayerStatusReconciliation",
                 "parameters": [
                     {
@@ -10554,7 +10554,7 @@
                     "Reports"
                 ],
                 "summary": "List the authorization grants over a park, kingdom, event or unit",
-                "description": "Returns every grant held over the org named by `scope_type` and `scope_id` (at most 500; an org has about 16): the role, the holder's persona and the office it backs, if any. Real names are shown to officers over each holder's home park or kingdom and to admins. Never a username. Only officers with edit authority over the org (and admins) may call it.\n\nAccess: scope `reports:read`; policy edit authority over the organisation named by type and id (type `query.scope_type`, id `query.scope_id`); cost 1.",
+                "description": "Returns every grant held over the org named by `scope_type` and `scope_id` (at most 500; an org has about 16): the role, the holder's persona and the office it backs, if any. Real names are shown to officers over the org the report is for (whatever the holder's home park) and to admins. Never a username. Only officers with edit authority over the org (and admins) may call it.\n\nAccess: scope `reports:read`; policy edit authority over the organisation named by type and id (type `query.scope_type`, id `query.scope_id`); cost 1.",
                 "operationId": "listReportsRostersAuthorizations",
                 "parameters": [
                     {
@@ -10639,7 +10639,7 @@
                     "Reports"
                 ],
                 "summary": "List the players with dues paid in a park or kingdom",
-                "description": "Returns each player whose dues paid to the park or kingdom are current or for life (at most 2000; production has at most about 300), with the latest paid-through date; Legends and revoked dues are left out. Real names are shown to officers over each player's home park or kingdom and to admins. Only officers with edit authority over the org (and admins) may call it.\n\nAccess: scope `reports:read`; policy edit authority over the organisation named by type and id (type `query.scope_type`, id `query.scope_id`); cost 1.",
+                "description": "Returns each player whose dues paid to the park or kingdom are current or for life (at most 2000; production has at most about 300), with the latest paid-through date; Legends and revoked dues are left out. Names, waiver and dues are shown to officers over the org the report is for (whatever the player's home park) and to admins. Only officers with edit authority over the org (and admins) may call it.\n\nAccess: scope `reports:read`; policy edit authority over the organisation named by type and id (type `query.scope_type`, id `query.scope_id`); cost 1.",
                 "operationId": "listReportsRostersDuesPaid",
                 "parameters": [
                     {
@@ -15680,11 +15680,7 @@
                     "kingdom_id",
                     "kingdom_name",
                     "park_id",
-                    "park_name",
-                    "dues_from",
-                    "dues_until",
-                    "dues_for_life",
-                    "waivered"
+                    "park_name"
                 ],
                 "properties": {
                     "dues_id": {
@@ -15753,7 +15749,7 @@
                         ],
                         "format": "date",
                         "example": "2026-06-01",
-                        "x-ork-visibility": "public"
+                        "x-ork-visibility": "officer"
                     },
                     "dues_until": {
                         "description": "Latest paid-through date; null for dues for life.",
@@ -15763,22 +15759,22 @@
                         ],
                         "format": "date",
                         "example": "2027-06-01",
-                        "x-ork-visibility": "public"
+                        "x-ork-visibility": "officer"
                     },
                     "dues_for_life": {
                         "description": "True for dues paid for life.",
                         "type": "boolean",
                         "example": false,
-                        "x-ork-visibility": "public"
+                        "x-ork-visibility": "officer"
                     },
                     "waivered": {
                         "description": "True when a signed waiver is on file.",
                         "type": "boolean",
                         "example": true,
-                        "x-ork-visibility": "public"
+                        "x-ork-visibility": "officer"
                     },
                     "given_name": {
-                        "description": "Real given name. Officer over the player's home park or kingdom, or admin.",
+                        "description": "Real given name. Officer over the org the report is for, or admin.",
                         "type": [
                             "string",
                             "null"
@@ -15787,7 +15783,7 @@
                         "x-ork-visibility": "officer"
                     },
                     "surname": {
-                        "description": "Real surname. Officer over the player's home park or kingdom, or admin.",
+                        "description": "Real surname. Officer over the org the report is for, or admin.",
                         "type": [
                             "string",
                             "null"
@@ -30546,7 +30542,7 @@
                         "x-ork-visibility": "public"
                     },
                     "given_name": {
-                        "description": "Real given name. Officer over the holder's home park or kingdom, or admin.",
+                        "description": "Real given name. Officer over the org the report is for, or admin.",
                         "type": [
                             "string",
                             "null"
@@ -30555,7 +30551,7 @@
                         "x-ork-visibility": "officer"
                     },
                     "surname": {
-                        "description": "Real surname. Officer over the holder's home park or kingdom, or admin.",
+                        "description": "Real surname. Officer over the org the report is for, or admin.",
                         "type": [
                             "string",
                             "null"
@@ -31003,10 +30999,10 @@
                         "x-ork-visibility": "public"
                     },
                     "waivered": {
-                        "description": "True when a signed waiver is on file. Officer or admin only.",
+                        "description": "True when a signed waiver is on file. Self, officer or admin only (rule `player.self_or_officer`).",
                         "type": "boolean",
                         "example": true,
-                        "x-ork-visibility": "officer"
+                        "x-ork-visibility": "player.self_or_officer"
                     },
                     "banned": {
                         "description": "True while the player is banned. Officer or admin only.",
@@ -31176,7 +31172,7 @@
                         "x-ork-visibility": "public"
                     },
                     "given_name": {
-                        "description": "Real given name. Officer over the player's home park or kingdom, or admin.",
+                        "description": "Real given name. Officer over the org the report is for, or admin.",
                         "type": [
                             "string",
                             "null"
@@ -31185,7 +31181,7 @@
                         "x-ork-visibility": "officer"
                     },
                     "surname": {
-                        "description": "Real surname. Officer over the player's home park or kingdom, or admin.",
+                        "description": "Real surname. Officer over the org the report is for, or admin.",
                         "type": [
                             "string",
                             "null"
