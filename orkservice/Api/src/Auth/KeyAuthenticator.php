@@ -81,6 +81,9 @@ final class KeyAuthenticator
         }
         $keyId = (int) ($key['api_key_id'] ?? 0);
 
+        if (!empty($key['acts_as_owner'])) {
+            $this->checkActingInvariants($request, $key, $keyId);
+        }
         $this->checkOrigin($request, $key, $keyId);
         $this->checkIp($request, $key);
 
@@ -121,12 +124,54 @@ final class KeyAuthenticator
         }
     }
 
-    private function checkIp(Request $request, array $key): void
+    /**
+     * Overview 5.2 (D11): an acting key is secret, has a non-empty IP allow-list and an expiry.
+     * The domain enforces this when the key is written; a row that breaks it anyway (a hand edit,
+     * a bad migration, a corrupt allow-list) is refused here too, as if it were not a key, and
+     * recorded so it can be found and fixed (F-30 G-09). Checked before the owner's state is read.
+     */
+    private function checkActingInvariants(Request $request, array $key, int $keyId): void
+    {
+        $reasons = [];
+        if (($key['key_type'] ?? '') !== 'secret') {
+            $reasons[] = 'not_secret';
+        }
+        $ranges = self::allowedIps($key);
+        if ($ranges === null || $ranges === []) {
+            $reasons[] = 'no_allowed_ips';
+        }
+        $expires = $key['expires_at'] ?? null;
+        if (!is_string($expires) || trim($expires) === '') {
+            $reasons[] = 'no_expiry';
+        }
+        if ($reasons === []) {
+            return;
+        }
+        $this->writeAudit('key.acting_invalid', $request, $keyId, ['reasons' => $reasons], 401);
+        throw $this->refuse(401, ErrorCodes::INVALID_KEY, 'The API key is not valid.');
+    }
+
+    /**
+     * The key's IP allow-list: a list (empty means any address), or null when the stored value
+     * cannot be read, which callers treat as deny-all.
+     *
+     * @return array<mixed>|null
+     */
+    private static function allowedIps(array $key): ?array
     {
         $ranges = $key['allowed_ips'] ?? [];
         if (is_string($ranges)) {
-            $decoded = json_decode($ranges, true);
-            $ranges = is_array($decoded) ? $decoded : [];
+            $ranges = json_decode($ranges, true);
+        }
+        return is_array($ranges) ? $ranges : null;
+    }
+
+    private function checkIp(Request $request, array $key): void
+    {
+        $ranges = self::allowedIps($key);
+        if ($ranges === null) {
+            // An allow-list that cannot be read denies every address, never none.
+            throw new Problem(403, ErrorCodes::IP_NOT_ALLOWED, 'ip not allowed', 'This address may not use the API key.');
         }
         if ($ranges === []) {
             return;
@@ -183,7 +228,7 @@ final class KeyAuthenticator
         return new Problem($status, $code, $code, $detail, [], ['WWW-Authenticate' => self::CHALLENGE]);
     }
 
-    private function writeAudit(string $event, Request $request, int $keyId, array $detail): void
+    private function writeAudit(string $event, Request $request, int $keyId, array $detail, int $status = 403): void
     {
         try {
             ($this->audit)($event, [
@@ -191,7 +236,7 @@ final class KeyAuthenticator
                 'request_id' => $request->requestId,
                 'ip' => $request->clientIp,
                 'operation' => $request->method . ' ' . $request->path,
-                'status' => 403,
+                'status' => $status,
                 'detail' => $detail,
             ]);
         } catch (\Throwable $e) {

@@ -38,6 +38,12 @@ final class AuthenticatorsTest extends TestCase
         ];
     }
 
+    /** A well-formed acting key (secret, an allow-list that covers req()'s address, an expiry). */
+    private function acting(array $o = []): array
+    {
+        return $this->key($o + ['acts_as_owner' => true, 'allowed_ips' => ['203.0.113.0/24'], 'expires_at' => '2027-06-01 00:00:00']);
+    }
+
     private function keyAuth(?array $key, array $o = []): KeyAuthenticator
     {
         return new KeyAuthenticator(
@@ -141,7 +147,7 @@ final class AuthenticatorsTest extends TestCase
     public function testOwnerRestrictedOrMissingRefusedForActingAndAdminKeys(): void
     {
         $cases = [
-            'acting' => $this->key(['acts_as_owner' => true, 'scopes' => ['players:read']]),
+            'acting' => $this->acting(['scopes' => ['players:read']]),
             'admin scope' => $this->key(['scopes' => ['admin:read']]),
         ];
         foreach ($cases as $name => $k) {
@@ -167,7 +173,7 @@ final class AuthenticatorsTest extends TestCase
 
     public function testActingKeyNeverCarriesAdminWrite(): void
     {
-        $p = $this->keyAuth($this->key(['acts_as_owner' => true]))->authenticate($this->req(['x-ork-key' => self::SK]));
+        $p = $this->keyAuth($this->acting())->authenticate($this->req(['x-ork-key' => self::SK]));
         $this->assertSame(['players:read', 'admin:read'], $p->scopes);
     }
 
@@ -209,6 +215,50 @@ final class AuthenticatorsTest extends TestCase
         $this->assertTrue($this->keyAuth($k)->authenticate($this->req(['x-ork-key' => 'k'], '2001:db8::1'))->hasKey());
         $e = $this->problem(fn () => $this->keyAuth($k)->authenticate($this->req(['x-ork-key' => 'k'], '203.0.113.9')));
         $this->assertSame([403, 'ip_not_allowed'], [$e->status, $e->errorCode]);
+    }
+
+    /** G-09: the acting-key invariants are re-checked on every request, not only when the key is written. */
+    public function testActingKeyInvariantsAreEnforcedAtRequestTime(): void
+    {
+        $this->assertTrue($this->keyAuth($this->acting())->authenticate($this->req(['x-ork-key' => self::SK]))->hasKey());
+        $this->touched = [];
+        $boom = static function (): never {
+            throw new LogicException('owner state must not be read for a malformed acting key');
+        };
+        $cases = [
+            'publishable' => [$this->acting(['key_type' => 'publishable']), 'not_secret'],
+            'empty allow-list' => [$this->acting(['allowed_ips' => []]), 'no_allowed_ips'],
+            'undecodable allow-list' => [$this->acting(['allowed_ips' => '{not json']), 'no_allowed_ips'],
+            'no expiry' => [$this->acting(['expires_at' => null]), 'no_expiry'],
+            'empty expiry' => [$this->acting(['expires_at' => '']), 'no_expiry'],
+        ];
+        $missing = $this->acting();
+        unset($missing['expires_at']);
+        $cases['expiry absent'] = [$missing, 'no_expiry'];
+        foreach ($cases as $label => [$k, $reason]) {
+            $this->audit = [];
+            $e = $this->problem(fn () => $this->keyAuth($k, ['state' => $boom, 'admin' => $boom])->authenticate($this->req(['x-ork-key' => self::SK])));
+            $this->assertSame([401, 'invalid_key'], [$e->status, $e->errorCode], $label);
+            $this->assertSame('X-Ork-Key', $e->headers['WWW-Authenticate'] ?? null, $label);
+            $this->assertCount(1, $this->audit, $label);
+            [$event, $fields] = $this->audit[0];
+            $this->assertSame('key.acting_invalid', $event, $label);
+            $this->assertSame(401, $fields['status'], $label);
+            $this->assertSame(7, $fields['api_key_id'], $label);
+            $this->assertContains($reason, $fields['detail']['reasons'], $label);
+        }
+        $this->assertSame([], $this->touched, 'a refused key is never touched');
+    }
+
+    public function testUndecodableAllowListIsDenyAll(): void
+    {
+        foreach (['{not json', '"203.0.113.9"', '42'] as $raw) {
+            $e = $this->problem(fn () => $this->keyAuth($this->key(['allowed_ips' => $raw]))->authenticate($this->req(['x-ork-key' => 'k'])));
+            $this->assertSame([403, 'ip_not_allowed'], [$e->status, $e->errorCode], $raw);
+        }
+        // A stored JSON list still works.
+        $this->assertTrue($this->keyAuth($this->key(['allowed_ips' => '["203.0.113.0/24"]']))->authenticate($this->req(['x-ork-key' => 'k']))->hasKey());
+        $this->assertTrue($this->keyAuth($this->key(['allowed_ips' => '[]']))->authenticate($this->req(['x-ork-key' => 'k']))->hasKey());
     }
 
     public function testCidrEdges(): void
@@ -298,7 +348,7 @@ final class AuthenticatorsTest extends TestCase
 
     public function testMiddlewareChainSetsAndReplacesPrincipalAndEndsActorOnThrow(): void
     {
-        $k = $this->key(['acts_as_owner' => true]);
+        $k = $this->acting();
         $req = $this->req(['x-ork-key' => self::SK]);
         $seen = null;
         $resp = (new KeyAuth($this->keyAuth($k)))->handle($req, function (Request $r) use (&$seen) {
