@@ -364,3 +364,4 @@ The pre-flight conflict scan (`.superpowers/sdd/03-phase-2-read-fanout/preflight
 | P2-47 wave gating and review additions | 2 graph; R-00.2 header; 4 items 9 to 11 |
 | P2-48 Opus tiers: R-17 upgraded; Opus diff reviews for R-08 and R-19 | R-08, R-17, R-19 headers; 2.1 |
 | U-P2-1 (user decision) reports naming individual players need a signed-in caller; pure aggregates stay keyless and cached | CAT 13 (signed-in report list, `active-players`), CAT 17 (qualified lists); R-12, R-13; OV 12 (U14 row) |
+| U-P2-1a (orchestrator) | `/reports/heraldry` with `Type=player` names players: that form needs an actor (handler `Context::authorize`), like the single-park `park-attendance` and `new-player-attendance` with details | catalog section 13 report list |
