@@ -26,6 +26,33 @@
     "Award/GetAwardList": [
         "listAwards"
     ],
+    "Award/GetAwardOptionGroups": [
+        "listKingdomAwardOptions"
+    ],
+    "Kingdom/GetAwardList": [
+        "listKingdomAwards"
+    ],
+    "Kingdom/GetKingdomDetails": [
+        "getKingdom"
+    ],
+    "Kingdom/GetKingdomParkTitles": [
+        "listKingdomParkTitles"
+    ],
+    "Kingdom/GetKingdomShortInfo": [
+        "getKingdom"
+    ],
+    "Kingdom/GetKingdoms": [
+        "listKingdoms"
+    ],
+    "Kingdom/GetOfficers": [
+        "listKingdomOfficers"
+    ],
+    "Kingdom/GetParks": [
+        "listKingdomParks"
+    ],
+    "Kingdom/GetPrincipalities": [
+        "listKingdomPrincipalities"
+    ],
     "Map/GetParkLocations": [
         "listMapParks"
     ],
@@ -67,6 +94,9 @@
     ],
     "Player/RemoveNote": [
         "deletePlayerNote"
+    ],
+    "Search/Kingdom": [
+        "listKingdoms"
     ],
     "Search/Park": [
         "listParks"

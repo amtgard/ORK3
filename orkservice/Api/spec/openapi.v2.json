@@ -237,6 +237,505 @@
                 ]
             }
         },
+        "/v2/kingdoms": {
+            "get": {
+                "tags": [
+                    "Kingdoms"
+                ],
+                "summary": "List kingdoms and principalities",
+                "description": "Returns every kingdom and principality, ordered by name (at most 1000; there are a few dozen). By default only active ones are listed, as on the website; `active=false` lists the retired ones. `q` keeps those whose name or abbreviation contains the text, ignoring case. A principality carries its parent's id. Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.",
+                "operationId": "listKingdoms",
+                "parameters": [
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "description": "Text to find in the kingdom name or abbreviation.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 100,
+                            "minLength": 2,
+                            "example": "rising"
+                        }
+                    },
+                    {
+                        "name": "active",
+                        "in": "query",
+                        "description": "True (the default) lists active kingdoms, false lists retired ones.",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean",
+                            "default": true,
+                            "example": true
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The kingdoms.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/KingdomSummaryListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 300,
+                "x-ork-replaces": [
+                    "Kingdom/GetKingdoms",
+                    "Search/Kingdom"
+                ]
+            }
+        },
+        "/v2/kingdoms/{kingdom_id}": {
+            "get": {
+                "tags": [
+                    "Kingdoms"
+                ],
+                "summary": "Get a kingdom",
+                "description": "Returns one kingdom or principality: name, abbreviation, parent, description, website, heraldry address and the public configuration settings (attendance and dues periods, Atlas colour and four feature flags). Dues amounts and every other setting are officer only (see the configuration operation). Parks, officers, awards and park titles are separate operations. Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.",
+                "operationId": "getKingdom",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The kingdom.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/KingdomEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 300,
+                "x-ork-replaces": [
+                    "Kingdom/GetKingdomShortInfo",
+                    "Kingdom/GetKingdomDetails"
+                ]
+            }
+        },
+        "/v2/kingdoms/{kingdom_id}/award-options": {
+            "get": {
+                "tags": [
+                    "Kingdoms"
+                ],
+                "summary": "List a kingdom's awards grouped for a picker",
+                "description": "Returns the kingdom's awards grouped the way the award pickers show them (ladder awards, knighthoods, masterhoods, paragons, noble titles, associate titles, other), each group ordered by name, with the custom awards as a last group marked `standalone`. Data only, no markup. The list is empty when the kingdom has no awards. Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.",
+                "operationId": "listKingdomAwardOptions",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The award groups.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/KingdomAwardOptionGroupListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 300,
+                "x-ork-replaces": [
+                    "Award/GetAwardOptionGroups"
+                ]
+            }
+        },
+        "/v2/kingdoms/{kingdom_id}/awards": {
+            "get": {
+                "tags": [
+                    "Kingdoms"
+                ],
+                "summary": "List a kingdom's award catalogue",
+                "description": "Returns every award the kingdom offers under its own names in the order the website lists them: plain awards, then titles (highest class first), then ladders, each by name (at most 1000; a kingdom has about 150). `is_ladder` and `is_title` narrow the list. Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.",
+                "operationId": "listKingdomAwards",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "name": "is_ladder",
+                        "in": "query",
+                        "description": "True keeps only ladder awards, false only the others.",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean",
+                            "example": true
+                        }
+                    },
+                    {
+                        "name": "is_title",
+                        "in": "query",
+                        "description": "True keeps only title awards, false only the others.",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean",
+                            "example": false
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The awards.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/KingdomAwardListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 300,
+                "x-ork-replaces": [
+                    "Kingdom/GetAwardList"
+                ]
+            }
+        },
+        "/v2/kingdoms/{kingdom_id}/configuration": {
+            "get": {
+                "tags": [
+                    "Kingdoms"
+                ],
+                "summary": "List a kingdom's full configuration",
+                "description": "Returns every configuration setting of the kingdom, dues amounts and attendance minimums included, ordered by key. Each value is the stored JSON as text. Only officers with edit authority over the kingdom (and ORK admins) may call this; the public subset is part of the kingdom itself.\n\nAccess: scope `org:write`; policy edit authority over the kingdom (id `path.kingdom_id`); cost 1.",
+                "operationId": "listKingdomConfiguration",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The settings.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/KingdomConfigurationListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "org:write",
+                "x-ork-policy": {
+                    "name": "kingdom",
+                    "id": "path.kingdom_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 1
+            }
+        },
+        "/v2/kingdoms/{kingdom_id}/officers": {
+            "get": {
+                "tags": [
+                    "Kingdoms"
+                ],
+                "summary": "List a kingdom's officers",
+                "description": "Returns who holds each kingdom office (monarch, regent, prime minister, champion, GMR), in that order; a vacant office is not listed. Anyone may see the office and the officer's persona. Real given name and surname are shown only to officers with edit authority over the kingdom and to admins. There is no email and never a username.\n\nWith a Bearer token: the real given name and surname of each officer, when the caller has edit authority over the kingdom\n\nAccess: no scope (public); policy public, no credentials needed; cost 1.",
+                "operationId": "listKingdomOfficers",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The officers.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OfficerListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    },
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-actor-adds": "the real given name and surname of each officer, when the caller has edit authority over the kingdom",
+                "x-ork-replaces": [
+                    "Kingdom/GetOfficers"
+                ]
+            }
+        },
+        "/v2/kingdoms/{kingdom_id}/park-titles": {
+            "get": {
+                "tags": [
+                    "Kingdoms"
+                ],
+                "summary": "List a kingdom's park titles",
+                "description": "Returns the park titles the kingdom awards its parks (Shire, Barony and so on) with the attendance each needs, highest class first. The list is empty when the kingdom defines none. Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.",
+                "operationId": "listKingdomParkTitles",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The park titles.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/KingdomParkTitleListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 300,
+                "x-ork-replaces": [
+                    "Kingdom/GetKingdomParkTitles"
+                ]
+            }
+        },
+        "/v2/kingdoms/{kingdom_id}/parks": {
+            "get": {
+                "tags": [
+                    "Kingdoms"
+                ],
+                "summary": "List a kingdom's parks",
+                "description": "Returns the kingdom's parks, highest park title first and then by name. Retired parks are left out unless `include_inactive=true`. The list is empty when the kingdom has no parks. Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.",
+                "operationId": "listKingdomParks",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "name": "include_inactive",
+                        "in": "query",
+                        "description": "True also lists retired parks.",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean",
+                            "default": false,
+                            "example": false
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The parks.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ParkSummaryListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 300,
+                "x-ork-replaces": [
+                    "Kingdom/GetParks"
+                ]
+            }
+        },
+        "/v2/kingdoms/{kingdom_id}/principalities": {
+            "get": {
+                "tags": [
+                    "Kingdoms"
+                ],
+                "summary": "List a kingdom's principalities",
+                "description": "Returns the active principalities whose parent is this kingdom, ordered by name. The list is empty when it has none. Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.",
+                "operationId": "listKingdomPrincipalities",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The principalities.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/KingdomSummaryListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 300,
+                "x-ork-replaces": [
+                    "Kingdom/GetPrincipalities"
+                ]
+            }
+        },
         "/v2/kingdoms/{kingdom_id}/voting-rules": {
             "get": {
                 "tags": [
@@ -3030,6 +3529,726 @@
                 },
                 "type": "object"
             },
+            "Kingdom": {
+                "description": "A kingdom or principality: identity, parent, description, links and the public part of its configuration. Everything is what the kingdom page shows a logged-out visitor.",
+                "required": [
+                    "kingdom_id",
+                    "name",
+                    "abbreviation",
+                    "parent_kingdom_id",
+                    "active",
+                    "is_principality",
+                    "description",
+                    "url",
+                    "heraldry_url",
+                    "configuration"
+                ],
+                "properties": {
+                    "kingdom_id": {
+                        "description": "Kingdom id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "name": {
+                        "description": "Kingdom name.",
+                        "type": "string",
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    },
+                    "abbreviation": {
+                        "description": "Kingdom abbreviation; null when none is set.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "RW",
+                        "x-ork-visibility": "public"
+                    },
+                    "parent_kingdom_id": {
+                        "description": "Parent kingdom id for a principality; null for a kingdom.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "active": {
+                        "description": "False when the kingdom is retired.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    },
+                    "is_principality": {
+                        "description": "True when the kingdom has a parent kingdom.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "description": {
+                        "description": "Free-text description of the kingdom; null when empty.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "A kingdom of the Pacific Northwest.",
+                        "x-ork-visibility": "public"
+                    },
+                    "url": {
+                        "description": "The kingdom's own website; null when none is set.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "https://example.org",
+                        "x-ork-visibility": "public"
+                    },
+                    "heraldry_url": {
+                        "description": "Address of the kingdom's heraldry image; null when none has been uploaded.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "/assets/kingdoms/0003.jpg?v=1700000000",
+                        "x-ork-visibility": "public"
+                    },
+                    "configuration": {
+                        "$ref": "#/components/schemas/KingdomConfigurationPublic",
+                        "description": "The public configuration settings.",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "KingdomAward": {
+                "description": "An award as one kingdom offers it: the kingdom's name for it, its limits, whether it is a ladder or a title, and the base award it is built on (none for a kingdom original).",
+                "required": [
+                    "kingdom_award_id",
+                    "name",
+                    "award_id",
+                    "award_name",
+                    "reign_limit",
+                    "month_limit",
+                    "is_ladder",
+                    "is_title",
+                    "title_class",
+                    "officer_role",
+                    "peerage"
+                ],
+                "properties": {
+                    "kingdom_award_id": {
+                        "description": "Id of the kingdom's award definition.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 7067,
+                        "x-ork-visibility": "public"
+                    },
+                    "name": {
+                        "description": "The name the kingdom gives the award.",
+                        "type": "string",
+                        "example": "Order of the Griffin",
+                        "x-ork-visibility": "public"
+                    },
+                    "award_id": {
+                        "description": "Id of the base award definition; null when the kingdom's award is not built on one.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "award_name": {
+                        "description": "Name of the base award; null when there is none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Order of the Rose",
+                        "x-ork-visibility": "public"
+                    },
+                    "reign_limit": {
+                        "description": "How many a monarch may give in one reign; 0 for no limit.",
+                        "type": "integer",
+                        "example": 0,
+                        "x-ork-visibility": "public"
+                    },
+                    "month_limit": {
+                        "description": "How many may be given in one month; 0 for no limit.",
+                        "type": "integer",
+                        "example": 0,
+                        "x-ork-visibility": "public"
+                    },
+                    "is_ladder": {
+                        "description": "True when the award is a ladder (given in ranks); counts the kingdom's own ladder awards as well as the base catalogue.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "is_title": {
+                        "description": "True when the award confers a title.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "title_class": {
+                        "description": "Rank of the title among titles; 0 when the award is not a title.",
+                        "type": "integer",
+                        "example": 0,
+                        "x-ork-visibility": "public"
+                    },
+                    "officer_role": {
+                        "description": "Kind of office the award stands for (`kingdom`, `park`, `principality`, `bod`, `other-officer`); null when it is not an office.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "peerage": {
+                        "description": "Peerage the award belongs to (for example `Knight`, `Master`, `Paragon`); null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "KingdomAwardListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `KingdomAward`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `KingdomAward` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/KingdomAward"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "KingdomAwardOptionGroup": {
+                "description": "One group of the award picker: a label and the awards under it. The group with `standalone` true holds the custom awards, which are picked one by one rather than from a group.",
+                "required": [
+                    "label",
+                    "standalone",
+                    "items"
+                ],
+                "properties": {
+                    "label": {
+                        "description": "Group label, for example `Ladder Awards`, `Knighthoods` or `Custom`.",
+                        "type": "string",
+                        "example": "Ladder Awards",
+                        "x-ork-visibility": "public"
+                    },
+                    "standalone": {
+                        "description": "True for the group of custom awards that are not part of any category.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "items": {
+                        "description": "The awards in the group, ordered by name.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/KingdomAward"
+                        },
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "KingdomAwardOptionGroupListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `KingdomAwardOptionGroup`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `KingdomAwardOptionGroup` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/KingdomAwardOptionGroup"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "KingdomConfiguration": {
+                "description": "One configuration setting of a kingdom: its key, kind, current value and the values it may take. Officer view; dues money is included.",
+                "required": [
+                    "key",
+                    "value_type",
+                    "value",
+                    "user_setting",
+                    "allowed_values"
+                ],
+                "properties": {
+                    "key": {
+                        "description": "Setting name, for example `DuesAmount`.",
+                        "type": "string",
+                        "example": "AveragePeriod",
+                        "x-ork-visibility": "public"
+                    },
+                    "value_type": {
+                        "description": "Kind of value the setting holds.",
+                        "type": "string",
+                        "enum": [
+                            "string",
+                            "fixed",
+                            "mixed",
+                            "number",
+                            "date",
+                            "color"
+                        ],
+                        "example": "fixed",
+                        "x-ork-visibility": "public"
+                    },
+                    "value": {
+                        "description": "The stored value as JSON text, for example `{\"Type\":\"month\",\"Period\":6}`, `\"1\"` or `12.5`.",
+                        "type": "string",
+                        "example": "{\"Type\":\"month\",\"Period\":6}",
+                        "x-ork-visibility": "public"
+                    },
+                    "user_setting": {
+                        "description": "True when kingdom officers may change the setting; false when only ORK admins can.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    },
+                    "allowed_values": {
+                        "description": "The values the setting may take as JSON text; `null` (the text) when unrestricted.",
+                        "type": "string",
+                        "example": "{\"Type\":[\"month\",\"week\"]}",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "KingdomConfigurationListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `KingdomConfiguration`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `KingdomConfiguration` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/KingdomConfiguration"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "KingdomConfigurationPublic": {
+                "description": "The configuration settings of a kingdom that any caller may read. Other settings (dues amounts, attendance minimums) are officer only and are not part of this object.",
+                "required": [
+                    "average_period_type",
+                    "average_period_length",
+                    "dues_period_type",
+                    "dues_period_length",
+                    "atlas_color",
+                    "count_online_attendance",
+                    "award_recs_public",
+                    "qual_test_reeve_enabled",
+                    "qual_test_corpora_enabled"
+                ],
+                "properties": {
+                    "average_period_type": {
+                        "description": "Unit of the attendance averaging window (`AveragePeriod`); null when the kingdom has no setting.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "enum": [
+                            "month",
+                            "week",
+                            null
+                        ],
+                        "example": "month",
+                        "x-ork-visibility": "public"
+                    },
+                    "average_period_length": {
+                        "description": "Length of the attendance averaging window, in units of average_period_type; null when not set.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 6,
+                        "x-ork-visibility": "public"
+                    },
+                    "dues_period_type": {
+                        "description": "Unit of the dues period (`DuesPeriod`); null when the kingdom has no setting.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "enum": [
+                            "month",
+                            "week",
+                            null
+                        ],
+                        "example": "month",
+                        "x-ork-visibility": "public"
+                    },
+                    "dues_period_length": {
+                        "description": "Length of the dues period, in units of dues_period_type; null when not set. The dues amount itself is never public.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 6,
+                        "x-ork-visibility": "public"
+                    },
+                    "atlas_color": {
+                        "description": "Colour of the kingdom on the Atlas map as stored (six hex digits, usually without a leading #); null when not set.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "FE7569",
+                        "x-ork-visibility": "public"
+                    },
+                    "count_online_attendance": {
+                        "description": "Whether online sign-ins count toward voting eligibility (`CountOnlineAttendance`); true when the kingdom has no setting.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    },
+                    "award_recs_public": {
+                        "description": "Whether award recommendations are visible to everyone (`AwardRecsPublic`); true when the kingdom has no setting.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    },
+                    "qual_test_reeve_enabled": {
+                        "description": "Whether the kingdom runs the Reeve qualification test (`QualTestReeveEnabled`); false when the kingdom has no setting.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "qual_test_corpora_enabled": {
+                        "description": "Whether the kingdom runs the Corpora qualification test (`QualTestCorporaEnabled`); false when the kingdom has no setting.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "KingdomEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `Kingdom`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/Kingdom"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "KingdomParkTitle": {
+                "description": "A park title (Shire, Barony, Duchy and so on) and the attendance a park needs to hold it.",
+                "required": [
+                    "park_title_id",
+                    "title",
+                    "class",
+                    "minimum_attendance",
+                    "minimum_cutoff",
+                    "period",
+                    "period_length"
+                ],
+                "properties": {
+                    "park_title_id": {
+                        "description": "Park title id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 41,
+                        "x-ork-visibility": "public"
+                    },
+                    "title": {
+                        "description": "Name of the title.",
+                        "type": "string",
+                        "example": "Barony",
+                        "x-ork-visibility": "public"
+                    },
+                    "class": {
+                        "description": "Rank of the title; a higher class outranks a lower one and lists first.",
+                        "type": "integer",
+                        "example": 20,
+                        "x-ork-visibility": "public"
+                    },
+                    "minimum_attendance": {
+                        "description": "Average attendance a park needs to hold the title.",
+                        "type": "integer",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "minimum_cutoff": {
+                        "description": "Minimum number of sign-ins that counts a player toward the attendance average.",
+                        "type": "integer",
+                        "example": 1,
+                        "x-ork-visibility": "public"
+                    },
+                    "period": {
+                        "description": "Unit of the averaging window.",
+                        "type": "string",
+                        "enum": [
+                            "month",
+                            "week"
+                        ],
+                        "example": "month",
+                        "x-ork-visibility": "public"
+                    },
+                    "period_length": {
+                        "description": "Length of the averaging window, in units of period.",
+                        "type": "integer",
+                        "example": 6,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "KingdomParkTitleListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `KingdomParkTitle`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `KingdomParkTitle` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/KingdomParkTitle"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
             "KingdomSummary": {
                 "description": "A kingdom or principality as another item embeds or lists it.",
                 "required": [
@@ -3080,6 +4299,70 @@
                     }
                 },
                 "type": "object"
+            },
+            "KingdomSummaryListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `KingdomSummary`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `KingdomSummary` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/KingdomSummary"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
             },
             "Me": {
                 "description": "The signed-in player: who they are, their home park and kingdom, the session in use and what the application key may do.",

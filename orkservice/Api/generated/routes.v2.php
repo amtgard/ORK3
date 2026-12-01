@@ -6,30 +6,31 @@
 return [
     'api_version' => '2.0.0',
     'static' => [
-        'DELETE /v2/me/sessions' => 8,
-        'DELETE /v2/me/sessions/current' => 9,
+        'DELETE /v2/me/sessions' => 17,
+        'DELETE /v2/me/sessions/current' => 18,
         'GET /v2' => 0,
         'GET /v2/awards' => 1,
-        'GET /v2/map/parks' => 3,
-        'GET /v2/me' => 4,
-        'GET /v2/me/authorizations' => 6,
-        'GET /v2/me/sessions' => 7,
-        'GET /v2/openapi.json' => 11,
-        'GET /v2/parks' => 12,
-        'GET /v2/parks/nearby' => 13,
-        'GET /v2/ping' => 17,
-        'GET /v2/reference/attendance-classes' => 25,
-        'GET /v2/reference/class-levels' => 26,
-        'GET /v2/reference/pride-flags' => 27,
-        'GET /v2/reference/pronouns' => 28,
-        'GET /v2/reference/schedule-categories' => 29,
-        'GET /v2/reference/survey-question-types' => 30,
-        'GET /v2/reference/voting-rules' => 31,
-        'GET /v2/units' => 33,
-        'GET /v2/units/activity' => 34,
-        'POST /v2/me/authorization-checks' => 5,
-        'POST /v2/me/sessions/current/rotate' => 10,
-        'POST /v2/sessions' => 32,
+        'GET /v2/kingdoms' => 2,
+        'GET /v2/map/parks' => 12,
+        'GET /v2/me' => 13,
+        'GET /v2/me/authorizations' => 15,
+        'GET /v2/me/sessions' => 16,
+        'GET /v2/openapi.json' => 20,
+        'GET /v2/parks' => 21,
+        'GET /v2/parks/nearby' => 22,
+        'GET /v2/ping' => 26,
+        'GET /v2/reference/attendance-classes' => 34,
+        'GET /v2/reference/class-levels' => 35,
+        'GET /v2/reference/pride-flags' => 36,
+        'GET /v2/reference/pronouns' => 37,
+        'GET /v2/reference/schedule-categories' => 38,
+        'GET /v2/reference/survey-question-types' => 39,
+        'GET /v2/reference/voting-rules' => 40,
+        'GET /v2/units' => 42,
+        'GET /v2/units/activity' => 43,
+        'POST /v2/me/authorization-checks' => 14,
+        'POST /v2/me/sessions/current/rotate' => 19,
+        'POST /v2/sessions' => 41,
     ],
     'dynamic' => [
         'DELETE' => [
@@ -38,7 +39,7 @@ return [
                 [
                     'player_id',
                 ],
-                22,
+                31,
             ],
             [
                 '#^/v2/players/(\\d+)/notes/(\\d+)$#D',
@@ -46,72 +47,128 @@ return [
                     'player_id',
                     'note_id',
                 ],
-                23,
+                32,
             ],
         ],
         'GET' => [
+            [
+                '#^/v2/kingdoms/(\\d+)$#D',
+                [
+                    'kingdom_id',
+                ],
+                3,
+            ],
             [
                 '#^/v2/parks/(\\d+)$#D',
                 [
                     'park_id',
                 ],
-                14,
+                23,
             ],
             [
                 '#^/v2/players/(\\d+)$#D',
                 [
                     'player_id',
                 ],
-                18,
+                27,
             ],
             [
                 '#^/v2/units/(\\d+)$#D',
                 [
                     'unit_id',
                 ],
-                35,
+                44,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/award\\-options$#D',
+                [
+                    'kingdom_id',
+                ],
+                4,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/awards$#D',
+                [
+                    'kingdom_id',
+                ],
+                5,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/configuration$#D',
+                [
+                    'kingdom_id',
+                ],
+                6,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/officers$#D',
+                [
+                    'kingdom_id',
+                ],
+                7,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/park\\-titles$#D',
+                [
+                    'kingdom_id',
+                ],
+                8,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/parks$#D',
+                [
+                    'kingdom_id',
+                ],
+                9,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/principalities$#D',
+                [
+                    'kingdom_id',
+                ],
+                10,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/voting\\-rules$#D',
                 [
                     'kingdom_id',
                 ],
-                2,
+                11,
             ],
             [
                 '#^/v2/parks/(\\d+)/days$#D',
                 [
                     'park_id',
                 ],
-                15,
+                24,
             ],
             [
                 '#^/v2/parks/(\\d+)/officers$#D',
                 [
                     'park_id',
                 ],
-                16,
+                25,
             ],
             [
                 '#^/v2/players/(\\d+)/attendance$#D',
                 [
                     'player_id',
                 ],
-                19,
+                28,
             ],
             [
                 '#^/v2/players/(\\d+)/notes$#D',
                 [
                     'player_id',
                 ],
-                20,
+                29,
             ],
             [
                 '#^/v2/units/(\\d+)/members$#D',
                 [
                     'unit_id',
                 ],
-                36,
+                45,
             ],
         ],
         'PATCH' => [
@@ -121,7 +178,7 @@ return [
                     'player_id',
                     'note_id',
                 ],
-                24,
+                33,
             ],
         ],
         'POST' => [
@@ -130,7 +187,7 @@ return [
                 [
                     'player_id',
                 ],
-                21,
+                30,
             ],
         ],
     ],
@@ -216,6 +273,456 @@ return [
             'deprecated' => false,
             'sunset' => null,
             'person_level' => false,
+        ],
+        [
+            'id' => 'listKingdoms',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\KingdomsResource',
+                'list',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => 300,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'q' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'minLength' => 2,
+                        'maxLength' => 100,
+                    ],
+                    'active' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'default' => true,
+                    ],
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'KingdomSummary',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Kingdom/GetKingdoms',
+                'Search/Kingdom',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'getKingdom',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\KingdomsResource',
+                'get',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => 300,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'Kingdom',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Kingdom/GetKingdomShortInfo',
+                'Kingdom/GetKingdomDetails',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listKingdomAwardOptions',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\KingdomsCatalogueResource',
+                'listAwardOptions',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => 300,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'KingdomAwardOptionGroup',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Award/GetAwardOptionGroups',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listKingdomAwards',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\KingdomsCatalogueResource',
+                'listAwards',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => 300,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'is_ladder' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'is_title' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'KingdomAward',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Kingdom/GetAwardList',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listKingdomConfiguration',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\KingdomsResource',
+                'listConfiguration',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'name' => 'kingdom',
+                'id' => 'path.kingdom_id',
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'KingdomConfiguration',
+                'collection' => true,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listKingdomOfficers',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\KingdomsCatalogueResource',
+                'listOfficers',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'Officer',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Kingdom/GetOfficers',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listKingdomParkTitles',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\KingdomsCatalogueResource',
+                'listParkTitles',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => 300,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'KingdomParkTitle',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Kingdom/GetKingdomParkTitles',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listKingdomParks',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\KingdomsResource',
+                'listParks',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => 300,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'include_inactive' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'default' => false,
+                    ],
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'ParkSummary',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Kingdom/GetParks',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listKingdomPrincipalities',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\KingdomsResource',
+                'listPrincipalities',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => 300,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'KingdomSummary',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Kingdom/GetPrincipalities',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
         ],
         [
             'id' => 'getKingdomVotingRules',
