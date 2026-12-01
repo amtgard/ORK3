@@ -8,7 +8,7 @@ use OpenApi\Attributes as OA;
 
 #[OA\Schema(
     schema: 'PlayerAward',
-    description: 'One active award or title a player holds (GET /v2/players/{player_id}/awards). Revoked awards are a separate, restricted list.',
+    description: 'One active award or title a player holds (GET /v2/players/{player_id}/awards). Awards stripped from the player are a separate, officer-only list.',
     required: ['awards_id', 'award_id', 'kingdom_award_id', 'name', 'rank', 'date', 'given_by_id', 'given_by', 'entered_by_id', 'entered_by', 'note', 'park_id', 'park_name', 'kingdom_id', 'kingdom_name', 'event_id', 'event_name', 'is_ladder', 'is_title', 'title_class', 'officer_role', 'peerage'],
     properties: [
         new OA\Property(property: 'awards_id', type: 'integer', format: 'int64', description: 'Award record id.', example: 9001, x: ['ork-visibility' => 'public']),

@@ -23,6 +23,43 @@ use Ork\Api\Kernel\Subject;
  */
 final class PlayerPrivateResource
 {
+    private const DIET_FLAGS = [
+        'DietVegetarian' => 'diet_vegetarian',
+        'DietVegan' => 'diet_vegan',
+        'DietHalal' => 'diet_halal',
+        'DietKosher' => 'diet_kosher',
+        'DietKeto' => 'diet_keto',
+        'DietPaleo' => 'diet_paleo',
+        'RestrictDairy' => 'restrict_dairy',
+        'RestrictEggs' => 'restrict_eggs',
+        'RestrictFish' => 'restrict_fish',
+        'RestrictHoney' => 'restrict_honey',
+        'RestrictPoultry' => 'restrict_poultry',
+        'RestrictBeef' => 'restrict_beef',
+        'RestrictPork' => 'restrict_pork',
+        'RestrictShellfish' => 'restrict_shellfish',
+    ];
+
+    private const ALLERGENS = [
+        'AllergenMilk' => 'allergen_milk',
+        'AllergenEggs' => 'allergen_eggs',
+        'AllergenFish' => 'allergen_fish',
+        'AllergenShellfish' => 'allergen_shellfish',
+        'AllergenTreenuts' => 'allergen_treenuts',
+        'AllergenPeanuts' => 'allergen_peanuts',
+        'AllergenWheat' => 'allergen_wheat',
+        'AllergenSoy' => 'allergen_soy',
+        'AllergenSesame' => 'allergen_sesame',
+        'AllergenGarlic' => 'allergen_garlic',
+        'AllergenGluten' => 'allergen_gluten',
+        'AllergenOnion' => 'allergen_onion',
+        'AllergenMushroom' => 'allergen_mushroom',
+        'AllergenCorn' => 'allergen_corn',
+        'AllergenCoconut' => 'allergen_coconut',
+        'AllergenCocoa' => 'allergen_cocoa',
+        'AllergenNightshades' => 'allergen_nightshades',
+    ];
+
     private const SELF_OR_OFFICER = ['name' => 'self_or_officer', 'player' => 'path.player_id'];
 
     #[OA\Get(
@@ -30,8 +67,8 @@ final class PlayerPrivateResource
         operationId: 'listPlayerRevokedAwards',
         summary: 'List awards stripped from a player',
         description: 'Returns the awards and titles that were revoked from the player, newest revocation first, each marked as an award or a title '
-            . 'or office. Only the player themself, officers with edit authority over their home park or kingdom, and ORK admins may call it; '
-            . 'the revoked list is not on the public profile.',
+            . 'or office, including legacy records flagged revoked that the player still holds. Only officers with edit authority over the '
+            . 'player\'s home park or kingdom, and ORK admins, may call it: the website shows revocations to officers only, not to the player.',
         tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
@@ -42,7 +79,7 @@ final class PlayerPrivateResource
             new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'players:sensitive', 'ork-policy' => self::SELF_OR_OFFICER, 'ork-cost' => 1, 'ork-replaces' => ['Player/GetRevokedAwardsForPlayer']]
+        x: ['ork-scope' => 'players:sensitive', 'ork-policy' => ['name' => 'player.officer', 'player' => 'path.player_id', 'role' => 'edit'], 'ork-cost' => 1, 'ork-replaces' => ['Player/GetRevokedAwardsForPlayer']]
     )]
     public function listRevokedAwards(Request $request, Context $ctx): Result
     {
@@ -67,6 +104,24 @@ final class PlayerPrivateResource
                     'revoked_by' => self::text($a['RevokedBy'] ?? null),
                 ];
             }
+        }
+        // Legacy rows flagged revoked but still held (mundane_id = player): the officer view lists them too.
+        $have = array_column($items, 'awards_id');
+        foreach ($ctx->domain(\ApiDataPlayerRecords::class)->revoked_held_awards($playerId) as $a) {
+            if (in_array((int) $a['awards_id'], $have, true)) {
+                continue;
+            }
+            $rank = (int) ($a['rank'] ?? 0);
+            $items[] = [
+                'awards_id' => (int) $a['awards_id'],
+                'award_name' => (string) $a['award_name'],
+                'kind' => (int) $a['is_title'] === 1 ? 'title' : 'award',
+                'rank' => $rank > 0 ? $rank : null,
+                'date' => self::text($a['date'] ?? null),
+                'revoked_at' => self::text($a['revoked_at'] ?? null),
+                'revocation' => self::text($a['revocation'] ?? null),
+                'revoked_by' => self::text($a['revoked_by'] ?? null),
+            ];
         }
         usort($items, static fn (array $a, array $b): int => [(string) $b['revoked_at'], $b['awards_id']] <=> [(string) $a['revoked_at'], $a['awards_id']]);
         return Result::collection($items, 'PlayerRevokedAward', null, static fn (): Subject => Subject::player($playerId), ['count' => count($items)]);
@@ -336,12 +391,12 @@ final class PlayerPrivateResource
         // RAW and ungated in the domain, so the policy (self) is the only gate; the id passed is the actor's, never a request value.
         $row = DomainResult::raw($ctx->domain(\Player::class)->GetDietaryPreferences($ctx->actorId()))->orThrow()->payload();
         $out = ['is_anonymous' => (int) ($row['IsAnonymous'] ?? 1) === 1, 'no_restrictions' => (int) ($row['NoRestrictions'] ?? 0) === 1];
-        foreach ((array) $row as $k => $v) {
-            if (in_array($k, ['MundaneId', 'IsAnonymous', 'NoRestrictions'], true)) {
-                continue;
-            }
-            $key = strtolower((string) preg_replace('/(?<!^)([A-Z])/', '_$1', (string) $k));
-            $out[$key] = str_starts_with($key, 'allergen_') ? ['none', 'mild', 'severe'][max(0, min(2, (int) $v))] : (int) $v === 1;
+        // An explicit allow-list: a column added to the domain row later is never emitted until it is declared here and in the schema.
+        foreach (self::DIET_FLAGS as $domainKey => $apiKey) {
+            $out[$apiKey] = (int) ($row[$domainKey] ?? 0) === 1;
+        }
+        foreach (self::ALLERGENS as $domainKey => $apiKey) {
+            $out[$apiKey] = ['none', 'mild', 'severe'][max(0, min(2, (int) ($row[$domainKey] ?? 0)))];
         }
         return Result::ok($out, 'PlayerDietaryPreferences', Subject::player($ctx->actorId()));
     }

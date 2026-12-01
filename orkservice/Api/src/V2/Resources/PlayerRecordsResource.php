@@ -34,8 +34,9 @@ final class PlayerRecordsResource
         operationId: 'listPlayerAwards',
         summary: 'List a player\'s awards',
         description: 'Returns the awards and titles the player holds, newest first (by date, then by record id), one page at a time: '
-            . 'the award, rank, who gave it and where, and the note the public profile shows (plain text). Awards stripped from the '
-            . 'player are not listed here; their own list is restricted. Pages are stable: records added while a client pages '
+            . 'the award, rank, who gave it and where, and the note the public profile shows (plain text). A few legacy records are '
+            . 'flagged revoked yet still held by the player; like the website, this list keeps them. Awards stripped from the '
+            . 'player are not listed here; their own list is restricted to officers. Pages are stable: records added while a client pages '
             . 'through never repeat or shift a row. Any application key may call it.',
         tags: ['Players'],
         security: [['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
@@ -142,7 +143,7 @@ final class PlayerRecordsResource
         operationId: 'listPlayerMilestones',
         summary: 'List a player\'s milestones',
         description: 'Returns the player\'s timeline, oldest first: their first sign-in, knighthood, master and paragon awards, titles, offices '
-            . 'and the custom milestones they added. Beltline relationships are not part of it (they are a restricted read). Any application key may call it.',
+            . 'and the custom milestones they added. Milestone types the player switched off on their profile (custom ones included) are left out for every viewer. Beltline relationships are not part of it (they are a restricted read). Any application key may call it.',
         tags: ['Players'],
         security: [['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
@@ -165,9 +166,14 @@ final class PlayerRecordsResource
     {
         $playerId = $request->params['player_id'];
         // FLAT: the list is the result's Detail (P2-41). No beltline rows are passed, so no associate milestones.
-        $rows = DomainResult::flat($ctx->domain(\Player::class)->GetPlayerMilestones(['MundaneId' => $playerId]))->orThrow()->detail();
+        $rows = DomainResult::flat($ctx->domain(\Player::class)->GetPlayerMilestones(['MundaneId' => $playerId, 'Awards' => $this->awardRows($ctx, $playerId)]))->orThrow()->detail();
+        // The player's own hide settings apply to every viewer, custom milestones included (profile template).
+        $hidden = $ctx->domain(\ApiDataPlayerRecords::class)->milestone_hidden_types($playerId);
         $items = [];
         foreach (is_array($rows) ? $rows : [] as $m) {
+            if (in_array((string) ($m['type'] ?? 'custom'), $hidden, true)) {
+                continue;
+            }
             $items[] = [
                 'type' => (string) ($m['type'] ?? 'custom'),
                 'date' => self::text($m['date'] ?? null),
@@ -208,7 +214,7 @@ final class PlayerRecordsResource
     {
         $playerId = $request->params['player_id'];
         // FLAT: the tiles are the result's Detail (P2-41).
-        $rows = DomainResult::flat($ctx->domain(\Player::class)->GetLadderProgress(['MundaneId' => $playerId]))->orThrow()->detail();
+        $rows = DomainResult::flat($ctx->domain(\Player::class)->GetLadderProgress(['MundaneId' => $playerId, 'Awards' => $this->awardRows($ctx, $playerId)]))->orThrow()->detail();
         $items = [];
         foreach (is_array($rows) ? $rows : [] as $t) {
             $items[] = [
@@ -274,6 +280,13 @@ final class PlayerRecordsResource
             'active_member' => $member === null ? null : (bool) $member,
             'exclude_online' => $supported && !empty($r['ExcludeOnline']),
         ], 'PlayerVotingEligibility', Subject::player($playerId));
+    }
+
+    /** The player's award rows for the domain's milestone and ladder computations (AwardsId 0: no single-row lookup). */
+    private function awardRows(Context $ctx, int $playerId): array
+    {
+        $r = $ctx->domain(\Player::class)->AwardsForPlayer(['MundaneId' => $playerId, 'AwardsId' => 0]);
+        return is_array($r['Awards'] ?? null) ? $r['Awards'] : [];
     }
 
     // ---- mapping ----------------------------------------------------------------------------------------------

@@ -234,17 +234,51 @@ final class PlayerRecordsTest extends ApiTestCase
         $path = "/v2/players/{$this->target}/awards/revoked";
         $this->assertSame(403, $this->get($path, $this->stranger)->status);
         $this->assertSame(403, $this->get($path, $this->farOfficer)->status);
-        foreach ([$this->target, $this->officer, $this->admin] as $actor) {
+        $this->assertSame(403, $this->get($path, $this->target)->status, 'the website shows revocations to officers only, not to the player');
+        // a legacy row flagged revoked yet still held by the player is listed too (and stays in /awards)
+        $held = $this->award($this->target, (int) $this->pdo->query("SELECT award_id FROM " . DB_PREFIX . "award WHERE name = 'Order of the Rose' LIMIT 1")->fetchColumn(), '2023-03-03', 1, '', null, null, ['revoked' => 1, 'revoked_at' => '2026-03-03', 'revocation' => 'Held row']);
+        foreach ([$this->officer, $this->admin] as $actor) {
             $r = $this->get($path, $actor);
             $this->assertSame(200, $r->status, "actor $actor: " . $r->body);
             $this->assertMatchesSchema($r, 'PlayerRevokedAward');
+            $this->assertEqualsCanonicalizing([$this->revoked, $held], array_column($this->json($r)['data'], 'awards_id'));
+            $this->assertContains($held, array_column($this->json($this->get("/v2/players/{$this->target}/awards"))['data'], 'awards_id'));
             $this->assertNoCanary($r);
-            $row = $this->json($r)['data'][0];
+            $row = array_column($this->json($r)['data'], null, 'awards_id')[$this->revoked];
             $this->assertSame($this->revoked, $row['awards_id']);
             $this->assertSame("Revoked reason{$this->tag}", $row['revocation']);
             $this->assertSame('award', $row['kind']);
         }
         $this->assertSame(404, $this->get('/v2/players/2147000000/awards/revoked', $this->officer)->status);
+    }
+
+    public function testMilestonesHonourTheHideSettings(): void
+    {
+        $classId = (int) $this->pdo->query('SELECT class_id FROM ' . DB_PREFIX . 'class ORDER BY class_id LIMIT 1')->fetchColumn();
+        $this->fx->insert('attendance', [
+            'mundane_id' => $this->target, 'class_id' => $classId, 'date' => '2019-05-04', 'park_id' => $this->park, 'kingdom_id' => $this->kingdom,
+            'event_id' => 0, 'event_calendardetail_id' => 0, 'credits' => 1, 'persona' => '', 'flavor' => '', 'note' => '',
+            'by_whom_id' => $this->officer, 'entry_method' => 'manual', 'online' => 0, 'entered_at' => '2019-05-04 10:00:00',
+        ]);
+        $this->fx->insert('player_milestones', ['mundane_id' => $this->target, 'icon' => 'fa-star', 'description' => "Custom{$this->tag}", 'milestone_date' => '2022-02-02']);
+        $path = "/v2/players/{$this->target}/milestones";
+        $before = array_column($this->json($this->get($path))['data'], 'type');
+        $this->assertContains('first_signin', $before);
+        $this->assertContains('custom', $before);
+        $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'mundane_design WHERE mundane_id = ?')->execute([$this->target]);
+        $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . 'mundane_design (mundane_id, milestone_config) VALUES (?, ?)')->execute([$this->target, '{"custom":false,"first_signin":false,"newest_first":true}']);
+        try {
+            foreach ([null, $this->stranger, $this->target, $this->officer, $this->admin] as $actor) {
+                $r = $this->get($path, $actor);
+                $this->assertSame(200, $r->status, (string) $r->body);
+                $types = array_column($this->json($r)['data'], 'type');
+                $this->assertNotContains('custom', $types, 'actor ' . var_export($actor, true));
+                $this->assertNotContains('first_signin', $types);
+                $this->assertStringNotContainsString("Custom{$this->tag}", (string) $r->body);
+            }
+        } finally {
+            $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'mundane_design WHERE mundane_id = ?')->execute([$this->target]);
+        }
     }
 
     public function testRevokedAwardsKeyWithoutSensitiveScopeIsRefused(): void

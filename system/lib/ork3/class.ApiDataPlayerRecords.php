@@ -152,6 +152,63 @@ class ApiDataPlayerRecords extends Ork3
         return $out;
     }
 
+    /**
+     * The milestone types the player switched off on their profile (mundane_design.milestone_config, a JSON map of
+     * type => bool). The website hides those types from every viewer. A missing or unreadable config hides nothing.
+     *
+     * @return list<string> milestone types to hide
+     */
+    public function milestone_hidden_types(int $player_id): array
+    {
+        $this->db->Clear();
+        $this->db->pid = $player_id;
+        $rs = $this->db->DataSet('SELECT milestone_config FROM ' . DB_PREFIX . 'mundane_design WHERE mundane_id = :pid LIMIT 1');
+        $this->assertOk($rs, 'milestone_hidden_types');
+        $cfg = null;
+        if ($rs && $rs->Next()) {
+            $cfg = json_decode((string)$rs->milestone_config, true);
+        }
+        $hidden = [];
+        foreach (is_array($cfg) ? $cfg : [] as $type => $on) {
+            if (is_string($type) && !$on) {
+                $hidden[] = $type;
+            }
+        }
+        return $hidden;
+    }
+
+    /**
+     * Awards still held by the player (mundane_id = player) that carry revoked = 1. Production has a few dozen such
+     * rows; the website lists them with the player's awards AND the officer view of revoked awards includes them, so
+     * the revoked list adds them to what Player::GetRevokedAwardsForPlayer (which reads stripped_from) returns.
+     * Classified like the domain: an office or title is "title", everything else "award".
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function revoked_held_awards(int $player_id): array
+    {
+        $this->db->Clear();
+        $this->db->pid = $player_id;
+        $rs = $this->db->DataSet(
+            'SELECT a.awards_id, a.rank, a.date, a.revoked_at, a.revocation,'
+            . ' COALESCE(NULLIF(a.custom_name, \'\'), ka.name, alias.name, aw.name) AS award_name, m.persona AS revoked_by,'
+            . ' (COALESCE(alias.officer_role, aw.officer_role) NOT IN (\'none\') AND COALESCE(alias.officer_role, aw.officer_role) IS NOT NULL'
+            . '  OR GREATEST(IFNULL(ka.is_title, 0), IFNULL(alias.is_title, 0), IFNULL(aw.is_title, 0)) = 1) AS is_title'
+            . ' FROM ' . DB_PREFIX . 'awards a'
+            . ' LEFT JOIN ' . DB_PREFIX . 'kingdomaward ka ON a.kingdomaward_id = ka.kingdomaward_id'
+            . ' LEFT JOIN ' . DB_PREFIX . 'award aw ON a.award_id = aw.award_id'
+            . ' LEFT JOIN ' . DB_PREFIX . 'award alias ON alias.award_id = a.alias_award_id'
+            . ' LEFT JOIN ' . DB_PREFIX . 'mundane m ON a.revoked_by_id = m.mundane_id AND a.revoked_by_id > 0'
+            . ' WHERE a.mundane_id = :pid AND a.revoked = 1 ORDER BY a.awards_id DESC LIMIT 200'
+        );
+        $this->assertOk($rs, 'revoked_held_awards');
+        $rows = [];
+        while ($rs && $rs->Next()) {
+            $rows[] = $rs->CurrentFieldSet();
+        }
+        return $rows;
+    }
+
     private function assertOk($rs, string $method): void
     {
         $err = is_object($rs) && isset($rs->__ERROR[0]) ? $rs->__ERROR[0] : null;

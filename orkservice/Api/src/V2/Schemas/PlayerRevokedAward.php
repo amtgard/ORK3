@@ -8,7 +8,7 @@ use OpenApi\Attributes as OA;
 
 #[OA\Schema(
     schema: 'PlayerRevokedAward',
-    description: 'An award or title stripped from a player (GET /v2/players/{player_id}/awards/revoked). Visible to the player and their officers.',
+    description: 'An award or title stripped from a player (GET /v2/players/{player_id}/awards/revoked). Visible to officers over the player and admins only (the website does not show revocations to the player).',
     required: [],
     properties: [
         new OA\Property(property: 'awards_id', type: 'integer', format: 'int64', description: 'Award record id.', example: 9005, x: ['ork-visibility' => 'player.self_or_officer']),
