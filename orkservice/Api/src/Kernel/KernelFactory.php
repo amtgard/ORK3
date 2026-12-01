@@ -31,6 +31,7 @@ use Ork\Api\Policy\PolicyRegistry;
 use Ork\Api\RateLimit\ArrayStore;
 use Ork\Api\RateLimit\Limiter;
 use Ork\Api\RateLimit\MemcachedStore;
+use Ork\Api\RateLimit\Semaphore;
 use Ork\Api\RateLimit\Store;
 
 /**
@@ -82,8 +83,9 @@ final class KernelFactory
     /** @return Middleware[] outer to inner */
     public static function middleware(array $routes, array $schemas, array $o = []): array
     {
+        $store = $o['store'] ?? self::defaultStore();
         $limiter = $o['limiter'] ?? new Limiter(
-            $o['store'] ?? self::defaultStore(),
+            $store,
             static fn (int $keyId): int => (new \ApiUsage())->calls_today($keyId)
         );
         Context::useLimiter($limiter);
@@ -94,6 +96,8 @@ final class KernelFactory
             return !$actor && $personLevel->isPersonLevel($r->route) ? max($cost, 5) : $cost;
         };
         $engine = $o['engine'] ?? new PolicyEngine(new PolicyRegistry());
+        // R-00.2 (P2-01): the semaphore and result cache share the limiter's Store; handlers reach them through Context.
+        Context::useShared(new Semaphore($store), new ResultCache($store), $engine);
 
         return [
             new RequestId(),

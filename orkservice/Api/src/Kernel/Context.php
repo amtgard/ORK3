@@ -11,6 +11,11 @@ final class Context
     /** The limiter the running kernel was built with (KernelFactory), for handlers that own a bucket (login). */
     private static ?\Ork\Api\RateLimit\Limiter $limiter = null;
 
+    /** The semaphore, result cache and policy engine the running kernel was built with (KernelFactory). */
+    private static ?\Ork\Api\RateLimit\Semaphore $semaphore = null;
+    private static ?ResultCache $resultCache = null;
+    private static ?\Ork\Api\Policy\PolicyEngine $engine = null;
+
     /** @var array<string,array> memoised officer answers per (actor, scope); one authority check per distinct home park */
     private array $officerMemo = [];
     private ?bool $admin = null;
@@ -34,6 +39,38 @@ final class Context
             throw new \LogicException('no rate limiter is wired: build the kernel with KernelFactory');
         }
         return self::$limiter;
+    }
+
+    /** Wired by KernelFactory::middleware (same Store as the limiter, P2-01). */
+    public static function useShared(?\Ork\Api\RateLimit\Semaphore $semaphore, ?ResultCache $resultCache, ?\Ork\Api\Policy\PolicyEngine $engine): void
+    {
+        self::$semaphore = $semaphore;
+        self::$resultCache = $resultCache;
+        self::$engine = $engine;
+    }
+
+    /** Site-wide concurrency slots for report and explorer routes: `$ctx->semaphore()->guard('report', Limits::REPORT_CONCURRENCY, fn () => ...)`. */
+    public function semaphore(): \Ork\Api\RateLimit\Semaphore
+    {
+        return self::$semaphore ?? throw new \LogicException('no semaphore is wired: build the kernel with KernelFactory');
+    }
+
+    /** Server-side cache for viewer-independent report and admin results (P2-34). */
+    public function resultCache(): ResultCache
+    {
+        return self::$resultCache ?? throw new \LogicException('no result cache is wired: build the kernel with KernelFactory');
+    }
+
+    /**
+     * Runs a policy literal (the shape of `x-ork-policy`, e.g. ['name' => 'player.officer', 'player' => 'path.player_id',
+     * 'role' => 'edit']) against this request, for a check that depends on the data (P2-01c). The engine checks the
+     * literal against the policy's declared ARGS and refuses with a Problem: 401 actor_required with no actor, 403
+     * (or 404 for a hidden row) otherwise. Returns only when the caller is allowed.
+     */
+    public function authorize(array $policy): void
+    {
+        $engine = self::$engine ?? new \Ork\Api\Policy\PolicyEngine(new \Ork\Api\Policy\PolicyRegistry());
+        $engine->enforce($policy, $this->principal, $this->request);
     }
 
     public function actorId(): int

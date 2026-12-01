@@ -44,7 +44,13 @@ Open it beside this list and copy its shape.
    `[['orkKey' => [], 'bearer' => []]]` actor needed; a `key` policy that lets a session token widen the view lists
    both of the last two as alternatives (Players `getPlayer`). A **public** route (policy `public`) is the first form
    and declares only 200, 404 when it has a path parameter, 400/422 when it has input, and 429: lint requires 401 and
-   403 only for a non-public policy.
+   403 only for a non-public policy. A **public route whose output widens with an actor** (a draft the caller manages,
+   an officer-tier field) uses the three-element form `[[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]]` and its
+   description says what a Bearer adds (lint OP-04 checks for it); the two-element form stays the default. A
+   `calendar_item.view` route (scope `public`, the policy decides per item) may use either form. Handlers reach the
+   kernel's shared helpers through `Context`: `$ctx->semaphore()`, `$ctx->resultCache()` (viewer-independent results
+   only), `$ctx->authorize([...policy literal...])` for a check that depends on the data, and the per-actor day caps in
+   `Limits` (`EXPLORER_PER_ACTOR_DAY`, `DISTANCE_MATRIX_PER_ACTOR_DAY`, `WEATHER_ARCHIVE_PER_ACTOR_DAY`).
 4. **Declare the extensions** in `x: [...]` (written without the `x-` prefix):
    `ork-scope` (one of `Ork\Api\Auth\Scopes::ALL`, or `public` with the `public` policy), `ork-policy` (a name from
    `PolicyRegistry::NAMES` with its arguments, e.g. `['name' => 'player.officer', 'player' => 'path.player_id',

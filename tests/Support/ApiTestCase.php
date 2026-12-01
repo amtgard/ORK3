@@ -213,7 +213,7 @@ abstract class ApiTestCase extends TestCase
      * The generic boundary cases of one compiled route, in one call (F-28). Fan-out tasks call it once per route
      * instead of hand-writing these; the route's own tests then cover tiers, policy outcomes and data.
      *
-     *   1. no key                                                  -> 401 key_required        (skipped for public routes)
+     *   1. no key                                                  -> 401 key_required        (skipped when the scope is public, P2-11)
      *   2. a key without the route's scope                         -> 403 insufficient_scope  (skipped for scope public)
      *   3. a key with the scope but no actor, where the policy needs one -> 401 actor_required
      *   4. a credential in the query string                        -> 400 credentials_in_query
@@ -230,7 +230,8 @@ abstract class ApiTestCase extends TestCase
         [$method, $path] = $this->operationPath($operationId, $pathParams);
         $route = $this->compiledRoute($operationId);
         $scope = (string) $route['scope'];
-        $isPublic = ($route['policy']['name'] ?? null) === 'public';
+        // A scope-public route passes ScopeCheck without a key whatever its policy (public, link_token, calendar_item.view).
+        $isPublic = $scope === 'public';
         $opts = $body !== null ? ['body' => $body] : [];
         $withScope = ['key_type' => 'secret', 'scopes' => $scope === 'public' ? ['players:read'] : [$scope]];
 
@@ -283,7 +284,7 @@ abstract class ApiTestCase extends TestCase
         $this->fail("operation $operationId is not compiled (run php tools/api-spec/build.php)");
     }
 
-    /** True when no branch of the policy tree can pass without an actor (public, key and link_token can). */
+    /** True when no branch of the policy tree can pass without an actor (public, key, link_token and calendar_item.view can). */
     private static function policyNeedsActor(array $node): bool
     {
         if (isset($node['all'])) {
@@ -292,7 +293,7 @@ abstract class ApiTestCase extends TestCase
         if (isset($node['any'])) {
             return count(array_filter($node['any'], self::policyNeedsActor(...))) === count($node['any']);
         }
-        return !in_array($node['name'] ?? '', ['public', 'key', 'link_token'], true);
+        return !in_array($node['name'] ?? '', ['public', 'key', 'link_token', 'calendar_item.view'], true);
     }
 
     /** Usage rows of this test's client for an endpoint, summed. @return array<string,int> */
