@@ -11,6 +11,7 @@ use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
+use Ork\Api\V2\Support\AttendanceMapping;
 use Ork\Api\V2\Support\EventVisibility;
 
 /**
@@ -66,7 +67,7 @@ final class AttendanceReadResource
         $raw = $ctx->domain(\Report::class)->AttendanceForDate([
             'Date' => $date, 'ParkId' => $parkId, 'KingdomId' => 0, 'UnitId' => 0, 'MundandeId' => 0, 'MundaneId' => 0, 'ClassId' => 0,
         ]);
-        $rows = self::rowsOrEmpty($raw, 'Attendance');
+        $rows = AttendanceMapping::rowsOrEmpty($raw, 'Attendance');
 
         $hidden = [];
         $items = [];
@@ -78,28 +79,28 @@ final class AttendanceReadResource
             $showEvent = $eventId > 0 && !$hidden[$eventId];
             $items[] = [
                 'attendance_id' => (int) $x['AttendanceId'],
-                'player_id' => self::id($x['MundaneId'] ?? null),
-                'persona' => self::text($x['Persona'] ?? null),
-                'date' => self::date($x['Date'] ?? null),
-                'class_id' => self::id($x['ClassId'] ?? null),
-                'class_name' => self::text($x['ClassName'] ?? null),
-                'flavor' => self::text($x['Flavor'] ?? null),
+                'player_id' => AttendanceMapping::id($x['MundaneId'] ?? null),
+                'persona' => AttendanceMapping::text($x['Persona'] ?? null),
+                'date' => AttendanceMapping::date($x['Date'] ?? null),
+                'class_id' => AttendanceMapping::id($x['ClassId'] ?? null),
+                'class_name' => AttendanceMapping::text($x['ClassName'] ?? null),
+                'flavor' => AttendanceMapping::text($x['Flavor'] ?? null),
                 'credits' => (float) ($x['Credits'] ?? 0),
                 'online' => (int) ($x['Online'] ?? 0) === 1,
-                'park_id' => self::id($x['ParkId'] ?? null),
-                'park_name' => self::text($x['ParkName'] ?? null),
-                'kingdom_id' => self::id($x['KingdomId'] ?? null),
-                'kingdom_name' => self::text($x['KingdomName'] ?? null),
-                'home_park_id' => self::id($x['FromParkId'] ?? null),
-                'home_park_name' => self::text($x['FromParkName'] ?? null),
-                'home_kingdom_id' => self::id($x['FromKingdomId'] ?? null),
-                'home_kingdom_name' => self::text($x['FromKingdomName'] ?? null),
+                'park_id' => AttendanceMapping::id($x['ParkId'] ?? null),
+                'park_name' => AttendanceMapping::text($x['ParkName'] ?? null),
+                'kingdom_id' => AttendanceMapping::id($x['KingdomId'] ?? null),
+                'kingdom_name' => AttendanceMapping::text($x['KingdomName'] ?? null),
+                'home_park_id' => AttendanceMapping::id($x['FromParkId'] ?? null),
+                'home_park_name' => AttendanceMapping::text($x['FromParkName'] ?? null),
+                'home_kingdom_id' => AttendanceMapping::id($x['FromKingdomId'] ?? null),
+                'home_kingdom_name' => AttendanceMapping::text($x['FromKingdomName'] ?? null),
                 'event_id' => $showEvent ? $eventId : null,
-                'event_name' => $showEvent ? self::text($x['EventName'] ?? null) : null,
-                'occurrence_id' => $showEvent ? self::id($x['EventCalendarDetailId'] ?? null) : null,
-                'note' => self::text($x['Note'] ?? null),
-                'entered_by_id' => self::id($x['EnteredById'] ?? null),
-                'entered_by' => self::text($x['EnteredBy'] ?? null),
+                'event_name' => $showEvent ? AttendanceMapping::text($x['EventName'] ?? null) : null,
+                'occurrence_id' => $showEvent ? AttendanceMapping::id($x['EventCalendarDetailId'] ?? null) : null,
+                'note' => AttendanceMapping::text($x['Note'] ?? null),
+                'entered_by_id' => AttendanceMapping::id($x['EnteredById'] ?? null),
+                'entered_by' => AttendanceMapping::text($x['EnteredBy'] ?? null),
             ];
         }
 
@@ -140,7 +141,7 @@ final class AttendanceReadResource
         }
         $dates = [];
         foreach ((array) ($raw['Dates'] ?? []) as $d) {
-            $d = self::date($d);
+            $d = AttendanceMapping::date($d);
             if ($d !== null) {
                 $dates[] = $d;
             }
@@ -181,8 +182,8 @@ final class AttendanceReadResource
         }
 
         return Result::ok([
-            'previous' => self::date($raw['Detail']['prev'] ?? null),
-            'next' => self::date($raw['Detail']['next'] ?? null),
+            'previous' => AttendanceMapping::date($raw['Detail']['prev'] ?? null),
+            'next' => AttendanceMapping::date($raw['Detail']['next'] ?? null),
         ], 'AttendanceAdjacentDates', Subject::park($parkId));
     }
 
@@ -216,10 +217,10 @@ final class AttendanceReadResource
         }
         $items = array_map(static fn (array $a): array => [
             'player_id' => (int) $a['MundaneId'],
-            'persona' => self::text($a['Persona'] ?? null),
-            'last_class_id' => self::id($a['ClassId'] ?? null),
-            'last_class_name' => self::text($a['ClassName'] ?? null),
-            'last_sign_in' => self::date($a['LastSignIn'] ?? null),
+            'persona' => AttendanceMapping::text($a['Persona'] ?? null),
+            'last_class_id' => AttendanceMapping::id($a['ClassId'] ?? null),
+            'last_class_name' => AttendanceMapping::text($a['ClassName'] ?? null),
+            'last_sign_in' => AttendanceMapping::date($a['LastSignIn'] ?? null),
         ], (array) ($raw['Attendees'] ?? []));
 
         return Result::collection(
@@ -268,48 +269,5 @@ final class AttendanceReadResource
         if ($ctx->domain(\ApiFacts::class)->park_scope($parkId) === null) {
             throw new Problem(404, ErrorCodes::NOT_FOUND, 'Park not found');
         }
-    }
-
-    /**
-     * The list of a NESTED-status attendance report: status 0 gives it, status 4 with no rows is an empty list (the
-     * parent was confirmed to exist, P2-32), anything else is a generic failure. Domain `Detail` and `Error` are never read.
-     *
-     * @return list<array<string,mixed>>
-     */
-    private static function rowsOrEmpty(mixed $raw, string $key): array
-    {
-        $status = is_array($raw) ? (int) ($raw['Status']['Status'] ?? 1) : 1;
-        if ($status === 0) {
-            return array_values((array) ($raw[$key] ?? []));
-        }
-        if ($status === 4 && empty($raw[$key])) {
-            return [];
-        }
-        throw new Problem(500, ErrorCodes::INTERNAL_ERROR, 'Internal error');
-    }
-
-    private static function id(mixed $v): ?int
-    {
-        return is_numeric($v) && (int) $v > 0 ? (int) $v : null;
-    }
-
-    private static function text(mixed $v): ?string
-    {
-        if ($v === null) {
-            return null;
-        }
-        $s = trim((string) $v);
-
-        return $s === '' ? null : $s;
-    }
-
-    /** `Y-m-d` (or the date part of a datetime); a zero or missing date is null (P2-31). */
-    private static function date(mixed $v): ?string
-    {
-        if (!is_string($v) || preg_match('/^(\d{4}-\d{2}-\d{2})/', $v, $m) !== 1 || $m[1] < '1000-01-01') {
-            return null;
-        }
-
-        return $m[1];
     }
 }

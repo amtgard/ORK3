@@ -208,4 +208,118 @@ final class AttendanceReadTest extends ApiTestCase
         $this->assertProblem($this->get('/v2/parks/2147000000/attendance/recent-attendees', ['key' => self::READ_KEY]), 404, 'not_found');
         $this->assertProblem($this->get('/v2/parks/2147000000/attendance/field-count'), 404, 'not_found');
     }
+
+    // ---- R-10.2: averages, day type, occurrence attendance, last class ---------------------------------------------
+
+    private const ACCOUNT_KEY = ['key_type' => 'secret', 'scopes' => ['account']];
+
+    public function testBoundaryCasesSecondDispatch(): void
+    {
+        $w = $this->w;
+        $this->assertBoundary('getParkAttendanceAverages', ['park_id' => $w->park]);
+        $this->assertBoundary('getParkDayType', ['park_id' => $w->park], null, ['date' => self::D1]);
+        $this->assertBoundary('listEventOccurrenceAttendance', ['event_id' => $w->published, 'occurrence_id' => $w->publishedOcc]);
+        $this->assertBoundary('getMyLastAttendanceClass', []);
+    }
+
+    public function testAveragesByType(): void
+    {
+        $w = $this->w;
+        $today = date('Y-m-d');
+        $this->attend($w->creator, $today, $w->park, $w->kingdom, ['class_id' => 2]);
+        $this->attend($w->eventOfficer, $today, $w->park, $w->kingdom, ['class_id' => 2, 'online' => 1]);
+        $all = $this->get("/v2/parks/{$w->park}/attendance/averages");
+        $this->assertSame(200, $all->status, (string) $all->body);
+        $this->assertMatchesSchema($all, 'ParkAverages');
+        $this->assertGreaterThan(0, $this->json($all)['data']['monthly_average']);
+        $this->assertStringContainsString('max-age=600', $this->header($all, 'Cache-Control'));
+        $inPerson = $this->json($this->get("/v2/parks/{$w->park}/attendance/averages", ['query' => ['type' => 'in_person']]))['data'];
+        $online = $this->json($this->get("/v2/parks/{$w->park}/attendance/averages", ['query' => ['type' => 'online']]))['data'];
+        // The seeded November rows also count (within the year), so assert the split, not absolute numbers.
+        $this->assertGreaterThan(0, $inPerson['monthly_average']);
+        $this->assertGreaterThan(0, $online['monthly_average']);
+        $this->assertEquals(1.0, $online['monthly_average']); // one online sign-in in each of the two months it appears: only today's month counts as online-only
+        $this->assertGreaterThanOrEqual($inPerson['monthly_average'], $this->json($all)['data']['monthly_average']);
+        $r = $this->get("/v2/parks/{$w->park}/attendance/averages", ['query' => ['type' => 'bogus']]);
+        $this->assertProblem($r, 422, 'validation_failed');
+        $this->assertContains('query.type', array_column($this->json($r)['errors'] ?? [], 'field'));
+        $this->assertProblem($this->get('/v2/parks/2147000000/attendance/averages'), 404, 'not_found');
+    }
+
+    public function testDayType(): void
+    {
+        $w = $this->w;
+        $this->fx->insert('parkday', ['park_id' => $w->park, 'recurrence' => 'weekly', 'week_day' => 'Saturday', 'time' => '14:00:00', 'purpose' => 'park-day', 'online' => 0]);
+        $this->fx->insert('parkday', ['park_id' => $w->park, 'recurrence' => 'weekly', 'week_day' => 'Saturday', 'time' => '19:00:00', 'purpose' => 'other', 'online' => 1, 'description' => 'Online night']);
+        $sat = $this->get("/v2/parks/{$w->park}/day-type", ['query' => ['date' => self::D1]]); // 2026-11-21 is a Saturday
+        $this->assertSame(200, $sat->status, (string) $sat->body);
+        $this->assertMatchesSchema($sat, 'ParkDayType');
+        $this->assertSame(['online' => true, 'in_person' => true], $this->json($sat)['data']);
+        $mon = $this->json($this->get("/v2/parks/{$w->park}/day-type", ['query' => ['date' => '2026-11-23']]))['data'];
+        $this->assertSame(['online' => false, 'in_person' => false], $mon);
+        $this->assertProblem($this->get("/v2/parks/{$w->park}/day-type", ['query' => ['date' => '2026-02-30']]), 422, 'validation_failed');
+        $this->assertProblem($this->get('/v2/parks/2147000000/day-type', ['query' => ['date' => self::D1]]), 404, 'not_found');
+    }
+
+    public function testOccurrenceAttendance(): void
+    {
+        $w = $this->w;
+        $path = "/v2/events/{$w->published}/occurrences/{$w->publishedOcc}/attendance";
+        $r = $this->get($path, ['key' => self::READ_KEY]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'AttendanceEntry');
+        $b = $this->json($r);
+        $this->assertSame([$this->att['evt']], array_column($b['data'], 'attendance_id'));
+        $this->assertSame(1, $b['meta']['count']);
+        $row = $b['data'][0];
+        $this->assertSame($w->stranger, $row['player_id']);
+        $this->assertSame($w->published, $row['event_id']);
+        $this->assertSame($w->publishedOcc, $row['occurrence_id']);
+        $this->assertSame(5, $row['class_id']);
+        $this->assertArrayNotHasKey('note', $row);
+        foreach ($w->usernames as $u) {
+            $this->assertStringNotContainsString($u, (string) $r->body);
+        }
+        $this->assertStringNotContainsString('Realsurname', (string) $r->body);
+        $this->assertDoesNotMatchRegularExpression('/select\s|ork_attendance/i', (string) $r->body);
+        // An occurrence with no sign-ins: an empty list.
+        $none = $this->get("/v2/events/{$w->kingdomEvent}/occurrences/{$w->kingdomOcc}/attendance", ['key' => self::READ_KEY]);
+        $this->assertSame(200, $none->status, (string) $none->body);
+        $this->assertSame([], $this->json($none)['data']);
+    }
+
+    public function testOccurrenceAttendanceChildIdsAndDrafts(): void
+    {
+        $w = $this->w;
+        $ok = ['key' => self::READ_KEY];
+        // A child id under the wrong parent, an unknown occurrence and an unknown event: 404 (P2-04).
+        $this->assertProblem($this->get("/v2/events/{$w->kingdomEvent}/occurrences/{$w->publishedOcc}/attendance", $ok), 404, 'not_found');
+        $this->assertProblem($this->get("/v2/events/{$w->published}/occurrences/2147000000/attendance", $ok), 404, 'not_found');
+        $this->assertProblem($this->get("/v2/events/2147000000/occurrences/{$w->publishedOcc}/attendance", $ok), 404, 'not_found');
+        // The draft occurrence (P2-28d): 404 with no actor and for a stranger, 200 for its creator and for an event officer.
+        $draft = "/v2/events/{$w->draft}/occurrences/{$w->draftOcc}/attendance";
+        $this->assertProblem($this->get($draft, $ok), 404, 'not_found');
+        $this->assertProblem($this->get($draft, $ok + ['actor' => $w->stranger]), 404, 'not_found');
+        $this->assertProblem($this->get($draft, $ok + ['actor' => $w->farOfficer]), 404, 'not_found');
+        $this->assertSame(200, $this->get($draft, $ok + ['actor' => $w->creator])->status);
+        $this->assertSame(200, $this->get($draft, $ok + ['actor' => $w->eventOfficer])->status);
+        // The draft's own parent pairing still holds for its creator.
+        $this->assertProblem($this->get("/v2/events/{$w->published}/occurrences/{$w->draftOcc}/attendance", $ok + ['actor' => $w->creator]), 404, 'not_found');
+    }
+
+    public function testMyLastClass(): void
+    {
+        $w = $this->w;
+        // The stranger's latest sign-in is the 2026-12-12 event row (class 5); the actor is the only input.
+        $r = $this->get('/v2/me/attendance/last-class', ['key' => self::ACCOUNT_KEY, 'actor' => $w->stranger]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'AttendanceLastClass');
+        $d = $this->json($r)['data'];
+        $this->assertSame(5, $d['class_id']);
+        $this->assertNotNull($d['class_name']);
+        $this->assertStringContainsString('no-store', $this->header($r, 'Cache-Control'));
+        // Another player's data is never reachable: a query parameter naming one is ignored.
+        $other = $this->get('/v2/me/attendance/last-class', ['key' => self::ACCOUNT_KEY, 'actor' => $w->scheduleStaff, 'query' => ['player_id' => $w->stranger, 'MundaneId' => $w->stranger]]);
+        $this->assertSame(['class_id' => null, 'class_name' => null], $this->json($other)['data']);
+    }
 }
