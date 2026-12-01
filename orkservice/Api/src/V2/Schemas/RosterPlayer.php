@@ -30,7 +30,7 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'is_legend', type: 'boolean', description: 'True for a Legend (an In Memoriam profile); listed only with `include_legends=true`.', example: false, x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'last_sign_in', type: ['string', 'null'], format: 'date', description: 'Date of the player\'s latest sign-in anywhere; null when none is recorded.', example: '2026-11-22', x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'officer_roles', type: 'array', items: new OA\Items(type: 'string', enum: ['monarch', 'regent', 'prime_minister', 'champion', 'gmr']), description: 'Offices the player holds in the roster\'s own org (the kingdom seat for a kingdom roster, the park for a park roster), in office order; empty when none.', example: ['monarch'], x: ['ork-visibility' => 'public']),
-        new OA\Property(property: 'waivered', type: 'boolean', description: 'True when a signed waiver is on file. Officer or admin only.', example: true, x: ['ork-visibility' => 'officer']),
+        new OA\Property(property: 'waivered', type: 'boolean', description: 'True when a signed waiver is on file. Self, officer or admin only (rule `player.self_or_officer`).', example: true, x: ['ork-visibility' => 'player.self_or_officer']),
         new OA\Property(property: 'banned', type: 'boolean', description: 'True while the player is banned. Officer or admin only.', example: false, x: ['ork-visibility' => 'officer']),
     ]
 )]

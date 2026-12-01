@@ -9,7 +9,7 @@ use OpenApi\Attributes as OA;
 /**
  * One player whose active flag disagrees with their attendance (GET /v2/reports/player-status-reconciliation).
  * Attributes only. Only officers with edit authority over the org reach the route. Each row is evaluated against
- * its player (P2-16): real names are officer tier over that player's home park or kingdom.
+ * the org the report is for (J-5): real names are officer tier over that org.
  */
 #[OA\Schema(
     schema: 'RosterStatusEntry',
@@ -25,8 +25,8 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'last_sign_in', type: ['string', 'null'], format: 'date', description: 'Inactive with attendance: the latest sign-in of the last 6 months. Active without attendance: the latest sign-in ever; null when none.', example: '2026-10-04', x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'sign_in_count', type: ['integer', 'null'], description: 'Inactive with attendance: distinct sign-in days in the last 6 months. Null for the other category.', example: 4, x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'member_since', type: ['string', 'null'], format: 'date', description: 'Active without attendance: when the player joined the home park; null when not recorded or for the other category.', example: '2019-05-01', x: ['ork-visibility' => 'public']),
-        new OA\Property(property: 'given_name', type: ['string', 'null'], description: 'Real given name. Officer over the player\'s home park or kingdom, or admin.', example: 'Robert', x: ['ork-visibility' => 'officer']),
-        new OA\Property(property: 'surname', type: ['string', 'null'], description: 'Real surname. Officer over the player\'s home park or kingdom, or admin.', example: 'Smith', x: ['ork-visibility' => 'officer']),
+        new OA\Property(property: 'given_name', type: ['string', 'null'], description: 'Real given name. Officer over the org the report is for, or admin.', example: 'Robert', x: ['ork-visibility' => 'officer']),
+        new OA\Property(property: 'surname', type: ['string', 'null'], description: 'Real surname. Officer over the org the report is for, or admin.', example: 'Smith', x: ['ork-visibility' => 'officer']),
     ]
 )]
 final class RosterStatusEntry

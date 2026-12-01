@@ -35,8 +35,8 @@ final class RostersResource
             . 'in those principalities), ordered by player id, one page at a time: persona, home park, status, last sign-in and the kingdom '
             . 'offices each holds. Active players only unless `include_inactive=true`; Legends (whatever their active flag) only with `include_legends=true`; `suspended` '
             . 'narrows to players under a current suspension (true) or the others (false). Real names follow each player\'s own rules '
-            . '(always for officers over that player\'s home park or kingdom and admins); the waiver and ban flags are for those officers '
-            . 'and admins only. There is no email and never a username. A read only: nothing is written. Any application key with '
+            . '(always for officers over that player\'s home park or kingdom and admins); the waiver flag is for the player, those officers '
+            . 'and admins only (rule `player.self_or_officer`) and the ban flag for those officers and admins only. There is no email and never a username. A read only: nothing is written. Any application key with '
             . '`reports:read` may call it.',
         tags: ['Kingdoms'],
         security: [['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
@@ -81,8 +81,8 @@ final class RostersResource
         description: 'Returns the players whose home park is the park, ordered by player id, one page at a time: persona, status, last '
             . 'sign-in and the park offices each holds. Active players only unless `include_inactive=true`; Legends (whatever their active flag) only with '
             . '`include_legends=true`; `suspended` narrows to players under a current suspension (true) or the others (false). Real names '
-            . 'follow each player\'s own rules (always for officers over that player\'s home park or kingdom and admins); the waiver and '
-            . 'ban flags are for those officers and admins only. There is no email and never a username. A read only: nothing is written. '
+            . 'follow each player\'s own rules (always for officers over that player\'s home park or kingdom and admins); the waiver flag is for the player, those officers and admins only '
+            . '(rule `player.self_or_officer`) and the ban flag for those officers and admins only. There is no email and never a username. A read only: nothing is written. '
             . 'Any application key with `reports:read` may call it.',
         tags: ['Parks'],
         security: [['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
