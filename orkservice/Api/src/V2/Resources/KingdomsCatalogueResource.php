@@ -12,6 +12,7 @@ use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
+use Ork\Api\V2\Support\OfficerRoles;
 
 /**
  * Kingdoms family, part 2 (catalog section 4): park titles, officers, the award catalogue and the award picker
@@ -81,6 +82,7 @@ final class KingdomsCatalogueResource
             'ork-scope' => 'public',
             'ork-policy' => ['name' => 'public'],
             'ork-cost' => 1,
+            'ork-cache' => 300,
             'ork-actor-adds' => 'the real given name and surname of each officer, when the caller has edit authority over the kingdom',
             'ork-replaces' => ['Kingdom/GetOfficers'],
         ]
@@ -103,11 +105,12 @@ final class KingdomsCatalogueResource
         $items = [];
         foreach ($rows as $o) {
             $playerId = (int) ($o['MundaneId'] ?? 0);
-            if ($playerId <= 0) {
-                continue; // an office row whose holder is gone
+            $role = OfficerRoles::map($o['OfficerRole'] ?? null);
+            if ($role === null || $playerId <= 0) {
+                continue; // an office outside the five shared roles, or a row whose holder is gone
             }
             $items[] = [
-                'role' => strtolower(str_replace(' ', '_', (string) ($o['OfficerRole'] ?? ''))),
+                'role' => $role,
                 'player_id' => $playerId,
                 'persona' => (string) ($o['Persona'] ?? ''),
                 'given_name' => self::text($o['GivenName'] ?? null),

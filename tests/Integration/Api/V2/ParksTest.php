@@ -22,6 +22,8 @@ final class ParksTest extends ApiTestCase
     private int $regent;
     private int $stranger;
     private int $officerOfPark;
+    private int $kingdomOfficer;  // edit authority over the park's kingdom
+    private int $otherParkOfficer; // edit authority over a different park
     private int $parkDayWeekly;
     private int $parkDayAlt;
 
@@ -63,6 +65,10 @@ final class ParksTest extends ApiTestCase
         $this->officerOfPark = $this->fx->player($home + $plain);
         $grant = fn (int $p, array $scope, string $role): int => $this->fx->insert('authorization', $scope + ['mundane_id' => $p, 'park_id' => 0, 'kingdom_id' => 0, 'event_id' => 0, 'unit_id' => 0, 'role' => $role]);
         $grant($this->officerOfPark, ['park_id' => $this->park], 'edit');
+        $this->kingdomOfficer = $this->fx->player(['kingdom_id' => $this->kingdom, 'park_id' => $this->emptyPark] + $plain);
+        $grant($this->kingdomOfficer, ['kingdom_id' => $this->kingdom], 'edit');
+        $this->otherParkOfficer = $this->fx->player(['kingdom_id' => $this->otherKingdom, 'park_id' => $this->parkB] + $plain);
+        $grant($this->otherParkOfficer, ['park_id' => $this->parkB], 'edit');
         foreach ([[$this->monarch, 'Monarch'], [$this->regent, 'Regent']] as [$p, $role]) {
             $auth = $grant($p, ['park_id' => $this->park, 'kingdom_id' => $this->kingdom], 'create');
             $this->fx->insert('officer', ['kingdom_id' => $this->kingdom, 'park_id' => $this->park, 'mundane_id' => $p, 'role' => $role, 'authorization_id' => $auth]);
@@ -305,6 +311,25 @@ final class ParksTest extends ApiTestCase
         $this->assertSame('Quillfeather', $rows[0]['surname']);
         $this->assertArrayNotHasKey('email', $rows[0]);
         $this->assertSame('private, no-store', $this->header($r, 'Cache-Control'));
+    }
+
+    public function testOfficersKingdomOfficerSeesRealNamesOfItsParks(): void
+    {
+        $r = $this->get("/v2/parks/{$this->park}/officers", ['actor' => $this->kingdomOfficer]);
+        $rows = $this->ok($r, 'Officer');
+        $this->assertSame(['Zephyrine', 'Quillfeather'], [$rows[0]['given_name'], $rows[0]['surname']]);
+        $this->assertSame(['Rege', 'Nt'], [$rows[1]['given_name'], $rows[1]['surname']], 'a restricted officer follows the same rule');
+        $this->assertStringNotContainsString('mon@example.org', (string) $r->body);
+    }
+
+    public function testOfficersOfAnotherParkAndStrangersSeeNoRealNames(): void
+    {
+        foreach ([$this->otherParkOfficer, $this->stranger] as $actor) {
+            $r = $this->get("/v2/parks/{$this->park}/officers", ['actor' => $actor]);
+            $rows = $this->ok($r, 'Officer');
+            $this->assertSame(['role', 'player_id', 'persona'], array_keys($rows[0]), "actor $actor");
+            $this->assertStringNotContainsString('Zephyrine', (string) $r->body);
+        }
     }
 
     public function testOfficersVacantParkIsEmptyList(): void
