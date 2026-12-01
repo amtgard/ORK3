@@ -1913,8 +1913,8 @@ class Player extends Ork3
                 $this->mundane->password_expires = date("Y-m-d H:i:s", time() + 60 * 60 * 24 * 365);
                 $this->mundane->password_salt = md5(rand().microtime());
                 $this->mundane->park_member_since = date('Y-m-d');
-                $this->mundane->token                = md5(uniqid(rand(), true));
-                $this->mundane->xtoken               = md5(uniqid(rand(), true));
+                $this->mundane->token                = '';
+                $this->mundane->xtoken               = '';
                 $this->mundane->waiver_ext           = '';
                 $this->mundane->reeve_qualified_until = '0000-00-00';
                 $this->mundane->save();
@@ -2224,8 +2224,8 @@ class Player extends Ork3
         $this->mundane->password_expires  = date('Y-m-d H:i:s', time() + 60 * 60 * 24 * 365);
         $this->mundane->password_salt     = md5(rand() . microtime());
         $this->mundane->park_member_since = date('Y-m-d');
-        $this->mundane->token             = md5(uniqid(rand(), true));
-        $this->mundane->xtoken            = md5(uniqid(rand(), true));
+        $this->mundane->token             = '';
+        $this->mundane->xtoken            = '';
         $this->mundane->waiver_ext        = '';
         $this->mundane->reeve_qualified_until = '0000-00-00';
         $this->mundane->save();
