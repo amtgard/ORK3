@@ -143,6 +143,10 @@ final class KernelTest extends ApiTestCase
             16 => $this->op('fxOldNoLink', 'old', ['deprecated' => true, 'sunset' => '2027-06-30']),
             17 => $this->op('fxCreateBoom', 'boom', ['scope' => 'players:write', 'policy' => ['name' => 'key'], 'body_types' => ['application/json']]),
             18 => $this->op('fxMixed', 'keyed', ['scope' => 'players:read', 'policy' => ['any' => [['name' => 'key'], ['name' => 'admin']]], 'person_level' => true]),
+            19 => $this->op('fxCreateAdmin', 'create', [
+                'scope' => 'players:write', 'policy' => ['name' => 'admin'], 'body_types' => ['application/json'],
+                'body' => ['type' => 'object', 'nullable' => false, 'properties' => ['name' => ['type' => 'string', 'nullable' => false]], 'required' => ['name'], 'additionalProperties' => false],
+            ]),
             14 => $this->op('fxCreateIdem', 'create', [
                 'scope' => 'players:write', 'policy' => ['name' => 'key'], 'body_types' => ['application/json'], 'idempotency' => 'optional',
                 'body' => ['type' => 'object', 'nullable' => false, 'properties' => ['name' => ['type' => 'string', 'nullable' => false]], 'required' => ['name'], 'additionalProperties' => false],
@@ -152,7 +156,7 @@ final class KernelTest extends ApiTestCase
             'api_version' => '2.0.0',
             'static' => [
                 'GET /v2/_t/ping' => 0, 'GET /v2/_t/keyed' => 1, 'GET /v2/_t/sensitive' => 2, 'GET /v2/_t/boom' => 3,
-                'POST /v2/_t/things' => 4, 'GET /v2/_t/unflagged' => 15, 'GET /v2/_t/old-nolink' => 16, 'POST /v2/_t/things-boom' => 17, 'GET /v2/_t/mixed' => 18, 'POST /v2/_t/things-idem' => 14, 'GET /v2/_t/players' => 7, 'GET /v2/_t/echo' => 8, 'GET /v2/_t/session' => 9,
+                'POST /v2/_t/things' => 4, 'GET /v2/_t/unflagged' => 15, 'GET /v2/_t/old-nolink' => 16, 'POST /v2/_t/things-boom' => 17, 'GET /v2/_t/mixed' => 18, 'POST /v2/_t/things-idem' => 14, 'POST /v2/_t/things-admin' => 19, 'GET /v2/_t/players' => 7, 'GET /v2/_t/echo' => 8, 'GET /v2/_t/session' => 9,
                 'GET /v2/_t/session-boom' => 10, 'GET /v2/_t/old' => 11, 'GET /v2/_t/nothing' => 12, 'GET /v2/_t/plain' => 13,
             ],
             'dynamic' => ['GET' => [
@@ -272,10 +276,7 @@ final class KernelTest extends ApiTestCase
         $this->assertProblem($r, 422, 'validation_failed');
         $this->assertSame('body.name', $this->json($r)['errors'][0]['field']);
         $this->assertSame(1, $this->usage('fxCreate')['errors_4xx']);
-        $rows = $this->auditRows($this->lastRequest->requestId);
-        $this->assertCount(1, $rows, 'a failed write is audited with its final status');
-        $this->assertSame('request.write', $rows[0]['event']);
-        $this->assertSame(422, (int) $rows[0]['status']);
+        $this->assertSame([], $this->auditRows($this->lastRequest->requestId), 'a refusal before PolicyCheck writes no audit row (G-07)');
     }
 
     public function testRateLimit429CountsSeparatelyFromClientErrors(): void
@@ -419,9 +420,19 @@ final class KernelTest extends ApiTestCase
 
         $anon = $this->call('POST', '/v2/_t/things', ['body' => ['name' => 'x']]);
         $this->assertProblem($anon, 401, 'key_required');
+        $this->assertSame([], $this->auditRows($this->lastRequest->requestId), 'a keyless 401 writes no request.write row (G-07)');
+
+        $limited = $this->key(['rate_per_minute' => 1]);
+        $this->call('POST', '/v2/_t/things', ['key' => $limited, 'body' => ['name' => 'a']]);
+        $r429 = $this->call('POST', '/v2/_t/things', ['key' => $limited, 'body' => ['name' => 'b']]);
+        $this->assertProblem($r429, 429, 'rate_limited');
+        $this->assertSame([], $this->auditRows($this->lastRequest->requestId), 'a 429 writes no request.write row (G-07)');
+
+        $denied = $this->call('POST', '/v2/_t/things-admin', ['key' => $this->key(), 'actor' => $this->stranger, 'body' => ['name' => 'x']]);
+        $this->assertSame(403, $denied->status, (string) $denied->body);
         $rows = $this->auditRows($this->lastRequest->requestId);
-        $this->assertCount(1, $rows);
-        $this->assertSame([401, 0], [(int) $rows[0]['status'], (int) $rows[0]['api_key_id']]);
+        $this->assertCount(1, $rows, 'a policy 403 is audited');
+        $this->assertSame([403, 'request.write'], [(int) $rows[0]['status'], $rows[0]['event']]);
 
         $get = $this->call('GET', '/v2/_t/boom', ['key' => $seed['key']]);
         $this->assertSame([], $this->auditRows($this->lastRequest->requestId), 'a failed non-sensitive read writes nothing');
