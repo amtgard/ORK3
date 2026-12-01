@@ -53,6 +53,7 @@ Never read identity or privilege from the request: the actor is `$ctx->actorId()
    - `x-ork-person-level`: `true` or `false`, required on every operation whose `x-ork-policy` includes `key` (OP-13). `true` where the response exposes where and when named people play, their awards, rosters or profiles (attendance by park or occurrence, recent attendees, player profiles, award and dues lists); the compiler emits `person_level` and the kernel then charges such a route at least cost 5 while the caller has no actor (overview 6.4).
    - `x-ork-cache`: seconds, only on `GET` routes whose response is identical for every viewer without a token.
    - `x-ork-idempotent`: `required` or `optional`, on retry-prone writes.
+     `Idempotency-Key` is ignored (never stored, never replayed) on routes without `x-ork-idempotent`. The F-28 `createPlayerNote` route is the reference for `optional`: header parameter, 409 and a replay test.
    - `x-ork-if-match`: `true` where the resource carries a version.
    - `x-ork-replaces`: the v1 `Class/Method` names this operation supersedes, if any.
    - `x-ork-max-body`: the route's request body cap in bytes (default 65536); upload routes set it explicitly and never above 6 MiB (6291456, RB-03).

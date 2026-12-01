@@ -213,22 +213,35 @@ final class PlayersResource
             . 'a Legend\'s notes can only be changed by kingdom officers and admins (403 otherwise).',
         tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
-        parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
+        parameters: [
+            new OA\Parameter(ref: '#/components/parameters/PlayerId'),
+            new OA\Parameter(
+                name: 'Idempotency-Key',
+                in: 'header',
+                required: false,
+                description: 'Optional client-chosen unique key (a UUID is ideal). A retry with the same key and body replays the stored response with `Idempotent-Replayed: true` and creates no second note; a different body under the same key is `422 idempotency_key_reuse`; a retry while the first request is still running is `409 idempotency_in_progress`.',
+                schema: new OA\Schema(type: 'string', minLength: 8, maxLength: 128, example: '6f1c2a5e-4b7d-4c1e-9a3f-2d8e7b6c5a41')
+            ),
+        ],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/PlayerNoteInput')),
         responses: [
             new OA\Response(
                 response: 201,
                 description: 'The note was created.',
-                headers: [new OA\Header(header: 'Location', description: 'Path of the new note.', schema: new OA\Schema(type: 'string'))],
+                headers: [
+                    new OA\Header(header: 'Location', description: 'Path of the new note.', schema: new OA\Schema(type: 'string')),
+                    new OA\Header(header: 'Idempotent-Replayed', description: 'The string `true`, present only when this response is a replay of an earlier request with the same Idempotency-Key.', schema: new OA\Schema(type: 'string', enum: ['true'])),
+                ],
                 content: new OA\JsonContent(ref: '#/components/schemas/PlayerNoteEnvelope')
             ),
             new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
             new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
             new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
+            new OA\Response(response: 409, ref: '#/components/responses/Problem409'),
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'players:sensitive', 'ork-policy' => self::NOTE_POLICY, 'ork-cost' => 1, 'ork-person-level' => true, 'ork-replaces' => ['Player/AddNote']]
+        x: ['ork-scope' => 'players:sensitive', 'ork-policy' => self::NOTE_POLICY, 'ork-cost' => 1, 'ork-person-level' => true, 'ork-idempotent' => 'optional', 'ork-replaces' => ['Player/AddNote']]
     )]
     public function createNote(Request $request, Context $ctx): Result
     {

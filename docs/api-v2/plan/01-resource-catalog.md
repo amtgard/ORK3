@@ -157,7 +157,7 @@ When the derivation is awkward the task proposes an id in its PR; the orchestrat
 | GET `/players/{player_id}/voting-eligibility` | players:read | key | `?kingdom_id=`. `Report::GetVotingEligibleForPlayer` (badge fields only) |
 | GET `/players/{player_id}/authorizations` | players:sensitive | self_or_officer | new query. ← Authorization/GetAuthorizations (other players) |
 | GET `/players/{player_id}/notes` | players:sensitive | player.officer(edit) | Vis O. `Player::GetNotes` |
-| POST `/players/{player_id}/notes` | players:sensitive | player.officer(edit) | `AddNote` |
+| POST `/players/{player_id}/notes` | players:sensitive | player.officer(edit) | `AddNote`. Idempotency optional (the F-28 reference for the header, 409 and replay) |
 | PATCH/DELETE `/players/{player_id}/notes/{note_id}` | players:sensitive | player.officer(edit) | `EditNote` / `RemoveNote`; the note must belong to the player |
 | DELETE `/players/{player_id}/notes` | players:sensitive | player.officer(edit) | `ClearNotes` |
 | GET `/players/{player_id}/dues` | players:sensitive | self_or_officer | new query (bound). Vis S/O |
