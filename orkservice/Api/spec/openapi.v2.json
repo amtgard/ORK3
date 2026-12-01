@@ -1671,7 +1671,6 @@
                 },
                 "x-ork-cost": 1,
                 "x-ork-cache": 3600,
-                "x-ork-person-level": false,
                 "x-ork-replaces": [
                     "Award/GetAwardList"
                 ]
@@ -2129,7 +2128,6 @@
                 },
                 "x-ork-cost": 1,
                 "x-ork-cache": 300,
-                "x-ork-person-level": false,
                 "x-ork-replaces": [
                     "Calendar/Next"
                 ],
@@ -2189,7 +2187,6 @@
                     "item": "path.calendar_item_id"
                 },
                 "x-ork-cost": 1,
-                "x-ork-person-level": false,
                 "x-ork-actor-adds": "officer-only and locals-only items the caller may see, and their restriction flags when the caller is an officer"
             }
         },
@@ -2862,7 +2859,6 @@
                 },
                 "x-ork-cost": 1,
                 "x-ork-cache": 86400,
-                "x-ork-person-level": false,
                 "x-ork-replaces": [
                     "EraPhoenice/GetDate"
                 ]
@@ -2903,7 +2899,6 @@
                 },
                 "x-ork-cost": 1,
                 "x-ork-cache": 86400,
-                "x-ork-person-level": false,
                 "x-ork-replaces": [
                     "EraPhoenice/GetHolidays"
                 ]
@@ -2944,7 +2939,6 @@
                 },
                 "x-ork-cost": 1,
                 "x-ork-cache": 300,
-                "x-ork-person-level": false,
                 "x-ork-replaces": [
                     "EraPhoenice/GetToday"
                 ]
@@ -4489,7 +4483,6 @@
                     "name": "public"
                 },
                 "x-ork-cost": 1,
-                "x-ork-person-level": false,
                 "x-ork-actor-adds": "draft events the caller created (ORK admins see all drafts), and officer-only and locals-only calendar items the caller may see",
                 "x-ork-replaces": [
                     "KingdomProfile/GetKingdomCalendarFeed"
@@ -4734,7 +4727,6 @@
                 "x-ork-cost": 1,
                 "x-ork-cache": 900,
                 "x-ork-stream": true,
-                "x-ork-person-level": false,
                 "x-ork-replaces": [
                     "KingdomProfile/ExportKingdomEventsIcs"
                 ]
@@ -5739,8 +5731,7 @@
                     "name": "public"
                 },
                 "x-ork-cost": 1,
-                "x-ork-cache": 3600,
-                "x-ork-person-level": false
+                "x-ork-cache": 3600
             }
         },
         "/v2/live/recent": {
@@ -5778,7 +5769,6 @@
                 },
                 "x-ork-cost": 1,
                 "x-ork-cache": 10,
-                "x-ork-person-level": false,
                 "x-ork-replaces": [
                     "Live/GetRecent"
                 ]
@@ -5819,7 +5809,6 @@
                 },
                 "x-ork-cost": 1,
                 "x-ork-cache": 30,
-                "x-ork-person-level": false,
                 "x-ork-replaces": [
                     "Live/GetStats"
                 ]
@@ -5881,7 +5870,6 @@
                 },
                 "x-ork-cost": 1,
                 "x-ork-cache": 300,
-                "x-ork-person-level": false,
                 "x-ork-replaces": [
                     "Map/GetParkLocations"
                 ]
@@ -6462,7 +6450,7 @@
                 ],
                 "summary": "List the open surveys the caller may answer",
                 "description": "Returns the open surveys the caller may answer now, soonest close first (undated last): those that reach their home park, kingdom or an event they attended and whose audience rules they meet, plus ones they answered and may still change (`editable`). Each says whether they have a draft and whether a full-data response would earn a bonus credit. At most 200; `meta.truncated` says when the list was cut.\n\nAccess: scope `surveys:respond`; policy any signed-in user; cost 1.",
-                "operationId": "listMeSurveysAvailable",
+                "operationId": "listMySurveysAvailable",
                 "responses": {
                     "200": {
                         "description": "The available surveys.",
@@ -6791,7 +6779,6 @@
                 },
                 "x-ork-cost": 1,
                 "x-ork-cache": 300,
-                "x-ork-person-level": false,
                 "x-ork-replaces": [
                     "Search/Park"
                 ]
@@ -6914,7 +6901,6 @@
                 },
                 "x-ork-cost": 5,
                 "x-ork-cache": 300,
-                "x-ork-person-level": false,
                 "x-ork-replaces": [
                     "Park/PlayAmtgard"
                 ]
@@ -6963,7 +6949,6 @@
                 },
                 "x-ork-cost": 1,
                 "x-ork-cache": 300,
-                "x-ork-person-level": false,
                 "x-ork-replaces": [
                     "Park/GetParkShortInfo",
                     "Park/GetParkDetails"
@@ -7405,7 +7390,6 @@
                     "name": "public"
                 },
                 "x-ork-cost": 1,
-                "x-ork-person-level": false,
                 "x-ork-actor-adds": "draft events the caller created (ORK admins see all drafts), and officer-only and locals-only calendar items the caller may see"
             }
         },
@@ -7516,7 +7500,6 @@
                 },
                 "x-ork-cost": 1,
                 "x-ork-cache": 300,
-                "x-ork-person-level": false,
                 "x-ork-replaces": [
                     "Park/GetParkDays"
                 ]
@@ -7860,7 +7843,6 @@
                 },
                 "x-ork-cost": 1,
                 "x-ork-cache": 300,
-                "x-ork-person-level": false,
                 "x-ork-replaces": [
                     "Weather/GetForecastForPark"
                 ]
@@ -7932,7 +7914,6 @@
                     "name": "authenticated"
                 },
                 "x-ork-cost": 5,
-                "x-ork-person-level": false,
                 "x-ork-replaces": [
                     "Weather/GetArchiveForPark"
                 ]
@@ -8556,7 +8537,7 @@
                     "Players"
                 ],
                 "summary": "List a player's bonus credits",
-                "description": "Lists the bonus credits a player holds (class credits that are not attendance), newest first (at most 500). Only the player themself and officers who may grant credits at the player's home park (the website's rule) may call it. Revoked credits are an officer's view: `include_revoked` is refused (403) for the player themself.\n\nAccess: scope `credits:read`; policy the player themself, an officer with edit authority over the player's home park or kingdom, or an ORK admin (player `path.player_id`); cost 1.",
+                "description": "Lists the bonus credits a player holds (class credits that are not attendance), newest first (at most 500). Only the player themself, or an officer with edit authority over the player's home park or kingdom who may also grant credits there, may call it; a granter who holds no officer authorization is refused here though the website shows them. Revoked credits are an officer's view: `include_revoked` is refused (403) for the player themself.\n\nAccess: scope `credits:read`; policy the player themself, an officer with edit authority over the player's home park or kingdom, or an ORK admin (player `path.player_id`); cost 1.",
                 "operationId": "listPlayerBonusCredits",
                 "parameters": [
                     {
@@ -8565,7 +8546,7 @@
                     {
                         "name": "include_revoked",
                         "in": "query",
-                        "description": "Also list revoked credits. Needs edit authority over the player's home park or kingdom.",
+                        "description": "Also list revoked credits. Needs edit authority over the player's home park or kingdom and the right to grant credits there.",
                         "required": false,
                         "schema": {
                             "type": "boolean",
@@ -9092,7 +9073,6 @@
                     "role": "edit"
                 },
                 "x-ork-cost": 1,
-                "x-ork-person-level": true,
                 "x-ork-replaces": [
                     "Player/GetNotes"
                 ]
@@ -9191,7 +9171,6 @@
                     "role": "edit"
                 },
                 "x-ork-cost": 1,
-                "x-ork-person-level": true,
                 "x-ork-idempotent": "optional",
                 "x-ork-replaces": [
                     "Player/AddNote"
@@ -9239,7 +9218,6 @@
                     "role": "edit"
                 },
                 "x-ork-cost": 1,
-                "x-ork-person-level": true,
                 "x-ork-replaces": [
                     "Player/ClearNotes"
                 ]
@@ -9296,7 +9274,6 @@
                     "role": "edit"
                 },
                 "x-ork-cost": 1,
-                "x-ork-person-level": true,
                 "x-ork-replaces": [
                     "Player/RemoveNote"
                 ]
@@ -9371,7 +9348,6 @@
                     "role": "edit"
                 },
                 "x-ork-cost": 1,
-                "x-ork-person-level": true,
                 "x-ork-replaces": [
                     "Player/EditNote"
                 ]
@@ -9974,7 +9950,6 @@
                 },
                 "x-ork-cost": 5,
                 "x-ork-cache": 900,
-                "x-ork-person-level": false,
                 "x-ork-replaces": [
                     "Report/GetRecapTrendSeries",
                     "Report/GetSigninTrendSeries",
@@ -10023,7 +9998,6 @@
                 },
                 "x-ork-cost": 5,
                 "x-ork-cache": 900,
-                "x-ork-person-level": false,
                 "x-ork-replaces": [
                     "Report/ListRecapWeeks"
                 ]
@@ -10081,7 +10055,6 @@
                 },
                 "x-ork-cost": 5,
                 "x-ork-cache": 900,
-                "x-ork-person-level": false,
                 "x-ork-replaces": [
                     "Report/ReadWeeklyRecap"
                 ]
@@ -10139,7 +10112,6 @@
                 },
                 "x-ork-cost": 5,
                 "x-ork-cache": 900,
-                "x-ork-person-level": false,
                 "x-ork-replaces": [
                     "Report/ListRecapKingdoms"
                 ]
@@ -10200,7 +10172,6 @@
                 },
                 "x-ork-cost": 5,
                 "x-ork-cache": 900,
-                "x-ork-person-level": false,
                 "x-ork-replaces": [
                     "Report/GetWeeklyRecapForKingdom"
                 ]
@@ -10807,7 +10778,6 @@
                 },
                 "x-ork-cost": 1,
                 "x-ork-cache": 3600,
-                "x-ork-person-level": false,
                 "x-ork-replaces": [
                     "Attendance/GetClasses"
                 ]
@@ -10847,8 +10817,7 @@
                     "name": "public"
                 },
                 "x-ork-cost": 1,
-                "x-ork-cache": 86400,
-                "x-ork-person-level": false
+                "x-ork-cache": 86400
             }
         },
         "/v2/reference/pride-flags": {
@@ -10885,8 +10854,7 @@
                     "name": "public"
                 },
                 "x-ork-cost": 1,
-                "x-ork-cache": 86400,
-                "x-ork-person-level": false
+                "x-ork-cache": 86400
             }
         },
         "/v2/reference/pronouns": {
@@ -10923,8 +10891,7 @@
                     "name": "public"
                 },
                 "x-ork-cost": 1,
-                "x-ork-cache": 86400,
-                "x-ork-person-level": false
+                "x-ork-cache": 86400
             }
         },
         "/v2/reference/schedule-categories": {
@@ -10961,8 +10928,7 @@
                     "name": "public"
                 },
                 "x-ork-cost": 1,
-                "x-ork-cache": 86400,
-                "x-ork-person-level": false
+                "x-ork-cache": 86400
             }
         },
         "/v2/reference/survey-question-types": {
@@ -10999,8 +10965,7 @@
                     "name": "public"
                 },
                 "x-ork-cost": 1,
-                "x-ork-cache": 3600,
-                "x-ork-person-level": false
+                "x-ork-cache": 3600
             }
         },
         "/v2/reference/voting-rules": {
@@ -11037,8 +11002,7 @@
                     "name": "public"
                 },
                 "x-ork-cost": 1,
-                "x-ork-cache": 3600,
-                "x-ork-person-level": false
+                "x-ork-cache": 3600
             }
         },
         "/v2/reports/active-kingdoms": {
@@ -11393,7 +11357,7 @@
                     "Explorers"
                 ],
                 "summary": "Run an Award Explorer query",
-                "description": "Returns one page of award grants matching the filter, newest first (grants with no recorded date last), one row per grant with the columns asked for. Revoked grants and grants stripped from a player are left out unless asked for. Pages by `limit` (at most 5000) and `offset`: `truncated` and `next_offset` say when more follow; `total` is counted only with `with_total`. For any signed-in caller. Charged 25 and counted against the per-caller daily explorer allowance (300 a day, shared with the Population Explorer; 429 when spent). One run per caller at a time (429 with `Retry-After`); a query over 10 seconds is stopped (503 `timeout`); 503 `busy` when every explorer slot of the site is in use. Recorded in the audit log.\n\nAccess: scope `explorers:run`; policy any signed-in user; cost 25.",
+                "description": "Returns one page of award grants matching the filter, newest first (grants with no recorded date last), one row per grant with the columns asked for. Revoked grants and grants stripped from a player are left out unless asked for. Pages by `limit` (at most 5000) and `offset`: `truncated` and `next_offset` say when more follow; `total` is counted only with `with_total`. For any signed-in caller. Charged 25 and counted against the per-caller daily explorer allowance (300 a day, shared with the Population Explorer; 429 when spent). One run per caller at a time (429 with `Retry-After`); each database statement is limited to 10 seconds (503 `timeout`); 503 `busy` when every explorer slot of the site is in use. Recorded in the audit log.\n\nAccess: scope `explorers:run`; policy any signed-in user; cost 25.",
                 "operationId": "queryReportsAwards",
                 "requestBody": {
                     "required": true,
@@ -11758,7 +11722,6 @@
                 },
                 "x-ork-cost": 5,
                 "x-ork-cache": 600,
-                "x-ork-person-level": false,
                 "x-ork-list-meta": {
                     "origin_park": {
                         "type": [
@@ -12543,7 +12506,6 @@
                 },
                 "x-ork-cost": 5,
                 "x-ork-cache": 600,
-                "x-ork-person-level": false,
                 "x-ork-actor-adds": "the player list (type=player), which needs a signed-in caller",
                 "x-ork-list-meta": {
                     "truncated": {
@@ -13848,7 +13810,7 @@
                     "Explorers"
                 ],
                 "summary": "Run a Population Explorer query",
-                "description": "Returns the players of one kingdom or park that match the filter, one row per player sorted by persona, with the columns asked for (at most 5000 rows: `truncated`; `total` counts every match and `scope_total` every player in the scope). For any signed-in caller; dues, waiver, suspended and banned rules and columns are refused (422 `restricted`) unless the caller is an officer of the scope. Charged 25 and counted against a per-caller daily allowance shared with the export (300 a day; 429 when spent). One run per caller at a time: a second while the first is running is 429 with `Retry-After`. A query over 10 seconds is stopped (503 `timeout`); when every explorer slot of the site is busy the answer is 503 `busy`. Recorded in the audit log.\n\nAccess: scope `explorers:run`; policy any signed-in user; cost 25.",
+                "description": "Returns the players of one kingdom or park that match the filter, one row per player sorted by persona, with the columns asked for (at most 5000 rows: `truncated`; `total` counts every match and `scope_total` every player in the scope). For any signed-in caller; dues, waiver, suspended and banned rules and columns are refused (422 `restricted`) unless the caller is an officer of the scope. Charged 25 and counted against a per-caller daily allowance shared with the export (300 a day; 429 when spent). One run per caller at a time: a second while the first is running is 429 with `Retry-After`. Each database statement is limited to 10 seconds (503 `timeout`); when every explorer slot of the site is busy the answer is 503 `busy`. Recorded in the audit log.\n\nAccess: scope `explorers:run`; policy any signed-in user; cost 25.",
                 "operationId": "queryReportsPopulation",
                 "requestBody": {
                     "required": true,
@@ -14767,7 +14729,6 @@
                 },
                 "x-ork-cost": 5,
                 "x-ork-cache": 600,
-                "x-ork-person-level": false,
                 "x-ork-replaces": [
                     "Report/UnitSummary"
                 ]
@@ -15012,7 +14973,6 @@
                     "name": "public"
                 },
                 "x-ork-cost": 5,
-                "x-ork-person-level": false,
                 "x-ork-actor-adds": "players are also matched by given name, surname and username (never returned): an officer of the kingdom or park named by `kingdom_id` or `park_id` matches that org's own players, an admin with the admin:read scope matches everyone",
                 "x-ork-replaces": [
                     "SearchService/UniversalSearch",
@@ -15084,7 +15044,6 @@
                     "name": "public"
                 },
                 "x-ork-cost": 1,
-                "x-ork-person-level": false,
                 "x-ork-replaces": [
                     "SearchService/Location",
                     "Search/Location"
@@ -15379,8 +15338,7 @@
                     "name": "public"
                 },
                 "x-ork-cost": 1,
-                "x-ork-cache": 300,
-                "x-ork-person-level": false
+                "x-ork-cache": 300
             }
         },
         "/v2/surveys/{survey_id}": {
@@ -16389,7 +16347,6 @@
                 },
                 "x-ork-cost": 1,
                 "x-ork-cache": 300,
-                "x-ork-person-level": false,
                 "x-ork-replaces": [
                     "Search/Unit"
                 ]
@@ -16457,8 +16414,7 @@
                     "name": "public"
                 },
                 "x-ork-cost": 1,
-                "x-ork-cache": 300,
-                "x-ork-person-level": false
+                "x-ork-cache": 300
             }
         },
         "/v2/units/{unit_id}": {
@@ -16504,7 +16460,6 @@
                 },
                 "x-ork-cost": 1,
                 "x-ork-cache": 300,
-                "x-ork-person-level": false,
                 "x-ork-replaces": [
                     "Unit/GetUnit"
                 ]
@@ -16605,7 +16560,6 @@
                 },
                 "x-ork-cost": 1,
                 "x-ork-cache": 300,
-                "x-ork-person-level": false,
                 "x-ork-actor-adds": "the banned flag of each member the caller is an officer over"
             }
         },
@@ -16696,7 +16650,6 @@
                     "name": "authenticated"
                 },
                 "x-ork-cost": 25,
-                "x-ork-person-level": false,
                 "x-ork-replaces": [
                     "Weather/GetArchiveForCoords"
                 ]
@@ -16737,7 +16690,6 @@
                 },
                 "x-ork-cost": 1,
                 "x-ork-cache": 300,
-                "x-ork-person-level": false,
                 "x-ork-replaces": [
                     "Weather/GetFreshnessPhrase"
                 ]
@@ -16795,7 +16747,6 @@
                 },
                 "x-ork-cost": 1,
                 "x-ork-cache": 300,
-                "x-ork-person-level": false,
                 "x-ork-replaces": [
                     "Weather/GetPlayForDate"
                 ]
@@ -16860,7 +16811,6 @@
                 },
                 "x-ork-cost": 1,
                 "x-ork-cache": 300,
-                "x-ork-person-level": false,
                 "x-ork-replaces": [
                     "Weather/GetStripSeverities"
                 ]
@@ -16918,7 +16868,6 @@
                 },
                 "x-ork-cost": 1,
                 "x-ork-cache": 300,
-                "x-ork-person-level": false,
                 "x-ork-replaces": [
                     "Weather/GetDailySummary"
                 ]
@@ -16977,7 +16926,6 @@
                 },
                 "x-ork-cost": 1,
                 "x-ork-cache": 300,
-                "x-ork-person-level": false,
                 "x-ork-replaces": [
                     "Weather/GetUpcomingEventsWithForecast"
                 ]
@@ -44256,7 +44204,7 @@
                         "example": "after_close",
                         "x-ork-visibility": "authenticated"
                     },
-                    "bonus_category_id": {
+                    "bonus_credit_category_id": {
                         "description": "The bonus-credit category created for this survey; null when none.",
                         "type": [
                             "integer",
@@ -44782,7 +44730,7 @@
             "SurveyCreditCategory": {
                 "description": "The bonus-credit category a survey grants in.",
                 "properties": {
-                    "category_id": {
+                    "bonus_credit_category_id": {
                         "description": "Bonus-credit category id.",
                         "type": "integer",
                         "format": "int64",
@@ -45377,7 +45325,7 @@
             "SurveyImage": {
                 "description": "An image uploaded to a survey: its public URL, a phone-sized rendition when one exists, and the pixel sizes.",
                 "properties": {
-                    "image_id": {
+                    "survey_image_id": {
                         "description": "Image id.",
                         "type": "integer",
                         "format": "int64",
@@ -45557,7 +45505,7 @@
             "SurveyPage": {
                 "description": "One page of a survey, with its questions in order.",
                 "properties": {
-                    "page_id": {
+                    "survey_page_id": {
                         "description": "Page id.",
                         "type": "integer",
                         "format": "int64",
@@ -45678,7 +45626,7 @@
             "SurveyQuestion": {
                 "description": "One survey question with its settings and options.",
                 "properties": {
-                    "question_id": {
+                    "survey_question_id": {
                         "description": "Question id.",
                         "type": "integer",
                         "format": "int64",
@@ -46084,7 +46032,7 @@
             "SurveyResponseAnswer": {
                 "description": "One answer of a response, as display text.",
                 "properties": {
-                    "question_id": {
+                    "survey_question_id": {
                         "description": "Question id.",
                         "type": "integer",
                         "format": "int64",
@@ -46686,7 +46634,7 @@
             "SurveyResultCrosstab": {
                 "description": "A question's results split by the answer to a single-choice question.",
                 "properties": {
-                    "question_id": {
+                    "survey_question_id": {
                         "description": "The question the split is by.",
                         "type": "integer",
                         "format": "int64",
@@ -47082,7 +47030,7 @@
             "SurveyResultQuestion": {
                 "description": "The results of one survey question, with an optional cross-tab by another question.",
                 "properties": {
-                    "question_id": {
+                    "survey_question_id": {
                         "description": "Question id.",
                         "type": "integer",
                         "format": "int64",
@@ -48253,13 +48201,13 @@
             "UnitMember": {
                 "description": "A member of a unit: the unit role and title, and who the member is.",
                 "required": [
-                    "member_id",
+                    "unit_member_id",
                     "role",
                     "title",
                     "player"
                 ],
                 "properties": {
-                    "member_id": {
+                    "unit_member_id": {
                         "description": "Membership id (the id the unit member write operations take).",
                         "type": "integer",
                         "format": "int64",

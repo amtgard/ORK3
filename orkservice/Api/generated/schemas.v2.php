@@ -22059,7 +22059,7 @@ return [
                 ],
                 'visibility' => 'authenticated',
             ],
-            'bonus_category_id' => [
+            'bonus_credit_category_id' => [
                 'type' => 'integer',
                 'nullable' => true,
                 'format' => 'int64',
@@ -22148,7 +22148,7 @@ return [
                     'type' => 'object',
                     'nullable' => false,
                     'properties' => [
-                        'page_id' => [
+                        'survey_page_id' => [
                             'type' => 'integer',
                             'nullable' => false,
                             'format' => 'int64',
@@ -22189,7 +22189,7 @@ return [
                                 'type' => 'object',
                                 'nullable' => false,
                                 'properties' => [
-                                    'question_id' => [
+                                    'survey_question_id' => [
                                         'type' => 'integer',
                                         'nullable' => false,
                                         'format' => 'int64',
@@ -22236,7 +22236,7 @@ return [
                                         'type' => 'object',
                                         'nullable' => true,
                                         'properties' => [
-                                            'image_id' => [
+                                            'survey_image_id' => [
                                                 'type' => 'integer',
                                                 'nullable' => false,
                                                 'format' => 'int64',
@@ -22502,7 +22502,7 @@ return [
                     'type' => 'object',
                     'nullable' => false,
                     'properties' => [
-                        'image_id' => [
+                        'survey_image_id' => [
                             'type' => 'integer',
                             'nullable' => false,
                             'format' => 'int64',
@@ -22709,7 +22709,7 @@ return [
                 'type' => 'object',
                 'nullable' => true,
                 'properties' => [
-                    'category_id' => [
+                    'bonus_credit_category_id' => [
                         'type' => 'integer',
                         'nullable' => false,
                         'format' => 'int64',
@@ -22907,7 +22907,7 @@ return [
         'type' => 'object',
         'nullable' => false,
         'properties' => [
-            'category_id' => [
+            'bonus_credit_category_id' => [
                 'type' => 'integer',
                 'nullable' => false,
                 'format' => 'int64',
@@ -23200,7 +23200,7 @@ return [
                         'type' => 'object',
                         'nullable' => true,
                         'properties' => [
-                            'image_id' => [
+                            'survey_image_id' => [
                                 'type' => 'integer',
                                 'nullable' => false,
                                 'format' => 'int64',
@@ -23243,7 +23243,7 @@ return [
                         'type' => 'object',
                         'nullable' => true,
                         'properties' => [
-                            'image_id' => [
+                            'survey_image_id' => [
                                 'type' => 'integer',
                                 'nullable' => false,
                                 'format' => 'int64',
@@ -23337,7 +23337,7 @@ return [
                             'type' => 'object',
                             'nullable' => false,
                             'properties' => [
-                                'page_id' => [
+                                'survey_page_id' => [
                                     'type' => 'integer',
                                     'nullable' => false,
                                     'format' => 'int64',
@@ -23378,7 +23378,7 @@ return [
                                         'type' => 'object',
                                         'nullable' => false,
                                         'properties' => [
-                                            'question_id' => [
+                                            'survey_question_id' => [
                                                 'type' => 'integer',
                                                 'nullable' => false,
                                                 'format' => 'int64',
@@ -23425,7 +23425,7 @@ return [
                                                 'type' => 'object',
                                                 'nullable' => true,
                                                 'properties' => [
-                                                    'image_id' => [
+                                                    'survey_image_id' => [
                                                         'type' => 'integer',
                                                         'nullable' => false,
                                                         'format' => 'int64',
@@ -23793,7 +23793,7 @@ return [
         'type' => 'object',
         'nullable' => false,
         'properties' => [
-            'image_id' => [
+            'survey_image_id' => [
                 'type' => 'integer',
                 'nullable' => false,
                 'format' => 'int64',
@@ -23910,7 +23910,7 @@ return [
         'type' => 'object',
         'nullable' => false,
         'properties' => [
-            'page_id' => [
+            'survey_page_id' => [
                 'type' => 'integer',
                 'nullable' => false,
                 'format' => 'int64',
@@ -23951,7 +23951,7 @@ return [
                     'type' => 'object',
                     'nullable' => false,
                     'properties' => [
-                        'question_id' => [
+                        'survey_question_id' => [
                             'type' => 'integer',
                             'nullable' => false,
                             'format' => 'int64',
@@ -23998,7 +23998,7 @@ return [
                             'type' => 'object',
                             'nullable' => true,
                             'properties' => [
-                                'image_id' => [
+                                'survey_image_id' => [
                                     'type' => 'integer',
                                     'nullable' => false,
                                     'format' => 'int64',
@@ -24299,7 +24299,7 @@ return [
         'type' => 'object',
         'nullable' => false,
         'properties' => [
-            'question_id' => [
+            'survey_question_id' => [
                 'type' => 'integer',
                 'nullable' => false,
                 'format' => 'int64',
@@ -24346,7 +24346,7 @@ return [
                 'type' => 'object',
                 'nullable' => true,
                 'properties' => [
-                    'image_id' => [
+                    'survey_image_id' => [
                         'type' => 'integer',
                         'nullable' => false,
                         'format' => 'int64',
@@ -24741,7 +24741,7 @@ return [
         'type' => 'object',
         'nullable' => false,
         'properties' => [
-            'question_id' => [
+            'survey_question_id' => [
                 'type' => 'integer',
                 'nullable' => false,
                 'format' => 'int64',
@@ -24845,7 +24845,7 @@ return [
                     'type' => 'object',
                     'nullable' => false,
                     'properties' => [
-                        'question_id' => [
+                        'survey_question_id' => [
                             'type' => 'integer',
                             'nullable' => false,
                             'format' => 'int64',
@@ -25407,7 +25407,7 @@ return [
         'type' => 'object',
         'nullable' => false,
         'properties' => [
-            'question_id' => [
+            'survey_question_id' => [
                 'type' => 'integer',
                 'nullable' => false,
                 'format' => 'int64',
@@ -26620,7 +26620,7 @@ return [
         'type' => 'object',
         'nullable' => false,
         'properties' => [
-            'question_id' => [
+            'survey_question_id' => [
                 'type' => 'integer',
                 'nullable' => false,
                 'format' => 'int64',
@@ -27112,7 +27112,7 @@ return [
                 'type' => 'object',
                 'nullable' => true,
                 'properties' => [
-                    'question_id' => [
+                    'survey_question_id' => [
                         'type' => 'integer',
                         'nullable' => false,
                         'format' => 'int64',
@@ -27783,7 +27783,7 @@ return [
                     'type' => 'object',
                     'nullable' => false,
                     'properties' => [
-                        'question_id' => [
+                        'survey_question_id' => [
                             'type' => 'integer',
                             'nullable' => false,
                             'format' => 'int64',
@@ -28275,7 +28275,7 @@ return [
                             'type' => 'object',
                             'nullable' => true,
                             'properties' => [
-                                'question_id' => [
+                                'survey_question_id' => [
                                     'type' => 'integer',
                                     'nullable' => false,
                                     'format' => 'int64',
@@ -28929,7 +28929,7 @@ return [
                 'type' => 'object',
                 'nullable' => true,
                 'properties' => [
-                    'image_id' => [
+                    'survey_image_id' => [
                         'type' => 'integer',
                         'nullable' => false,
                         'format' => 'int64',
@@ -28972,7 +28972,7 @@ return [
                 'type' => 'object',
                 'nullable' => true,
                 'properties' => [
-                    'image_id' => [
+                    'survey_image_id' => [
                         'type' => 'integer',
                         'nullable' => false,
                         'format' => 'int64',
@@ -29066,7 +29066,7 @@ return [
                     'type' => 'object',
                     'nullable' => false,
                     'properties' => [
-                        'page_id' => [
+                        'survey_page_id' => [
                             'type' => 'integer',
                             'nullable' => false,
                             'format' => 'int64',
@@ -29107,7 +29107,7 @@ return [
                                 'type' => 'object',
                                 'nullable' => false,
                                 'properties' => [
-                                    'question_id' => [
+                                    'survey_question_id' => [
                                         'type' => 'integer',
                                         'nullable' => false,
                                         'format' => 'int64',
@@ -29154,7 +29154,7 @@ return [
                                         'type' => 'object',
                                         'nullable' => true,
                                         'properties' => [
-                                            'image_id' => [
+                                            'survey_image_id' => [
                                                 'type' => 'integer',
                                                 'nullable' => false,
                                                 'format' => 'int64',
@@ -29891,7 +29891,7 @@ return [
         'type' => 'object',
         'nullable' => false,
         'properties' => [
-            'member_id' => [
+            'unit_member_id' => [
                 'type' => 'integer',
                 'nullable' => false,
                 'format' => 'int64',
@@ -29987,7 +29987,7 @@ return [
             ],
         ],
         'required' => [
-            'member_id',
+            'unit_member_id',
             'role',
             'title',
             'player',

@@ -1936,7 +1936,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'listBonusCreditCategories',
@@ -2252,7 +2251,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'getCalendarItem',
@@ -2300,7 +2298,6 @@ return [
             'replaces' => [],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'listCourtReports',
@@ -2817,7 +2814,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'listEraPhoeniceHolidays',
@@ -2855,7 +2851,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'getEraPhoeniceToday',
@@ -2893,7 +2888,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'listEvents',
@@ -4085,7 +4079,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'listKingdomConfiguration',
@@ -4311,7 +4304,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'getKingdomHeraldry',
@@ -5097,7 +5089,6 @@ return [
             'replaces' => [],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'listLiveRecent',
@@ -5135,7 +5126,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'getLiveStats',
@@ -5173,7 +5163,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'listMapParks',
@@ -5219,7 +5208,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'getMe',
@@ -5688,10 +5676,10 @@ return [
             'sunset' => null,
         ],
         [
-            'id' => 'listMeSurveysAvailable',
+            'id' => 'listMySurveysAvailable',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\SurveysRespondentResource',
-                'listMeSurveysAvailable',
+                'listMySurveysAvailable',
             ],
             'scope' => 'surveys:respond',
             'policy' => [
@@ -5924,7 +5912,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'listParksNearby',
@@ -6005,7 +5992,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'getPark',
@@ -6055,7 +6041,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'listParkAttendance',
@@ -6444,7 +6429,6 @@ return [
             'replaces' => [],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'getParkDayType',
@@ -6552,7 +6536,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'listParkEvents',
@@ -6849,7 +6832,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'getParkWeatherArchive',
@@ -6908,7 +6890,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'ping',
@@ -7875,7 +7856,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => true,
         ],
         [
             'id' => 'createPlayerNote',
@@ -7959,7 +7939,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => true,
         ],
         [
             'id' => 'deletePlayerNotes',
@@ -8010,7 +7989,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => true,
         ],
         [
             'id' => 'deletePlayerNote',
@@ -8074,7 +8052,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => true,
         ],
         [
             'id' => 'updatePlayerNote',
@@ -8167,7 +8144,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => true,
         ],
         [
             'id' => 'listPlayerOfficerRoles',
@@ -8668,7 +8644,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'listRecapWeeks',
@@ -8706,7 +8681,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'getRecap',
@@ -8754,7 +8728,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'listRecapKingdoms',
@@ -8802,7 +8775,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'getRecapKingdom',
@@ -8858,7 +8830,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'listRecommendations',
@@ -9308,7 +9279,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'listClassLevels',
@@ -9344,7 +9314,6 @@ return [
             'replaces' => [],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'listPrideFlags',
@@ -9380,7 +9349,6 @@ return [
             'replaces' => [],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'listPronouns',
@@ -9416,7 +9384,6 @@ return [
             'replaces' => [],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'listScheduleCategories',
@@ -9452,7 +9419,6 @@ return [
             'replaces' => [],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'listSurveyQuestionTypes',
@@ -9488,7 +9454,6 @@ return [
             'replaces' => [],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'listVotingRules',
@@ -9524,7 +9489,6 @@ return [
             'replaces' => [],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'listReportsActiveKingdoms',
@@ -10121,7 +10085,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'listReportsCorporaQualified',
@@ -10553,7 +10516,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'getReportsKingdomExtendedParkAverages',
@@ -12256,7 +12218,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'listReportsVotingEligible',
@@ -12405,7 +12366,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'searchLocations',
@@ -12461,7 +12421,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'createSession',
@@ -12668,7 +12627,6 @@ return [
             'replaces' => [],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'getSurvey',
@@ -13430,7 +13388,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'listUnitsActivity',
@@ -13483,7 +13440,6 @@ return [
             'replaces' => [],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'getUnit',
@@ -13532,7 +13488,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'getUnitHeraldry',
@@ -13627,7 +13582,6 @@ return [
             'replaces' => [],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'getWeatherArchive',
@@ -13689,7 +13643,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'getWeatherFreshness',
@@ -13727,7 +13680,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'listWeatherPlay',
@@ -13772,7 +13724,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'listWeatherSeverities',
@@ -13826,7 +13777,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'getWeatherSummary',
@@ -13871,7 +13821,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
         [
             'id' => 'listWeatherUpcomingEvents',
@@ -13917,7 +13866,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => false,
         ],
     ],
 ];
