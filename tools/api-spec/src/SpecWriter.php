@@ -180,6 +180,10 @@ final class SpecWriter
                 }
                 $line = self::accessLine(self::toArray($op), $m);
                 $desc = isset($op->description) && is_string($op->description) ? rtrim($op->description) : '';
+                $adds = $op->{'x-ork-actor-adds'} ?? null;
+                if (is_string($adds) && trim($adds) !== '') {
+                    $desc = ($desc === '' ? '' : $desc . "\n\n") . 'With a Bearer token: ' . trim($adds);
+                }
                 $op->description = $desc === '' ? $line : $desc . "\n\n" . $line;
             }
         }

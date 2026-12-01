@@ -230,9 +230,21 @@ final class LinterTest extends TestCase
             'OP-04 no security' => ['OP-04', $op($unset('security'))],
             'OP-04 empty requirement on a signed-in route' => ['OP-04', $op($set('security', [[], ['orkKey' => []]]), $post, 'post')],
             'OP-04 public with only an empty requirement' => ['OP-04', $op($set('security', [[]]))],
-            'OP-04 three-element form without saying what an actor adds' => ['OP-04', $op($set('security', [[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]]))],
+            'OP-04 three-element form without x-ork-actor-adds' => ['OP-04', $op($set('security', [[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]]))],
+            'OP-04 x-ork-actor-adds with the two-element form' => ['OP-04', $op($set('x-ork-actor-adds', 'Drafts.'))],
+            'OP-04 empty x-ork-actor-adds' => ['OP-04', $op(static function (array $o): array {
+                $o['security'] = [[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]];
+                $o['x-ork-actor-adds'] = '  ';
+                return $o;
+            })],
             'OP-04 three-element form on a signed-in route' => ['OP-04', $op($set('security', [[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]]), $post, 'post')],
             'OP-04 empty requirement with an extra entry' => ['OP-04', $op($set('security', [[], ['orkKey' => []], ['orkKey' => []]]))],
+            'OP-07 calendar_item.view with an empty requirement but a non-public scope' => ['OP-07', $op(static function (array $o): array {
+                $o['x-ork-policy'] = ['name' => 'calendar_item.view', 'item' => 'path.player_id'];
+                $o['x-ork-scope'] = 'players:read';
+                unset($o['x-ork-cache']);
+                return $o;
+            })],
             'OP-07 calendar_item.view with scope public but no empty requirement' => ['OP-07', $op(static function (array $o): array {
                 $o['x-ork-policy'] = ['name' => 'calendar_item.view', 'item' => 'path.player_id'];
                 $o['security'] = [['orkKey' => []]];
@@ -522,14 +534,15 @@ final class LinterTest extends TestCase
         $doc = self::baseline();
         $get = &$doc['paths']['/v2/things/{player_id}']['get'];
         $get['security'] = $three;
-        $get['description'] .= ' With a Bearer token the response also lists the drafts the caller manages.';
-        $this->assertSame('', Linter::format(Linter::lint($doc, self::handlers())), 'public, three-element form with a description cue');
+        $get['x-ork-actor-adds'] = 'the response also lists the drafts the caller manages';
+        $this->assertSame('', Linter::format(Linter::lint($doc, self::handlers())), 'public, three-element form with the annotation');
 
         foreach ([[[], ['orkKey' => []]], $three] as $security) {
             $doc = self::baseline();
             $get = &$doc['paths']['/v2/things/{player_id}']['get'];
             $get['x-ork-policy'] = ['name' => 'calendar_item.view', 'item' => 'path.player_id'];
             $get['security'] = $security;
+            count($security) === 3 && $get['x-ork-actor-adds'] = 'private fields';
             unset($get['x-ork-cache']);
             $get['responses'] += ['401' => ['$ref' => '#/components/responses/Problem401'], '403' => ['$ref' => '#/components/responses/Problem403']];
             $this->assertSame('', Linter::format(Linter::lint($doc, self::handlers())), 'calendar_item.view, scope public, ' . count($security) . ' entries');

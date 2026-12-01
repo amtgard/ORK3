@@ -56,7 +56,7 @@ final class ResultCache
         }
     }
 
-    /** @param array<mixed> $params */
+    /** @param array<mixed> $params @throws \JsonException on a value that cannot be encoded (never a shared key) */
     private function key(string $opId, array $params): string
     {
         $sort = static function (array $a) use (&$sort): array {
@@ -70,7 +70,7 @@ final class ResultCache
             }
             return $a;
         };
-        return 'rc:' . $opId . ':' . sha1(json_encode($sort($params), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR));
+        return 'rc:' . $opId . ':' . sha1(json_encode($sort($params), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
     }
 
     private function log(string $message): void

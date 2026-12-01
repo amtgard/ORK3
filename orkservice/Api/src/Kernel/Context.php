@@ -15,6 +15,7 @@ final class Context
     private static ?\Ork\Api\RateLimit\Semaphore $semaphore = null;
     private static ?ResultCache $resultCache = null;
     private static ?\Ork\Api\Policy\PolicyEngine $engine = null;
+    private static ?string $buildVersion = null;
 
     /** @var array<string,array> memoised officer answers per (actor, scope); one authority check per distinct home park */
     private array $officerMemo = [];
@@ -49,28 +50,97 @@ final class Context
         self::$engine = $engine;
     }
 
-    /** Site-wide concurrency slots for report and explorer routes: `$ctx->semaphore()->guard('report', Limits::REPORT_CONCURRENCY, fn () => ...)`. */
+    /** Tests: pins the build version that keys cached() results; null recomputes it from the generated tables. */
+    public static function useBuildVersion(?string $version): void
+    {
+        self::$buildVersion = $version;
+    }
+
+    /**
+     * Site-wide concurrency slots for report and explorer routes. Handlers use only
+     * `$ctx->semaphore()->guard('report', Limits::REPORT_CONCURRENCY, fn () => ...)`, which answers 503 busy and always releases.
+     */
     public function semaphore(): \Ork\Api\RateLimit\Semaphore
     {
         return self::$semaphore ?? throw new \LogicException('no semaphore is wired: build the kernel with KernelFactory');
     }
 
-    /** Server-side cache for viewer-independent report and admin results (P2-34). */
-    public function resultCache(): ResultCache
+    private function resultCache(): ResultCache
     {
         return self::$resultCache ?? throw new \LogicException('no result cache is wired: build the kernel with KernelFactory');
     }
 
     /**
-     * Runs a policy literal (the shape of `x-ork-policy`, e.g. ['name' => 'player.officer', 'player' => 'path.player_id',
-     * 'role' => 'edit']) against this request, for a check that depends on the data (P2-01c). The engine checks the
-     * literal against the policy's declared ARGS and refuses with a Problem: 401 actor_required with no actor, 403
-     * (or 404 for a hidden row) otherwise. Returns only when the caller is allowed.
+     * The one way a handler uses the server-side result cache (P2-01b, P2-34). Returns the cached value for this
+     * operation and these parameters, or runs $compute, stores its result and returns it.
+     *
+     * - The operation id comes from the matched route, never from the handler, so two operations cannot share a key.
+     * - The key includes a build version (a hash of the generated route and schema tables), so a deploy that changes
+     *   a result shape never serves the old cached shape.
+     * - $ttl is clamped to 1..86400 seconds.
+     * - $params must hold every request value that shapes the result (filters, ranges, ids), already validated.
+     * - $compute receives no viewer and MUST NOT use $ctx->token() or $ctx->actorId(): the cached payload is shared by
+     *   every caller and the Presenter applies the tiers to it afterwards.
+     * - Cached data must be plain arrays and scalars (no objects, no invalid UTF-8): anything else is simply not cached.
+     * - Run any `authorize()` check BEFORE calling this, so a hit never answers a caller the policy refuses.
+     *
+     * @param array<mixed> $params
+     * @param callable():array<mixed> $compute
+     * @return array<mixed>
      */
-    public function authorize(array $policy): void
+    public function cached(array $params, int $ttl, callable $compute): array
     {
-        $engine = self::$engine ?? new \Ork\Api\Policy\PolicyEngine(new \Ork\Api\Policy\PolicyRegistry());
-        $engine->enforce($policy, $this->principal, $this->request);
+        $opId = (string) ($this->request->route['id'] ?? '');
+        if ($opId === '') {
+            throw new \LogicException('cached() needs a matched route');
+        }
+        $cache = $this->resultCache();
+        $key = $opId . '@' . self::buildVersion();
+        $hit = $cache->get($key, $params);
+        if ($hit !== null) {
+            return $hit;
+        }
+        $data = $compute();
+        $cache->set($key, $params, $data, max(1, min(86400, $ttl)));
+        return $data;
+    }
+
+    private static function buildVersion(): string
+    {
+        if (self::$buildVersion === null) {
+            $dir = dirname(__DIR__, 2) . '/generated/';
+            $h = '';
+            foreach (['routes.v2.php', 'schemas.v2.php'] as $f) {
+                $h .= is_file($dir . $f) ? (string) sha1_file($dir . $f) : '-';
+            }
+            self::$buildVersion = substr(sha1($h), 0, 12);
+        }
+        return self::$buildVersion;
+    }
+
+    /**
+     * Runs a policy literal (the shape of `x-ork-policy`) against this request, for a check that depends on the data
+     * (P2-01c). Returns only when the caller is allowed; the engine refuses with a Problem: 401 actor_required with
+     * no actor, 403 for a refused actor, 404 for a missing row. Call it BEFORE `cached()`.
+     *
+     * A request-supplied id MUST be passed as a fact reference, so the engine reads the row and answers 404 for a
+     * refused caller exactly as for a missing row (no existence oracle):
+     *   $ctx->authorize(['name' => 'kingdom', 'id' => ['fact' => 'park', 'id' => 'query.park_id', 'field' => 'kingdom_id'], 'role' => 'edit']);
+     * Never pass an id you resolved yourself as a literal: a refused caller would get 403 for a row that exists and
+     * 404 for one that does not. When you cannot use a fact reference, pass `hidden: true`: every refusal (401, 403,
+     * 404) is then answered 404 not_found.
+     */
+    public function authorize(array $policy, bool $hidden = false): void
+    {
+        $engine = self::$engine ?? throw new \LogicException('no policy engine is wired: build the kernel with KernelFactory');
+        try {
+            $engine->enforce($policy, $this->principal, $this->request);
+        } catch (Problem $e) {
+            if ($hidden) {
+                throw new Problem(404, ErrorCodes::NOT_FOUND, ErrorCodes::TITLES[ErrorCodes::NOT_FOUND] ?? 'not found');
+            }
+            throw $e;
+        }
     }
 
     public function actorId(): int

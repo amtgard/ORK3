@@ -411,8 +411,15 @@ final class Linter
         if ($hasEmpty && !$isPublic && !$viewDecides) {
             $this->add('OP-04', $where, 'an empty security requirement is allowed only with policy public or calendar_item.view');
         }
-        if ($security === $three && $isPublic && preg_match('/\b(bearer|signed[- ]in|an actor|session token)\b/i', (string) ($op['description'] ?? '')) !== 1) {
-            $this->add('OP-04', $where, 'the three-element security form (optional Bearer) needs a description that says what a signed-in caller or actor adds');
+        // M1: the three-element form declares what an actor adds in x-ork-actor-adds (the build appends it to the
+        // description); the annotation exists only with that form.
+        $adds = $op['x-ork-actor-adds'] ?? null;
+        if ($security === $three) {
+            if (!is_string($adds) || trim($adds) === '' || strlen($adds) > 300) {
+                $this->add('OP-04', $where, 'the three-element security form needs x-ork-actor-adds: a non-empty text (at most 300 characters) saying what a Bearer adds');
+            }
+        } elseif (array_key_exists('x-ork-actor-adds', $op)) {
+            $this->add('OP-04', $where, 'x-ork-actor-adds is only for the three-element security form');
         }
 
         if (!is_string($scope) || ($scope !== 'public' && !in_array($scope, Scopes::ALL, true))) {
@@ -426,6 +433,9 @@ final class Linter
         }
         if ($viewDecides && $scope === 'public' && !$hasEmpty) {
             $this->add('OP-07', $where, 'scope public on calendar_item.view needs the empty security requirement (a key-less caller is accepted)');
+        }
+        if ($viewDecides && $hasEmpty && $scope !== 'public') {
+            $this->add('OP-07', $where, 'the empty security requirement on calendar_item.view needs scope public (a key-less caller must pass the scope check)');
         }
         if ($isPublic && $scope !== 'public') {
             $this->add('OP-07', $where, 'policy public requires scope public');

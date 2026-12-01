@@ -45,12 +45,29 @@ Open it beside this list and copy its shape.
    both of the last two as alternatives (Players `getPlayer`). A **public** route (policy `public`) is the first form
    and declares only 200, 404 when it has a path parameter, 400/422 when it has input, and 429: lint requires 401 and
    403 only for a non-public policy. A **public route whose output widens with an actor** (a draft the caller manages,
-   an officer-tier field) uses the three-element form `[[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]]` and its
-   description says what a Bearer adds (lint OP-04 checks for it); the two-element form stays the default. A
-   `calendar_item.view` route (scope `public`, the policy decides per item) may use either form. Handlers reach the
-   kernel's shared helpers through `Context`: `$ctx->semaphore()`, `$ctx->resultCache()` (viewer-independent results
-   only), `$ctx->authorize([...policy literal...])` for a check that depends on the data, and the per-actor day caps in
-   `Limits` (`EXPLORER_PER_ACTOR_DAY`, `DISTANCE_MATRIX_PER_ACTOR_DAY`, `WEATHER_ARCHIVE_PER_ACTOR_DAY`).
+   an officer-tier field) uses the three-element form `[[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]]` and
+   declares `x: ['ork-actor-adds' => 'draft items the caller manages']` (required with that form, forbidden with any
+   other; the build appends it to the description as "With a Bearer token: ..."); the two-element form stays the
+   default. A `calendar_item.view` route (scope `public`, the policy decides per item) may use either form.
+
+   **Shared helpers on `Context`** (handlers use only these; never a Semaphore, ResultCache or PolicyEngine directly):
+   - `$ctx->semaphore()->guard('report', Limits::REPORT_CONCURRENCY, fn () => ...)`: concurrency slots, 503 `busy`.
+   - `$ctx->cached(array $params, int $ttl, callable $compute): array`: the server-side result cache. The operation
+     id comes from the route, the key carries a build version, the ttl is clamped to 1..86400. `$compute` gets no
+     viewer and must not use `$ctx->token()` or `$ctx->actorId()`; the Presenter applies the tiers to the cached
+     payload. Cached data must be plain arrays and scalars.
+   - `$ctx->authorize(array $policy, bool $hidden = false)`: a policy check that depends on the data. A request-supplied
+     id must be a fact reference (`['fact' => 'park', 'id' => 'query.park_id', 'field' => 'kingdom_id']`), never an id
+     you resolved yourself; otherwise pass `hidden: true` so every refusal is 404.
+   - The per-actor day caps are in `Limits` (`EXPLORER_PER_ACTOR_DAY`, `DISTANCE_MATRIX_PER_ACTOR_DAY`,
+     `WEATHER_ARCHIVE_PER_ACTOR_DAY`), used with `$ctx->limiter()->hitDay(...)`.
+
+   **Order matters: authorize first, then read the cache**, so a cache hit never answers a caller the policy refuses:
+
+   ```php
+   $ctx->authorize(['name' => 'kingdom', 'id' => ['fact' => 'park', 'id' => 'query.park_id', 'field' => 'kingdom_id'], 'role' => 'edit']);
+   $rows = $ctx->cached(['park_id' => $parkId, 'from' => $from], 600, fn () => $this->reportRows($parkId, $from));
+   ```
 4. **Declare the extensions** in `x: [...]` (written without the `x-` prefix):
    `ork-scope` (one of `Ork\Api\Auth\Scopes::ALL`, or `public` with the `public` policy), `ork-policy` (a name from
    `PolicyRegistry::NAMES` with its arguments, e.g. `['name' => 'player.officer', 'player' => 'path.player_id',

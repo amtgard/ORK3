@@ -20,6 +20,18 @@ final class ResultCacheTest extends TestCase
         $this->assertNull($c->get('otherOp', ['a' => 1, 'b' => [2, 3]]), 'keyed by operation');
     }
 
+    public function testInvalidUtf8InParamsIsAMissAndANoOpNeverASharedKey(): void
+    {
+        $c = new ResultCache(new ArrayStore());
+        $c->set('op', ['q' => "\xff\xfe"], ['v' => 'A'], 60);
+        $this->assertNull($c->get('op', ['q' => null]), 'invalid UTF-8 must not collide with null');
+        $this->assertNull($c->get('op', ['q' => "\xff\xfe"]));
+        $c->set('op', ['q' => null], ['v' => 'B'], 60);
+        $this->assertSame(['v' => 'B'], $c->get('op', ['q' => null]));
+        $c->set('latin', [], ['s' => "caf\xe9"], 60);
+        $this->assertNull($c->get('latin', []), 'an unencodable payload is not stored');
+    }
+
     public function testExpires(): void
     {
         $now = 1000;
