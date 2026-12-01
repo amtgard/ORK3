@@ -34,8 +34,6 @@ use OpenApi\Attributes as OA;
 #[OA\Tag(name: 'Me', description: 'The signed-in player: profile, notifications and the sessions of the current account.' . OpenApi::TOLERANCE)]
 #[OA\Tag(name: 'Account', description: 'Account-level operations of the signed-in player, such as credentials and username checks.' . OpenApi::TOLERANCE)]
 #[OA\Tag(name: 'Players', description: 'Player profiles, classes, attendance summaries and officer notes. Real names and emails follow the website rules.' . OpenApi::TOLERANCE)]
-#[OA\Tag(name: 'Player awards', description: 'Awards and titles held by a player, and award grants.' . OpenApi::TOLERANCE)]
-#[OA\Tag(name: 'Player records', description: 'Player records kept by officers: milestones, dues, waivers and authorizations.' . OpenApi::TOLERANCE)]
 #[OA\Tag(name: 'Kingdoms', description: 'Kingdoms and principalities: details, officers, parks, players, awards and configuration.' . OpenApi::TOLERANCE)]
 #[OA\Tag(name: 'Parks', description: 'Parks: details, officers, park days, players and the park map.' . OpenApi::TOLERANCE)]
 #[OA\Tag(name: 'Units', description: 'Companies, households and other units, their members and officers.' . OpenApi::TOLERANCE)]
@@ -47,6 +45,8 @@ use OpenApi\Attributes as OA;
 #[OA\Tag(name: 'Media', description: 'Heraldry, banners and images. Uploads are multipart and re-encoded on the server.' . OpenApi::TOLERANCE)]
 #[OA\Tag(name: 'Reports', description: 'Read-only reports over attendance, awards, dues and activity.' . OpenApi::TOLERANCE)]
 #[OA\Tag(name: 'Recap', description: 'The stored weekly recap and its trend series.' . OpenApi::TOLERANCE)]
+// J-6 exception to "tag = path root": the explorer routes (/reports/population/*, /reports/awards/* explorer queries and
+// registries) are tagged Explorers, not Reports. Player awards and Player records were removed (unused; R-09 uses Players).
 #[OA\Tag(name: 'Explorers', description: 'Population and award explorers: registries and bounded queries.' . OpenApi::TOLERANCE)]
 #[OA\Tag(name: 'Search', description: 'Search across players, parks, kingdoms, units and events.' . OpenApi::TOLERANCE)]
 #[OA\Tag(name: 'Weather', description: 'Weather for parks and events, from the ORK weather cache.' . OpenApi::TOLERANCE)]

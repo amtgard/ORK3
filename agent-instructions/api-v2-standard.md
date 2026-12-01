@@ -69,6 +69,9 @@ Request schemas may use only the keywords the kernel validator supports (see `or
 - Domain results are unwrapped with the explicit `DomainResult::nested`, `::flat` or `::raw`.
 - Errors are thrown as `Problem` with a code from `ErrorCodes`. Never echo, never `die`, never return an error inside a 200.
 - No server-side fetch of a caller-supplied URL. No credentials in URLs.
+- Input normalisers and existence checks come from `Support/Values` (`id`, `text`, `date`, `dateTime`) and
+  `Support/Exists` (`kingdom`, `park`, `player`, `unit`, `publishedEvent`). Never add a new private copy of `id()`,
+  `text()`, `date()` or `requirePark()`; see `orkservice/Api/README.md`.
 - Changing a released operation: additive only (new optional parameter, new property). Anything else is a new
   operation; the old one gets `deprecated: true` and stays at least six months.
 
