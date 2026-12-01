@@ -1909,7 +1909,7 @@ return [
                 'name' => 'public',
             ],
             'cost' => 1,
-            'cache' => null,
+            'cache' => 300,
             'idempotency' => 'none',
             'if_match' => false,
             'max_body' => 65536,
@@ -3133,7 +3133,6 @@ return [
             ],
             'deprecated' => false,
             'sunset' => null,
-            'person_level' => true,
         ],
         [
             'id' => 'getParkWeather',

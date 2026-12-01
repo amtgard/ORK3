@@ -1927,7 +1927,7 @@
                     "Kingdoms"
                 ],
                 "summary": "List a kingdom's officers",
-                "description": "Returns who holds each kingdom office (monarch, regent, prime minister, champion, GMR), in that order; a vacant office is not listed. Anyone may see the office and the officer's persona. Real given name and surname are shown only to officers with edit authority over the kingdom and to admins. There is no email and never a username.\n\nWith a Bearer token: the real given name and surname of each officer, when the caller has edit authority over the kingdom\n\nAccess: no scope (public); policy public, no credentials needed; cost 1.",
+                "description": "Returns who holds each kingdom office (monarch, regent, prime minister, champion, GMR), in that order; a vacant office is not listed. Anyone may see the office and the officer's persona. Real given name and surname are shown only to officers with edit authority over the kingdom and to admins. There is no email and never a username.\n\nWith a Bearer token: the real given name and surname of each officer, when the caller has edit authority over the kingdom\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.",
                 "operationId": "listKingdomOfficers",
                 "parameters": [
                     {
@@ -1967,6 +1967,7 @@
                     "name": "public"
                 },
                 "x-ork-cost": 1,
+                "x-ork-cache": 300,
                 "x-ork-actor-adds": "the real given name and surname of each officer, when the caller has edit authority over the kingdom",
                 "x-ork-replaces": [
                     "Kingdom/GetOfficers"
@@ -3345,7 +3346,6 @@
                 },
                 "x-ork-cost": 1,
                 "x-ork-cache": 300,
-                "x-ork-person-level": true,
                 "x-ork-replaces": [
                     "Park/GetOfficers"
                 ],
@@ -3355,7 +3355,7 @@
         "/v2/parks/{park_id}/weather": {
             "get": {
                 "tags": [
-                    "Weather"
+                    "Parks"
                 ],
                 "summary": "Get the cached weather forecast of a park",
                 "description": "Returns the forecast for one day at the park, and the safety badges of that forecast, from the ORK weather cache that a scheduled job refreshes. It never asks a weather service, so the forecast can be a little old, and is null when the cache has none for that park and day (no row yet, a park with no recent sign-ins, or a day outside the cached week). The date defaults to today. Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.",
@@ -3419,7 +3419,7 @@
         "/v2/parks/{park_id}/weather/archive": {
             "get": {
                 "tags": [
-                    "Weather"
+                    "Parks"
                 ],
                 "summary": "Get the observed weather at a park on a past date",
                 "description": "Returns the weather that was observed on a past day at the park's coordinates (rounded to two decimals). Archive data is published about five days late and starts in 1940, so a nearer or older date is rejected. An answer already held in the ORK cache is free; an uncached one asks an outside weather service, which counts against a per-player daily allowance and a site-wide daily allowance (429 or 503 when spent). Needs a key with the attendance:read scope and a session token.\n\nAccess: scope `attendance:read`; policy any signed-in user; cost 5.",
