@@ -102,7 +102,8 @@ final class EventRsvpsResource
             . 'dietary preferences without asking to stay anonymous (at most 1000; `meta.count` is the full number): diets, '
             . 'foods avoided and allergies with their severity. Anonymous attendees are never listed: `meta.anonymous` counts '
             . 'them (`count`, `no_restrictions`, and per-name counts in `diets`, `restrictions` and `allergens` (each '
-            . '`{mild, severe}`)), and `meta.no_preferences` counts attendees who recorded nothing. Only the event\'s '
+            . '`{mild, severe}`)), and `meta.no_preferences` counts attendees who recorded nothing. Counts in small groups '
+            . 'can point to a person; this data is for meal planning only. Only the event\'s '
             . 'managers, staff with the feast flag and admins may call it.',
         tags: ['Events'],
         security: [['orkKey' => [], 'bearer' => []]],

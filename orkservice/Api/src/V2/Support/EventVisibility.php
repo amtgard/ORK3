@@ -7,6 +7,7 @@ namespace Ork\Api\V2\Support;
 use Ork\Api\Kernel\Context;
 use Ork\Api\Kernel\ErrorCodes;
 use Ork\Api\Kernel\Problem;
+use Ork\Api\Policy\EventDraftRule;
 
 /**
  * The one draft rule for every v2 route that shows an event (P2-28). Built by R-05; reused by every task whose
@@ -22,7 +23,7 @@ use Ork\Api\Kernel\Problem;
  *       attendance, schedule or feast flag on ANY occurrence of the event. Visibility is decided per EVENT: an
  *       occurrence is visible exactly when its event is, so /occurrences/{id} and the event's occurrence list agree.
  *       This class only gathers the predicate's inputs; it never re-implements it. Hidden is answered 404
- *       (`not_found`), exactly like a missing row. EventCapPolicy uses draftVisibleTo() so a refused caller of a
+ *       (`not_found`), exactly like a missing row. EventCapPolicy uses the same EventDraftRule, so a refused caller of a
  *       hidden draft gets 404 there too, never a 403 that would reveal it.
  *
  *   (b) Lists: published only, for every caller (P2-28b). SQL lists use the single predicate \ApiDataEvents::PUBLISHED
@@ -75,10 +76,10 @@ final class EventVisibility
         return $scope;
     }
 
-    /** True only for what the list predicate calls published: NULL or 'published'. */
+    /** True only for what the list predicate calls published: NULL or 'published' (delegates to EventDraftRule). */
     public static function isPublished(?string $status): bool
     {
-        return $status === null || $status === 'published';
+        return EventDraftRule::isPublished($status);
     }
 
     /**
@@ -99,27 +100,6 @@ final class EventVisibility
         return array_values(array_filter($ids, static fn (int $id): bool => isset($rows[$id]) && self::isPublished($rows[$id]['status'] ?? null)));
     }
 
-    /**
-     * The draft half of the rule without a Context (EventCapPolicy): whether $actor may see this DRAFT event. $scope is
-     * ApiFacts::event_scope / occurrence_scope of the event. Asks EventPlanning::IsDraftBlockedForViewer with the
-     * actor's manage capability and own staff flags over every occurrence of the event; fails closed.
-     */
-    public static function draftVisibleTo(int $actor, int $eventId, array $scope): bool
-    {
-        if ($actor <= 0 || $eventId <= 0) {
-            return false;
-        }
-        $r = \Ork3::$Lib->eventplanning->IsDraftBlockedForViewer([
-            'EventStatus' => (string) ($scope['status'] ?? ''),
-            'CreatorId' => (int) ($scope['owner_player_id'] ?? 0),
-            'MundaneId' => $actor,
-            'CanManageEvent' => \Ork3::$Lib->eventplanning->CanManageEventDetail($actor, $eventId, 0, 'manage') ? 1 : 0,
-            'StaffCaps' => (new \ApiDataEvents())->staff_caps($eventId, 0, $actor),
-        ]);
-        // Success() and an explicit Blocked=false is the only "visible" answer; anything else fails closed.
-        return is_array($r) && (int) ($r['Status']['Status'] ?? 1) === 0 && array_key_exists('Blocked', $r) && $r['Blocked'] === false;
-    }
-
     // ---- internals --------------------------------------------------------------------------------------------
 
     private static function allows(Context $ctx, int $eventId, array $scope): bool
@@ -130,7 +110,7 @@ final class EventVisibility
         $key = 'v:' . $eventId;
         $memo = self::memo($ctx);
         if (!array_key_exists($key, $memo)) {
-            $memo[$key] = self::draftVisibleTo($ctx->actorId(), $eventId, $scope);
+            $memo[$key] = EventDraftRule::draftVisibleTo($ctx->actorId(), $eventId, $scope);
             self::remember($ctx, $key, $memo[$key]);
         }
         return $memo[$key];

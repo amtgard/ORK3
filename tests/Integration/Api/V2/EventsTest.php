@@ -295,4 +295,34 @@ final class EventsTest extends ApiTestCase
         $this->assertNotContains('admin:read', self::KEY['scopes']);
         $this->assertSame(200, $this->call('GET', "/v2/events/{$w->draft}", ['key' => self::KEY, 'actor' => $w->admin])->status);
     }
+
+    /** Re-review (2): a cursor whose anchor event was deleted is 400, not a silent end. */
+    public function testTemplateCursorWithADeletedAnchorIs400(): void
+    {
+        $w = $this->w;
+        $path = "/v2/kingdoms/{$w->kingdom}/event-templates";
+        $one = $this->json($this->call('GET', $path, ['key' => self::WRITE_KEY, 'actor' => $w->stranger, 'query' => ['limit' => 1]]));
+        $this->assertSame([$w->kingdomEvent], $this->ids($one));
+        $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'event_calendardetail WHERE event_id = ?')->execute([$w->kingdomEvent]);
+        $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'event WHERE event_id = ?')->execute([$w->kingdomEvent]);
+        $this->assertProblem($this->call('GET', $path, ['key' => self::WRITE_KEY, 'actor' => $w->stranger, 'query' => ['limit' => 1, 'cursor' => $one['meta']['next_cursor']]]), 400, 'invalid_cursor');
+    }
+
+    /** Re-review (3): the hidden-draft scan stops after 10 batches with a short page continued from its last returned row. */
+    public function testTemplateScanIsCappedWithAShortPage(): void
+    {
+        $w = $this->w;
+        for ($i = 1; $i <= 29; $i++) { // sort between "Kingdom Coronation" and "Published Melee"
+            $w->event(sprintf('%s M Draft %02d', $w->tag, $i), $w->kingdom, $w->park, $w->creator, 'draft');
+        }
+        $path = "/v2/kingdoms/{$w->kingdom}/event-templates";
+        $opts = ['key' => self::WRITE_KEY, 'actor' => $w->stranger];
+        // limit 2 reads batches of 3: ten batches cover "Kingdom Coronation" and 29 drafts, then stop.
+        $one = $this->json($this->call('GET', $path, $opts + ['query' => ['limit' => 2]]));
+        $this->assertSame([$w->kingdomEvent], $this->ids($one));
+        $this->assertNotNull($one['meta']['next_cursor']);
+        $this->assertStringNotContainsString('Draft', self::cursorText($one['meta']['next_cursor']));
+        $two = $this->json($this->call('GET', $path, $opts + ['query' => ['limit' => 2, 'cursor' => $one['meta']['next_cursor']]]));
+        $this->assertSame([$w->published], $this->ids($two));
+    }
 }

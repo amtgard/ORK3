@@ -276,7 +276,7 @@ final class PolicyTest extends TestCase
     public function testEventAndUnit(): void
     {
         $owner = $this->plainA;
-        $e = $this->fx->insert('event', ['kingdom_id' => $this->kA, 'park_id' => $this->parkA, 'unit_id' => 0, 'mundane_id' => $owner, 'name' => 'PT event', 'status' => 'live']);
+        $e = $this->fx->insert('event', ['kingdom_id' => $this->kA, 'park_id' => $this->parkA, 'unit_id' => 0, 'mundane_id' => $owner, 'name' => 'PT event', 'status' => 'published']);
         $event = ['name' => 'event', 'id' => 'path.event_id', 'role' => 'edit'];
         $this->assertSame(200, $this->http($event, $this->offA, ['event_id' => $e]));
         $this->assertSame(200, $this->http($event, $owner, ['event_id' => $e]), 'event owner');
@@ -292,7 +292,7 @@ final class PolicyTest extends TestCase
 
     public function testAttendanceScope(): void
     {
-        $e = $this->fx->insert('event', ['kingdom_id' => $this->kA, 'park_id' => $this->parkA, 'unit_id' => 0, 'mundane_id' => $this->plainA, 'name' => 'PT event', 'status' => 'live']);
+        $e = $this->fx->insert('event', ['kingdom_id' => $this->kA, 'park_id' => $this->parkA, 'unit_id' => 0, 'mundane_id' => $this->plainA, 'name' => 'PT event', 'status' => 'published']);
         $o = $this->fx->insert('event_calendardetail', ['event_id' => $e]);
         $row = $this->fx->insert('attendance', ['mundane_id' => $this->plainA, 'park_id' => $this->parkA, 'kingdom_id' => $this->kA, 'event_id' => 0, 'event_calendardetail_id' => 0]);
         $p = ['name' => 'attendance.scope', 'occurrence' => 'body.occurrence_id', 'event' => 'body.event_id', 'park' => 'body.park_id', 'kingdom' => 'body.kingdom_id'];
@@ -421,7 +421,7 @@ final class PolicyTest extends TestCase
 
     public function testAttendanceScopeAllowsAttendanceStaff(): void
     {
-        $e = $this->fx->insert('event', ['kingdom_id' => $this->kA, 'park_id' => $this->parkA, 'unit_id' => 0, 'mundane_id' => $this->offA, 'name' => 'PT event', 'status' => 'live']);
+        $e = $this->fx->insert('event', ['kingdom_id' => $this->kA, 'park_id' => $this->parkA, 'unit_id' => 0, 'mundane_id' => $this->offA, 'name' => 'PT event', 'status' => 'published']);
         $o = $this->fx->insert('event_calendardetail', ['event_id' => $e]);
         $this->fx->insert('event_staff', ['event_calendardetail_id' => $o, 'mundane_id' => $this->plainA, 'can_attendance' => 1, 'can_manage' => 0, 'can_schedule' => 0, 'can_feast' => 0]);
         $p = ['name' => 'attendance.scope', 'occurrence' => 'body.occurrence_id'];

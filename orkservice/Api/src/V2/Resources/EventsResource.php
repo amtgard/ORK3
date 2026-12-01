@@ -26,6 +26,8 @@ use Ork\Api\V2\Support\EventVisibility;
 final class EventsResource
 {
     private const DEFAULT_LIMIT = 50;
+    /** Most batches of `limit + 1` rows one event-templates page reads while skipping hidden drafts. */
+    private const MAX_TEMPLATE_BATCHES = 10;
 
     private const WINDOW_PARAMS = [
         'from' => 'Only events with an occurrence starting on or after this date (inclusive).',
@@ -192,7 +194,9 @@ final class EventsResource
         operationId: 'listKingdomEventTemplates',
         summary: 'List a kingdom\'s events as templates',
         description: 'Returns the kingdom\'s events ordered by name, one page at a time, for pickers that start a new event or '
-            . 'tournament from an existing one. Draft events are included only where the caller may manage them. Any signed-in '
+            . 'tournament from an existing one. Draft events are included only where the caller may manage them; a page can '
+            . 'be short, with `meta.next_cursor` still set, when many drafts the caller may not see are skipped. A cursor whose '
+            . 'event was deleted is `400 invalid_cursor`; an event renamed while paging can repeat or skip rows. Any signed-in '
             . 'player may call it.',
         tags: ['Kingdoms'],
         security: [['orkKey' => [], 'bearer' => []]],
@@ -228,15 +232,27 @@ final class EventsResource
                 throw new Problem(400, ErrorCodes::INVALID_CURSOR, 'Invalid cursor', 'Malformed cursor.');
             }
             $after = $pos['id'];
+            // The anchor's sort key is re-read from the database: an anchor that was deleted cannot be continued from
+            // (400, start again). A renamed anchor moves in the order, so the next page may repeat or skip rows.
+            if ($ctx->domain(\ApiFacts::class)->event_scope($after) === null) {
+                throw new Problem(400, ErrorCodes::INVALID_CURSOR, 'Invalid cursor', 'The page this cursor continues from no longer exists; start again.');
+            }
         }
         // Replaces Event::GetEventTemplatesForKingdom (one unbounded list; P2-33). Batches of limit + 1 are read and
         // filtered row by row (P2-28c: a draft stays only when this caller may see it) until limit + 1 visible rows are
         // found or the kingdom is exhausted, so a page is full whenever visible rows remain.
+        // The scan is capped at MAX_TEMPLATE_BATCHES batches: past it the page is returned short, continued from its last row.
         $data = $ctx->domain(\ApiDataEvents::class);
         $visible = [];
         $scan = $after;
+        $batches = 0;
+        $exhausted = false;
         do {
+            if (++$batches > self::MAX_TEMPLATE_BATCHES) {
+                break;
+            }
             $rows = $data->template_rows($kingdomId, $limit + 1, $scan);
+            $exhausted = count($rows) < $limit + 1;
             foreach ($rows as $r) {
                 $scan = (int) $r['event_id'];
                 if (EventVisibility::isPublished($r['status'] ?? null) || EventVisibility::canView($ctx, (int) $r['event_id'])) {
@@ -246,11 +262,14 @@ final class EventsResource
                     }
                 }
             }
-        } while (count($rows) === $limit + 1);
+        } while (!$exhausted);
         $next = null;
         if (count($visible) > $limit) {
             $visible = array_slice($visible, 0, $limit);
             $next = Cursor::encode(['id' => (int) $visible[$limit - 1]['event_id']], 'listKingdomEventTemplates', $filters);
+        } elseif (!$exhausted && $visible !== []) {
+            // Scan cap reached: a short page, continued from the last row returned (never from a hidden one).
+            $next = Cursor::encode(['id' => (int) $visible[count($visible) - 1]['event_id']], 'listKingdomEventTemplates', $filters);
         }
         $items = array_map(M::summary(...), $visible);
         return Result::collection($items, 'EventSummary', $next);
