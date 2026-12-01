@@ -79,7 +79,10 @@ final class Context
         $held = [Tier::PUBLIC => true, Tier::AUTHENTICATED => true];
 
         if ($this->isAdmin($actor)) {
-            return [Tier::PUBLIC, Tier::AUTHENTICATED, Tier::SELF, Tier::OFFICER, Tier::ADMIN];
+            // G-17 (overview 6.2): the admin tier needs admin:read among the effective scopes, which a publishable
+            // key never holds; without it an admin's authority is capped at officer.
+            $all = [Tier::PUBLIC, Tier::AUTHENTICATED, Tier::SELF, Tier::OFFICER];
+            return $this->principal->hasScope('admin:read') ? [...$all, Tier::ADMIN] : $all;
         }
         if ($subject->kind === 'player' && $subject->id === $actor) {
             $held[Tier::SELF] = true;

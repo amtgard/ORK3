@@ -319,7 +319,7 @@ Each schema property declares a tier. The Presenter computes the viewer's tier f
 | `authenticated` | any valid actor |
 | `self` | the actor is the subject player |
 | `officer` | the actor has edit authority over the subject's home park or kingdom (cascading as `HasAuthority` does), or is an ORK admin |
-| `admin` | ORK admin |
+| `admin` | ORK admin, and only when the request's effective scopes include `admin:read`; an admin acting through a key without that scope is capped at `officer` |
 | named rule | e.g. `player.given_name` / `player.surname` (one per opt-in): `officer`/`self`/admin always, otherwise `authenticated` when the player opted in to that field on their profile and is not restricted; `player.email` likewise with its own opt-in; `player.self_or_officer` for fields only the player and their officers see |
 
 The target is parity with the website: a field is public in v2 only if the corresponding page shows it to a logged-out visitor. Starting assignments (prior art: the gate and filter tables of unmerged PR #552) are in the catalog. Usernames, password metadata and email addresses are never `public`. Notes, dues history, dietary preferences and revocation reasons are `officer` or `self`. Every family task includes a parity audit step against its page template.
