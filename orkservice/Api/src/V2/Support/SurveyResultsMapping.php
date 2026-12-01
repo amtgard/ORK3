@@ -240,27 +240,10 @@ final class SurveyResultsMapping
         return $out;
     }
 
-    /**
-     * Neutralises spreadsheet formula injection: a cell starting with = + - @, a tab, CR or LF, or the full-width
-     * ＝ ＋ － ＠ gets a leading `'`. A plain decimal number (`-5`, `3.25`, anchored with \z so `-5\n` is not one) is
-     * left alone, as the domain leaves it, so numeric answers stay numbers. Both patterns are anchored and linear, and
-     * a preg failure throws rather than passing the cell through unescaped.
-     *
-     * @throws \RuntimeException when PCRE fails
-     */
+    /** @see Csv::safe() the one shared rule (kept here for the export's callers and tests) */
     public static function csvSafe(string $v): string
     {
-        if ($v === '') {
-            return $v;
-        }
-        $number = preg_match('/^-?\d++(?:\.\d++)?\z/', $v);
-        // Byte-wise, not /u: one invalid UTF-8 sequence anywhere in the cell would make a /u match fail and skip the prefix.
-        // EF BC 9D/8B/8D/A0 are the UTF-8 bytes of ＝ ＋ － ＠.
-        $formula = preg_match('/^(?:[=+\-@\t\r\n]|\xEF\xBC[\x9D\x8B\x8D\xA0])/', $v);
-        if ($number === false || $formula === false) {
-            throw new \RuntimeException('CSV cell check failed: ' . preg_last_error_msg());
-        }
-        return $number === 0 && $formula === 1 ? "'" . $v : $v;
+        return Csv::safe($v);
     }
 
     private static function count(array $c): array

@@ -8,6 +8,7 @@ use OpenApi\Attributes as OA;
 use Ork\Api\Kernel\Context;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
+use Ork\Api\V2\Support\Csv;
 
 /**
  * Recommendations read, part 3 (catalog section 10, R-15.2): the CSV export of the Recommendations Manager.
@@ -138,11 +139,11 @@ final class RecommendationsExportResource extends RecommendationMapping
         $level = self::level($g['MonarchyOnlyLevel'] ?? 0);
 
         return [
-            self::csvSafe($g['Persona'] ?? ''),
-            self::csvSafe($members[0]['ParkName'] ?? ''),
-            self::csvSafe($g['AwardName'] ?? ''),
-            self::csvSafe($rankLabel),
-            self::csvSafe(implode('; ', array_keys($names))),
+            Csv::safe($g['Persona'] ?? ''),
+            Csv::safe($members[0]['ParkName'] ?? ''),
+            Csv::safe($g['AwardName'] ?? ''),
+            Csv::safe($rankLabel),
+            Csv::safe(implode('; ', array_keys($names))),
             (string) (self::date($g['OldestDate'] ?? null) ?? ''),
             (int) ($g['OldestAgeDays'] ?? 0),
             (int) ($g['SupportCount'] ?? 0),
@@ -152,18 +153,8 @@ final class RecommendationsExportResource extends RecommendationMapping
             !empty($g['IsSnoozed']) ? 'Yes' : 'No',
             !empty($g['PassedToLocal']) ? 'Yes' : 'No',
             $level === 'public' ? '' : ucfirst($level),
-            self::csvSafe(implode('; ', array_keys($courts))),
-            self::csvSafe($members[0]['Reason'] ?? ''),
+            Csv::safe(implode('; ', array_keys($courts))),
+            Csv::safe($members[0]['Reason'] ?? ''),
         ];
-    }
-
-    /**
-     * Neutralises spreadsheet formula injection (OWASP CSV injection): a cell starting with = + - @, their full-width
-     * forms ＝ ＋ － ＠ (some spreadsheets fold them), or a tab, CR or LF (stripped before the formula test) gets a `'`.
-     */
-    private static function csvSafe(mixed $v): string
-    {
-        $v = (string) $v;
-        return preg_match('/^[=+\-@\t\r\n\x{FF1D}\x{FF0B}\x{FF0D}\x{FF20}]/u', $v) === 1 ? "'" . $v : $v;
     }
 }
