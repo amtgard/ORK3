@@ -119,6 +119,32 @@ final class EventRsvpsResource
             'ork-scope' => 'events:write',
             'ork-policy' => ['name' => 'event.cap', 'event' => 'path.event_id', 'occurrence' => 'path.occurrence_id', 'cap' => 'feast'],
             'ork-cost' => 1,
+            'ork-list-meta' => [
+                'anonymous' => [
+                    'type' => 'object',
+                    'description' => 'Counts for attendees who recorded preferences but asked to stay anonymous; they are never listed by name.',
+                    'example' => ['count' => 2, 'no_restrictions' => 0, 'diets' => ['Vegetarian' => 1], 'restrictions' => ['Gluten' => 0], 'allergens' => ['Peanuts' => ['mild' => 0, 'severe' => 1]]],
+                    'properties' => [
+                        'count' => ['type' => 'integer', 'description' => 'Number of anonymous attendees with recorded preferences.', 'example' => 2],
+                        'no_restrictions' => ['type' => 'integer', 'description' => 'How many of them marked that they have no restrictions.', 'example' => 0],
+                        'diets' => ['type' => 'object', 'description' => 'Per diet name, how many anonymous attendees follow it.', 'example' => ['Vegetarian' => 1], 'additionalProperties' => ['type' => 'integer']],
+                        'restrictions' => ['type' => 'object', 'description' => 'Per food avoided, how many anonymous attendees avoid it.', 'example' => ['Gluten' => 0], 'additionalProperties' => ['type' => 'integer']],
+                        'allergens' => [
+                            'type' => 'object',
+                            'description' => 'Per allergen name, the anonymous attendees with a mild and a severe allergy.',
+                            'example' => ['Peanuts' => ['mild' => 0, 'severe' => 1]],
+                            'additionalProperties' => [
+                                'type' => 'object',
+                                'properties' => [
+                                    'mild' => ['type' => 'integer', 'description' => 'Attendees with a mild allergy.', 'example' => 0],
+                                    'severe' => ['type' => 'integer', 'description' => 'Attendees with a severe allergy.', 'example' => 1],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+                'no_preferences' => ['type' => 'integer', 'description' => 'Attendees who recorded no dietary preferences at all.', 'example' => 3],
+            ],
         ]
     )]
     public function listDietary(Request $request, Context $ctx): Result
