@@ -615,7 +615,7 @@ final class Render
                     'email' => $slug . '@test.ork.local',
                     'park_id' => $park['park_id'],
                     'kingdom_id' => $park['kingdom_id'],
-                    'token' => md5('token-' . $this->nextFakeMundaneId),
+                    'token' => '',
                     'modified' => $this->timestampValue($deterministic),
                     'restricted' => 0,
                     'waivered' => 1,
