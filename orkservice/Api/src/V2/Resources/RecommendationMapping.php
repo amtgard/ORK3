@@ -175,4 +175,20 @@ abstract class RecommendationMapping
         $v = json_last_error() === JSON_ERROR_NONE ? $v : $stored['AwardRecsPublic'];
         return is_scalar($v) && (int) $v === 1;
     }
+
+    /**
+     * A kingdom scope reads the kingdom together with the principalities the domain rolls into it
+     * (Kingdom::GetStatsKingdomIds, when IncludePrincipalityInStatistics is on). Every kingdom in that set must be
+     * public; one private principality makes the whole rollup officer-only (review I-1). Officers of the parent pass,
+     * since their authority covers its principalities.
+     */
+    protected static function rollupPublic(Context $ctx, int $kingdomId): bool
+    {
+        foreach ((array) $ctx->domain(\Kingdom::class)->GetStatsKingdomIds($kingdomId) as $kid) {
+            if (!self::recsPublic($ctx, (int) $kid)) {
+                return false;
+            }
+        }
+        return self::recsPublic($ctx, $kingdomId);
+    }
 }

@@ -15,8 +15,8 @@ use Ork\Api\Kernel\Result;
  * The operation id keeps `Export` so the sensitive-read audit tags every call (P2-37). Rows come from the same paged
  * reader as the list, with the Principal's token (Monarchy Only rows only for the officers they are meant for),
  * streamed in 500-group batches as the website's export does. Every free-text cell (personas, park, award and court
- * names, reasons) is formula-escaped: a cell starting with `=`, `+`, `-`, `@`, a tab or a carriage return gets a
- * leading `'`, because those text values are written by ordinary players and a spreadsheet would run them.
+ * names, reasons) is formula-escaped: a cell starting with `=`, `+`, `-`, `@` gets a
+ * leading `'` (also for a leading tab, CR, LF and the full-width forms of those four), because those text values are written by ordinary players and a spreadsheet would run them.
  */
 final class RecommendationsExportResource extends RecommendationMapping
 {
@@ -157,10 +157,13 @@ final class RecommendationsExportResource extends RecommendationMapping
         ];
     }
 
-    /** Neutralises spreadsheet formula injection: a leading = + - @ (or tab / CR, which spreadsheets strip first) gets a `'`. */
+    /**
+     * Neutralises spreadsheet formula injection (OWASP CSV injection): a cell starting with = + - @, their full-width
+     * forms ＝ ＋ － ＠ (some spreadsheets fold them), or a tab, CR or LF (stripped before the formula test) gets a `'`.
+     */
     private static function csvSafe(mixed $v): string
     {
         $v = (string) $v;
-        return ($v !== '' && strpbrk($v[0], "=+-@\t\r") !== false) ? "'" . $v : $v;
+        return preg_match('/^[=+\-@\t\r\n\x{FF1D}\x{FF0B}\x{FF0D}\x{FF20}]/u', $v) === 1 ? "'" . $v : $v;
     }
 }

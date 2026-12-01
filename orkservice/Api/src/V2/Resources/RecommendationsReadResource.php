@@ -39,8 +39,8 @@ final class RecommendationsReadResource extends RecommendationMapping
         summary: 'List award recommendations for a kingdom, park or player',
         description: 'Returns the award recommendations of one kingdom (with its counted principalities), one park or one player, grouped by '
             . 'player, award and rank, oldest-first groups last (newest recommendation date first). Exactly one of `kingdom_id`, `park_id` or '
-            . '`player_id` is required. A kingdom that has not made its recommendations public (its `award_recs_public` setting) shows them '
-            . 'only to its officers with create authority and to admins: anyone else gets 401 without a session token and 403 (404 for a '
+            . '`player_id` is required. A kingdom that has not made its recommendations public (its `award_recs_public` setting), or whose counted principalities include '
+            . 'one that has not, shows them only to its officers with create authority and to admins: anyone else gets 401 without a session token and 403 (404 for a '
             . 'park or player scope) with one. Monarchy Only recommendations are listed only to the officers they are meant for. Dismissed '
             . 'recommendations are included only with `include_dismissed=true`, which needs the same officer authority. Pages use an offset '
             . 'held in the signed cursor: a recommendation added or removed while a client pages through may shift one row.',
@@ -77,7 +77,8 @@ final class RecommendationsReadResource extends RecommendationMapping
         [$scope, $id] = self::oneScope($q);
         $kingdomId = self::scopeKingdom($ctx, $scope, $id);
         $includeDismissed = !empty($q['include_dismissed']);
-        if ($includeDismissed || !self::recsPublic($ctx, $kingdomId)) {
+        $public = $scope === 'kingdom' ? self::rollupPublic($ctx, $kingdomId) : self::recsPublic($ctx, $kingdomId);
+        if ($includeDismissed || !$public) {
             $ctx->authorize(self::kingdomCreate($scope));
         }
 
@@ -160,7 +161,7 @@ final class RecommendationsReadResource extends RecommendationMapping
         if ($ctx->domain(\ApiFacts::class)->kingdom_scope($kingdomId) === null) {
             throw new Problem(404, ErrorCodes::NOT_FOUND, 'Kingdom not found');
         }
-        $all = self::recsPublic($ctx, $kingdomId);
+        $all = self::rollupPublic($ctx, $kingdomId);
         if (!$all) {
             // Website parity (Kingdom profile): officers see the whole count, everyone else only their own recommendations.
             try {

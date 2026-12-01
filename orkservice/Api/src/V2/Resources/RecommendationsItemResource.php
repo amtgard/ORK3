@@ -22,7 +22,7 @@ use Ork\Api\Kernel\Subject;
  *   2. the kingdom gate of P2-13 on the recipient's kingdom: when it keeps its recommendations private, only the
  *      author and officers with create authority (and admins) see it, through `$ctx->authorize` with a fact reference
  *      to the path id and `hidden: true`. Without this, rec ids (sequential) would read a private kingdom one by one;
- *   3. a dismissed recommendation, or one about a suspended player, is not live and answers 404 (officers list
+ *   3. a dismissed recommendation, or one about a suspended player (mundane.suspended, as the readers filter), is not live and answers 404 (officers list
  *      dismissed ones through /recommendations/deleted).
  * Seconds are fetched only after all three, through the in-process reader `seconds_for_recommendations` (the
  * JSON-exposed GetSecondsForRecommendations drops Monarchy Only recommendations the caller already proved it may see).
@@ -113,6 +113,11 @@ final class RecommendationsItemResource extends RecommendationMapping
         }
         $rec = $vis->loadRec($recId);
         if ($rec === null || $rec['Deleted']) {
+            throw self::notFound();
+        }
+        // A suspended recipient's recommendations are not live (the readers exclude them), so /seconds answers 404 as /{id} does.
+        $recipient = $ctx->domain(\ApiFacts::class)->account_state((int) $rec['MundaneId']);
+        if ($recipient === null || $recipient['suspended']) {
             throw self::notFound();
         }
         if ($ctx->actorId() !== (int) $rec['RecommendedById'] && !self::recsPublic($ctx, (int) $rec['KingdomId'])) {
