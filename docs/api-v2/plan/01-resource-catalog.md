@@ -141,7 +141,7 @@ When the derivation is awkward the task proposes an id in its PR; the orchestrat
 | POST `/players/{player_id}/moves` | players:write | park(source, create) and park(target, create) | Body `park_id`. `MovePlayer` |
 | GET `/players/{player_id}/attendance` | attendance:read | key | pg. new query (keyset on date, id). Vis P: date, park, kingdom, event, class, credits, online. O: note, entered by, entry method. ← Player/AttendanceForPlayer, GetPlayerAttendanceList |
 | GET `/players/{player_id}/awards` | players:read | key | pg. new query. Vis P incl. note (shown on the public profile). O: revocation fields. ← Player/AwardsForPlayer, Search/PlayerAward |
-| GET `/players/{player_id}/awards/revoked` | players:sensitive | self_or_officer | `GetRevokedAwardsForPlayer` |
+| GET `/players/{player_id}/awards/revoked` | players:sensitive | player.officer (website shows revocations only to park officers; orchestrator ruling after R-09 review) | `GetRevokedAwardsForPlayer` |
 | POST `/players/{player_id}/awards` | awards:write | player.officer(create) | `AddAward`. Read the FLAT status. Idempotency required. ← Player/AddAward |
 | PATCH `/players/{player_id}/awards/{awards_id}` | awards:write | player.officer(create) | `UpdateAward` |
 | DELETE `/players/{player_id}/awards/{awards_id}` | awards:write | player.officer(create) | `RemoveAward` |
