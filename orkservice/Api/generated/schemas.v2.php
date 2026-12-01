@@ -7394,6 +7394,976 @@ return [
             'park_name',
         ],
     ],
+    'ExplorerAwardQuery' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'criteria' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 80,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'node_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'minimum' => 1,
+                            'maximum' => 100000,
+                        ],
+                        'parent_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'minimum' => 1,
+                            'maximum' => 100000,
+                        ],
+                        'kind' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'group',
+                                'leaf',
+                            ],
+                        ],
+                        'op' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'and',
+                                'or',
+                            ],
+                        ],
+                        'field' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'pattern' => '^[a-z][a-z0-9_]{0,39}$',
+                            'maxLength' => 40,
+                        ],
+                        'operator' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'eq',
+                                'ne',
+                                'gt',
+                                'gte',
+                                'lt',
+                                'lte',
+                                'between',
+                                'is',
+                                'is_not',
+                                'in',
+                                'not_in',
+                                'has_any',
+                                'has_all',
+                                'has_none',
+                            ],
+                        ],
+                        'values' => [
+                            'type' => 'array',
+                            'nullable' => false,
+                            'maxItems' => 100,
+                            'items' => [
+                                'type' => 'string',
+                                'nullable' => false,
+                                'maxLength' => 64,
+                            ],
+                        ],
+                        'months' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'minimum' => 1,
+                            'maximum' => 600,
+                        ],
+                    ],
+                    'required' => [
+                        'node_id',
+                        'kind',
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+            'columns' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 13,
+                'uniqueItems' => true,
+                'items' => [
+                    'type' => 'string',
+                    'nullable' => false,
+                    'enum' => [
+                        'date',
+                        'recipient',
+                        'recipient_park',
+                        'recipient_kingdom',
+                        'award_name',
+                        'rank',
+                        'given_by',
+                        'park',
+                        'kingdom',
+                        'award_type',
+                        'note',
+                        'revoked',
+                        'entered_at',
+                    ],
+                ],
+            ],
+            'search' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 64,
+            ],
+            'include_revoked' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+            'include_stripped' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+            'limit' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 1,
+                'maximum' => 5000,
+                'default' => 200,
+            ],
+            'offset' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 10000000,
+                'default' => 0,
+            ],
+            'with_total' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
+    'ExplorerQuery' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'scope_type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'kingdom',
+                    'park',
+                ],
+            ],
+            'scope_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'criteria' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 80,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'node_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'minimum' => 1,
+                            'maximum' => 100000,
+                        ],
+                        'parent_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'minimum' => 1,
+                            'maximum' => 100000,
+                        ],
+                        'kind' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'group',
+                                'leaf',
+                            ],
+                        ],
+                        'op' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'and',
+                                'or',
+                            ],
+                        ],
+                        'field' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'pattern' => '^[a-z][a-z0-9_]{0,39}$',
+                            'maxLength' => 40,
+                        ],
+                        'operator' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'eq',
+                                'ne',
+                                'gt',
+                                'gte',
+                                'lt',
+                                'lte',
+                                'between',
+                                'is',
+                                'is_not',
+                                'in',
+                                'not_in',
+                                'has_any',
+                                'has_all',
+                                'has_none',
+                            ],
+                        ],
+                        'values' => [
+                            'type' => 'array',
+                            'nullable' => false,
+                            'maxItems' => 100,
+                            'items' => [
+                                'type' => 'string',
+                                'nullable' => false,
+                                'maxLength' => 64,
+                            ],
+                        ],
+                        'months' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'minimum' => 1,
+                            'maximum' => 600,
+                        ],
+                    ],
+                    'required' => [
+                        'node_id',
+                        'kind',
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+            'columns' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 19,
+                'uniqueItems' => true,
+                'items' => [
+                    'type' => 'string',
+                    'nullable' => false,
+                    'enum' => [
+                        'persona',
+                        'home_park',
+                        'home_kingdom',
+                        'last_signin',
+                        'last_signin_park',
+                        'last_class',
+                        'signins_6m',
+                        'total_signins',
+                        'player_since',
+                        'dues_paid',
+                        'dues_through',
+                        'waivered',
+                        'active',
+                        'knighthoods',
+                        'masterhoods',
+                        'paragons',
+                        'award_count',
+                        'reeve_qualified',
+                        'corpora_qualified',
+                    ],
+                ],
+            ],
+            'attendance_type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'all',
+                    'in_person',
+                    'online',
+                ],
+                'default' => 'all',
+            ],
+        ],
+        'required' => [
+            'scope_type',
+            'scope_id',
+        ],
+        'additionalProperties' => false,
+    ],
+    'ExplorerRegistry' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'explorer' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'population',
+                    'awards',
+                ],
+                'visibility' => 'public',
+            ],
+            'scope_type' => [
+                'type' => 'string',
+                'nullable' => true,
+                'enum' => [
+                    'kingdom',
+                    'park',
+                ],
+                'visibility' => 'public',
+            ],
+            'scope_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'officer' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'criteria' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'key' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'label' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'group' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'type' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'date',
+                                'number',
+                                'bool',
+                                'enum_set',
+                                'peerage_set',
+                            ],
+                            'visibility' => 'public',
+                        ],
+                        'operators' => [
+                            'type' => 'array',
+                            'nullable' => false,
+                            'items' => [
+                                'type' => 'string',
+                                'nullable' => false,
+                            ],
+                            'visibility' => 'public',
+                        ],
+                        'takes_months' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'nullable' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'uses_signins' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'officer_only' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'hidden' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'option_set' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                        'peerages' => [
+                            'type' => 'array',
+                            'nullable' => false,
+                            'items' => [
+                                'type' => 'string',
+                                'nullable' => false,
+                            ],
+                            'visibility' => 'public',
+                        ],
+                        'min' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                        'max' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                        'note' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                        'negated_note' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                    ],
+                    'required' => [
+                        'key',
+                        'label',
+                        'group',
+                        'type',
+                        'operators',
+                        'takes_months',
+                        'nullable',
+                        'uses_signins',
+                        'officer_only',
+                        'hidden',
+                        'option_set',
+                        'peerages',
+                        'min',
+                        'max',
+                        'note',
+                        'negated_note',
+                    ],
+                ],
+                'visibility' => 'public',
+            ],
+            'columns' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'key' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'label' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'group' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'type' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'text',
+                                'date',
+                                'number',
+                                'bool',
+                            ],
+                            'visibility' => 'public',
+                        ],
+                        'default' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                    ],
+                    'required' => [
+                        'key',
+                        'label',
+                        'group',
+                        'type',
+                        'default',
+                    ],
+                ],
+                'visibility' => 'public',
+            ],
+            'options' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'set' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'class',
+                                'award',
+                                'park',
+                                'kingdom',
+                                'peerage',
+                            ],
+                            'visibility' => 'public',
+                        ],
+                        'value' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'name' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'peerage' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                        'group' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                        'is_ladder' => [
+                            'type' => 'boolean',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                    ],
+                    'required' => [
+                        'set',
+                        'value',
+                        'name',
+                        'peerage',
+                        'group',
+                        'is_ladder',
+                    ],
+                ],
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'explorer',
+            'scope_type',
+            'scope_id',
+            'officer',
+            'criteria',
+            'columns',
+            'options',
+        ],
+    ],
+    'ExplorerRegistryColumn' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'key' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'label' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'group' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'text',
+                    'date',
+                    'number',
+                    'bool',
+                ],
+                'visibility' => 'public',
+            ],
+            'default' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'key',
+            'label',
+            'group',
+            'type',
+            'default',
+        ],
+    ],
+    'ExplorerRegistryCriterion' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'key' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'label' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'group' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'date',
+                    'number',
+                    'bool',
+                    'enum_set',
+                    'peerage_set',
+                ],
+                'visibility' => 'public',
+            ],
+            'operators' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'string',
+                    'nullable' => false,
+                ],
+                'visibility' => 'public',
+            ],
+            'takes_months' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'nullable' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'uses_signins' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'officer_only' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'hidden' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'option_set' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'peerages' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'string',
+                    'nullable' => false,
+                ],
+                'visibility' => 'public',
+            ],
+            'min' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'max' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'note' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'negated_note' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'key',
+            'label',
+            'group',
+            'type',
+            'operators',
+            'takes_months',
+            'nullable',
+            'uses_signins',
+            'officer_only',
+            'hidden',
+            'option_set',
+            'peerages',
+            'min',
+            'max',
+            'note',
+            'negated_note',
+        ],
+    ],
+    'ExplorerRegistryOption' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'set' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'class',
+                    'award',
+                    'park',
+                    'kingdom',
+                    'peerage',
+                ],
+                'visibility' => 'public',
+            ],
+            'value' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'peerage' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'group' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'is_ladder' => [
+                'type' => 'boolean',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'set',
+            'value',
+            'name',
+            'peerage',
+            'group',
+            'is_ladder',
+        ],
+    ],
+    'ExplorerResult' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'columns' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'key' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'label' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'type' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'text',
+                                'date',
+                                'number',
+                                'bool',
+                            ],
+                            'visibility' => 'public',
+                        ],
+                    ],
+                    'required' => [
+                        'key',
+                        'label',
+                        'type',
+                    ],
+                ],
+                'visibility' => 'public',
+            ],
+            'rows' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'player_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'public',
+                        ],
+                        'player_award_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'public',
+                        ],
+                        'cells' => [
+                            'type' => 'array',
+                            'nullable' => false,
+                            'items' => [
+                                'type' => 'string',
+                                'nullable' => true,
+                            ],
+                            'visibility' => 'public',
+                        ],
+                    ],
+                    'required' => [
+                        'player_id',
+                        'player_award_id',
+                        'cells',
+                    ],
+                ],
+                'visibility' => 'public',
+            ],
+            'total' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'scope_total' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'truncated' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'next_offset' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'elapsed_ms' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'columns',
+            'rows',
+            'total',
+            'scope_total',
+            'truncated',
+            'next_offset',
+            'elapsed_ms',
+        ],
+    ],
+    'ExplorerResultColumn' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'key' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'label' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'text',
+                    'date',
+                    'number',
+                    'bool',
+                ],
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'key',
+            'label',
+            'type',
+        ],
+    ],
+    'ExplorerResultRow' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'player_award_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'cells' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'string',
+                    'nullable' => true,
+                ],
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'player_id',
+            'player_award_id',
+            'cells',
+        ],
+    ],
     'HeraldryInfo' => [
         'type' => 'object',
         'nullable' => false,
@@ -18210,6 +19180,2726 @@ return [
                 'nullable' => false,
                 'visibility' => 'self',
             ],
+        ],
+    ],
+    'StateOfAmtgardAwardCount' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'award_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'count' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'award_id',
+            'name',
+            'count',
+        ],
+    ],
+    'StateOfAmtgardAwardKingdom' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'kingdom_name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'knights' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'masters' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'paragons' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'total' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'kingdom_id',
+            'kingdom_name',
+            'knights',
+            'masters',
+            'paragons',
+            'total',
+        ],
+    ],
+    'StateOfAmtgardAwardYear' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'year' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'knights' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'masters' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'paragons' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'year',
+            'knights',
+            'masters',
+            'paragons',
+        ],
+    ],
+    'StateOfAmtgardAwards' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'knights' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'award_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'public',
+                        ],
+                        'name' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'count' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                    ],
+                    'required' => [
+                        'award_id',
+                        'name',
+                        'count',
+                    ],
+                ],
+                'visibility' => 'public',
+            ],
+            'masters' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'award_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'public',
+                        ],
+                        'name' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'count' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                    ],
+                    'required' => [
+                        'award_id',
+                        'name',
+                        'count',
+                    ],
+                ],
+                'visibility' => 'public',
+            ],
+            'paragons' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'award_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'public',
+                        ],
+                        'name' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'count' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                    ],
+                    'required' => [
+                        'award_id',
+                        'name',
+                        'count',
+                    ],
+                ],
+                'visibility' => 'public',
+            ],
+            'total_knights' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'total_masters' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'total_paragons' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'top_kingdoms' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'kingdom_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'public',
+                        ],
+                        'kingdom_name' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'knights' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'masters' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'paragons' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'total' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                    ],
+                    'required' => [
+                        'kingdom_id',
+                        'kingdom_name',
+                        'knights',
+                        'masters',
+                        'paragons',
+                        'total',
+                    ],
+                ],
+                'visibility' => 'public',
+            ],
+            'ten_year_trend' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'year' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'knights' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'masters' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'paragons' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                    ],
+                    'required' => [
+                        'year',
+                        'knights',
+                        'masters',
+                        'paragons',
+                    ],
+                ],
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'knights',
+            'masters',
+            'paragons',
+            'total_knights',
+            'total_masters',
+            'total_paragons',
+            'top_kingdoms',
+            'ten_year_trend',
+        ],
+    ],
+    'StateOfAmtgardBootstrap' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'kingdoms' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'kingdom_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'public',
+                        ],
+                        'kingdom_name' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                    ],
+                    'required' => [
+                        'kingdom_id',
+                        'kingdom_name',
+                    ],
+                ],
+                'visibility' => 'public',
+            ],
+            'min_date' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+                'visibility' => 'public',
+            ],
+            'max_date' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+                'visibility' => 'public',
+            ],
+            'range_limit_months' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'kingdoms',
+            'min_date',
+            'max_date',
+            'range_limit_months',
+        ],
+    ],
+    'StateOfAmtgardBucket' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'label' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'count' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'label',
+            'count',
+        ],
+    ],
+    'StateOfAmtgardClassSignIns' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'class_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'class_name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'sign_in_count' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'percentage' => [
+                'type' => 'number',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'rank' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'inflated_note' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'class_id',
+            'class_name',
+            'sign_in_count',
+            'percentage',
+            'rank',
+            'inflated_note',
+        ],
+    ],
+    'StateOfAmtgardCohorts' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'new_players' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'returning_players' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'churned_players' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'one_time_visitors' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'new_players',
+            'returning_players',
+            'churned_players',
+            'one_time_visitors',
+        ],
+    ],
+    'StateOfAmtgardKingdom' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'kingdom_name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'kingdom_id',
+            'kingdom_name',
+        ],
+    ],
+    'StateOfAmtgardKingdomCount' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'kingdom_name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'count' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'kingdom_name',
+            'count',
+        ],
+    ],
+    'StateOfAmtgardKingdomParks' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'kingdom_name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'active_parks' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'retired_parks' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'active_per_retired' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'sign_ins_per_park' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'kingdom_id',
+            'kingdom_name',
+            'active_parks',
+            'retired_parks',
+            'active_per_retired',
+            'sign_ins_per_park',
+        ],
+    ],
+    'StateOfAmtgardKingdomSignIns' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'kingdom_name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'sign_in_count' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'percentage' => [
+                'type' => 'number',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'rank' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'prior_period_count' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'yoy_change' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'yoy_pct_change' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'kingdom_id',
+            'kingdom_name',
+            'sign_in_count',
+            'percentage',
+            'rank',
+            'prior_period_count',
+            'yoy_change',
+            'yoy_pct_change',
+        ],
+    ],
+    'StateOfAmtgardParkRef' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'park_name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'kingdom_name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'park_id',
+            'park_name',
+            'kingdom_name',
+        ],
+    ],
+    'StateOfAmtgardParkTrend' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'park_name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'kingdom_name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'last_year_count' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'spearman_r' => [
+                'type' => 'number',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'trend_years' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'year' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'count' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                    ],
+                    'required' => [
+                        'year',
+                        'count',
+                    ],
+                ],
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'park_name',
+            'kingdom_name',
+            'last_year_count',
+            'spearman_r',
+            'trend_years',
+        ],
+    ],
+    'StateOfAmtgardParks' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'total_active' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'avg_per_kingdom' => [
+                'type' => 'number',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'new_parks' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'park_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'public',
+                        ],
+                        'park_name' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'kingdom_name' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                    ],
+                    'required' => [
+                        'park_id',
+                        'park_name',
+                        'kingdom_name',
+                    ],
+                ],
+                'visibility' => 'public',
+            ],
+            'new_parks_count' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'new_by_kingdom' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'kingdom_name' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'count' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                    ],
+                    'required' => [
+                        'kingdom_name',
+                        'count',
+                    ],
+                ],
+                'visibility' => 'public',
+            ],
+            'lost_parks' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'park_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'public',
+                        ],
+                        'park_name' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'kingdom_name' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                    ],
+                    'required' => [
+                        'park_id',
+                        'park_name',
+                        'kingdom_name',
+                    ],
+                ],
+                'visibility' => 'public',
+            ],
+            'lost_parks_count' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'lost_by_kingdom' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'kingdom_name' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'count' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                    ],
+                    'required' => [
+                        'kingdom_name',
+                        'count',
+                    ],
+                ],
+                'visibility' => 'public',
+            ],
+            'downward_trend_parks' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'park_name' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'kingdom_name' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'last_year_count' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'spearman_r' => [
+                            'type' => 'number',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'trend_years' => [
+                            'type' => 'array',
+                            'nullable' => false,
+                            'items' => [
+                                'type' => 'object',
+                                'nullable' => false,
+                                'properties' => [
+                                    'year' => [
+                                        'type' => 'integer',
+                                        'nullable' => false,
+                                        'visibility' => 'public',
+                                    ],
+                                    'count' => [
+                                        'type' => 'integer',
+                                        'nullable' => false,
+                                        'visibility' => 'public',
+                                    ],
+                                ],
+                                'required' => [
+                                    'year',
+                                    'count',
+                                ],
+                            ],
+                            'visibility' => 'public',
+                        ],
+                    ],
+                    'required' => [
+                        'park_name',
+                        'kingdom_name',
+                        'last_year_count',
+                        'spearman_r',
+                        'trend_years',
+                    ],
+                ],
+                'visibility' => 'public',
+            ],
+            'parks_by_kingdom' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'kingdom_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'public',
+                        ],
+                        'kingdom_name' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'active_parks' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'retired_parks' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'active_per_retired' => [
+                            'type' => 'number',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                        'sign_ins_per_park' => [
+                            'type' => 'number',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                    ],
+                    'required' => [
+                        'kingdom_id',
+                        'kingdom_name',
+                        'active_parks',
+                        'retired_parks',
+                        'active_per_retired',
+                        'sign_ins_per_park',
+                    ],
+                ],
+                'visibility' => 'public',
+            ],
+            'top_parks' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'park_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'public',
+                        ],
+                        'park_name' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'kingdom_name' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'sign_in_count' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                    ],
+                    'required' => [
+                        'park_id',
+                        'park_name',
+                        'kingdom_name',
+                        'sign_in_count',
+                    ],
+                ],
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'total_active',
+            'avg_per_kingdom',
+            'new_parks',
+            'new_parks_count',
+            'new_by_kingdom',
+            'lost_parks',
+            'lost_parks_count',
+            'lost_by_kingdom',
+            'downward_trend_parks',
+            'parks_by_kingdom',
+            'top_parks',
+        ],
+    ],
+    'StateOfAmtgardPlayerStats' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'players' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'total_sign_ins' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'avg_sign_ins' => [
+                'type' => 'number',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'std_dev_sign_ins' => [
+                'type' => 'number',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'min_sign_ins' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'max_sign_ins' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'avg_credits' => [
+                'type' => 'number',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'avg_credits_per_week' => [
+                'type' => 'number',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'avg_lifespan_years' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'players',
+            'total_sign_ins',
+            'avg_sign_ins',
+            'std_dev_sign_ins',
+            'min_sign_ins',
+            'max_sign_ins',
+            'avg_credits',
+            'avg_credits_per_week',
+            'avg_lifespan_years',
+        ],
+    ],
+    'StateOfAmtgardPlayers' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'all' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'players' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'total_sign_ins' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'avg_sign_ins' => [
+                        'type' => 'number',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'std_dev_sign_ins' => [
+                        'type' => 'number',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'min_sign_ins' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'max_sign_ins' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'avg_credits' => [
+                        'type' => 'number',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'avg_credits_per_week' => [
+                        'type' => 'number',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'avg_lifespan_years' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                ],
+                'required' => [
+                    'players',
+                    'total_sign_ins',
+                    'avg_sign_ins',
+                    'std_dev_sign_ins',
+                    'min_sign_ins',
+                    'max_sign_ins',
+                    'avg_credits',
+                    'avg_credits_per_week',
+                    'avg_lifespan_years',
+                ],
+                'visibility' => 'public',
+            ],
+            'regular' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'players' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'total_sign_ins' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'avg_sign_ins' => [
+                        'type' => 'number',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'std_dev_sign_ins' => [
+                        'type' => 'number',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'min_sign_ins' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'max_sign_ins' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'avg_credits' => [
+                        'type' => 'number',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'avg_credits_per_week' => [
+                        'type' => 'number',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'avg_lifespan_years' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                ],
+                'required' => [
+                    'players',
+                    'total_sign_ins',
+                    'avg_sign_ins',
+                    'std_dev_sign_ins',
+                    'min_sign_ins',
+                    'max_sign_ins',
+                    'avg_credits',
+                    'avg_credits_per_week',
+                    'avg_lifespan_years',
+                ],
+                'visibility' => 'public',
+            ],
+            'trend_by_year' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'year' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'count' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                    ],
+                    'required' => [
+                        'year',
+                        'count',
+                    ],
+                ],
+                'visibility' => 'public',
+            ],
+            'trend_regular_by_year' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'year' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'count' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                    ],
+                    'required' => [
+                        'year',
+                        'count',
+                    ],
+                ],
+                'visibility' => 'public',
+            ],
+            'ten_year' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'players' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'total_sign_ins' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'avg_sign_ins' => [
+                        'type' => 'number',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'std_dev_sign_ins' => [
+                        'type' => 'number',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'min_sign_ins' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'max_sign_ins' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'avg_credits' => [
+                        'type' => 'number',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'avg_credits_per_week' => [
+                        'type' => 'number',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'avg_lifespan_years' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                ],
+                'required' => [
+                    'players',
+                    'total_sign_ins',
+                    'avg_sign_ins',
+                    'std_dev_sign_ins',
+                    'min_sign_ins',
+                    'max_sign_ins',
+                    'avg_credits',
+                    'avg_credits_per_week',
+                    'avg_lifespan_years',
+                ],
+                'visibility' => 'public',
+            ],
+            'ten_year_regular' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'players' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'total_sign_ins' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'avg_sign_ins' => [
+                        'type' => 'number',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'std_dev_sign_ins' => [
+                        'type' => 'number',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'min_sign_ins' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'max_sign_ins' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'avg_credits' => [
+                        'type' => 'number',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'avg_credits_per_week' => [
+                        'type' => 'number',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'avg_lifespan_years' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                ],
+                'required' => [
+                    'players',
+                    'total_sign_ins',
+                    'avg_sign_ins',
+                    'std_dev_sign_ins',
+                    'min_sign_ins',
+                    'max_sign_ins',
+                    'avg_credits',
+                    'avg_credits_per_week',
+                    'avg_lifespan_years',
+                ],
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'all',
+            'regular',
+            'trend_by_year',
+            'trend_regular_by_year',
+            'ten_year',
+            'ten_year_regular',
+        ],
+    ],
+    'StateOfAmtgardRetention' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'cutoff' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date',
+                'visibility' => 'public',
+            ],
+            'ref_end' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date',
+                'visibility' => 'public',
+            ],
+            'cohort' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'mean_signins' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'median_signins' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'pct_one_and_done' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'pct_ge2_visits' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'pct_realjoin' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'pct_ge6_visits' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'real_joiners' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'active_1yr' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'active_2yr' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'mean_active_months' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'mean_tenure_months' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'median_active_months' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'median_tenure_months' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'cutoff',
+            'ref_end',
+            'cohort',
+            'mean_signins',
+            'median_signins',
+            'pct_one_and_done',
+            'pct_ge2_visits',
+            'pct_realjoin',
+            'pct_ge6_visits',
+            'real_joiners',
+            'active_1yr',
+            'active_2yr',
+            'mean_active_months',
+            'mean_tenure_months',
+            'median_active_months',
+            'median_tenure_months',
+        ],
+    ],
+    'StateOfAmtgardSection' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'section' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'kingdoms',
+                    'classes',
+                    'parks',
+                    'players',
+                    'cohorts',
+                    'longevity',
+                    'retention',
+                    'awards',
+                ],
+                'visibility' => 'public',
+            ],
+            'from' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date',
+                'visibility' => 'public',
+            ],
+            'to' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date',
+                'visibility' => 'public',
+            ],
+            'attendance_type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'all',
+                    'in_person',
+                    'online',
+                ],
+                'visibility' => 'public',
+            ],
+            'kingdom_ids' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'integer',
+                    'nullable' => false,
+                ],
+                'visibility' => 'public',
+            ],
+            'kingdoms' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'kingdom_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'public',
+                        ],
+                        'kingdom_name' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'sign_in_count' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'percentage' => [
+                            'type' => 'number',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'rank' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'prior_period_count' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'yoy_change' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'yoy_pct_change' => [
+                            'type' => 'number',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                    ],
+                    'required' => [
+                        'kingdom_id',
+                        'kingdom_name',
+                        'sign_in_count',
+                        'percentage',
+                        'rank',
+                        'prior_period_count',
+                        'yoy_change',
+                        'yoy_pct_change',
+                    ],
+                ],
+                'visibility' => 'public',
+            ],
+            'classes' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'class_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'public',
+                        ],
+                        'class_name' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'sign_in_count' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'percentage' => [
+                            'type' => 'number',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'rank' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'inflated_note' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                    ],
+                    'required' => [
+                        'class_id',
+                        'class_name',
+                        'sign_in_count',
+                        'percentage',
+                        'rank',
+                        'inflated_note',
+                    ],
+                ],
+                'visibility' => 'public',
+            ],
+            'parks' => [
+                'type' => 'object',
+                'nullable' => true,
+                'properties' => [
+                    'total_active' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'avg_per_kingdom' => [
+                        'type' => 'number',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'new_parks' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'park_id' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'public',
+                                ],
+                                'park_name' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                                'kingdom_name' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                            ],
+                            'required' => [
+                                'park_id',
+                                'park_name',
+                                'kingdom_name',
+                            ],
+                        ],
+                        'visibility' => 'public',
+                    ],
+                    'new_parks_count' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'new_by_kingdom' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'kingdom_name' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                                'count' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                            ],
+                            'required' => [
+                                'kingdom_name',
+                                'count',
+                            ],
+                        ],
+                        'visibility' => 'public',
+                    ],
+                    'lost_parks' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'park_id' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'public',
+                                ],
+                                'park_name' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                                'kingdom_name' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                            ],
+                            'required' => [
+                                'park_id',
+                                'park_name',
+                                'kingdom_name',
+                            ],
+                        ],
+                        'visibility' => 'public',
+                    ],
+                    'lost_parks_count' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'lost_by_kingdom' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'kingdom_name' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                                'count' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                            ],
+                            'required' => [
+                                'kingdom_name',
+                                'count',
+                            ],
+                        ],
+                        'visibility' => 'public',
+                    ],
+                    'downward_trend_parks' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'park_name' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                                'kingdom_name' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                                'last_year_count' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                                'spearman_r' => [
+                                    'type' => 'number',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                                'trend_years' => [
+                                    'type' => 'array',
+                                    'nullable' => false,
+                                    'items' => [
+                                        'type' => 'object',
+                                        'nullable' => false,
+                                        'properties' => [
+                                            'year' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'visibility' => 'public',
+                                            ],
+                                            'count' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'visibility' => 'public',
+                                            ],
+                                        ],
+                                        'required' => [
+                                            'year',
+                                            'count',
+                                        ],
+                                    ],
+                                    'visibility' => 'public',
+                                ],
+                            ],
+                            'required' => [
+                                'park_name',
+                                'kingdom_name',
+                                'last_year_count',
+                                'spearman_r',
+                                'trend_years',
+                            ],
+                        ],
+                        'visibility' => 'public',
+                    ],
+                    'parks_by_kingdom' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'kingdom_id' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'public',
+                                ],
+                                'kingdom_name' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                                'active_parks' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                                'retired_parks' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                                'active_per_retired' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'public',
+                                ],
+                                'sign_ins_per_park' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'public',
+                                ],
+                            ],
+                            'required' => [
+                                'kingdom_id',
+                                'kingdom_name',
+                                'active_parks',
+                                'retired_parks',
+                                'active_per_retired',
+                                'sign_ins_per_park',
+                            ],
+                        ],
+                        'visibility' => 'public',
+                    ],
+                    'top_parks' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'park_id' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'public',
+                                ],
+                                'park_name' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                                'kingdom_name' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                                'sign_in_count' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                            ],
+                            'required' => [
+                                'park_id',
+                                'park_name',
+                                'kingdom_name',
+                                'sign_in_count',
+                            ],
+                        ],
+                        'visibility' => 'public',
+                    ],
+                ],
+                'required' => [
+                    'total_active',
+                    'avg_per_kingdom',
+                    'new_parks',
+                    'new_parks_count',
+                    'new_by_kingdom',
+                    'lost_parks',
+                    'lost_parks_count',
+                    'lost_by_kingdom',
+                    'downward_trend_parks',
+                    'parks_by_kingdom',
+                    'top_parks',
+                ],
+                'visibility' => 'public',
+            ],
+            'players' => [
+                'type' => 'object',
+                'nullable' => true,
+                'properties' => [
+                    'all' => [
+                        'type' => 'object',
+                        'nullable' => false,
+                        'properties' => [
+                            'players' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'visibility' => 'public',
+                            ],
+                            'total_sign_ins' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'visibility' => 'public',
+                            ],
+                            'avg_sign_ins' => [
+                                'type' => 'number',
+                                'nullable' => false,
+                                'visibility' => 'public',
+                            ],
+                            'std_dev_sign_ins' => [
+                                'type' => 'number',
+                                'nullable' => false,
+                                'visibility' => 'public',
+                            ],
+                            'min_sign_ins' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'visibility' => 'public',
+                            ],
+                            'max_sign_ins' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'visibility' => 'public',
+                            ],
+                            'avg_credits' => [
+                                'type' => 'number',
+                                'nullable' => false,
+                                'visibility' => 'public',
+                            ],
+                            'avg_credits_per_week' => [
+                                'type' => 'number',
+                                'nullable' => false,
+                                'visibility' => 'public',
+                            ],
+                            'avg_lifespan_years' => [
+                                'type' => 'number',
+                                'nullable' => true,
+                                'visibility' => 'public',
+                            ],
+                        ],
+                        'required' => [
+                            'players',
+                            'total_sign_ins',
+                            'avg_sign_ins',
+                            'std_dev_sign_ins',
+                            'min_sign_ins',
+                            'max_sign_ins',
+                            'avg_credits',
+                            'avg_credits_per_week',
+                            'avg_lifespan_years',
+                        ],
+                        'visibility' => 'public',
+                    ],
+                    'regular' => [
+                        'type' => 'object',
+                        'nullable' => false,
+                        'properties' => [
+                            'players' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'visibility' => 'public',
+                            ],
+                            'total_sign_ins' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'visibility' => 'public',
+                            ],
+                            'avg_sign_ins' => [
+                                'type' => 'number',
+                                'nullable' => false,
+                                'visibility' => 'public',
+                            ],
+                            'std_dev_sign_ins' => [
+                                'type' => 'number',
+                                'nullable' => false,
+                                'visibility' => 'public',
+                            ],
+                            'min_sign_ins' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'visibility' => 'public',
+                            ],
+                            'max_sign_ins' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'visibility' => 'public',
+                            ],
+                            'avg_credits' => [
+                                'type' => 'number',
+                                'nullable' => false,
+                                'visibility' => 'public',
+                            ],
+                            'avg_credits_per_week' => [
+                                'type' => 'number',
+                                'nullable' => false,
+                                'visibility' => 'public',
+                            ],
+                            'avg_lifespan_years' => [
+                                'type' => 'number',
+                                'nullable' => true,
+                                'visibility' => 'public',
+                            ],
+                        ],
+                        'required' => [
+                            'players',
+                            'total_sign_ins',
+                            'avg_sign_ins',
+                            'std_dev_sign_ins',
+                            'min_sign_ins',
+                            'max_sign_ins',
+                            'avg_credits',
+                            'avg_credits_per_week',
+                            'avg_lifespan_years',
+                        ],
+                        'visibility' => 'public',
+                    ],
+                    'trend_by_year' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'year' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                                'count' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                            ],
+                            'required' => [
+                                'year',
+                                'count',
+                            ],
+                        ],
+                        'visibility' => 'public',
+                    ],
+                    'trend_regular_by_year' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'year' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                                'count' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                            ],
+                            'required' => [
+                                'year',
+                                'count',
+                            ],
+                        ],
+                        'visibility' => 'public',
+                    ],
+                    'ten_year' => [
+                        'type' => 'object',
+                        'nullable' => false,
+                        'properties' => [
+                            'players' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'visibility' => 'public',
+                            ],
+                            'total_sign_ins' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'visibility' => 'public',
+                            ],
+                            'avg_sign_ins' => [
+                                'type' => 'number',
+                                'nullable' => false,
+                                'visibility' => 'public',
+                            ],
+                            'std_dev_sign_ins' => [
+                                'type' => 'number',
+                                'nullable' => false,
+                                'visibility' => 'public',
+                            ],
+                            'min_sign_ins' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'visibility' => 'public',
+                            ],
+                            'max_sign_ins' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'visibility' => 'public',
+                            ],
+                            'avg_credits' => [
+                                'type' => 'number',
+                                'nullable' => false,
+                                'visibility' => 'public',
+                            ],
+                            'avg_credits_per_week' => [
+                                'type' => 'number',
+                                'nullable' => false,
+                                'visibility' => 'public',
+                            ],
+                            'avg_lifespan_years' => [
+                                'type' => 'number',
+                                'nullable' => true,
+                                'visibility' => 'public',
+                            ],
+                        ],
+                        'required' => [
+                            'players',
+                            'total_sign_ins',
+                            'avg_sign_ins',
+                            'std_dev_sign_ins',
+                            'min_sign_ins',
+                            'max_sign_ins',
+                            'avg_credits',
+                            'avg_credits_per_week',
+                            'avg_lifespan_years',
+                        ],
+                        'visibility' => 'public',
+                    ],
+                    'ten_year_regular' => [
+                        'type' => 'object',
+                        'nullable' => false,
+                        'properties' => [
+                            'players' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'visibility' => 'public',
+                            ],
+                            'total_sign_ins' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'visibility' => 'public',
+                            ],
+                            'avg_sign_ins' => [
+                                'type' => 'number',
+                                'nullable' => false,
+                                'visibility' => 'public',
+                            ],
+                            'std_dev_sign_ins' => [
+                                'type' => 'number',
+                                'nullable' => false,
+                                'visibility' => 'public',
+                            ],
+                            'min_sign_ins' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'visibility' => 'public',
+                            ],
+                            'max_sign_ins' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'visibility' => 'public',
+                            ],
+                            'avg_credits' => [
+                                'type' => 'number',
+                                'nullable' => false,
+                                'visibility' => 'public',
+                            ],
+                            'avg_credits_per_week' => [
+                                'type' => 'number',
+                                'nullable' => false,
+                                'visibility' => 'public',
+                            ],
+                            'avg_lifespan_years' => [
+                                'type' => 'number',
+                                'nullable' => true,
+                                'visibility' => 'public',
+                            ],
+                        ],
+                        'required' => [
+                            'players',
+                            'total_sign_ins',
+                            'avg_sign_ins',
+                            'std_dev_sign_ins',
+                            'min_sign_ins',
+                            'max_sign_ins',
+                            'avg_credits',
+                            'avg_credits_per_week',
+                            'avg_lifespan_years',
+                        ],
+                        'visibility' => 'public',
+                    ],
+                ],
+                'required' => [
+                    'all',
+                    'regular',
+                    'trend_by_year',
+                    'trend_regular_by_year',
+                    'ten_year',
+                    'ten_year_regular',
+                ],
+                'visibility' => 'public',
+            ],
+            'cohorts' => [
+                'type' => 'object',
+                'nullable' => true,
+                'properties' => [
+                    'new_players' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'returning_players' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'churned_players' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'one_time_visitors' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                ],
+                'required' => [
+                    'new_players',
+                    'returning_players',
+                    'churned_players',
+                    'one_time_visitors',
+                ],
+                'visibility' => 'public',
+            ],
+            'longevity' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'label' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'count' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                    ],
+                    'required' => [
+                        'label',
+                        'count',
+                    ],
+                ],
+                'visibility' => 'public',
+            ],
+            'retention' => [
+                'type' => 'object',
+                'nullable' => true,
+                'properties' => [
+                    'cutoff' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'visibility' => 'public',
+                    ],
+                    'ref_end' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'visibility' => 'public',
+                    ],
+                    'cohort' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'mean_signins' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'median_signins' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'pct_one_and_done' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'pct_ge2_visits' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'pct_realjoin' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'pct_ge6_visits' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'real_joiners' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'active_1yr' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'active_2yr' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'mean_active_months' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'mean_tenure_months' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'median_active_months' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'median_tenure_months' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                ],
+                'required' => [
+                    'cutoff',
+                    'ref_end',
+                    'cohort',
+                    'mean_signins',
+                    'median_signins',
+                    'pct_one_and_done',
+                    'pct_ge2_visits',
+                    'pct_realjoin',
+                    'pct_ge6_visits',
+                    'real_joiners',
+                    'active_1yr',
+                    'active_2yr',
+                    'mean_active_months',
+                    'mean_tenure_months',
+                    'median_active_months',
+                    'median_tenure_months',
+                ],
+                'visibility' => 'public',
+            ],
+            'awards' => [
+                'type' => 'object',
+                'nullable' => true,
+                'properties' => [
+                    'knights' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'award_id' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'public',
+                                ],
+                                'name' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                                'count' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                            ],
+                            'required' => [
+                                'award_id',
+                                'name',
+                                'count',
+                            ],
+                        ],
+                        'visibility' => 'public',
+                    ],
+                    'masters' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'award_id' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'public',
+                                ],
+                                'name' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                                'count' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                            ],
+                            'required' => [
+                                'award_id',
+                                'name',
+                                'count',
+                            ],
+                        ],
+                        'visibility' => 'public',
+                    ],
+                    'paragons' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'award_id' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'public',
+                                ],
+                                'name' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                                'count' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                            ],
+                            'required' => [
+                                'award_id',
+                                'name',
+                                'count',
+                            ],
+                        ],
+                        'visibility' => 'public',
+                    ],
+                    'total_knights' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'total_masters' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'total_paragons' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'top_kingdoms' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'kingdom_id' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'public',
+                                ],
+                                'kingdom_name' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                                'knights' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                                'masters' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                                'paragons' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                                'total' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                            ],
+                            'required' => [
+                                'kingdom_id',
+                                'kingdom_name',
+                                'knights',
+                                'masters',
+                                'paragons',
+                                'total',
+                            ],
+                        ],
+                        'visibility' => 'public',
+                    ],
+                    'ten_year_trend' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'year' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                                'knights' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                                'masters' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                                'paragons' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                            ],
+                            'required' => [
+                                'year',
+                                'knights',
+                                'masters',
+                                'paragons',
+                            ],
+                        ],
+                        'visibility' => 'public',
+                    ],
+                ],
+                'required' => [
+                    'knights',
+                    'masters',
+                    'paragons',
+                    'total_knights',
+                    'total_masters',
+                    'total_paragons',
+                    'top_kingdoms',
+                    'ten_year_trend',
+                ],
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'section',
+            'from',
+            'to',
+            'attendance_type',
+            'kingdom_ids',
+            'kingdoms',
+            'classes',
+            'parks',
+            'players',
+            'cohorts',
+            'longevity',
+            'retention',
+            'awards',
+        ],
+    ],
+    'StateOfAmtgardTopPark' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'park_name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'kingdom_name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'sign_in_count' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'park_id',
+            'park_name',
+            'kingdom_name',
+            'sign_in_count',
+        ],
+    ],
+    'StateOfAmtgardYearCount' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'year' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'count' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'year',
+            'count',
         ],
     ],
     'SurveyQuestionType' => [

@@ -11317,6 +11317,112 @@
                 ]
             }
         },
+        "/v2/reports/awards/query": {
+            "post": {
+                "tags": [
+                    "Explorers"
+                ],
+                "summary": "Run an Award Explorer query",
+                "description": "Returns one page of award grants matching the filter, newest first (grants with no recorded date last), one row per grant with the columns asked for. Revoked grants and grants stripped from a player are left out unless asked for. Pages by `limit` (at most 5000) and `offset`: `truncated` and `next_offset` say when more follow; `total` is counted only with `with_total`. For any signed-in caller. Charged 25 and counted against the per-caller daily explorer allowance (300 a day, shared with the Population Explorer; 429 when spent). One run per caller at a time (429 with `Retry-After`); a query over 10 seconds is stopped (503 `timeout`); 503 `busy` when every explorer slot of the site is in use. Recorded in the audit log.\n\nAccess: scope `explorers:run`; policy any signed-in user; cost 25.",
+                "operationId": "queryReportsAwards",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ExplorerAwardQuery"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The matching grants.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ExplorerResultEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "explorers:run",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 25
+            }
+        },
+        "/v2/reports/awards/registry": {
+            "get": {
+                "tags": [
+                    "Explorers"
+                ],
+                "summary": "Get the Award Explorer criteria, columns and options",
+                "description": "Returns what an Award Explorer filter may use: the criteria with their operators and notes, the columns (with the defaults), and the named catalog awards (with their picker group), kingdoms, parks and peerage classes. For any signed-in caller. Cached on the server for 10 minutes.\n\nAccess: scope `explorers:run`; policy any signed-in user; cost 1.",
+                "operationId": "getReportsAwardsRegistry",
+                "responses": {
+                    "200": {
+                        "description": "The registry.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ExplorerRegistryEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "explorers:run",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1
+            }
+        },
         "/v2/reports/beltline": {
             "get": {
                 "tags": [
@@ -13600,6 +13706,216 @@
                 ]
             }
         },
+        "/v2/reports/population/exports": {
+            "post": {
+                "tags": [
+                    "Explorers"
+                ],
+                "summary": "Export a Population Explorer query as a spreadsheet",
+                "description": "Runs the same query as `queryReportsPopulation` and streams the result as an .xlsx file (the website's export: one sheet, the column labels as a header row, flags as Yes/No, a closing note when the 5000-row cap cut it). Same access, refusals and limits as the query, and the same daily allowance. Text cells are written as text, so nothing in them is evaluated as a formula. Recorded in the audit log.\n\nAccess: scope `explorers:run`; policy any signed-in user; cost 25.",
+                "operationId": "createReportsPopulationExport",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ExplorerQuery"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The spreadsheet.",
+                        "content": {
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "explorers:run",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 25,
+                "x-ork-stream": true
+            }
+        },
+        "/v2/reports/population/query": {
+            "post": {
+                "tags": [
+                    "Explorers"
+                ],
+                "summary": "Run a Population Explorer query",
+                "description": "Returns the players of one kingdom or park that match the filter, one row per player sorted by persona, with the columns asked for (at most 5000 rows: `truncated`; `total` counts every match and `scope_total` every player in the scope). For any signed-in caller; dues, waiver, suspended and banned rules and columns are refused (422 `restricted`) unless the caller is an officer of the scope. Charged 25 and counted against a per-caller daily allowance shared with the export (300 a day; 429 when spent). One run per caller at a time: a second while the first is running is 429 with `Retry-After`. A query over 10 seconds is stopped (503 `timeout`); when every explorer slot of the site is busy the answer is 503 `busy`. Recorded in the audit log.\n\nAccess: scope `explorers:run`; policy any signed-in user; cost 25.",
+                "operationId": "queryReportsPopulation",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ExplorerQuery"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The matching players.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ExplorerResultEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "explorers:run",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 25
+            }
+        },
+        "/v2/reports/population/registry": {
+            "get": {
+                "tags": [
+                    "Explorers"
+                ],
+                "summary": "Get the Population Explorer criteria, columns and options for a scope",
+                "description": "Returns what a Population Explorer filter may use in one kingdom or park: the criteria with their operators and notes, the columns, and the named classes, awards, parks and kingdoms (with the scope's ladder ranks). For any signed-in caller. The officer-only criteria and columns (dues, waiver, suspended, banned) are listed only to officers of the scope and ORK admins (`officer`). Cached on the server for 5 minutes.\n\nAccess: scope `explorers:run`; policy any signed-in user; cost 1.",
+                "operationId": "getReportsPopulationRegistry",
+                "parameters": [
+                    {
+                        "name": "scope_type",
+                        "in": "query",
+                        "description": "Whether `scope_id` is a kingdom or a park.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "kingdom",
+                                "park"
+                            ],
+                            "example": "park"
+                        }
+                    },
+                    {
+                        "name": "scope_id",
+                        "in": "query",
+                        "description": "The kingdom or park id.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 7
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The registry.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ExplorerRegistryEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "explorers:run",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1
+            }
+        },
         "/v2/reports/reeve-qualified": {
             "get": {
                 "tags": [
@@ -13876,6 +14192,174 @@
                 "x-ork-replaces": [
                     "Report/GetDuesPaidList"
                 ]
+            }
+        },
+        "/v2/reports/state-of-amtgard/bootstrap": {
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "Get the State of Amtgard report's kingdoms and date span",
+                "description": "Returns what the State of Amtgard report needs before any section: the active kingdoms to filter by, the first and last sign-in dates on record, and the longest window a section accepts (12 months). For any signed-in caller. Charged 5; cached on the server for 30 minutes.\n\nAccess: scope `reports:read`; policy any signed-in user; cost 5.",
+                "operationId": "getReportsStateOfAmtgardBootstrap",
+                "responses": {
+                    "200": {
+                        "description": "The bootstrap.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/StateOfAmtgardBootstrapEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "reports:read",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 5
+            }
+        },
+        "/v2/reports/state-of-amtgard/{section}": {
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "Get one section of the State of Amtgard report",
+                "description": "Returns one section of the State of Amtgard report for a window of at most 12 months (default: this calendar year), optionally limited to some kingdoms and to in-person or online sign-ins: sign-ins per kingdom or class, park analysis, player statistics, cohorts, longevity, new-player retention (a fixed mature cohort that ignores the window) or peerage grants. Aggregates only. For any signed-in caller. Charged 5; cached on the server for 30 minutes.\n\nAccess: scope `reports:read`; policy any signed-in user; cost 5.",
+                "operationId": "getReportsStateOfAmtgard",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/Section"
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "First day of the window (default 1 January of this year).",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-01-01"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Last day of the window (default 31 December of this year); at most 12 months after `from`.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-11-30"
+                        }
+                    },
+                    {
+                        "name": "kingdom_ids",
+                        "in": "query",
+                        "description": "Limit the section to these kingdoms (comma-separated); all active kingdoms when absent.",
+                        "required": false,
+                        "style": "form",
+                        "explode": false,
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "integer",
+                                "maximum": 4294967295,
+                                "minimum": 1
+                            },
+                            "maxItems": 60,
+                            "example": [
+                                3,
+                                12
+                            ]
+                        }
+                    },
+                    {
+                        "name": "attendance_type",
+                        "in": "query",
+                        "description": "Which sign-ins count: all, in-person only or online only (award grants ignore it).",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "all",
+                            "enum": [
+                                "all",
+                                "in_person",
+                                "online"
+                            ],
+                            "example": "all"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The section.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/StateOfAmtgardSectionEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "reports:read",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 5
             }
         },
         "/v2/reports/top-parks": {
@@ -24592,6 +25076,985 @@
                         }
                     }
                 }
+            },
+            "ExplorerAwardQuery": {
+                "description": "An Award Explorer run: the filter as a flat node list over every award grant, the columns, an optional text search, and one page of the result.",
+                "properties": {
+                    "criteria": {
+                        "description": "The filter as a flat list of nodes (at most 40 rules and 6 levels of groups; values for the award peerage rule are peerage names such as `Knight`). Each node names its parent by `parent_id`; nodes with a null parent are the top level, combined with AND when there are several. An empty list matches everyone in the scope.",
+                        "type": "array",
+                        "items": {
+                            "required": [
+                                "node_id",
+                                "kind"
+                            ],
+                            "properties": {
+                                "node_id": {
+                                    "description": "Id of the node, unique within the list.",
+                                    "type": "integer",
+                                    "maximum": 100000,
+                                    "minimum": 1,
+                                    "example": 2
+                                },
+                                "parent_id": {
+                                    "description": "node_id of the group this node belongs to; null or absent for the top level.",
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ],
+                                    "maximum": 100000,
+                                    "minimum": 1,
+                                    "example": 1
+                                },
+                                "kind": {
+                                    "description": "`group` combines its children; `leaf` is one rule.",
+                                    "type": "string",
+                                    "enum": [
+                                        "group",
+                                        "leaf"
+                                    ],
+                                    "example": "leaf"
+                                },
+                                "op": {
+                                    "description": "Groups only: how the children combine.",
+                                    "type": "string",
+                                    "enum": [
+                                        "and",
+                                        "or"
+                                    ],
+                                    "example": "and"
+                                },
+                                "field": {
+                                    "description": "Rules only: the criterion key, from the registry.",
+                                    "type": "string",
+                                    "maxLength": 40,
+                                    "pattern": "^[a-z][a-z0-9_]{0,39}$",
+                                    "example": "signins_last_n_months"
+                                },
+                                "operator": {
+                                    "description": "Rules only: one of the criterion's `operators` in the registry.",
+                                    "type": "string",
+                                    "enum": [
+                                        "eq",
+                                        "ne",
+                                        "gt",
+                                        "gte",
+                                        "lt",
+                                        "lte",
+                                        "between",
+                                        "is",
+                                        "is_not",
+                                        "in",
+                                        "not_in",
+                                        "has_any",
+                                        "has_all",
+                                        "has_none"
+                                    ],
+                                    "example": "gte"
+                                },
+                                "values": {
+                                    "description": "Rules only: the value(s) as strings: one value, two for `between`, a list for `in`, `not_in`, `has_any`, `has_all` and `has_none`. Ids as digits, dates as YYYY-MM-DD, flags as `yes` or `no`.",
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string",
+                                        "maxLength": 64
+                                    },
+                                    "maxItems": 100,
+                                    "example": [
+                                        "3"
+                                    ]
+                                },
+                                "months": {
+                                    "description": "Rules on a criterion whose registry entry has `takes_months`: the window in months.",
+                                    "type": "integer",
+                                    "maximum": 600,
+                                    "minimum": 1,
+                                    "example": 6
+                                }
+                            },
+                            "type": "object",
+                            "additionalProperties": false
+                        },
+                        "maxItems": 80
+                    },
+                    "columns": {
+                        "description": "Columns to return; they come back in the registry's order whatever the order here. None means the default columns.",
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "enum": [
+                                "date",
+                                "recipient",
+                                "recipient_park",
+                                "recipient_kingdom",
+                                "award_name",
+                                "rank",
+                                "given_by",
+                                "park",
+                                "kingdom",
+                                "award_type",
+                                "note",
+                                "revoked",
+                                "entered_at"
+                            ]
+                        },
+                        "maxItems": 13,
+                        "uniqueItems": true,
+                        "example": [
+                            "date",
+                            "recipient",
+                            "award_name"
+                        ]
+                    },
+                    "search": {
+                        "description": "Text the recipient persona or the award name must contain. Only letters, digits, spaces, apostrophes, hyphens and dots are used; anything else is dropped.",
+                        "type": "string",
+                        "maxLength": 64,
+                        "example": "Rose"
+                    },
+                    "include_revoked": {
+                        "description": "True also returns revoked grants.",
+                        "type": "boolean",
+                        "default": false,
+                        "example": false
+                    },
+                    "include_stripped": {
+                        "description": "True also returns grants stripped from a player.",
+                        "type": "boolean",
+                        "default": false,
+                        "example": false
+                    },
+                    "limit": {
+                        "description": "Most rows to return.",
+                        "type": "integer",
+                        "default": 200,
+                        "maximum": 5000,
+                        "minimum": 1,
+                        "example": 200
+                    },
+                    "offset": {
+                        "description": "Rows to skip (the previous page's `next_offset`).",
+                        "type": "integer",
+                        "default": 0,
+                        "maximum": 10000000,
+                        "minimum": 0,
+                        "example": 0
+                    },
+                    "with_total": {
+                        "description": "True also counts every match (`total`); the count is the expensive half of a run, so ask only when needed.",
+                        "type": "boolean",
+                        "default": false,
+                        "example": false
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "criteria": [
+                        {
+                            "node_id": 1,
+                            "parent_id": null,
+                            "kind": "leaf",
+                            "field": "months_ago",
+                            "operator": "is",
+                            "values": [
+                                "1"
+                            ],
+                            "months": 12
+                        },
+                        {
+                            "node_id": 2,
+                            "parent_id": null,
+                            "kind": "leaf",
+                            "field": "peerage",
+                            "operator": "in",
+                            "values": [
+                                "Knight",
+                                "Paragon"
+                            ]
+                        }
+                    ],
+                    "columns": [
+                        "date",
+                        "recipient",
+                        "award_name",
+                        "given_by"
+                    ],
+                    "search": "",
+                    "include_revoked": false,
+                    "include_stripped": false,
+                    "limit": 200,
+                    "offset": 0,
+                    "with_total": true
+                },
+                "additionalProperties": false
+            },
+            "ExplorerQuery": {
+                "description": "A Population Explorer run: the kingdom or park to look in, the filter as a flat node list, the columns to return and which sign-ins count.",
+                "required": [
+                    "scope_type",
+                    "scope_id"
+                ],
+                "properties": {
+                    "scope_type": {
+                        "description": "Whether `scope_id` is a kingdom or a park. Only players of that kingdom (with its counted principalities) or park are ever matched.",
+                        "type": "string",
+                        "enum": [
+                            "kingdom",
+                            "park"
+                        ]
+                    },
+                    "scope_id": {
+                        "description": "The kingdom or park id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1
+                    },
+                    "criteria": {
+                        "description": "The filter as a flat list of nodes (at most 40 rules and 6 levels of groups). Each node names its parent by `parent_id`; nodes with a null parent are the top level, combined with AND when there are several. An empty list matches everyone in the scope.",
+                        "type": "array",
+                        "items": {
+                            "required": [
+                                "node_id",
+                                "kind"
+                            ],
+                            "properties": {
+                                "node_id": {
+                                    "description": "Id of the node, unique within the list.",
+                                    "type": "integer",
+                                    "maximum": 100000,
+                                    "minimum": 1,
+                                    "example": 2
+                                },
+                                "parent_id": {
+                                    "description": "node_id of the group this node belongs to; null or absent for the top level.",
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ],
+                                    "maximum": 100000,
+                                    "minimum": 1,
+                                    "example": 1
+                                },
+                                "kind": {
+                                    "description": "`group` combines its children; `leaf` is one rule.",
+                                    "type": "string",
+                                    "enum": [
+                                        "group",
+                                        "leaf"
+                                    ],
+                                    "example": "leaf"
+                                },
+                                "op": {
+                                    "description": "Groups only: how the children combine.",
+                                    "type": "string",
+                                    "enum": [
+                                        "and",
+                                        "or"
+                                    ],
+                                    "example": "and"
+                                },
+                                "field": {
+                                    "description": "Rules only: the criterion key, from the registry.",
+                                    "type": "string",
+                                    "maxLength": 40,
+                                    "pattern": "^[a-z][a-z0-9_]{0,39}$",
+                                    "example": "signins_last_n_months"
+                                },
+                                "operator": {
+                                    "description": "Rules only: one of the criterion's `operators` in the registry.",
+                                    "type": "string",
+                                    "enum": [
+                                        "eq",
+                                        "ne",
+                                        "gt",
+                                        "gte",
+                                        "lt",
+                                        "lte",
+                                        "between",
+                                        "is",
+                                        "is_not",
+                                        "in",
+                                        "not_in",
+                                        "has_any",
+                                        "has_all",
+                                        "has_none"
+                                    ],
+                                    "example": "gte"
+                                },
+                                "values": {
+                                    "description": "Rules only: the value(s) as strings: one value, two for `between`, a list for `in`, `not_in`, `has_any`, `has_all` and `has_none`. Ids as digits, dates as YYYY-MM-DD, flags as `yes` or `no`.",
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string",
+                                        "maxLength": 64
+                                    },
+                                    "maxItems": 100,
+                                    "example": [
+                                        "3"
+                                    ]
+                                },
+                                "months": {
+                                    "description": "Rules on a criterion whose registry entry has `takes_months`: the window in months.",
+                                    "type": "integer",
+                                    "maximum": 600,
+                                    "minimum": 1,
+                                    "example": 6
+                                }
+                            },
+                            "type": "object",
+                            "additionalProperties": false
+                        },
+                        "maxItems": 80
+                    },
+                    "columns": {
+                        "description": "Columns to return, in this order after `persona` (always first). `dues_paid`, `dues_through` and `waivered` are for officers of the scope only.",
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "enum": [
+                                "persona",
+                                "home_park",
+                                "home_kingdom",
+                                "last_signin",
+                                "last_signin_park",
+                                "last_class",
+                                "signins_6m",
+                                "total_signins",
+                                "player_since",
+                                "dues_paid",
+                                "dues_through",
+                                "waivered",
+                                "active",
+                                "knighthoods",
+                                "masterhoods",
+                                "paragons",
+                                "award_count",
+                                "reeve_qualified",
+                                "corpora_qualified"
+                            ]
+                        },
+                        "maxItems": 19,
+                        "uniqueItems": true
+                    },
+                    "attendance_type": {
+                        "description": "Which sign-ins every sign-in rule and column counts.",
+                        "type": "string",
+                        "default": "all",
+                        "enum": [
+                            "all",
+                            "in_person",
+                            "online"
+                        ]
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "scope_type": "park",
+                    "scope_id": 7,
+                    "criteria": [
+                        {
+                            "node_id": 1,
+                            "parent_id": null,
+                            "kind": "group",
+                            "op": "and"
+                        },
+                        {
+                            "node_id": 2,
+                            "parent_id": 1,
+                            "kind": "leaf",
+                            "field": "signins_last_n_months",
+                            "operator": "gte",
+                            "values": [
+                                "3"
+                            ],
+                            "months": 6
+                        },
+                        {
+                            "node_id": 3,
+                            "parent_id": 1,
+                            "kind": "leaf",
+                            "field": "knighthood",
+                            "operator": "has_none",
+                            "values": [
+                                "17",
+                                "18"
+                            ]
+                        }
+                    ],
+                    "columns": [
+                        "persona",
+                        "home_park",
+                        "last_signin",
+                        "total_signins"
+                    ],
+                    "attendance_type": "all"
+                },
+                "additionalProperties": false
+            },
+            "ExplorerRegistry": {
+                "description": "The criteria, columns and named options an explorer offers this caller: everything needed to build an `ExplorerQuery` without knowing an id.",
+                "required": [
+                    "explorer",
+                    "scope_type",
+                    "scope_id",
+                    "officer",
+                    "criteria",
+                    "columns",
+                    "options"
+                ],
+                "properties": {
+                    "explorer": {
+                        "description": "Which explorer this registry is for.",
+                        "type": "string",
+                        "enum": [
+                            "population",
+                            "awards"
+                        ],
+                        "example": "population",
+                        "x-ork-visibility": "public"
+                    },
+                    "scope_type": {
+                        "description": "Population: the scope the registry was built for. Null for awards (no scope).",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "enum": [
+                            "kingdom",
+                            "park"
+                        ],
+                        "example": "park",
+                        "x-ork-visibility": "public"
+                    },
+                    "scope_id": {
+                        "description": "Population: the kingdom or park id. Null for awards.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "officer": {
+                        "description": "True when the caller is an officer of the scope (or an ORK admin), so the officer-only criteria and columns (dues, waiver, suspended, banned) are included. Always false for awards.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "criteria": {
+                        "description": "The rules a filter may use.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ExplorerRegistryCriterion"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "columns": {
+                        "description": "The columns a query may ask for, in display order.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ExplorerRegistryColumn"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "options": {
+                        "description": "Named values for the rules whose `option_set` names a set: the `value` is what goes in a rule's `values`.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ExplorerRegistryOption"
+                        },
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ExplorerRegistryColumn": {
+                "description": "One column a query may ask for.",
+                "required": [
+                    "key",
+                    "label",
+                    "group",
+                    "type",
+                    "default"
+                ],
+                "properties": {
+                    "key": {
+                        "description": "The column key, as given in a query's `columns`.",
+                        "type": "string",
+                        "example": "home_park",
+                        "x-ork-visibility": "public"
+                    },
+                    "label": {
+                        "description": "The column heading.",
+                        "type": "string",
+                        "example": "Home park",
+                        "x-ork-visibility": "public"
+                    },
+                    "group": {
+                        "description": "Heading the column is listed under.",
+                        "type": "string",
+                        "example": "Location",
+                        "x-ork-visibility": "public"
+                    },
+                    "type": {
+                        "description": "How its cells read (see `ExplorerResultColumn`).",
+                        "type": "string",
+                        "enum": [
+                            "text",
+                            "date",
+                            "number",
+                            "bool"
+                        ],
+                        "example": "text",
+                        "x-ork-visibility": "public"
+                    },
+                    "default": {
+                        "description": "True for the columns the website shows before any are chosen (awards: returned when a query names none).",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ExplorerRegistryCriterion": {
+                "description": "One rule a filter may use, with the operators and values it accepts.",
+                "required": [
+                    "key",
+                    "label",
+                    "group",
+                    "type",
+                    "operators",
+                    "takes_months",
+                    "nullable",
+                    "uses_signins",
+                    "officer_only",
+                    "hidden",
+                    "option_set",
+                    "peerages",
+                    "min",
+                    "max",
+                    "note",
+                    "negated_note"
+                ],
+                "properties": {
+                    "key": {
+                        "description": "The criterion key: a rule's `field`.",
+                        "type": "string",
+                        "example": "last_signin",
+                        "x-ork-visibility": "public"
+                    },
+                    "label": {
+                        "description": "Human-readable name.",
+                        "type": "string",
+                        "example": "Last sign-in date",
+                        "x-ork-visibility": "public"
+                    },
+                    "group": {
+                        "description": "Heading the criterion is listed under.",
+                        "type": "string",
+                        "example": "Activity",
+                        "x-ork-visibility": "public"
+                    },
+                    "type": {
+                        "description": "Kind of value: a date, a whole number, yes/no, ids from `option_set`, or (population peerage rules) award ids of `peerages`, or yes/no with `is`.",
+                        "type": "string",
+                        "enum": [
+                            "date",
+                            "number",
+                            "bool",
+                            "enum_set",
+                            "peerage_set"
+                        ],
+                        "example": "date",
+                        "x-ork-visibility": "public"
+                    },
+                    "operators": {
+                        "description": "Operators the rule accepts.",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "example": [
+                            "eq",
+                            "ne",
+                            "gt",
+                            "gte",
+                            "lt",
+                            "lte",
+                            "between"
+                        ],
+                        "x-ork-visibility": "public"
+                    },
+                    "takes_months": {
+                        "description": "True when a rule needs `months` (a window ending today).",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "nullable": {
+                        "description": "True when a player can have no value (never signed in, no dues); see `negated_note`.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    },
+                    "uses_signins": {
+                        "description": "True when the rule reads sign-ins, so `attendance_type` applies.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    },
+                    "officer_only": {
+                        "description": "True for rules only officers of the scope may use (listed only to them).",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "hidden": {
+                        "description": "True for rules kept for old shared links but not offered for new filters.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "option_set": {
+                        "description": "The `options` set whose values the rule takes (`class`, `award`, `park`, `kingdom`, `peerage`), or `kingdomaward` / `mundane` for raw ids with no option list; null for dates, numbers and flags.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "peerages": {
+                        "description": "Population peerage rules: the award peerage classes whose `award` options are valid values. Empty otherwise.",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "example": [],
+                        "x-ork-visibility": "public"
+                    },
+                    "min": {
+                        "description": "Smallest number accepted, when bounded.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "max": {
+                        "description": "Largest number accepted, when bounded.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "note": {
+                        "description": "How the rule reads its data.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "negated_note": {
+                        "description": "What the negated operators do with players who have no value.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Players who have never signed in are not matched.",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ExplorerRegistryEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `ExplorerRegistry`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/ExplorerRegistry"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "ExplorerRegistryOption": {
+                "description": "A named value of one option set (a class, award, park, kingdom or peerage).",
+                "required": [
+                    "set",
+                    "value",
+                    "name",
+                    "peerage",
+                    "group",
+                    "is_ladder"
+                ],
+                "properties": {
+                    "set": {
+                        "description": "The set, as named by a criterion's `option_set`.",
+                        "type": "string",
+                        "enum": [
+                            "class",
+                            "award",
+                            "park",
+                            "kingdom",
+                            "peerage"
+                        ],
+                        "example": "award",
+                        "x-ork-visibility": "public"
+                    },
+                    "value": {
+                        "description": "The value to put in a rule's `values` (an id as digits, or a peerage name).",
+                        "type": "string",
+                        "example": "17",
+                        "x-ork-visibility": "public"
+                    },
+                    "name": {
+                        "description": "The display name.",
+                        "type": "string",
+                        "example": "Knight of the Flame",
+                        "x-ork-visibility": "public"
+                    },
+                    "peerage": {
+                        "description": "Awards: the award's peerage class. Null for other sets.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Knight",
+                        "x-ork-visibility": "public"
+                    },
+                    "group": {
+                        "description": "Awards (award explorer): the picker group the award is listed under. Null otherwise.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "is_ladder": {
+                        "description": "Awards (award explorer): true for a ladder award. Null otherwise.",
+                        "type": [
+                            "boolean",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ExplorerResult": {
+                "description": "One explorer run: the columns asked for and one row per match, each cell a string (or null) typed by its column.",
+                "required": [
+                    "columns",
+                    "rows",
+                    "total",
+                    "scope_total",
+                    "truncated",
+                    "next_offset",
+                    "elapsed_ms"
+                ],
+                "properties": {
+                    "columns": {
+                        "description": "The columns of every row, in cell order.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ExplorerResultColumn"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "rows": {
+                        "description": "The matches, one per player (population) or per award grant (awards), in report order.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ExplorerResultRow"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "total": {
+                        "description": "Every match, not only the rows returned. Null on an award query that did not ask for it (`with_total`).",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 812,
+                        "x-ork-visibility": "public"
+                    },
+                    "scope_total": {
+                        "description": "Population only: every player in the kingdom or park, ignoring the filter (for \"% of scope\"). Null for awards.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 2140,
+                        "x-ork-visibility": "public"
+                    },
+                    "truncated": {
+                        "description": "Population: true when there were more than 5000 matches and only the first 5000 are returned. Awards: true when more rows follow this page (`next_offset`).",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "next_offset": {
+                        "description": "Awards: the `offset` of the next page, null when this is the last. Always null for population.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "elapsed_ms": {
+                        "description": "Time the query took on the server, in milliseconds.",
+                        "type": "integer",
+                        "example": 84,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ExplorerResultColumn": {
+                "description": "One column of an explorer result.",
+                "required": [
+                    "key",
+                    "label",
+                    "type"
+                ],
+                "properties": {
+                    "key": {
+                        "description": "The column key, as in the registry.",
+                        "type": "string",
+                        "example": "last_signin",
+                        "x-ork-visibility": "public"
+                    },
+                    "label": {
+                        "description": "The column heading.",
+                        "type": "string",
+                        "example": "Last sign-in date",
+                        "x-ork-visibility": "public"
+                    },
+                    "type": {
+                        "description": "How to read the cells: `date` cells are YYYY-MM-DD (lifetime dues read `Lifetime`), `number` cells are digits, `bool` cells are `true` or `false`.",
+                        "type": "string",
+                        "enum": [
+                            "text",
+                            "date",
+                            "number",
+                            "bool"
+                        ],
+                        "example": "date",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ExplorerResultEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `ExplorerResult`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/ExplorerResult"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "ExplorerResultRow": {
+                "description": "One match: the player (and, for awards, the grant) and one cell per column.",
+                "required": [
+                    "player_id",
+                    "player_award_id",
+                    "cells"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "The player the row is about. Awards: the recipient (or the player a stripped award was taken from), given only when the `recipient` column is asked for; null otherwise.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 4182,
+                        "x-ork-visibility": "public"
+                    },
+                    "player_award_id": {
+                        "description": "Awards only: the grant (a row of the player's awards). Null for population.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "cells": {
+                        "description": "One cell per column, in column order; null when the player has no value.",
+                        "type": "array",
+                        "items": {
+                            "type": [
+                                "string",
+                                "null"
+                            ]
+                        },
+                        "example": [
+                            "Sir Brannoc",
+                            "Felfrost",
+                            "2026-11-22",
+                            "143"
+                        ],
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
             },
             "HeraldryInfo": {
                 "description": "The heraldry image of one player, park, kingdom, unit or event. `url` is a cache-busted address of the image file and is null when none has been uploaded.",
@@ -40122,6 +41585,1259 @@
                         }
                     }
                 }
+            },
+            "StateOfAmtgardAwardCount": {
+                "description": "Grants of one award in the window.",
+                "required": [
+                    "award_id",
+                    "name",
+                    "count"
+                ],
+                "properties": {
+                    "award_id": {
+                        "description": "The catalog award.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 17,
+                        "x-ork-visibility": "public"
+                    },
+                    "name": {
+                        "description": "Its name.",
+                        "type": "string",
+                        "example": "Knight of the Flame",
+                        "x-ork-visibility": "public"
+                    },
+                    "count": {
+                        "description": "Grants in the window.",
+                        "type": "integer",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "StateOfAmtgardAwardKingdom": {
+                "description": "Peerage grants of one kingdom in the window.",
+                "required": [
+                    "kingdom_id",
+                    "kingdom_name",
+                    "knights",
+                    "masters",
+                    "paragons",
+                    "total"
+                ],
+                "properties": {
+                    "kingdom_id": {
+                        "description": "The kingdom.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Its name.",
+                        "type": "string",
+                        "example": "The Kingdom of the Emerald Hills",
+                        "x-ork-visibility": "public"
+                    },
+                    "knights": {
+                        "description": "Knighthoods.",
+                        "type": "integer",
+                        "example": 6,
+                        "x-ork-visibility": "public"
+                    },
+                    "masters": {
+                        "description": "Masterhoods.",
+                        "type": "integer",
+                        "example": 21,
+                        "x-ork-visibility": "public"
+                    },
+                    "paragons": {
+                        "description": "Paragons.",
+                        "type": "integer",
+                        "example": 4,
+                        "x-ork-visibility": "public"
+                    },
+                    "total": {
+                        "description": "All three.",
+                        "type": "integer",
+                        "example": 31,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "StateOfAmtgardAwardYear": {
+                "description": "Peerage grants in one calendar year.",
+                "required": [
+                    "year",
+                    "knights",
+                    "masters",
+                    "paragons"
+                ],
+                "properties": {
+                    "year": {
+                        "description": "The year.",
+                        "type": "integer",
+                        "example": 2024,
+                        "x-ork-visibility": "public"
+                    },
+                    "knights": {
+                        "description": "Knighthoods.",
+                        "type": "integer",
+                        "example": 40,
+                        "x-ork-visibility": "public"
+                    },
+                    "masters": {
+                        "description": "Masterhoods.",
+                        "type": "integer",
+                        "example": 160,
+                        "x-ork-visibility": "public"
+                    },
+                    "paragons": {
+                        "description": "Paragons.",
+                        "type": "integer",
+                        "example": 31,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "StateOfAmtgardAwards": {
+                "description": "Knighthoods, masterhoods and paragons granted (revoked grants excluded).",
+                "required": [
+                    "knights",
+                    "masters",
+                    "paragons",
+                    "total_knights",
+                    "total_masters",
+                    "total_paragons",
+                    "top_kingdoms",
+                    "ten_year_trend"
+                ],
+                "properties": {
+                    "knights": {
+                        "description": "Grants per knighthood in the window.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StateOfAmtgardAwardCount"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "masters": {
+                        "description": "Grants per masterhood in the window.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StateOfAmtgardAwardCount"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "paragons": {
+                        "description": "Grants per paragon in the window.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StateOfAmtgardAwardCount"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "total_knights": {
+                        "description": "Knighthoods in the window.",
+                        "type": "integer",
+                        "example": 40,
+                        "x-ork-visibility": "public"
+                    },
+                    "total_masters": {
+                        "description": "Masterhoods in the window.",
+                        "type": "integer",
+                        "example": 160,
+                        "x-ork-visibility": "public"
+                    },
+                    "total_paragons": {
+                        "description": "Paragons in the window.",
+                        "type": "integer",
+                        "example": 31,
+                        "x-ork-visibility": "public"
+                    },
+                    "top_kingdoms": {
+                        "description": "Grants per kingdom, most first.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StateOfAmtgardAwardKingdom"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "ten_year_trend": {
+                        "description": "Grants per year for the ten calendar years ending with the window (ignores its start).",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StateOfAmtgardAwardYear"
+                        },
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "StateOfAmtgardBootstrap": {
+                "description": "What the State of Amtgard report page needs before any section is drawn: the active kingdoms to filter by and the dates sign-ins span.",
+                "required": [
+                    "kingdoms",
+                    "min_date",
+                    "max_date",
+                    "range_limit_months"
+                ],
+                "properties": {
+                    "kingdoms": {
+                        "description": "The active kingdoms, sorted by their core name (\"The Kingdom of Blackspire\" under B).",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StateOfAmtgardKingdom"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "min_date": {
+                        "description": "Earliest sign-in date on record (from 1990); null when there are none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "1996-03-02",
+                        "x-ork-visibility": "public"
+                    },
+                    "max_date": {
+                        "description": "Latest sign-in date on record (up to today); null when there are none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-11-30",
+                        "x-ork-visibility": "public"
+                    },
+                    "range_limit_months": {
+                        "description": "Longest window, in months, a section accepts.",
+                        "type": "integer",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "StateOfAmtgardBootstrapEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `StateOfAmtgardBootstrap`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/StateOfAmtgardBootstrap"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "StateOfAmtgardBucket": {
+                "description": "Players in one range of years since their first sign-in.",
+                "required": [
+                    "label",
+                    "count"
+                ],
+                "properties": {
+                    "label": {
+                        "description": "The range.",
+                        "type": "string",
+                        "example": "0-2 yrs",
+                        "x-ork-visibility": "public"
+                    },
+                    "count": {
+                        "description": "Players in it.",
+                        "type": "integer",
+                        "example": 1520,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "StateOfAmtgardClassSignIns": {
+                "description": "Sign-ins played as one class in the window.",
+                "required": [
+                    "class_id",
+                    "class_name",
+                    "sign_in_count",
+                    "percentage",
+                    "rank",
+                    "inflated_note"
+                ],
+                "properties": {
+                    "class_id": {
+                        "description": "The class.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 5,
+                        "x-ork-visibility": "public"
+                    },
+                    "class_name": {
+                        "description": "Its name.",
+                        "type": "string",
+                        "example": "Barbarian",
+                        "x-ork-visibility": "public"
+                    },
+                    "sign_in_count": {
+                        "description": "Sign-ins in the window.",
+                        "type": "integer",
+                        "example": 2210,
+                        "x-ork-visibility": "public"
+                    },
+                    "percentage": {
+                        "description": "Share of all sign-ins listed, in percent (one decimal).",
+                        "type": "number",
+                        "example": 9.4,
+                        "x-ork-visibility": "public"
+                    },
+                    "rank": {
+                        "description": "Position by sign-ins, 1 for the most.",
+                        "type": "integer",
+                        "example": 2,
+                        "x-ork-visibility": "public"
+                    },
+                    "inflated_note": {
+                        "description": "True when the count is known to be inflated (the class is the sign-in default).",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "StateOfAmtgardCohorts": {
+                "description": "How the players of the window relate to the previous window of the same length.",
+                "required": [
+                    "new_players",
+                    "returning_players",
+                    "churned_players",
+                    "one_time_visitors"
+                ],
+                "properties": {
+                    "new_players": {
+                        "description": "First sign-in ever in the window.",
+                        "type": "integer",
+                        "example": 812,
+                        "x-ork-visibility": "public"
+                    },
+                    "returning_players": {
+                        "description": "Signed in in both windows.",
+                        "type": "integer",
+                        "example": 3120,
+                        "x-ork-visibility": "public"
+                    },
+                    "churned_players": {
+                        "description": "Signed in in the previous window, not in this one.",
+                        "type": "integer",
+                        "example": 990,
+                        "x-ork-visibility": "public"
+                    },
+                    "one_time_visitors": {
+                        "description": "Exactly one sign-in ever, in the window.",
+                        "type": "integer",
+                        "example": 402,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "StateOfAmtgardKingdom": {
+                "description": "An active kingdom.",
+                "required": [
+                    "kingdom_id",
+                    "kingdom_name"
+                ],
+                "properties": {
+                    "kingdom_id": {
+                        "description": "The kingdom.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Its name.",
+                        "type": "string",
+                        "example": "The Kingdom of the Emerald Hills",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "StateOfAmtgardKingdomCount": {
+                "description": "A count for one kingdom.",
+                "required": [
+                    "kingdom_name",
+                    "count"
+                ],
+                "properties": {
+                    "kingdom_name": {
+                        "description": "The kingdom.",
+                        "type": "string",
+                        "example": "The Kingdom of the Emerald Hills",
+                        "x-ork-visibility": "public"
+                    },
+                    "count": {
+                        "description": "How many.",
+                        "type": "integer",
+                        "example": 4,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "StateOfAmtgardKingdomParks": {
+                "description": "Active and retired parks of one kingdom.",
+                "required": [
+                    "kingdom_id",
+                    "kingdom_name",
+                    "active_parks",
+                    "retired_parks",
+                    "active_per_retired",
+                    "sign_ins_per_park"
+                ],
+                "properties": {
+                    "kingdom_id": {
+                        "description": "The kingdom.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Its name.",
+                        "type": "string",
+                        "example": "The Kingdom of the Emerald Hills",
+                        "x-ork-visibility": "public"
+                    },
+                    "active_parks": {
+                        "description": "Active parks.",
+                        "type": "integer",
+                        "example": 41,
+                        "x-ork-visibility": "public"
+                    },
+                    "retired_parks": {
+                        "description": "Retired parks.",
+                        "type": "integer",
+                        "example": 18,
+                        "x-ork-visibility": "public"
+                    },
+                    "active_per_retired": {
+                        "description": "Active parks per retired park (one decimal); null when none is retired.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 2.3,
+                        "x-ork-visibility": "public"
+                    },
+                    "sign_ins_per_park": {
+                        "description": "Sign-ins in the window per active park; null with no active park.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 450.2,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "StateOfAmtgardKingdomSignIns": {
+                "description": "Sign-ins of one kingdom in the window.",
+                "required": [
+                    "kingdom_id",
+                    "kingdom_name",
+                    "sign_in_count",
+                    "percentage",
+                    "rank",
+                    "prior_period_count",
+                    "yoy_change",
+                    "yoy_pct_change"
+                ],
+                "properties": {
+                    "kingdom_id": {
+                        "description": "The kingdom.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Its name.",
+                        "type": "string",
+                        "example": "The Kingdom of the Emerald Hills",
+                        "x-ork-visibility": "public"
+                    },
+                    "sign_in_count": {
+                        "description": "Sign-ins in the window.",
+                        "type": "integer",
+                        "example": 18422,
+                        "x-ork-visibility": "public"
+                    },
+                    "percentage": {
+                        "description": "Share of all sign-ins listed, in percent (one decimal).",
+                        "type": "number",
+                        "example": 14.2,
+                        "x-ork-visibility": "public"
+                    },
+                    "rank": {
+                        "description": "Position by sign-ins, 1 for the most.",
+                        "type": "integer",
+                        "example": 1,
+                        "x-ork-visibility": "public"
+                    },
+                    "prior_period_count": {
+                        "description": "Sign-ins in the previous window of the same length.",
+                        "type": "integer",
+                        "example": 17210,
+                        "x-ork-visibility": "public"
+                    },
+                    "yoy_change": {
+                        "description": "This window minus the previous one.",
+                        "type": "integer",
+                        "example": 1212,
+                        "x-ork-visibility": "public"
+                    },
+                    "yoy_pct_change": {
+                        "description": "The change in percent of the previous window; null when it had none.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 7.0,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "StateOfAmtgardParkRef": {
+                "description": "A park.",
+                "required": [
+                    "park_id",
+                    "park_name",
+                    "kingdom_name"
+                ],
+                "properties": {
+                    "park_id": {
+                        "description": "The park.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Its name.",
+                        "type": "string",
+                        "example": "Felfrost",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Its kingdom.",
+                        "type": "string",
+                        "example": "The Kingdom of the Emerald Hills",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "StateOfAmtgardParkTrend": {
+                "description": "A park whose yearly sign-ins are falling (Spearman r below -0.5, at most 20 in the last year).",
+                "required": [
+                    "park_name",
+                    "kingdom_name",
+                    "last_year_count",
+                    "spearman_r",
+                    "trend_years"
+                ],
+                "properties": {
+                    "park_name": {
+                        "description": "The park.",
+                        "type": "string",
+                        "example": "Felfrost",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Its kingdom.",
+                        "type": "string",
+                        "example": "The Kingdom of the Emerald Hills",
+                        "x-ork-visibility": "public"
+                    },
+                    "last_year_count": {
+                        "description": "Sign-ins in the last year of the trend.",
+                        "type": "integer",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "spearman_r": {
+                        "description": "Rank correlation of sign-ins with time (-1 to 1).",
+                        "type": "number",
+                        "example": -0.8,
+                        "x-ork-visibility": "public"
+                    },
+                    "trend_years": {
+                        "description": "Sign-ins per year.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StateOfAmtgardYearCount"
+                        },
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "StateOfAmtgardParks": {
+                "description": "Park analysis for the window.",
+                "required": [
+                    "total_active",
+                    "avg_per_kingdom",
+                    "new_parks",
+                    "new_parks_count",
+                    "new_by_kingdom",
+                    "lost_parks",
+                    "lost_parks_count",
+                    "lost_by_kingdom",
+                    "downward_trend_parks",
+                    "parks_by_kingdom",
+                    "top_parks"
+                ],
+                "properties": {
+                    "total_active": {
+                        "description": "Active parks.",
+                        "type": "integer",
+                        "example": 612,
+                        "x-ork-visibility": "public"
+                    },
+                    "avg_per_kingdom": {
+                        "description": "Active parks per kingdom (one decimal).",
+                        "type": "number",
+                        "example": 16.5,
+                        "x-ork-visibility": "public"
+                    },
+                    "new_parks": {
+                        "description": "Parks whose first sign-in falls in the window.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StateOfAmtgardParkRef"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "new_parks_count": {
+                        "description": "How many new parks.",
+                        "type": "integer",
+                        "example": 14,
+                        "x-ork-visibility": "public"
+                    },
+                    "new_by_kingdom": {
+                        "description": "New parks per kingdom, most first.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StateOfAmtgardKingdomCount"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "lost_parks": {
+                        "description": "Retired parks whose last sign-in falls in the window.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StateOfAmtgardParkRef"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "lost_parks_count": {
+                        "description": "How many lost parks.",
+                        "type": "integer",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "lost_by_kingdom": {
+                        "description": "Lost parks per kingdom, most first.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StateOfAmtgardKingdomCount"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "downward_trend_parks": {
+                        "description": "Up to 15 active parks whose sign-ins are falling, steepest first.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StateOfAmtgardParkTrend"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "parks_by_kingdom": {
+                        "description": "Active and retired parks per kingdom, by kingdom name.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StateOfAmtgardKingdomParks"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "top_parks": {
+                        "description": "The ten parks with the most sign-ins.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StateOfAmtgardTopPark"
+                        },
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "StateOfAmtgardPlayerStats": {
+                "description": "Sign-in and credit statistics of a group of players.",
+                "required": [
+                    "players",
+                    "total_sign_ins",
+                    "avg_sign_ins",
+                    "std_dev_sign_ins",
+                    "min_sign_ins",
+                    "max_sign_ins",
+                    "avg_credits",
+                    "avg_credits_per_week",
+                    "avg_lifespan_years"
+                ],
+                "properties": {
+                    "players": {
+                        "description": "Players in the group.",
+                        "type": "integer",
+                        "example": 4120,
+                        "x-ork-visibility": "public"
+                    },
+                    "total_sign_ins": {
+                        "description": "Their sign-ins.",
+                        "type": "integer",
+                        "example": 61200,
+                        "x-ork-visibility": "public"
+                    },
+                    "avg_sign_ins": {
+                        "description": "Mean sign-ins per player (one decimal).",
+                        "type": "number",
+                        "example": 14.9,
+                        "x-ork-visibility": "public"
+                    },
+                    "std_dev_sign_ins": {
+                        "description": "Standard deviation of sign-ins per player.",
+                        "type": "number",
+                        "example": 12.1,
+                        "x-ork-visibility": "public"
+                    },
+                    "min_sign_ins": {
+                        "description": "Fewest sign-ins of a player.",
+                        "type": "integer",
+                        "example": 1,
+                        "x-ork-visibility": "public"
+                    },
+                    "max_sign_ins": {
+                        "description": "Most sign-ins of a player.",
+                        "type": "integer",
+                        "example": 98,
+                        "x-ork-visibility": "public"
+                    },
+                    "avg_credits": {
+                        "description": "Mean credits per player.",
+                        "type": "number",
+                        "example": 18.2,
+                        "x-ork-visibility": "public"
+                    },
+                    "avg_credits_per_week": {
+                        "description": "Mean credits per player per week of the window.",
+                        "type": "number",
+                        "example": 0.4,
+                        "x-ork-visibility": "public"
+                    },
+                    "avg_lifespan_years": {
+                        "description": "Ten-year figures only: mean years from first to last sign-in; null for the window.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 3.1,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "StateOfAmtgardPlayers": {
+                "description": "Player statistics: everyone who signed in, and regular players (4 or more sign-ins and 12 or more credits), for the window and for the ten years ending with it.",
+                "required": [
+                    "all",
+                    "regular",
+                    "trend_by_year",
+                    "trend_regular_by_year",
+                    "ten_year",
+                    "ten_year_regular"
+                ],
+                "properties": {
+                    "all": {
+                        "$ref": "#/components/schemas/StateOfAmtgardPlayerStats",
+                        "description": "Every player with a sign-in in the window.",
+                        "x-ork-visibility": "public"
+                    },
+                    "regular": {
+                        "$ref": "#/components/schemas/StateOfAmtgardPlayerStats",
+                        "description": "Regular players of the window.",
+                        "x-ork-visibility": "public"
+                    },
+                    "trend_by_year": {
+                        "description": "Sign-ins per year.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StateOfAmtgardYearCount"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "trend_regular_by_year": {
+                        "description": "Regular players per year.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StateOfAmtgardYearCount"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "ten_year": {
+                        "$ref": "#/components/schemas/StateOfAmtgardPlayerStats",
+                        "description": "Every player of the ten years ending with the window.",
+                        "x-ork-visibility": "public"
+                    },
+                    "ten_year_regular": {
+                        "$ref": "#/components/schemas/StateOfAmtgardPlayerStats",
+                        "description": "Regular players of those ten years.",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "StateOfAmtgardRetention": {
+                "description": "Conversion and retention of a mature cohort of new players (first sign-in before `cutoff`, followed to `ref_end`). Percentages have one decimal; values are null when the cohort is empty.",
+                "required": [
+                    "cutoff",
+                    "ref_end",
+                    "cohort",
+                    "mean_signins",
+                    "median_signins",
+                    "pct_one_and_done",
+                    "pct_ge2_visits",
+                    "pct_realjoin",
+                    "pct_ge6_visits",
+                    "real_joiners",
+                    "active_1yr",
+                    "active_2yr",
+                    "mean_active_months",
+                    "mean_tenure_months",
+                    "median_active_months",
+                    "median_tenure_months"
+                ],
+                "properties": {
+                    "cutoff": {
+                        "description": "Players whose first sign-in is before this date form the cohort.",
+                        "type": "string",
+                        "format": "date",
+                        "example": "2024-12-01",
+                        "x-ork-visibility": "public"
+                    },
+                    "ref_end": {
+                        "description": "Activity is counted up to this date.",
+                        "type": "string",
+                        "format": "date",
+                        "example": "2026-12-01",
+                        "x-ork-visibility": "public"
+                    },
+                    "cohort": {
+                        "description": "Players in the cohort.",
+                        "type": "integer",
+                        "example": 5120,
+                        "x-ork-visibility": "public"
+                    },
+                    "mean_signins": {
+                        "description": "Mean sign-in days per player.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 9.4,
+                        "x-ork-visibility": "public"
+                    },
+                    "median_signins": {
+                        "description": "Median sign-in days per player.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 3.0,
+                        "x-ork-visibility": "public"
+                    },
+                    "pct_one_and_done": {
+                        "description": "Percent who signed in on one day only.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 41.2,
+                        "x-ork-visibility": "public"
+                    },
+                    "pct_ge2_visits": {
+                        "description": "Percent with two or more sign-in days.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 58.8,
+                        "x-ork-visibility": "public"
+                    },
+                    "pct_realjoin": {
+                        "description": "Percent with four or more sign-in days.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 37.1,
+                        "x-ork-visibility": "public"
+                    },
+                    "pct_ge6_visits": {
+                        "description": "Percent with six or more sign-in days.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 30.4,
+                        "x-ork-visibility": "public"
+                    },
+                    "real_joiners": {
+                        "description": "Players with three or more sign-in days.",
+                        "type": "integer",
+                        "example": 2210,
+                        "x-ork-visibility": "public"
+                    },
+                    "active_1yr": {
+                        "description": "Percent of them still active after a year.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 44.0,
+                        "x-ork-visibility": "public"
+                    },
+                    "active_2yr": {
+                        "description": "Percent of them still active after two years.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 29.5,
+                        "x-ork-visibility": "public"
+                    },
+                    "mean_active_months": {
+                        "description": "Their mean months with a sign-in.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 11.2,
+                        "x-ork-visibility": "public"
+                    },
+                    "mean_tenure_months": {
+                        "description": "Their mean months from first to last sign-in.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 19.8,
+                        "x-ork-visibility": "public"
+                    },
+                    "median_active_months": {
+                        "description": "Their median months with a sign-in.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 7.0,
+                        "x-ork-visibility": "public"
+                    },
+                    "median_tenure_months": {
+                        "description": "Their median months from first to last sign-in.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 14.1,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "StateOfAmtgardSection": {
+                "description": "One section of the State of Amtgard report. Only the member named by `section` is filled; the other lists are empty and the other objects null.",
+                "required": [
+                    "section",
+                    "from",
+                    "to",
+                    "attendance_type",
+                    "kingdom_ids",
+                    "kingdoms",
+                    "classes",
+                    "parks",
+                    "players",
+                    "cohorts",
+                    "longevity",
+                    "retention",
+                    "awards"
+                ],
+                "properties": {
+                    "section": {
+                        "description": "The section returned.",
+                        "type": "string",
+                        "enum": [
+                            "kingdoms",
+                            "classes",
+                            "parks",
+                            "players",
+                            "cohorts",
+                            "longevity",
+                            "retention",
+                            "awards"
+                        ],
+                        "example": "kingdoms",
+                        "x-ork-visibility": "public"
+                    },
+                    "from": {
+                        "description": "First day of the window.",
+                        "type": "string",
+                        "format": "date",
+                        "example": "2026-01-01",
+                        "x-ork-visibility": "public"
+                    },
+                    "to": {
+                        "description": "Last day of the window.",
+                        "type": "string",
+                        "format": "date",
+                        "example": "2026-11-30",
+                        "x-ork-visibility": "public"
+                    },
+                    "attendance_type": {
+                        "description": "Which sign-ins were counted (award grants ignore it).",
+                        "type": "string",
+                        "enum": [
+                            "all",
+                            "in_person",
+                            "online"
+                        ],
+                        "example": "all",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_ids": {
+                        "description": "The kingdoms the section is limited to; empty for all active kingdoms.",
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "example": [],
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdoms": {
+                        "description": "`kingdoms`: sign-ins per kingdom with the change from the previous window of the same length.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StateOfAmtgardKingdomSignIns"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "classes": {
+                        "description": "`classes`: sign-ins per class.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StateOfAmtgardClassSignIns"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "parks": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/StateOfAmtgardParks",
+                                "description": "`parks`: new, lost, declining and busiest parks."
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "`parks`: new, lost, declining and busiest parks.",
+                        "x-ork-visibility": "public"
+                    },
+                    "players": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/StateOfAmtgardPlayers",
+                                "description": "`players`: sign-in and credit statistics for all and for regular players, this window and the last ten years."
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "`players`: sign-in and credit statistics for all and for regular players, this window and the last ten years.",
+                        "x-ork-visibility": "public"
+                    },
+                    "cohorts": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/StateOfAmtgardCohorts",
+                                "description": "`cohorts`: new, returning, churned and one-time players."
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "`cohorts`: new, returning, churned and one-time players.",
+                        "x-ork-visibility": "public"
+                    },
+                    "longevity": {
+                        "description": "`longevity`: players of the window by years since their first sign-in, in two-year buckets.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StateOfAmtgardBucket"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "retention": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/StateOfAmtgardRetention",
+                                "description": "`retention`: how a mature cohort of new players converted and stayed (ignores the window)."
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "`retention`: how a mature cohort of new players converted and stayed (ignores the window).",
+                        "x-ork-visibility": "public"
+                    },
+                    "awards": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/StateOfAmtgardAwards",
+                                "description": "`awards`: knighthoods, masterhoods and paragons granted."
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "`awards`: knighthoods, masterhoods and paragons granted.",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "StateOfAmtgardSectionEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `StateOfAmtgardSection`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/StateOfAmtgardSection"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "StateOfAmtgardTopPark": {
+                "description": "One of the parks with the most sign-ins in the window.",
+                "required": [
+                    "park_id",
+                    "park_name",
+                    "kingdom_name",
+                    "sign_in_count"
+                ],
+                "properties": {
+                    "park_id": {
+                        "description": "The park.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Its name.",
+                        "type": "string",
+                        "example": "Felfrost",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Its kingdom.",
+                        "type": "string",
+                        "example": "The Kingdom of the Emerald Hills",
+                        "x-ork-visibility": "public"
+                    },
+                    "sign_in_count": {
+                        "description": "Sign-ins in the window.",
+                        "type": "integer",
+                        "example": 1410,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "StateOfAmtgardYearCount": {
+                "description": "A count for one calendar year.",
+                "required": [
+                    "year",
+                    "count"
+                ],
+                "properties": {
+                    "year": {
+                        "description": "The year.",
+                        "type": "integer",
+                        "example": 2024,
+                        "x-ork-visibility": "public"
+                    },
+                    "count": {
+                        "description": "How many.",
+                        "type": "integer",
+                        "example": 52,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
             },
             "SurveyQuestionType": {
                 "description": "A question type the survey builder offers, and how surveys treat it.",
