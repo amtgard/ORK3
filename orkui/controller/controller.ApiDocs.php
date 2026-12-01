@@ -37,8 +37,14 @@ class Controller_ApiDocs extends Controller
         $this->data['SpecUrl'] = UIR . 'ApiDocs/spec';
         // A publishable, public-scope docs key, when the deployment configures one, so public
         // operations (GET /v2/ping) work in Try-it without the developer pasting a key.
-        $key = defined('ORK_API_DOCS_KEY') ? (string)ORK_API_DOCS_KEY : (string)getenv('ORK_API_DOCS_KEY');
-        $this->data['DocsKey'] = preg_match('/^ork_pk_[A-Za-z0-9_\-]{8,200}$/', $key) === 1 ? $key : '';
+        // The config files define ORK_API_DOCS_KEY from the environment (empty when unset).
+        $key = defined('ORK_API_DOCS_KEY') ? (string)ORK_API_DOCS_KEY : '';
+        if ($key === '') {
+            $key = (string)getenv('ORK_API_DOCS_KEY');
+        }
+        // KEY_RE ends in a bare `$`, which accepts a trailing newline; refuse any surrounding whitespace.
+        $parsed = ($key === '' || $key !== trim($key)) ? null : ApiKey::parse_key($key);
+        $this->data['DocsKey'] = ($parsed !== null && $parsed['type'] === 'publishable') ? $key : '';
     }
 
     public function spec($p = null)
