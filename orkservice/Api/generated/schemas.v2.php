@@ -42,6 +42,33 @@ return [
             'ping_url',
         ],
     ],
+    'AttendanceClass' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'class_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'active' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'class_id',
+            'name',
+            'active',
+        ],
+    ],
     'Authorization' => [
         'type' => 'object',
         'nullable' => false,
@@ -220,6 +247,83 @@ return [
         ],
         'required' => [],
     ],
+    'Award' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'award_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'is_ladder' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'is_title' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'title_class' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'peerage' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'knight',
+                    'squire',
+                    'man_at_arms',
+                    'page',
+                    'lords_page',
+                    'master',
+                    'paragon',
+                    'apprentice',
+                    'kingdom_level_award',
+                ],
+                'visibility' => 'public',
+            ],
+            'officer_role' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'kingdom',
+                    'park',
+                    'principality',
+                    'bod',
+                    'other_officer',
+                ],
+                'visibility' => 'public',
+            ],
+            'deprecated' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'award_id',
+            'name',
+            'is_ladder',
+            'is_title',
+            'title_class',
+            'peerage',
+            'officer_role',
+            'deprecated',
+        ],
+    ],
     'BatchItemResult' => [
         'type' => 'object',
         'nullable' => false,
@@ -256,6 +360,26 @@ return [
             'status',
             'code',
             'detail',
+        ],
+    ],
+    'ClassLevel' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'level' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'credits_required' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'level',
+            'credits_required',
         ],
     ],
     'EventSummary' => [
@@ -1025,6 +1149,36 @@ return [
             'is_legend',
         ],
     ],
+    'PrideFlag' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'key' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'colors' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'string',
+                    'nullable' => false,
+                ],
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'key',
+            'name',
+            'colors',
+        ],
+    ],
     'Problem' => [
         'type' => 'object',
         'nullable' => false,
@@ -1168,6 +1322,139 @@ return [
             'message',
         ],
     ],
+    'Pronoun' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'pronoun_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'subject' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'object' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'possessive' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'possessive_pronoun' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'reflexive' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'pronoun_id',
+            'subject',
+            'object',
+            'possessive',
+            'possessive_pronoun',
+            'reflexive',
+        ],
+    ],
+    'ScheduleCategory' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'key' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'tag' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'icon' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'color' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'background' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'color_dark' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'background_dark' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'bold' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'aliases' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'string',
+                    'nullable' => false,
+                ],
+                'visibility' => 'public',
+            ],
+            'keywords' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'string',
+                    'nullable' => false,
+                ],
+                'visibility' => 'public',
+            ],
+            'keyword_rank' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'name',
+            'key',
+            'tag',
+            'icon',
+            'color',
+            'background',
+            'color_dark',
+            'background_dark',
+            'bold',
+            'aliases',
+            'keywords',
+            'keyword_rank',
+        ],
+    ],
     'Session' => [
         'type' => 'object',
         'nullable' => false,
@@ -1271,6 +1558,42 @@ return [
             ],
         ],
     ],
+    'SurveyQuestionType' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'answerable' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'show_if_source' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'option_roles' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'string',
+                    'nullable' => false,
+                ],
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'type',
+            'answerable',
+            'show_if_source',
+            'option_roles',
+        ],
+    ],
     'UnitSummary' => [
         'type' => 'object',
         'nullable' => false,
@@ -1301,6 +1624,174 @@ return [
             'unit_id',
             'name',
             'type',
+        ],
+    ],
+    'VotingRuleSet' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'attendance_required' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'months_window' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'min_membership_months' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'attendance_mode' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'count',
+                    'days',
+                    'weeks',
+                ],
+                'visibility' => 'public',
+            ],
+            'province_mode' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'week_offset' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'kingdom_event_bonus' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'active_knight_threshold' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'active_member_threshold' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'all_kingdoms' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'days_window' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'min_age' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'max_credits_per_event' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'max_outside_kingdom_credits' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'week_snap' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'membership_mode' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'park_member_since',
+                    'first_attendance',
+                ],
+                'visibility' => 'public',
+            ],
+            'show_event_count' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'exclude_events' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'waiver_age_months' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'min_distinct_months' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'home_park_only' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'dues_home_park_only' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'office_counts_as_dues' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'require_kingdom_event' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'kingdom_id',
+            'attendance_required',
+            'months_window',
+            'min_membership_months',
+            'attendance_mode',
+            'province_mode',
+            'week_offset',
+            'kingdom_event_bonus',
+            'active_knight_threshold',
+            'active_member_threshold',
+            'all_kingdoms',
+            'days_window',
+            'min_age',
+            'max_credits_per_event',
+            'max_outside_kingdom_credits',
+            'week_snap',
+            'membership_mode',
+            'show_event_count',
+            'exclude_events',
+            'waiver_age_months',
+            'min_distinct_months',
+            'home_park_only',
+            'dues_home_park_only',
+            'office_counts_as_dues',
+            'require_kingdom_event',
         ],
     ],
 ];

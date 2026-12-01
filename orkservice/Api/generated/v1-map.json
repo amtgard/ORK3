@@ -1,4 +1,7 @@
 {
+    "Attendance/GetClasses": [
+        "listAttendanceClasses"
+    ],
     "Authorization/Authorize": [
         "createSession"
     ],
@@ -19,6 +22,9 @@
     ],
     "AuthorizationGate/HasAuthority": [
         "createMyAuthorizationCheck"
+    ],
+    "Award/GetAwardList": [
+        "listAwards"
     ],
     "Player/AddNote": [
         "createPlayerNote"

@@ -171,6 +171,118 @@
                 "x-ork-cache": 300
             }
         },
+        "/v2/awards": {
+            "get": {
+                "tags": [
+                    "Reference"
+                ],
+                "summary": "List the global award catalogue",
+                "description": "Returns every award and title in the global catalogue that kingdoms draw their own award lists from: name, whether it is a ladder award or a title, its title class, peerage and the office it marks. Ladder awards come last, then titles, then by name. Filter with `is_ladder` and `is_title`. Deprecated awards are included and flagged. A kingdom's own list is under the kingdom. Anyone may call it, with or without a key. It is cached for an hour.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 3600 s without a login.",
+                "operationId": "listAwards",
+                "parameters": [
+                    {
+                        "name": "is_ladder",
+                        "in": "query",
+                        "description": "Only ladder awards (true) or only non-ladder awards (false).",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean",
+                            "example": true
+                        }
+                    },
+                    {
+                        "name": "is_title",
+                        "in": "query",
+                        "description": "Only titles (true) or only non-titles (false).",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean",
+                            "example": false
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The awards.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AwardListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 3600,
+                "x-ork-person-level": false,
+                "x-ork-replaces": [
+                    "Award/GetAwardList"
+                ]
+            }
+        },
+        "/v2/kingdoms/{kingdom_id}/voting-rules": {
+            "get": {
+                "tags": [
+                    "Kingdoms"
+                ],
+                "summary": "Get a kingdom's voting rules",
+                "description": "Returns the voting-eligibility rule set stored for one kingdom or principality. A kingdom that exists but has no stored rules answers 404 (the generic defaults apply to it); so does an unknown id. Anyone may call it, with or without a key. The rules change with a release and are cached for an hour.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 3600 s without a login.",
+                "operationId": "getKingdomVotingRules",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The kingdom's rule set.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/VotingRuleSetEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 3600,
+                "x-ork-person-level": false
+            }
+        },
         "/v2/me": {
             "get": {
                 "tags": [
@@ -1041,6 +1153,291 @@
                 ]
             }
         },
+        "/v2/reference/attendance-classes": {
+            "get": {
+                "tags": [
+                    "Reference"
+                ],
+                "summary": "List the classes a player can sign in as",
+                "description": "Returns the classes offered at sign-in (Archer, Healer, Monk and so on). Retired classes are left out unless `include_inactive` is true. Anyone may call it, with or without a key. The list changes rarely and is cached for an hour.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 3600 s without a login.",
+                "operationId": "listAttendanceClasses",
+                "parameters": [
+                    {
+                        "name": "include_inactive",
+                        "in": "query",
+                        "description": "Also list retired classes.",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean",
+                            "default": false,
+                            "example": false
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The classes, in id order.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AttendanceClassListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 3600,
+                "x-ork-person-level": false,
+                "x-ork-replaces": [
+                    "Attendance/GetClasses"
+                ]
+            }
+        },
+        "/v2/reference/class-levels": {
+            "get": {
+                "tags": [
+                    "Reference"
+                ],
+                "summary": "List the class level thresholds",
+                "description": "Returns the six class levels and the total credits in one class a player needs to reach each. A player's level in a class is the highest level whose threshold their credits meet. Anyone may call it, with or without a key. The list is fixed and is cached for a day.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 86400 s without a login.",
+                "operationId": "listClassLevels",
+                "responses": {
+                    "200": {
+                        "description": "The levels, lowest first.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ClassLevelListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 86400,
+                "x-ork-person-level": false
+            }
+        },
+        "/v2/reference/pride-flags": {
+            "get": {
+                "tags": [
+                    "Reference"
+                ],
+                "summary": "List the pride flag gradients",
+                "description": "Returns the pride flags a player can choose for the Amtpride nameplate on their profile: the preset key stored on the profile, the flag name and its ordered colour stops. Anyone may call it, with or without a key. The list is fixed between releases and is cached for a day.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 86400 s without a login.",
+                "operationId": "listPrideFlags",
+                "responses": {
+                    "200": {
+                        "description": "The flags, in display order.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PrideFlagListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 86400,
+                "x-ork-person-level": false
+            }
+        },
+        "/v2/reference/pronouns": {
+            "get": {
+                "tags": [
+                    "Reference"
+                ],
+                "summary": "List the pronoun sets",
+                "description": "Returns every pronoun set a player can choose, in id order, with the forms the profile page shows. A set may leave a form blank. Anyone may call it, with or without a key. The list changes rarely and is cached for a day.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 86400 s without a login.",
+                "operationId": "listPronouns",
+                "responses": {
+                    "200": {
+                        "description": "The pronoun sets.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PronounListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 86400,
+                "x-ork-person-level": false
+            }
+        },
+        "/v2/reference/schedule-categories": {
+            "get": {
+                "tags": [
+                    "Reference"
+                ],
+                "summary": "List the event schedule categories",
+                "description": "Returns the categories an event schedule item can carry (Tournament, Feast and Food, Court and so on) with the icon and the light and dark colours the website draws them in, the entry-grammar tag and aliases, and the title keywords used to guess a category. In display order. Anyone may call it, with or without a key. The list changes rarely and is cached for a day.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 86400 s without a login.",
+                "operationId": "listScheduleCategories",
+                "responses": {
+                    "200": {
+                        "description": "The categories, in display order.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ScheduleCategoryListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 86400,
+                "x-ork-person-level": false
+            }
+        },
+        "/v2/reference/survey-question-types": {
+            "get": {
+                "tags": [
+                    "Reference"
+                ],
+                "summary": "List the survey question types",
+                "description": "Returns the question types the survey builder offers, in palette order: whether respondents answer them, whether a later question may depend on their answer, and the kinds of option each owns. Anyone may call it, with or without a key. The list changes with a release and is cached for an hour.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 3600 s without a login.",
+                "operationId": "listSurveyQuestionTypes",
+                "responses": {
+                    "200": {
+                        "description": "The question types, in palette order.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SurveyQuestionTypeListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 3600,
+                "x-ork-person-level": false
+            }
+        },
+        "/v2/reference/voting-rules": {
+            "get": {
+                "tags": [
+                    "Reference"
+                ],
+                "summary": "List the stored voting rules of every kingdom",
+                "description": "Returns the voting-eligibility rule set the ORK stores for each kingdom that has one, in kingdom id order. A kingdom not listed has no stored rules and the generic defaults apply. These are the rules the voting eligibility report applies. Anyone may call it, with or without a key. The rules change with a release and are cached for an hour.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 3600 s without a login.",
+                "operationId": "listVotingRules",
+                "responses": {
+                    "200": {
+                        "description": "One rule set per kingdom that has one.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/VotingRuleSetListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 3600,
+                "x-ork-person-level": false
+            }
+        },
         "/v2/sessions": {
             "post": {
                 "tags": [
@@ -1183,6 +1580,100 @@
                                 "type": "string",
                                 "description": "Path of this response from the server root.",
                                 "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "AttendanceClass": {
+                "description": "A class a player can sign in as (Archer, Healer, ...).",
+                "required": [
+                    "class_id",
+                    "name",
+                    "active"
+                ],
+                "properties": {
+                    "class_id": {
+                        "description": "Class id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 2,
+                        "x-ork-visibility": "public"
+                    },
+                    "name": {
+                        "description": "Class name.",
+                        "type": "string",
+                        "example": "Archer",
+                        "x-ork-visibility": "public"
+                    },
+                    "active": {
+                        "description": "False when the class is retired and no longer offered at sign-in.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "AttendanceClassListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `AttendanceClass`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `AttendanceClass` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/AttendanceClass"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
                             }
                         }
                     }
@@ -1491,6 +1982,155 @@
                     }
                 }
             },
+            "Award": {
+                "description": "An award or title in the global catalogue every kingdom draws from.",
+                "required": [
+                    "award_id",
+                    "name",
+                    "is_ladder",
+                    "is_title",
+                    "title_class",
+                    "peerage",
+                    "officer_role",
+                    "deprecated"
+                ],
+                "properties": {
+                    "award_id": {
+                        "description": "Award definition id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "name": {
+                        "description": "Award or title name.",
+                        "type": "string",
+                        "example": "Order of the Rose",
+                        "x-ork-visibility": "public"
+                    },
+                    "is_ladder": {
+                        "description": "True for a ladder award (given in ranks, one per level).",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    },
+                    "is_title": {
+                        "description": "True when the award is a title.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "title_class": {
+                        "description": "Cosmetic ordering class of titles; higher sorts first.",
+                        "type": "integer",
+                        "example": 10,
+                        "x-ork-visibility": "public"
+                    },
+                    "peerage": {
+                        "description": "The peerage the award belongs to, or none.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "knight",
+                            "squire",
+                            "man_at_arms",
+                            "page",
+                            "lords_page",
+                            "master",
+                            "paragon",
+                            "apprentice",
+                            "kingdom_level_award"
+                        ],
+                        "example": "none",
+                        "x-ork-visibility": "public"
+                    },
+                    "officer_role": {
+                        "description": "The kind of office the award marks, or none.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "kingdom",
+                            "park",
+                            "principality",
+                            "bod",
+                            "other_officer"
+                        ],
+                        "example": "none",
+                        "x-ork-visibility": "public"
+                    },
+                    "deprecated": {
+                        "description": "True when the award is deprecated and should not be offered for new grants.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "AwardListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `Award`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `Award` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/Award"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
             "BatchItemResult": {
                 "description": "Outcome of one item of a batch (recommendation batches, court finalize, question imports, schedule batches).",
                 "required": [
@@ -1541,6 +2181,92 @@
                     }
                 },
                 "type": "object"
+            },
+            "ClassLevel": {
+                "description": "One class level and the credits a player needs to reach it.",
+                "required": [
+                    "level",
+                    "credits_required"
+                ],
+                "properties": {
+                    "level": {
+                        "description": "Class level, 1 to 6.",
+                        "type": "integer",
+                        "example": 2,
+                        "x-ork-visibility": "public"
+                    },
+                    "credits_required": {
+                        "description": "Total credits in a class needed to reach this level (0 for level 1).",
+                        "type": "integer",
+                        "example": 5,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ClassLevelListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `ClassLevel`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `ClassLevel` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/ClassLevel"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
             },
             "EventSummary": {
                 "description": "An event as another item embeds or lists it. Draft events are never listed here (they carry no flag).",
@@ -2851,6 +3577,106 @@
                 },
                 "type": "object"
             },
+            "PrideFlag": {
+                "description": "A pride flag gradient a player may pick for the Amtpride nameplate.",
+                "required": [
+                    "key",
+                    "name",
+                    "colors"
+                ],
+                "properties": {
+                    "key": {
+                        "description": "Preset key, as stored on the player profile.",
+                        "type": "string",
+                        "example": "pride6",
+                        "x-ork-visibility": "public"
+                    },
+                    "name": {
+                        "description": "Flag name.",
+                        "type": "string",
+                        "example": "6-Color Pride",
+                        "x-ork-visibility": "public"
+                    },
+                    "colors": {
+                        "description": "Ordered hex colour stops of the gradient, left to right.",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "example": [
+                            "#e40303",
+                            "#ff8c00",
+                            "#ffed00"
+                        ],
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "PrideFlagListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `PrideFlag`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `PrideFlag` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/PrideFlag"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
             "Problem": {
                 "description": "RFC 9457 problem details. `code` is the stable machine-readable value; `title` is fixed per code; `detail` describes this occurrence.",
                 "required": [
@@ -2979,6 +3805,304 @@
                     }
                 },
                 "type": "object"
+            },
+            "Pronoun": {
+                "description": "A pronoun set a player may choose, as the profile shows it.",
+                "required": [
+                    "pronoun_id",
+                    "subject",
+                    "object",
+                    "possessive",
+                    "possessive_pronoun",
+                    "reflexive"
+                ],
+                "properties": {
+                    "pronoun_id": {
+                        "description": "Pronoun set id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 2,
+                        "x-ork-visibility": "public"
+                    },
+                    "subject": {
+                        "description": "Subject form (he, she, they ...). Null when the set leaves it blank.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "he",
+                        "x-ork-visibility": "public"
+                    },
+                    "object": {
+                        "description": "Object form (him, her, them ...).",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "him",
+                        "x-ork-visibility": "public"
+                    },
+                    "possessive": {
+                        "description": "Possessive determiner (his, her, their ...).",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "his",
+                        "x-ork-visibility": "public"
+                    },
+                    "possessive_pronoun": {
+                        "description": "Possessive pronoun (his, hers, theirs ...).",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "his",
+                        "x-ork-visibility": "public"
+                    },
+                    "reflexive": {
+                        "description": "Reflexive form (himself, herself, themself ...).",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "himself",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "PronounListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `Pronoun`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `Pronoun` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/Pronoun"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "ScheduleCategory": {
+                "description": "A category an event schedule item can carry, with the colours and icon the website draws it in.",
+                "required": [
+                    "name",
+                    "key",
+                    "tag",
+                    "icon",
+                    "color",
+                    "background",
+                    "color_dark",
+                    "background_dark",
+                    "bold",
+                    "aliases",
+                    "keywords",
+                    "keyword_rank"
+                ],
+                "properties": {
+                    "name": {
+                        "description": "Category name, as stored on a schedule item.",
+                        "type": "string",
+                        "example": "Feast and Food",
+                        "x-ork-visibility": "public"
+                    },
+                    "key": {
+                        "description": "Keyboard shortcut of the category in the schedule editor.",
+                        "type": "string",
+                        "example": "6",
+                        "x-ork-visibility": "public"
+                    },
+                    "tag": {
+                        "description": "The hashtag the schedule entry grammar writes for this category.",
+                        "type": "string",
+                        "example": "feast",
+                        "x-ork-visibility": "public"
+                    },
+                    "icon": {
+                        "description": "Font Awesome icon class.",
+                        "type": "string",
+                        "example": "fa-utensils",
+                        "x-ork-visibility": "public"
+                    },
+                    "color": {
+                        "description": "Text and accent colour (light theme), hex.",
+                        "type": "string",
+                        "example": "#e65100",
+                        "x-ork-visibility": "public"
+                    },
+                    "background": {
+                        "description": "Background colour (light theme), hex.",
+                        "type": "string",
+                        "example": "#fff3e0",
+                        "x-ork-visibility": "public"
+                    },
+                    "color_dark": {
+                        "description": "Text and accent colour (dark theme), hex.",
+                        "type": "string",
+                        "example": "#ffb74d",
+                        "x-ork-visibility": "public"
+                    },
+                    "background_dark": {
+                        "description": "Background colour (dark theme), hex.",
+                        "type": "string",
+                        "example": "#3a2410",
+                        "x-ork-visibility": "public"
+                    },
+                    "bold": {
+                        "description": "Solid fill colour behind white text, hex.",
+                        "type": "string",
+                        "example": "#bf4d00",
+                        "x-ork-visibility": "public"
+                    },
+                    "aliases": {
+                        "description": "Other names the entry grammar accepts for this category.",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "example": [
+                            "feast",
+                            "food"
+                        ],
+                        "x-ork-visibility": "public"
+                    },
+                    "keywords": {
+                        "description": "Title words that suggest this category.",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "example": [
+                            "feast",
+                            "dinner"
+                        ],
+                        "x-ork-visibility": "public"
+                    },
+                    "keyword_rank": {
+                        "description": "Order in which categories are tried when guessing from a title; lower is tried first.",
+                        "type": "integer",
+                        "example": 2,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ScheduleCategoryListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `ScheduleCategory`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `ScheduleCategory` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/ScheduleCategory"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
             },
             "Session": {
                 "description": "A session token, returned once in the body of the answer that creates or rotates it and never again. Send it as `Authorization: Bearer <token>`; never put it in a URL.",
@@ -3199,6 +4323,111 @@
                     }
                 }
             },
+            "SurveyQuestionType": {
+                "description": "A question type the survey builder offers, and how surveys treat it.",
+                "required": [
+                    "type",
+                    "answerable",
+                    "show_if_source",
+                    "option_roles"
+                ],
+                "properties": {
+                    "type": {
+                        "description": "Question type code, as stored on a survey question.",
+                        "type": "string",
+                        "example": "single",
+                        "x-ork-visibility": "public"
+                    },
+                    "answerable": {
+                        "description": "True when respondents give an answer; false for the presentational section and image blocks.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    },
+                    "show_if_source": {
+                        "description": "True when a later question may be shown or hidden depending on the answer to this one.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    },
+                    "option_roles": {
+                        "description": "The kinds of option the type owns (choice, or row and column for a matrix). Empty when it owns none.",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "example": [
+                            "choice"
+                        ],
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "SurveyQuestionTypeListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `SurveyQuestionType`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `SurveyQuestionType` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/SurveyQuestionType"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
             "UnitSummary": {
                 "description": "A unit (company or household) as another item embeds or lists it.",
                 "required": [
@@ -3236,6 +4465,294 @@
                     }
                 },
                 "type": "object"
+            },
+            "VotingRuleSet": {
+                "description": "A kingdom's stored voting-eligibility rules, as the voting eligibility report applies them. A rule the kingdom does not use is 0 or false (membership_mode defaults to park_member_since).",
+                "required": [
+                    "kingdom_id",
+                    "attendance_required",
+                    "months_window",
+                    "min_membership_months",
+                    "attendance_mode",
+                    "province_mode",
+                    "week_offset",
+                    "kingdom_event_bonus",
+                    "active_knight_threshold",
+                    "active_member_threshold",
+                    "all_kingdoms",
+                    "days_window",
+                    "min_age",
+                    "max_credits_per_event",
+                    "max_outside_kingdom_credits",
+                    "week_snap",
+                    "membership_mode",
+                    "show_event_count",
+                    "exclude_events",
+                    "waiver_age_months",
+                    "min_distinct_months",
+                    "home_park_only",
+                    "dues_home_park_only",
+                    "office_counts_as_dues",
+                    "require_kingdom_event"
+                ],
+                "properties": {
+                    "kingdom_id": {
+                        "description": "Kingdom or principality the rule set belongs to.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 14,
+                        "x-ork-visibility": "public"
+                    },
+                    "attendance_required": {
+                        "description": "Sign-ins, days or weeks of attendance required in the window, by attendance mode.",
+                        "type": "integer",
+                        "example": 6,
+                        "x-ork-visibility": "public"
+                    },
+                    "months_window": {
+                        "description": "Months of history the window covers (0 when a day window is used).",
+                        "type": "integer",
+                        "example": 6,
+                        "x-ork-visibility": "public"
+                    },
+                    "min_membership_months": {
+                        "description": "Months of membership required.",
+                        "type": "integer",
+                        "example": 6,
+                        "x-ork-visibility": "public"
+                    },
+                    "attendance_mode": {
+                        "description": "How attendance is counted: sign-ins, distinct days or distinct weeks.",
+                        "type": "string",
+                        "enum": [
+                            "count",
+                            "days",
+                            "weeks"
+                        ],
+                        "example": "weeks",
+                        "x-ork-visibility": "public"
+                    },
+                    "province_mode": {
+                        "description": "True when attendance is counted within the province rather than the kingdom.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "week_offset": {
+                        "description": "Offset in days of the week start used when counting weeks; 0 when unused.",
+                        "type": "integer",
+                        "example": 0,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_event_bonus": {
+                        "description": "True when a kingdom event counts as extra attendance.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "active_knight_threshold": {
+                        "description": "Attendance a knight needs to count as active; 0 when unused.",
+                        "type": "integer",
+                        "example": 0,
+                        "x-ork-visibility": "public"
+                    },
+                    "active_member_threshold": {
+                        "description": "Attendance a member needs to count as active; 0 when unused.",
+                        "type": "integer",
+                        "example": 0,
+                        "x-ork-visibility": "public"
+                    },
+                    "all_kingdoms": {
+                        "description": "True when attendance anywhere counts, not only in this kingdom.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "days_window": {
+                        "description": "Days of history the window covers; 0 when a month window is used.",
+                        "type": "integer",
+                        "example": 0,
+                        "x-ork-visibility": "public"
+                    },
+                    "min_age": {
+                        "description": "Minimum age in years; 0 when none. The ORK holds no birth dates, so officers confirm it by hand.",
+                        "type": "integer",
+                        "example": 0,
+                        "x-ork-visibility": "public"
+                    },
+                    "max_credits_per_event": {
+                        "description": "Most credits one event may add; 0 when unlimited.",
+                        "type": "integer",
+                        "example": 0,
+                        "x-ork-visibility": "public"
+                    },
+                    "max_outside_kingdom_credits": {
+                        "description": "Most credits earned outside the kingdom that count; 0 when unlimited.",
+                        "type": "integer",
+                        "example": 0,
+                        "x-ork-visibility": "public"
+                    },
+                    "week_snap": {
+                        "description": "True when the window start snaps to a week boundary.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "membership_mode": {
+                        "description": "What membership age is measured from: the park member-since date or the first attendance in the kingdom.",
+                        "type": "string",
+                        "enum": [
+                            "park_member_since",
+                            "first_attendance"
+                        ],
+                        "example": "park_member_since",
+                        "x-ork-visibility": "public"
+                    },
+                    "show_event_count": {
+                        "description": "True when the report also shows how many counted sign-ins were at events.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "exclude_events": {
+                        "description": "True when only non-event (park day) sign-ins count.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "waiver_age_months": {
+                        "description": "Months a waiver must have been on file; 0 when unused. It is shown as a caveat, not checked.",
+                        "type": "integer",
+                        "example": 0,
+                        "x-ork-visibility": "public"
+                    },
+                    "min_distinct_months": {
+                        "description": "Counted sign-ins must fall in at least this many calendar months; 0 when unused.",
+                        "type": "integer",
+                        "example": 0,
+                        "x-ork-visibility": "public"
+                    },
+                    "home_park_only": {
+                        "description": "True when only sign-ins at their own home park count.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "dues_home_park_only": {
+                        "description": "True when dues must be paid at their own home park.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "office_counts_as_dues": {
+                        "description": "True when holding a kingdom or park office stands in for dues.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "require_kingdom_event": {
+                        "description": "True when at least one counted sign-in must be at a kingdom-sponsored event.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "VotingRuleSetEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `VotingRuleSet`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/VotingRuleSet"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "VotingRuleSetListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `VotingRuleSet`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `VotingRuleSet` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/VotingRuleSet"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
             }
         },
         "responses": {
