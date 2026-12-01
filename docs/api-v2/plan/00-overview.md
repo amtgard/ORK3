@@ -215,6 +215,7 @@ Rules:
 - A Bearer token without a key is refused (`401 key_required`). The app must be identifiable for monitoring and revocation.
 - A publishable key never carries privilege on its own. Without a Bearer token it reaches only `public` and `key` policies, whatever scopes are stored on it.
 - `admin:read`, `admin:write` and `idp:integration` cannot be granted to a publishable key (`Scopes::PUBLISHABLE_FORBIDDEN`). Admin API use therefore needs a secret key as well as an admin's token, so a stolen admin token plus any extractable browser key cannot reach admin routes. `admin:*` can only be granted to a key whose owner is an ORK admin, and it is re-checked on every request (the owner losing admin drops the scope's effect).
+- On write routes (any method but GET), an allow that rests only on the global-admin grant also needs `admin:write` among the key's scopes, so an admin writing through an officer route needs a secret key too (403 `insufficient_scope` otherwise). An admin who also holds a real grant on that scope passes as before; reads are unchanged (Phase 3 P3-22, user decision U-P3-2). Granting and revoking global admin is Admin UI only (U-P3-1).
 - `acts_as_owner` (D11) is restricted because it turns a key into a standing credential for a person (decisions U7 and U15, reconciled 2026-11-24):
   - **Admin request, owner activation.** Keys are admin-issued only, so an ORK admin creates an `acts_as_owner` key, but only as an **inactive request** (`status = 'pending'`, no secret generated). The key activates only when the owning player confirms it in-app (task F-32) after re-entering their password (step-up). No admin, and nobody who has compromised an admin account, can produce a working key that acts as another player without that player's password, and the confirmation is on record (`owner_confirmed_at`, audit `key.owner_confirmed`).
   - **The secret goes to the owner.** The key material is generated at the moment of confirmation and shown once to the owner on the confirmation page; the requesting admin never sees it (see new question N1 in section 12).
@@ -533,13 +534,13 @@ The maintainer answered every open decision on 2026-11-24. This table is the rec
 |---|---|---|---|---|
 | 1 Foundation | Kernel, auth, keys, session-token hashing, spec pipeline, docs, shell edits, reference resource | Scheduled | 6 | 33 |
 | 2 Read fan-out | Shared schemas, then public and gated reads for every family | Scheduled | 3 | 23 |
-| 3 Write fan-out | Mutations and complex families | Scheduled | 4 | 27 |
+| 3 Write fan-out | Mutations and complex families | Scheduled | 4 (after W-00) | 28 |
 | 4 Hardening | Security tests, abuse controls, dashboards, CI, go-live gate | Scheduled | 2 | 14 |
 | 5 v1 deprecation tooling | Monitoring, `Deprecation` header, freeze, SOAP removal, guides | Scheduled | 2 | 12 |
 | 6 v1 security floor (optional) | Ready to run; risk accepted instead (U1) | Optional, unscheduled | 2 | 10 |
 | 7 v1 retirement | Staged retirement design and criteria (U2) | Deferred, not scheduled | 3 | 8 |
-| **Scheduled (Phases 1 to 5)** | | | **17** | **109** |
-| **Documented in total** | | | **22** | **127** |
+| **Scheduled (Phases 1 to 5)** | | | **17** | **110** |
+| **Documented in total** | | | **22** | **128** |
 
 ---
 
@@ -559,3 +560,5 @@ The maintainer answered every open decision on 2026-11-24. This table is the rec
 - Counts: Phase 1 now 33 tasks (F-31, F-32, F-33 added); totals 109 scheduled tasks in Phases 1 to 5, 127 documented. No task removed.
 
 **2026-11-24, Phase 1 pre-flight scan.** Rulings R-01 to R-50 were applied to `02-phase-1-foundation.md` (list at its end). Matching edits here: 5.2 no longer calls the effective-suspension rule "the same rule as website login" (R-43); 5.1 names `ORK_API_KEY_PEPPER_VERSION` (R-25); 6.6 schedules the audit purge through `bin/api-maintenance.php` and a cron line, since no daily job runner exists (R-32); 11.1 deploys F-31 as widen migration, code, then hashing migration (R-42); 3.2 points at Phase 1 section 3.10 for the exact middleware nesting (R-08, R-09).
+
+**2026-12-01, Phase 3 pre-flight scan.** Rulings P3-01 to P3-53 and user decisions U-P3-1 to U-P3-3 were applied to `02-phase-3-write-fanout.md` (list at its end). Matching edits here: 5.2 gains the admin-only write rule (P3-22, U-P3-2) and notes that global-admin grants are Admin UI only (U-P3-1); 13 counts Phase 3 at 28 tasks with the new infrastructure task W-00 (P3-01), so 110 scheduled and 128 documented.
