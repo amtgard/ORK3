@@ -1138,15 +1138,16 @@ $(document).ready(function() {
         $(this).find('.pn-level').text(level);
 
         var maxCredits = thresholds.length ? thresholds[thresholds.length - 1] : null;
-        var nearThresholds = thresholds.length > 1 ? thresholds.slice(0, -1) : [];
         var badge = '';
         if (maxCredits !== null && credits >= maxCredits) {
             badge = 'max';
         } else {
-            for (var i = 0; i < nearThresholds.length; i++) {
-                var t = nearThresholds[i];
+            // Every threshold counts for "soon", the last one included. Reaching
+            // the last one is caught above and shows the Level 6 badge instead.
+            for (var i = 0; i < thresholds.length; i++) {
+                var t = thresholds[i];
                 if (credits === t) { badge = 'leveled'; break; }
-                else if (credits === t - 1 || credits === t - 2) { badge = 'soon'; break; }
+                else if (credits >= t - 2 && credits < t) { badge = 'soon'; break; }
             }
         }
         // A Legend's levels are history: no prompts about levelling up.
