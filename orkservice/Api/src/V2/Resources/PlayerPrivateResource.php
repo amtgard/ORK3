@@ -229,6 +229,133 @@ final class PlayerPrivateResource
         return Result::collection($items, 'AuthorizationGrant', null, static fn (): Subject => Subject::player($playerId), ['count' => count($items)]);
     }
 
+    #[OA\Get(
+        path: '/v2/players/{player_id}/dues',
+        operationId: 'listPlayerDues',
+        summary: 'List a player\'s dues records',
+        description: 'Returns the player\'s dues records, newest first (at most 200): the kingdom and park paid to, the paid period and whether it is for life. Revoked records are '
+            . 'left out unless `include_revoked` is true. A Legend has no dues: the website hides them for everyone, and so does this list. Only the player themself, officers '
+            . 'with edit authority over their home park or kingdom, and ORK admins may call it.',
+        tags: ['Players'],
+        security: [['orkKey' => [], 'bearer' => []]],
+        parameters: [
+            new OA\Parameter(ref: '#/components/parameters/PlayerId'),
+            new OA\Parameter(name: 'include_revoked', in: 'query', required: false, description: 'Also list revoked dues records.', schema: new OA\Schema(type: 'boolean', default: false, example: false)),
+        ],
+        responses: [
+            new OA\Response(response: 200, description: 'The dues records.', content: new OA\JsonContent(ref: '#/components/schemas/PlayerDuesEntryListEnvelope')),
+            new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
+            new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
+            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
+            new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
+            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+        ],
+        x: ['ork-scope' => 'players:sensitive', 'ork-policy' => self::SELF_OR_OFFICER, 'ork-cost' => 1, 'ork-replaces' => ['Player/GetDues']]
+    )]
+    public function listDues(Request $request, Context $ctx): Result
+    {
+        $playerId = $request->params['player_id'];
+        $rows = [];
+        if (!self::isLegend($ctx, $playerId)) { // the profile hides dues for a Legend, for every viewer
+            $rows = $ctx->domain(\ApiDataPlayerRecords::class)->dues_list($playerId, (bool) ($request->input['query']['include_revoked'] ?? false));
+        }
+        $items = array_map(static fn (array $d): array => [
+            'dues_id' => (int) $d['dues_id'],
+            'kingdom_id' => self::id($d['kingdom_id'] ?? null),
+            'kingdom_name' => self::text($d['kingdom_name'] ?? null),
+            'park_id' => self::id($d['park_id'] ?? null),
+            'park_name' => self::text($d['park_name'] ?? null),
+            'dues_from' => self::text($d['dues_from'] ?? null), // the Presenter turns a zero date into null
+            'dues_until' => (int) $d['dues_for_life'] === 1 ? null : self::text($d['dues_until'] ?? null),
+            'terms' => (int) $d['terms'],
+            'dues_for_life' => (int) $d['dues_for_life'] === 1,
+            'revoked' => (int) $d['revoked'] === 1,
+            'revoked_on' => self::text($d['revoked_on'] ?? null),
+            'created_on' => self::text($d['created_on'] ?? null),
+        ], $rows);
+        return Result::collection($items, 'PlayerDuesEntry', null, static fn (): Subject => Subject::player($playerId), ['count' => count($items)]);
+    }
+
+    #[OA\Get(
+        path: '/v2/players/{player_id}/dues/standing',
+        operationId: 'getPlayerDuesStanding',
+        summary: 'Get where a player stands on dues',
+        description: 'Returns the furthest paid-until date among the player\'s non-revoked dues, whether a lifetime record exists, and whether dues are paid today. '
+            . 'A Legend has no dues standing. Only the player themself, officers with edit authority over their home park or kingdom, and ORK admins may call it.',
+        tags: ['Players'],
+        security: [['orkKey' => [], 'bearer' => []]],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
+        responses: [
+            new OA\Response(response: 200, description: 'The standing.', content: new OA\JsonContent(ref: '#/components/schemas/PlayerDuesStandingEnvelope')),
+            new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
+            new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
+            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
+            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+        ],
+        x: ['ork-scope' => 'players:sensitive', 'ork-policy' => self::SELF_OR_OFFICER, 'ork-cost' => 1, 'ork-replaces' => ['Player/GetDuesStanding']]
+    )]
+    public function getDuesStanding(Request $request, Context $ctx): Result
+    {
+        $playerId = $request->params['player_id'];
+        // RAW: ['DuesUntil' => string ('' when none), 'DuesForLife' => int]; the method takes the player id, no viewer.
+        $s = ['DuesUntil' => '', 'DuesForLife' => 0];
+        if (!self::isLegend($ctx, $playerId)) {
+            $s = (array) DomainResult::raw($ctx->domain(\Player::class)->GetDuesStanding($playerId))->payload();
+        }
+        $until = self::text($s['DuesUntil'] ?? null);
+        $until = $until !== null && !str_starts_with($until, '0000-00-00') ? substr($until, 0, 10) : null;
+        $forLife = (int) ($s['DuesForLife'] ?? 0) === 1;
+        return Result::ok([
+            'dues_until' => $until,
+            'dues_for_life' => $forLife,
+            'paid' => $forLife || ($until !== null && $until >= date('Y-m-d')),
+        ], 'PlayerDuesStanding', Subject::player($playerId));
+    }
+
+    #[OA\Get(
+        path: '/v2/players/{player_id}/dietary-preferences',
+        operationId: 'getPlayerDietaryPreferences',
+        summary: 'Get my dietary preferences',
+        description: 'Returns the dietary flags and allergy severities the signed-in player saved for event feasts, including whether they let organisers count them '
+            . 'without their name. A player who never saved any gets the defaults (anonymous, no flags). Only the player themself may call it: nobody else, officers '
+            . 'and admins included, can read another player\'s preferences here.',
+        tags: ['Players'],
+        security: [['orkKey' => [], 'bearer' => []]],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
+        responses: [
+            new OA\Response(response: 200, description: 'The preferences.', content: new OA\JsonContent(ref: '#/components/schemas/PlayerDietaryPreferencesEnvelope')),
+            new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
+            new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
+            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
+            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+        ],
+        x: ['ork-scope' => 'players:sensitive', 'ork-policy' => ['name' => 'self', 'player' => 'path.player_id'], 'ork-cost' => 1, 'ork-replaces' => ['Player/GetDietaryPreferences']]
+    )]
+    public function getDietaryPreferences(Request $request, Context $ctx): Result
+    {
+        // RAW and ungated in the domain, so the policy (self) is the only gate; the id passed is the actor's, never a request value.
+        $row = DomainResult::raw($ctx->domain(\Player::class)->GetDietaryPreferences($ctx->actorId()))->orThrow()->payload();
+        $out = ['is_anonymous' => (int) ($row['IsAnonymous'] ?? 1) === 1, 'no_restrictions' => (int) ($row['NoRestrictions'] ?? 0) === 1];
+        foreach ((array) $row as $k => $v) {
+            if (in_array($k, ['MundaneId', 'IsAnonymous', 'NoRestrictions'], true)) {
+                continue;
+            }
+            $key = strtolower((string) preg_replace('/(?<!^)([A-Z])/', '_$1', (string) $k));
+            $out[$key] = str_starts_with($key, 'allergen_') ? ['none', 'mild', 'severe'][max(0, min(2, (int) $v))] : (int) $v === 1;
+        }
+        return Result::ok($out, 'PlayerDietaryPreferences', Subject::player($ctx->actorId()));
+    }
+
+    private static function isLegend(Context $ctx, int $playerId): bool
+    {
+        return (bool) ($ctx->playerScope($playerId)['is_legend'] ?? false);
+    }
+
+    private static function id(mixed $v): ?int
+    {
+        return is_numeric($v) && (int) $v > 0 ? (int) $v : null;
+    }
+
     private static function slug(mixed $v): string
     {
         $s = str_replace('-', '_', strtolower(trim((string) $v)));

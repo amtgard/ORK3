@@ -388,4 +388,112 @@ final class PlayerRecordsTest extends ApiTestCase
         $this->assertSame('ork', $this->json($r)['data'][0]['scope_type']);
         $this->assertSame(404, $this->get('/v2/players/2147000000/authorizations', $this->officer)->status);
     }
+    // ---- dispatch 3: dues, dues standing, dietary preferences ------------------------------------------------------
+
+    private function dues(int $player, array $values): int
+    {
+        return $this->fx->insert('dues', $values + [
+            'mundane_id' => $player, 'kingdom_id' => $this->kingdom, 'park_id' => $this->park, 'created_on' => '2026-01-02', 'created_by' => $this->officer,
+            'dues_from' => '2026-01-01', 'terms' => 1, 'dues_until' => '2026-12-31', 'dues_for_life' => 0, 'revoked' => 0,
+        ]);
+    }
+
+    public function testBoundaryCasesDispatch3(): void
+    {
+        foreach (['listPlayerDues', 'getPlayerDuesStanding', 'getPlayerDietaryPreferences'] as $op) {
+            $this->assertBoundary($op, ['player_id' => $this->target]);
+        }
+    }
+
+    public function testDuesPerTierRevokedFilterAndCanary(): void
+    {
+        $live = $this->dues($this->target, []);
+        $gone = $this->dues($this->target, ['revoked' => 1, 'revoked_on' => '2026-03-03', 'dues_until' => '2025-12-31', 'dues_from' => '2025-01-01']);
+        $path = "/v2/players/{$this->target}/dues";
+        $this->assertSame(403, $this->get($path, $this->stranger)->status);
+        $this->assertSame(403, $this->get($path, $this->farOfficer)->status);
+        foreach ([$this->target, $this->officer, $this->admin] as $actor) {
+            $r = $this->get($path, $actor);
+            $this->assertSame(200, $r->status, "actor $actor: " . $r->body);
+            $this->assertMatchesSchema($r, 'PlayerDuesEntry');
+            $this->assertNoCanary($r);
+            $this->assertSame([$live], array_column($this->json($r)['data'], 'dues_id'));
+            $this->assertStringContainsString('no-store', $this->header($r, 'Cache-Control'));
+        }
+        $all = $this->get($path, $this->officer, ['query' => ['include_revoked' => 'true']]);
+        $this->assertSame([$gone, $live], array_column($this->json($all)['data'], 'dues_id'));
+        $this->assertSame(422, $this->get($path, $this->officer, ['query' => ['include_revoked' => 'maybe']])->status);
+        $this->assertSame(404, $this->get('/v2/players/2147000000/dues', $this->officer)->status);
+    }
+
+    public function testDuesOfALegendAreHiddenForEveryViewer(): void
+    {
+        $this->dues($this->legend, []);
+        foreach (["/v2/players/{$this->legend}/dues", "/v2/players/{$this->legend}/dues/standing"] as $path) {
+            $r = $this->get($path, $this->admin);
+            $this->assertSame(200, $r->status, (string) $r->body);
+        }
+        $this->assertSame([], $this->json($this->get("/v2/players/{$this->legend}/dues", $this->admin))['data']);
+        $s = $this->json($this->get("/v2/players/{$this->legend}/dues/standing", $this->admin))['data'];
+        $this->assertNull($s['dues_until']);
+        $this->assertFalse($s['paid']);
+    }
+
+    public function testDuesStandingPerTier(): void
+    {
+        $this->dues($this->target, ['dues_until' => '2999-01-01']);
+        $this->dues($this->target, ['revoked' => 1, 'dues_until' => '3000-01-01']);
+        $path = "/v2/players/{$this->target}/dues/standing";
+        $this->assertSame(403, $this->get($path, $this->stranger)->status);
+        $this->assertSame(403, $this->get($path, $this->farOfficer)->status);
+        foreach ([$this->target, $this->officer, $this->admin] as $actor) {
+            $r = $this->get($path, $actor);
+            $this->assertSame(200, $r->status, "actor $actor: " . $r->body);
+            $this->assertMatchesSchema($r, 'PlayerDuesStanding');
+            $this->assertNoCanary($r);
+            $d = $this->json($r)['data'];
+            $this->assertSame('2999-01-01', $d['dues_until'], 'a revoked record never counts');
+            $this->assertTrue($d['paid']);
+            $this->assertFalse($d['dues_for_life']);
+        }
+        $none = $this->json($this->get("/v2/players/{$this->officer}/dues/standing", $this->officer))['data'];
+        $this->assertNull($none['dues_until']);
+        $this->assertFalse($none['paid']);
+        $this->assertSame(404, $this->get('/v2/players/2147000000/dues/standing', $this->officer)->status);
+    }
+
+    public function testDietaryPreferencesAreSelfOnly(): void
+    {
+        $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . 'mundane_dietary (mundane_id, is_anonymous, no_restrictions, diet_vegan, allergen_peanuts, allergen_milk) VALUES (?, 0, 0, 1, 2, 1)')->execute([$this->target]);
+        try {
+            $path = "/v2/players/{$this->target}/dietary-preferences";
+            foreach ([$this->stranger, $this->officer, $this->farOfficer, $this->admin] as $actor) {
+                $this->assertSame(403, $this->get($path, $actor)->status, "actor $actor");
+            }
+            $r = $this->get($path, $this->target);
+            $this->assertSame(200, $r->status, (string) $r->body);
+            $this->assertMatchesSchema($r, 'PlayerDietaryPreferences');
+            $this->assertNoCanary($r);
+            $d = $this->json($r)['data'];
+            $this->assertFalse($d['is_anonymous']);
+            $this->assertTrue($d['diet_vegan']);
+            $this->assertSame('severe', $d['allergen_peanuts']);
+            $this->assertSame('mild', $d['allergen_milk']);
+            $this->assertSame('none', $d['allergen_soy']);
+            $this->assertStringContainsString('no-store', $this->header($r, 'Cache-Control'));
+        } finally {
+            $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'mundane_dietary WHERE mundane_id = ?')->execute([$this->target]);
+        }
+    }
+
+    public function testDietaryDefaultsForAPlayerWhoNeverSaved(): void
+    {
+        $r = $this->get("/v2/players/{$this->stranger}/dietary-preferences", $this->stranger);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $d = $this->json($r)['data'];
+        $this->assertTrue($d['is_anonymous']);
+        $this->assertFalse($d['diet_vegan']);
+        // the self policy reveals nothing about other ids: an unknown player is the same 403 as someone else's
+        $this->assertSame(403, $this->get('/v2/players/2147000000/dietary-preferences', $this->stranger)->status);
+    }
 }
