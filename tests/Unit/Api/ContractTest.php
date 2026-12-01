@@ -58,6 +58,9 @@ final class ContractTest extends TestCase
             [$k . 'Result', 'noContent', true, '', 'self'],
             [$k . 'Result', 'stream', true, 'string contentType, callable emit, string filename', 'self'],
             [$k . 'Result', 'withEtag', false, 'string etag', 'self'],
+            [$k . 'Result', 'withHeader', false, 'string name, string value', 'self'],
+            [$k . 'Context', 'useLimiter', true, '?Ork\Api\RateLimit\Limiter limiter', 'void'],
+            [$k . 'Context', 'limiter', false, '', 'Ork\Api\RateLimit\Limiter'],
             [$k . 'Presenter', '__construct', false, 'array schemas', ''],
             [$k . 'Presenter', 'present', false, 'array data, string schema, array viewerTiers, array ruleFacts', 'array'],
             [$k . 'DomainResult', 'nested', true, 'mixed r', 'self'],
@@ -156,7 +159,7 @@ final class ContractTest extends TestCase
 
     public function testResultAndSubjectAndDecisionProperties(): void
     {
-        foreach (['kind', 'data', 'schema', 'subject', 'subjectOf', 'nextCursor', 'meta', 'location', 'etag', 'contentType', 'emit', 'filename'] as $n) {
+        foreach (['kind', 'data', 'schema', 'subject', 'subjectOf', 'nextCursor', 'meta', 'location', 'etag', 'contentType', 'emit', 'filename', 'headers'] as $n) {
             $this->assertTrue((new \ReflectionProperty(self::K . 'Result', $n))->isReadOnly(), "Result::$n");
         }
         foreach (['kind', 'id'] as $n) {
