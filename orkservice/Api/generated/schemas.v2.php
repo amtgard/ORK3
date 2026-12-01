@@ -4,6 +4,2815 @@
 // in orkservice/Api/src/V2. Do not edit; rebuild instead.
 
 return [
+    'AdminApiAuditEvent' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'api_audit_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'created_at' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date-time',
+                'visibility' => 'admin',
+            ],
+            'event' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+            'key_prefix' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'admin',
+            ],
+            'actor_player_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'operation' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'admin',
+            ],
+            'target' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'admin',
+            ],
+            'status' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'request_id' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'admin',
+            ],
+            'ip' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'admin',
+            ],
+            'detail' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'admin',
+            ],
+        ],
+    ],
+    'AdminApiUsage' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'from' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date',
+                'visibility' => 'admin',
+            ],
+            'to' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date',
+                'visibility' => 'admin',
+            ],
+            'api_version' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'admin',
+            ],
+            'totals' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'calls' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'errors_4xx' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'errors_5xx' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'limited_429' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'total_ms' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'max_ms' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'avg_ms' => [
+                        'type' => 'number',
+                        'nullable' => false,
+                        'visibility' => 'admin',
+                    ],
+                    'buckets' => [
+                        'type' => 'object',
+                        'nullable' => false,
+                        'properties' => [
+                            'lt100' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'format' => 'int64',
+                                'visibility' => 'admin',
+                            ],
+                            'lt300' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'format' => 'int64',
+                                'visibility' => 'admin',
+                            ],
+                            'lt1000' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'format' => 'int64',
+                                'visibility' => 'admin',
+                            ],
+                            'lt3000' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'format' => 'int64',
+                                'visibility' => 'admin',
+                            ],
+                            'ge3000' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'format' => 'int64',
+                                'visibility' => 'admin',
+                            ],
+                        ],
+                        'visibility' => 'admin',
+                    ],
+                ],
+                'visibility' => 'admin',
+            ],
+            'endpoints' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 100,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'endpoint' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'admin',
+                        ],
+                        'usage' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'calls' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'admin',
+                                ],
+                                'errors_4xx' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'admin',
+                                ],
+                                'errors_5xx' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'admin',
+                                ],
+                                'limited_429' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'admin',
+                                ],
+                                'total_ms' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'admin',
+                                ],
+                                'max_ms' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'admin',
+                                ],
+                                'avg_ms' => [
+                                    'type' => 'number',
+                                    'nullable' => false,
+                                    'visibility' => 'admin',
+                                ],
+                                'buckets' => [
+                                    'type' => 'object',
+                                    'nullable' => false,
+                                    'properties' => [
+                                        'lt100' => [
+                                            'type' => 'integer',
+                                            'nullable' => false,
+                                            'format' => 'int64',
+                                            'visibility' => 'admin',
+                                        ],
+                                        'lt300' => [
+                                            'type' => 'integer',
+                                            'nullable' => false,
+                                            'format' => 'int64',
+                                            'visibility' => 'admin',
+                                        ],
+                                        'lt1000' => [
+                                            'type' => 'integer',
+                                            'nullable' => false,
+                                            'format' => 'int64',
+                                            'visibility' => 'admin',
+                                        ],
+                                        'lt3000' => [
+                                            'type' => 'integer',
+                                            'nullable' => false,
+                                            'format' => 'int64',
+                                            'visibility' => 'admin',
+                                        ],
+                                        'ge3000' => [
+                                            'type' => 'integer',
+                                            'nullable' => false,
+                                            'format' => 'int64',
+                                            'visibility' => 'admin',
+                                        ],
+                                    ],
+                                    'visibility' => 'admin',
+                                ],
+                            ],
+                            'visibility' => 'admin',
+                        ],
+                    ],
+                ],
+                'visibility' => 'admin',
+            ],
+            'clients' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 100,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'client' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'admin',
+                        ],
+                        'usage' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'calls' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'admin',
+                                ],
+                                'errors_4xx' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'admin',
+                                ],
+                                'errors_5xx' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'admin',
+                                ],
+                                'limited_429' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'admin',
+                                ],
+                                'total_ms' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'admin',
+                                ],
+                                'max_ms' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'admin',
+                                ],
+                                'avg_ms' => [
+                                    'type' => 'number',
+                                    'nullable' => false,
+                                    'visibility' => 'admin',
+                                ],
+                                'buckets' => [
+                                    'type' => 'object',
+                                    'nullable' => false,
+                                    'properties' => [
+                                        'lt100' => [
+                                            'type' => 'integer',
+                                            'nullable' => false,
+                                            'format' => 'int64',
+                                            'visibility' => 'admin',
+                                        ],
+                                        'lt300' => [
+                                            'type' => 'integer',
+                                            'nullable' => false,
+                                            'format' => 'int64',
+                                            'visibility' => 'admin',
+                                        ],
+                                        'lt1000' => [
+                                            'type' => 'integer',
+                                            'nullable' => false,
+                                            'format' => 'int64',
+                                            'visibility' => 'admin',
+                                        ],
+                                        'lt3000' => [
+                                            'type' => 'integer',
+                                            'nullable' => false,
+                                            'format' => 'int64',
+                                            'visibility' => 'admin',
+                                        ],
+                                        'ge3000' => [
+                                            'type' => 'integer',
+                                            'nullable' => false,
+                                            'format' => 'int64',
+                                            'visibility' => 'admin',
+                                        ],
+                                    ],
+                                    'visibility' => 'admin',
+                                ],
+                            ],
+                            'visibility' => 'admin',
+                        ],
+                    ],
+                ],
+                'visibility' => 'admin',
+            ],
+            'keys' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 100,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'key_prefix' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'admin',
+                        ],
+                        'key_name' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'admin',
+                        ],
+                        'usage' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'calls' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'admin',
+                                ],
+                                'errors_4xx' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'admin',
+                                ],
+                                'errors_5xx' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'admin',
+                                ],
+                                'limited_429' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'admin',
+                                ],
+                                'total_ms' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'admin',
+                                ],
+                                'max_ms' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'admin',
+                                ],
+                                'avg_ms' => [
+                                    'type' => 'number',
+                                    'nullable' => false,
+                                    'visibility' => 'admin',
+                                ],
+                                'buckets' => [
+                                    'type' => 'object',
+                                    'nullable' => false,
+                                    'properties' => [
+                                        'lt100' => [
+                                            'type' => 'integer',
+                                            'nullable' => false,
+                                            'format' => 'int64',
+                                            'visibility' => 'admin',
+                                        ],
+                                        'lt300' => [
+                                            'type' => 'integer',
+                                            'nullable' => false,
+                                            'format' => 'int64',
+                                            'visibility' => 'admin',
+                                        ],
+                                        'lt1000' => [
+                                            'type' => 'integer',
+                                            'nullable' => false,
+                                            'format' => 'int64',
+                                            'visibility' => 'admin',
+                                        ],
+                                        'lt3000' => [
+                                            'type' => 'integer',
+                                            'nullable' => false,
+                                            'format' => 'int64',
+                                            'visibility' => 'admin',
+                                        ],
+                                        'ge3000' => [
+                                            'type' => 'integer',
+                                            'nullable' => false,
+                                            'format' => 'int64',
+                                            'visibility' => 'admin',
+                                        ],
+                                    ],
+                                    'visibility' => 'admin',
+                                ],
+                            ],
+                            'visibility' => 'admin',
+                        ],
+                    ],
+                ],
+                'visibility' => 'admin',
+            ],
+        ],
+    ],
+    'AdminApiUsageBuckets' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'lt100' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'lt300' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'lt1000' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'lt3000' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'ge3000' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+        ],
+    ],
+    'AdminApiUsageClient' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'client' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+            'usage' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'calls' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'errors_4xx' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'errors_5xx' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'limited_429' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'total_ms' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'max_ms' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'avg_ms' => [
+                        'type' => 'number',
+                        'nullable' => false,
+                        'visibility' => 'admin',
+                    ],
+                    'buckets' => [
+                        'type' => 'object',
+                        'nullable' => false,
+                        'properties' => [
+                            'lt100' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'format' => 'int64',
+                                'visibility' => 'admin',
+                            ],
+                            'lt300' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'format' => 'int64',
+                                'visibility' => 'admin',
+                            ],
+                            'lt1000' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'format' => 'int64',
+                                'visibility' => 'admin',
+                            ],
+                            'lt3000' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'format' => 'int64',
+                                'visibility' => 'admin',
+                            ],
+                            'ge3000' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'format' => 'int64',
+                                'visibility' => 'admin',
+                            ],
+                        ],
+                        'visibility' => 'admin',
+                    ],
+                ],
+                'visibility' => 'admin',
+            ],
+        ],
+    ],
+    'AdminApiUsageEndpoint' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'endpoint' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+            'usage' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'calls' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'errors_4xx' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'errors_5xx' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'limited_429' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'total_ms' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'max_ms' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'avg_ms' => [
+                        'type' => 'number',
+                        'nullable' => false,
+                        'visibility' => 'admin',
+                    ],
+                    'buckets' => [
+                        'type' => 'object',
+                        'nullable' => false,
+                        'properties' => [
+                            'lt100' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'format' => 'int64',
+                                'visibility' => 'admin',
+                            ],
+                            'lt300' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'format' => 'int64',
+                                'visibility' => 'admin',
+                            ],
+                            'lt1000' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'format' => 'int64',
+                                'visibility' => 'admin',
+                            ],
+                            'lt3000' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'format' => 'int64',
+                                'visibility' => 'admin',
+                            ],
+                            'ge3000' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'format' => 'int64',
+                                'visibility' => 'admin',
+                            ],
+                        ],
+                        'visibility' => 'admin',
+                    ],
+                ],
+                'visibility' => 'admin',
+            ],
+        ],
+    ],
+    'AdminApiUsageKey' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'key_prefix' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+            'key_type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+            'environment' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+            'status' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+            'from' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date',
+                'visibility' => 'admin',
+            ],
+            'to' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date',
+                'visibility' => 'admin',
+            ],
+            'totals' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'calls' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'errors_4xx' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'errors_5xx' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'limited_429' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'total_ms' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'max_ms' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'avg_ms' => [
+                        'type' => 'number',
+                        'nullable' => false,
+                        'visibility' => 'admin',
+                    ],
+                    'buckets' => [
+                        'type' => 'object',
+                        'nullable' => false,
+                        'properties' => [
+                            'lt100' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'format' => 'int64',
+                                'visibility' => 'admin',
+                            ],
+                            'lt300' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'format' => 'int64',
+                                'visibility' => 'admin',
+                            ],
+                            'lt1000' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'format' => 'int64',
+                                'visibility' => 'admin',
+                            ],
+                            'lt3000' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'format' => 'int64',
+                                'visibility' => 'admin',
+                            ],
+                            'ge3000' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'format' => 'int64',
+                                'visibility' => 'admin',
+                            ],
+                        ],
+                        'visibility' => 'admin',
+                    ],
+                ],
+                'visibility' => 'admin',
+            ],
+            'endpoints' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 100,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'endpoint' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'admin',
+                        ],
+                        'usage' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'calls' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'admin',
+                                ],
+                                'errors_4xx' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'admin',
+                                ],
+                                'errors_5xx' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'admin',
+                                ],
+                                'limited_429' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'admin',
+                                ],
+                                'total_ms' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'admin',
+                                ],
+                                'max_ms' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'admin',
+                                ],
+                                'avg_ms' => [
+                                    'type' => 'number',
+                                    'nullable' => false,
+                                    'visibility' => 'admin',
+                                ],
+                                'buckets' => [
+                                    'type' => 'object',
+                                    'nullable' => false,
+                                    'properties' => [
+                                        'lt100' => [
+                                            'type' => 'integer',
+                                            'nullable' => false,
+                                            'format' => 'int64',
+                                            'visibility' => 'admin',
+                                        ],
+                                        'lt300' => [
+                                            'type' => 'integer',
+                                            'nullable' => false,
+                                            'format' => 'int64',
+                                            'visibility' => 'admin',
+                                        ],
+                                        'lt1000' => [
+                                            'type' => 'integer',
+                                            'nullable' => false,
+                                            'format' => 'int64',
+                                            'visibility' => 'admin',
+                                        ],
+                                        'lt3000' => [
+                                            'type' => 'integer',
+                                            'nullable' => false,
+                                            'format' => 'int64',
+                                            'visibility' => 'admin',
+                                        ],
+                                        'ge3000' => [
+                                            'type' => 'integer',
+                                            'nullable' => false,
+                                            'format' => 'int64',
+                                            'visibility' => 'admin',
+                                        ],
+                                    ],
+                                    'visibility' => 'admin',
+                                ],
+                            ],
+                            'visibility' => 'admin',
+                        ],
+                    ],
+                ],
+                'visibility' => 'admin',
+            ],
+            'clients' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 100,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'client' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'admin',
+                        ],
+                        'usage' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'calls' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'admin',
+                                ],
+                                'errors_4xx' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'admin',
+                                ],
+                                'errors_5xx' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'admin',
+                                ],
+                                'limited_429' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'admin',
+                                ],
+                                'total_ms' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'admin',
+                                ],
+                                'max_ms' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'admin',
+                                ],
+                                'avg_ms' => [
+                                    'type' => 'number',
+                                    'nullable' => false,
+                                    'visibility' => 'admin',
+                                ],
+                                'buckets' => [
+                                    'type' => 'object',
+                                    'nullable' => false,
+                                    'properties' => [
+                                        'lt100' => [
+                                            'type' => 'integer',
+                                            'nullable' => false,
+                                            'format' => 'int64',
+                                            'visibility' => 'admin',
+                                        ],
+                                        'lt300' => [
+                                            'type' => 'integer',
+                                            'nullable' => false,
+                                            'format' => 'int64',
+                                            'visibility' => 'admin',
+                                        ],
+                                        'lt1000' => [
+                                            'type' => 'integer',
+                                            'nullable' => false,
+                                            'format' => 'int64',
+                                            'visibility' => 'admin',
+                                        ],
+                                        'lt3000' => [
+                                            'type' => 'integer',
+                                            'nullable' => false,
+                                            'format' => 'int64',
+                                            'visibility' => 'admin',
+                                        ],
+                                        'ge3000' => [
+                                            'type' => 'integer',
+                                            'nullable' => false,
+                                            'format' => 'int64',
+                                            'visibility' => 'admin',
+                                        ],
+                                    ],
+                                    'visibility' => 'admin',
+                                ],
+                            ],
+                            'visibility' => 'admin',
+                        ],
+                    ],
+                ],
+                'visibility' => 'admin',
+            ],
+        ],
+    ],
+    'AdminApiUsageKeyRow' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'key_prefix' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'admin',
+            ],
+            'key_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'admin',
+            ],
+            'usage' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'calls' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'errors_4xx' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'errors_5xx' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'limited_429' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'total_ms' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'max_ms' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'avg_ms' => [
+                        'type' => 'number',
+                        'nullable' => false,
+                        'visibility' => 'admin',
+                    ],
+                    'buckets' => [
+                        'type' => 'object',
+                        'nullable' => false,
+                        'properties' => [
+                            'lt100' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'format' => 'int64',
+                                'visibility' => 'admin',
+                            ],
+                            'lt300' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'format' => 'int64',
+                                'visibility' => 'admin',
+                            ],
+                            'lt1000' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'format' => 'int64',
+                                'visibility' => 'admin',
+                            ],
+                            'lt3000' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'format' => 'int64',
+                                'visibility' => 'admin',
+                            ],
+                            'ge3000' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'format' => 'int64',
+                                'visibility' => 'admin',
+                            ],
+                        ],
+                        'visibility' => 'admin',
+                    ],
+                ],
+                'visibility' => 'admin',
+            ],
+        ],
+    ],
+    'AdminApiUsageTotals' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'calls' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'errors_4xx' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'errors_5xx' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'limited_429' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'total_ms' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'max_ms' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'avg_ms' => [
+                'type' => 'number',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+            'buckets' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'lt100' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'lt300' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'lt1000' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'lt3000' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'ge3000' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                ],
+                'visibility' => 'admin',
+            ],
+        ],
+    ],
+    'AdminApiUsageV1' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'days' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'clients' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 15,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'client' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'admin',
+                        ],
+                        'calls' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'admin',
+                        ],
+                        'endpoints' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'admin',
+                        ],
+                        'total_ms' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'admin',
+                        ],
+                    ],
+                ],
+                'visibility' => 'admin',
+            ],
+            'endpoints' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 10,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'endpoint' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'admin',
+                        ],
+                        'calls' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'admin',
+                        ],
+                        'total_ms' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'admin',
+                        ],
+                        'avg_ms' => [
+                            'type' => 'number',
+                            'nullable' => false,
+                            'visibility' => 'admin',
+                        ],
+                    ],
+                ],
+                'visibility' => 'admin',
+            ],
+        ],
+    ],
+    'AdminApiUsageV1Client' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'client' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+            'calls' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'endpoints' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'total_ms' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+        ],
+    ],
+    'AdminApiUsageV1Endpoint' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'endpoint' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+            'calls' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'total_ms' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'avg_ms' => [
+                'type' => 'number',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+        ],
+    ],
+    'AdminAppVersion' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'client' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+            'sessions' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'players' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+        ],
+    ],
+    'AdminAuditLogEntry' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'danger_audit_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'method_call' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+            'entity' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'admin',
+            ],
+            'entity_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'by_player_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'by_persona' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'admin',
+            ],
+            'modified_at' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'local-date-time',
+                'visibility' => 'admin',
+            ],
+            'parameters' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'admin',
+            ],
+            'prior_state' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'admin',
+            ],
+            'post_state' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'admin',
+            ],
+        ],
+    ],
+    'AdminAuditMethod' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'method_call' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+        ],
+    ],
+    'AdminDashboardKingdomCount' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'count' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+        ],
+    ],
+    'AdminDashboardStats' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'trend' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'awards_year_to_date' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'awards_prior_year_to_date' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'attendance_year_to_date' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'attendance_prior_year_to_date' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'players_last_12_months' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'players_prior_12_months' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'recommendations_year_to_date' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'recommendations_prior_year_to_date' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                ],
+                'visibility' => 'admin',
+            ],
+            'prior_weekly' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 500,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'kingdom_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'admin',
+                        ],
+                        'count' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'admin',
+                        ],
+                    ],
+                ],
+                'visibility' => 'admin',
+            ],
+            'prior_monthly' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 500,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'kingdom_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'admin',
+                        ],
+                        'count' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'admin',
+                        ],
+                    ],
+                ],
+                'visibility' => 'admin',
+            ],
+            'as_of' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date-time',
+                'visibility' => 'admin',
+            ],
+        ],
+    ],
+    'AdminDashboardTrend' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'awards_year_to_date' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'awards_prior_year_to_date' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'attendance_year_to_date' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'attendance_prior_year_to_date' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'players_last_12_months' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'players_prior_12_months' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'recommendations_year_to_date' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'recommendations_prior_year_to_date' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+        ],
+    ],
+    'AdminInactiveKingdom' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+            'status' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+            'type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+            'parent_kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'parent_kingdom_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'admin',
+            ],
+            'modified' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'local-date-time',
+                'visibility' => 'admin',
+            ],
+            'last_attendance' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+                'visibility' => 'admin',
+            ],
+        ],
+    ],
+    'AdminInactivePark' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+            'status' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+            'park_type' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'admin',
+            ],
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'kingdom_name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+            'modified' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'local-date-time',
+                'visibility' => 'admin',
+            ],
+            'last_attendance' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+                'visibility' => 'admin',
+            ],
+        ],
+    ],
+    'AdminNewPlayerKingdom' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'kingdom_name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+            'new_players' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'returning_players' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'return_pct' => [
+                'type' => 'number',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+            'new_player_visits' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'avg_visits_per_new_player' => [
+                'type' => 'number',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+        ],
+    ],
+    'AdminParkActivity' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+            'status' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+            'park_type' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'admin',
+            ],
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'kingdom_name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+            'last_attendance' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+                'visibility' => 'admin',
+            ],
+            'days_inactive' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'signin_days' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'attendances' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'distinct_players' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+        ],
+    ],
+    'AdminRelease' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'version' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+            'date' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+                'visibility' => 'admin',
+            ],
+            'blurb' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'admin',
+            ],
+            'features' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 50,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'key' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'admin',
+                        ],
+                        'title' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'admin',
+                        ],
+                        'description' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'admin',
+                        ],
+                        'kpis' => [
+                            'type' => 'array',
+                            'nullable' => false,
+                            'maxItems' => 50,
+                            'items' => [
+                                'type' => 'object',
+                                'nullable' => false,
+                                'properties' => [
+                                    'label' => [
+                                        'type' => 'string',
+                                        'nullable' => false,
+                                        'visibility' => 'admin',
+                                    ],
+                                    'value' => [
+                                        'type' => 'number',
+                                        'nullable' => true,
+                                        'visibility' => 'admin',
+                                    ],
+                                    'denom' => [
+                                        'type' => 'integer',
+                                        'nullable' => true,
+                                        'format' => 'int64',
+                                        'visibility' => 'admin',
+                                    ],
+                                    'pct' => [
+                                        'type' => 'number',
+                                        'nullable' => true,
+                                        'visibility' => 'admin',
+                                    ],
+                                    'hint' => [
+                                        'type' => 'string',
+                                        'nullable' => true,
+                                        'visibility' => 'admin',
+                                    ],
+                                    'delta' => [
+                                        'type' => 'string',
+                                        'nullable' => true,
+                                        'visibility' => 'admin',
+                                    ],
+                                    'delta_dir' => [
+                                        'type' => 'string',
+                                        'nullable' => false,
+                                        'visibility' => 'admin',
+                                    ],
+                                    'pct_label' => [
+                                        'type' => 'string',
+                                        'nullable' => true,
+                                        'visibility' => 'admin',
+                                    ],
+                                    'suffix' => [
+                                        'type' => 'string',
+                                        'nullable' => true,
+                                        'visibility' => 'admin',
+                                    ],
+                                    'decimals' => [
+                                        'type' => 'integer',
+                                        'nullable' => true,
+                                        'format' => 'int64',
+                                        'visibility' => 'admin',
+                                    ],
+                                ],
+                            ],
+                            'visibility' => 'admin',
+                        ],
+                        'charts' => [
+                            'type' => 'array',
+                            'nullable' => false,
+                            'maxItems' => 20,
+                            'items' => [
+                                'type' => 'object',
+                                'nullable' => false,
+                                'properties' => [
+                                    'id' => [
+                                        'type' => 'string',
+                                        'nullable' => false,
+                                        'visibility' => 'admin',
+                                    ],
+                                    'type' => [
+                                        'type' => 'string',
+                                        'nullable' => false,
+                                        'visibility' => 'admin',
+                                    ],
+                                    'title' => [
+                                        'type' => 'string',
+                                        'nullable' => false,
+                                        'visibility' => 'admin',
+                                    ],
+                                    'categories' => [
+                                        'type' => 'array',
+                                        'nullable' => false,
+                                        'maxItems' => 500,
+                                        'items' => [
+                                            'type' => 'string',
+                                            'nullable' => false,
+                                        ],
+                                        'visibility' => 'admin',
+                                    ],
+                                    'series' => [
+                                        'type' => 'array',
+                                        'nullable' => false,
+                                        'maxItems' => 20,
+                                        'items' => [
+                                            'type' => 'object',
+                                            'nullable' => false,
+                                            'properties' => [
+                                                'name' => [
+                                                    'type' => 'string',
+                                                    'nullable' => false,
+                                                    'visibility' => 'admin',
+                                                ],
+                                                'data' => [
+                                                    'type' => 'array',
+                                                    'nullable' => false,
+                                                    'maxItems' => 500,
+                                                    'items' => [
+                                                        'type' => 'number',
+                                                        'nullable' => false,
+                                                    ],
+                                                    'visibility' => 'admin',
+                                                ],
+                                            ],
+                                        ],
+                                        'visibility' => 'admin',
+                                    ],
+                                    'data' => [
+                                        'type' => 'array',
+                                        'nullable' => false,
+                                        'maxItems' => 500,
+                                        'items' => [
+                                            'type' => 'number',
+                                            'nullable' => false,
+                                        ],
+                                        'visibility' => 'admin',
+                                    ],
+                                ],
+                            ],
+                            'visibility' => 'admin',
+                        ],
+                        'links' => [
+                            'type' => 'array',
+                            'nullable' => false,
+                            'maxItems' => 20,
+                            'items' => [
+                                'type' => 'object',
+                                'nullable' => false,
+                                'properties' => [
+                                    'title' => [
+                                        'type' => 'string',
+                                        'nullable' => false,
+                                        'visibility' => 'admin',
+                                    ],
+                                    'items' => [
+                                        'type' => 'array',
+                                        'nullable' => false,
+                                        'maxItems' => 500,
+                                        'items' => [
+                                            'type' => 'object',
+                                            'nullable' => false,
+                                            'properties' => [
+                                                'label' => [
+                                                    'type' => 'string',
+                                                    'nullable' => false,
+                                                    'visibility' => 'admin',
+                                                ],
+                                                'route' => [
+                                                    'type' => 'string',
+                                                    'nullable' => false,
+                                                    'visibility' => 'admin',
+                                                ],
+                                                'sub' => [
+                                                    'type' => 'string',
+                                                    'nullable' => true,
+                                                    'visibility' => 'admin',
+                                                ],
+                                            ],
+                                        ],
+                                        'visibility' => 'admin',
+                                    ],
+                                ],
+                            ],
+                            'visibility' => 'admin',
+                        ],
+                    ],
+                ],
+                'visibility' => 'admin',
+            ],
+        ],
+    ],
+    'AdminReleaseChart' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'id' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+            'type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+            'title' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+            'categories' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 500,
+                'items' => [
+                    'type' => 'string',
+                    'nullable' => false,
+                ],
+                'visibility' => 'admin',
+            ],
+            'series' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 20,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'name' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'admin',
+                        ],
+                        'data' => [
+                            'type' => 'array',
+                            'nullable' => false,
+                            'maxItems' => 500,
+                            'items' => [
+                                'type' => 'number',
+                                'nullable' => false,
+                            ],
+                            'visibility' => 'admin',
+                        ],
+                    ],
+                ],
+                'visibility' => 'admin',
+            ],
+            'data' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 500,
+                'items' => [
+                    'type' => 'number',
+                    'nullable' => false,
+                ],
+                'visibility' => 'admin',
+            ],
+        ],
+    ],
+    'AdminReleaseChartSeries' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+            'data' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 500,
+                'items' => [
+                    'type' => 'number',
+                    'nullable' => false,
+                ],
+                'visibility' => 'admin',
+            ],
+        ],
+    ],
+    'AdminReleaseFeature' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'key' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+            'title' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+            'description' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'admin',
+            ],
+            'kpis' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 50,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'label' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'admin',
+                        ],
+                        'value' => [
+                            'type' => 'number',
+                            'nullable' => true,
+                            'visibility' => 'admin',
+                        ],
+                        'denom' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'admin',
+                        ],
+                        'pct' => [
+                            'type' => 'number',
+                            'nullable' => true,
+                            'visibility' => 'admin',
+                        ],
+                        'hint' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'admin',
+                        ],
+                        'delta' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'admin',
+                        ],
+                        'delta_dir' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'admin',
+                        ],
+                        'pct_label' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'admin',
+                        ],
+                        'suffix' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'admin',
+                        ],
+                        'decimals' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'admin',
+                        ],
+                    ],
+                ],
+                'visibility' => 'admin',
+            ],
+            'charts' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 20,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'id' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'admin',
+                        ],
+                        'type' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'admin',
+                        ],
+                        'title' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'admin',
+                        ],
+                        'categories' => [
+                            'type' => 'array',
+                            'nullable' => false,
+                            'maxItems' => 500,
+                            'items' => [
+                                'type' => 'string',
+                                'nullable' => false,
+                            ],
+                            'visibility' => 'admin',
+                        ],
+                        'series' => [
+                            'type' => 'array',
+                            'nullable' => false,
+                            'maxItems' => 20,
+                            'items' => [
+                                'type' => 'object',
+                                'nullable' => false,
+                                'properties' => [
+                                    'name' => [
+                                        'type' => 'string',
+                                        'nullable' => false,
+                                        'visibility' => 'admin',
+                                    ],
+                                    'data' => [
+                                        'type' => 'array',
+                                        'nullable' => false,
+                                        'maxItems' => 500,
+                                        'items' => [
+                                            'type' => 'number',
+                                            'nullable' => false,
+                                        ],
+                                        'visibility' => 'admin',
+                                    ],
+                                ],
+                            ],
+                            'visibility' => 'admin',
+                        ],
+                        'data' => [
+                            'type' => 'array',
+                            'nullable' => false,
+                            'maxItems' => 500,
+                            'items' => [
+                                'type' => 'number',
+                                'nullable' => false,
+                            ],
+                            'visibility' => 'admin',
+                        ],
+                    ],
+                ],
+                'visibility' => 'admin',
+            ],
+            'links' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 20,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'title' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'admin',
+                        ],
+                        'items' => [
+                            'type' => 'array',
+                            'nullable' => false,
+                            'maxItems' => 500,
+                            'items' => [
+                                'type' => 'object',
+                                'nullable' => false,
+                                'properties' => [
+                                    'label' => [
+                                        'type' => 'string',
+                                        'nullable' => false,
+                                        'visibility' => 'admin',
+                                    ],
+                                    'route' => [
+                                        'type' => 'string',
+                                        'nullable' => false,
+                                        'visibility' => 'admin',
+                                    ],
+                                    'sub' => [
+                                        'type' => 'string',
+                                        'nullable' => true,
+                                        'visibility' => 'admin',
+                                    ],
+                                ],
+                            ],
+                            'visibility' => 'admin',
+                        ],
+                    ],
+                ],
+                'visibility' => 'admin',
+            ],
+        ],
+    ],
+    'AdminReleaseKpi' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'label' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+            'value' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'admin',
+            ],
+            'denom' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'pct' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'admin',
+            ],
+            'hint' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'admin',
+            ],
+            'delta' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'admin',
+            ],
+            'delta_dir' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+            'pct_label' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'admin',
+            ],
+            'suffix' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'admin',
+            ],
+            'decimals' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+        ],
+    ],
+    'AdminReleaseLink' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'label' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+            'route' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+            'sub' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'admin',
+            ],
+        ],
+    ],
+    'AdminReleaseLinkTile' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'title' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'admin',
+            ],
+            'items' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 500,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'label' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'admin',
+                        ],
+                        'route' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'admin',
+                        ],
+                        'sub' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'admin',
+                        ],
+                    ],
+                ],
+                'visibility' => 'admin',
+            ],
+        ],
+    ],
+    'AdminReleaseTotals' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'active_players' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'players_with_design' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+            'active_recommendations' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'admin',
+            ],
+        ],
+    ],
+    'AdminReleaseUtilization' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'generated_at' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'local-date-time',
+                'visibility' => 'admin',
+            ],
+            'totals' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'active_players' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'players_with_design' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                    'active_recommendations' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'admin',
+                    ],
+                ],
+                'visibility' => 'admin',
+            ],
+            'releases' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 50,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'version' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'admin',
+                        ],
+                        'name' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'admin',
+                        ],
+                        'date' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'format' => 'date',
+                            'visibility' => 'admin',
+                        ],
+                        'blurb' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'admin',
+                        ],
+                        'features' => [
+                            'type' => 'array',
+                            'nullable' => false,
+                            'maxItems' => 50,
+                            'items' => [
+                                'type' => 'object',
+                                'nullable' => false,
+                                'properties' => [
+                                    'key' => [
+                                        'type' => 'string',
+                                        'nullable' => false,
+                                        'visibility' => 'admin',
+                                    ],
+                                    'title' => [
+                                        'type' => 'string',
+                                        'nullable' => false,
+                                        'visibility' => 'admin',
+                                    ],
+                                    'description' => [
+                                        'type' => 'string',
+                                        'nullable' => true,
+                                        'visibility' => 'admin',
+                                    ],
+                                    'kpis' => [
+                                        'type' => 'array',
+                                        'nullable' => false,
+                                        'maxItems' => 50,
+                                        'items' => [
+                                            'type' => 'object',
+                                            'nullable' => false,
+                                            'properties' => [
+                                                'label' => [
+                                                    'type' => 'string',
+                                                    'nullable' => false,
+                                                    'visibility' => 'admin',
+                                                ],
+                                                'value' => [
+                                                    'type' => 'number',
+                                                    'nullable' => true,
+                                                    'visibility' => 'admin',
+                                                ],
+                                                'denom' => [
+                                                    'type' => 'integer',
+                                                    'nullable' => true,
+                                                    'format' => 'int64',
+                                                    'visibility' => 'admin',
+                                                ],
+                                                'pct' => [
+                                                    'type' => 'number',
+                                                    'nullable' => true,
+                                                    'visibility' => 'admin',
+                                                ],
+                                                'hint' => [
+                                                    'type' => 'string',
+                                                    'nullable' => true,
+                                                    'visibility' => 'admin',
+                                                ],
+                                                'delta' => [
+                                                    'type' => 'string',
+                                                    'nullable' => true,
+                                                    'visibility' => 'admin',
+                                                ],
+                                                'delta_dir' => [
+                                                    'type' => 'string',
+                                                    'nullable' => false,
+                                                    'visibility' => 'admin',
+                                                ],
+                                                'pct_label' => [
+                                                    'type' => 'string',
+                                                    'nullable' => true,
+                                                    'visibility' => 'admin',
+                                                ],
+                                                'suffix' => [
+                                                    'type' => 'string',
+                                                    'nullable' => true,
+                                                    'visibility' => 'admin',
+                                                ],
+                                                'decimals' => [
+                                                    'type' => 'integer',
+                                                    'nullable' => true,
+                                                    'format' => 'int64',
+                                                    'visibility' => 'admin',
+                                                ],
+                                            ],
+                                        ],
+                                        'visibility' => 'admin',
+                                    ],
+                                    'charts' => [
+                                        'type' => 'array',
+                                        'nullable' => false,
+                                        'maxItems' => 20,
+                                        'items' => [
+                                            'type' => 'object',
+                                            'nullable' => false,
+                                            'properties' => [
+                                                'id' => [
+                                                    'type' => 'string',
+                                                    'nullable' => false,
+                                                    'visibility' => 'admin',
+                                                ],
+                                                'type' => [
+                                                    'type' => 'string',
+                                                    'nullable' => false,
+                                                    'visibility' => 'admin',
+                                                ],
+                                                'title' => [
+                                                    'type' => 'string',
+                                                    'nullable' => false,
+                                                    'visibility' => 'admin',
+                                                ],
+                                                'categories' => [
+                                                    'type' => 'array',
+                                                    'nullable' => false,
+                                                    'maxItems' => 500,
+                                                    'items' => [
+                                                        'type' => 'string',
+                                                        'nullable' => false,
+                                                    ],
+                                                    'visibility' => 'admin',
+                                                ],
+                                                'series' => [
+                                                    'type' => 'array',
+                                                    'nullable' => false,
+                                                    'maxItems' => 20,
+                                                    'items' => [
+                                                        'type' => 'object',
+                                                        'nullable' => false,
+                                                        'properties' => [
+                                                            'name' => [
+                                                                'type' => 'string',
+                                                                'nullable' => false,
+                                                                'visibility' => 'admin',
+                                                            ],
+                                                            'data' => [
+                                                                'type' => 'array',
+                                                                'nullable' => false,
+                                                                'maxItems' => 500,
+                                                                'items' => [
+                                                                    'type' => 'number',
+                                                                    'nullable' => false,
+                                                                ],
+                                                                'visibility' => 'admin',
+                                                            ],
+                                                        ],
+                                                    ],
+                                                    'visibility' => 'admin',
+                                                ],
+                                                'data' => [
+                                                    'type' => 'array',
+                                                    'nullable' => false,
+                                                    'maxItems' => 500,
+                                                    'items' => [
+                                                        'type' => 'number',
+                                                        'nullable' => false,
+                                                    ],
+                                                    'visibility' => 'admin',
+                                                ],
+                                            ],
+                                        ],
+                                        'visibility' => 'admin',
+                                    ],
+                                    'links' => [
+                                        'type' => 'array',
+                                        'nullable' => false,
+                                        'maxItems' => 20,
+                                        'items' => [
+                                            'type' => 'object',
+                                            'nullable' => false,
+                                            'properties' => [
+                                                'title' => [
+                                                    'type' => 'string',
+                                                    'nullable' => false,
+                                                    'visibility' => 'admin',
+                                                ],
+                                                'items' => [
+                                                    'type' => 'array',
+                                                    'nullable' => false,
+                                                    'maxItems' => 500,
+                                                    'items' => [
+                                                        'type' => 'object',
+                                                        'nullable' => false,
+                                                        'properties' => [
+                                                            'label' => [
+                                                                'type' => 'string',
+                                                                'nullable' => false,
+                                                                'visibility' => 'admin',
+                                                            ],
+                                                            'route' => [
+                                                                'type' => 'string',
+                                                                'nullable' => false,
+                                                                'visibility' => 'admin',
+                                                            ],
+                                                            'sub' => [
+                                                                'type' => 'string',
+                                                                'nullable' => true,
+                                                                'visibility' => 'admin',
+                                                            ],
+                                                        ],
+                                                    ],
+                                                    'visibility' => 'admin',
+                                                ],
+                                            ],
+                                        ],
+                                        'visibility' => 'admin',
+                                    ],
+                                ],
+                            ],
+                            'visibility' => 'admin',
+                        ],
+                    ],
+                ],
+                'visibility' => 'admin',
+            ],
+        ],
+    ],
     'ApiRoot' => [
         'type' => 'object',
         'nullable' => false,

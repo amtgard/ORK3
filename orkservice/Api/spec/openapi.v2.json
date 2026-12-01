@@ -163,6 +163,1232 @@
                 "x-ork-cache": 300
             }
         },
+        "/v2/admin/api-audit": {
+            "get": {
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "List the v2 API audit log",
+                "description": "Returns audit rows the v2 API wrote (writes, sensitive reads, key and session events), newest first, one page at a time with `cursor`. Filter by event name, key (its 12-character public prefix), the player the call acted as, request id, or a UTC day range. Redaction is best effort over legacy text: before they are stored and again in this answer, any JSON key whose name contains token, secret, password, salt, hash, session, cookie, csrf, authorization, otp or pin is replaced by [redacted], as are text values that start with ork_sk_ or ork_pk_ or hold a 32 to 64 character hex run inside a URL or query string. Keys are named by prefix, never by hash. The caller address is shown (shortened after 90 days). For admins only (a key needs the `admin:read` scope). Charged 5.\n\nAccess: scope `admin:read`; policy an ORK admin; cost 5.",
+                "operationId": "listAdminApiAudit",
+                "parameters": [
+                    {
+                        "name": "event",
+                        "in": "query",
+                        "description": "Only rows of this event name.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 40,
+                            "example": "request.write"
+                        }
+                    },
+                    {
+                        "name": "key_prefix",
+                        "in": "query",
+                        "description": "Only rows made with the key of this 12-character public prefix.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 12,
+                            "minLength": 12,
+                            "pattern": "^[A-Za-z0-9]{12}$",
+                            "example": "a1B2c3D4e5F6"
+                        }
+                    },
+                    {
+                        "name": "actor_player_id",
+                        "in": "query",
+                        "description": "Only rows made on behalf of this player.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 4412
+                        }
+                    },
+                    {
+                        "name": "request_id",
+                        "in": "query",
+                        "description": "Only rows of this request id.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 26,
+                            "example": "01JD5K3Q8M7Z0W2X4B6N8P1R3T"
+                        }
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "First UTC day, YYYY-MM-DD.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-11-01"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Last UTC day, YYYY-MM-DD.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-11-30"
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/Limit"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Cursor"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "One page of audit rows.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AdminApiAuditEventListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "admin:read",
+                "x-ork-policy": {
+                    "name": "admin"
+                },
+                "x-ork-cost": 5
+            }
+        },
+        "/v2/admin/api-usage": {
+            "get": {
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "Get v2 API usage over a window",
+                "description": "Returns how much the v2 API was used between two UTC days: the totals (calls, errors, rate-limited calls, timing bands), then the busiest endpoints, client labels and application keys. Keys are named by their public prefix; hashes and secrets are never shown. The window is `from` to `to`, at most 366 days, and defaults to the year ending today. For admins only (a key needs the `admin:read` scope). Charged 5.\n\nAccess: scope `admin:read`; policy an ORK admin; cost 5.",
+                "operationId": "getAdminApiUsage",
+                "parameters": [
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "First UTC day counted, YYYY-MM-DD.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-11-01"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Last UTC day counted, YYYY-MM-DD. Default today.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-11-30"
+                        }
+                    },
+                    {
+                        "name": "api_version",
+                        "in": "query",
+                        "description": "Count only this API version.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 9,
+                            "minimum": 1,
+                            "example": 2
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "description": "Most rows in each of the endpoint, client and key lists.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 20,
+                            "maximum": 100,
+                            "minimum": 1,
+                            "example": 20
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The usage.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AdminApiUsageEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "admin:read",
+                "x-ork-policy": {
+                    "name": "admin"
+                },
+                "x-ork-cost": 5
+            }
+        },
+        "/v2/admin/api-usage/keys/{key_prefix}": {
+            "get": {
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "Get v2 API usage of one key",
+                "description": "Returns the usage of one application key over a UTC window: the key's public details (prefix, name, type, environment, status), its totals, and the endpoints and client labels it was used for. The key is named by its 12-character public prefix; hashes and secrets are never shown. The window is `from` to `to`, at most 366 days, and defaults to the year ending today. For admins only (a key needs the `admin:read` scope). Charged 5.\n\nAccess: scope `admin:read`; policy an ORK admin; cost 5.",
+                "operationId": "getAdminApiUsageKey",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KeyPrefix"
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "First UTC day counted, YYYY-MM-DD.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-11-01"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Last UTC day counted, YYYY-MM-DD. Default today.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-11-30"
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "description": "Most rows in each of the endpoint and client lists.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 20,
+                            "maximum": 100,
+                            "minimum": 1,
+                            "example": 20
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The key's usage.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AdminApiUsageKeyEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "admin:read",
+                "x-ork-policy": {
+                    "name": "admin"
+                },
+                "x-ork-cost": 5
+            }
+        },
+        "/v2/admin/api-usage/v1": {
+            "get": {
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "Get usage of the older JSON service (v1)",
+                "description": "Returns how much the older JSON service (v1) was called over the last `days` days: the busiest clients (at most 15) and the endpoints that cost the most total time (at most 10). Aggregate counts only, no player or key identity. The counters come from the v1 tally, not from the v2 usage counters of `/admin/api-usage`. The domain keeps the answer for 30 minutes. For admins only (a key needs the `admin:read` scope). Charged 5.\n\nAccess: scope `admin:read`; policy an ORK admin; cost 5.",
+                "operationId": "getAdminApiUsageV1",
+                "parameters": [
+                    {
+                        "name": "days",
+                        "in": "query",
+                        "description": "How many days back to sum.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 7,
+                            "maximum": 90,
+                            "minimum": 1,
+                            "example": 7
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The v1 usage.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AdminApiUsageV1Envelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "admin:read",
+                "x-ork-policy": {
+                    "name": "admin"
+                },
+                "x-ork-cost": 5,
+                "x-ork-replaces": [
+                    "Report/GetApiUsage"
+                ]
+            }
+        },
+        "/v2/admin/app-versions": {
+            "get": {
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "List community-app versions in use",
+                "description": "Returns, for each community-app version string (mORK and jsork builds) that has unexpired sessions, how many sessions and how many distinct players use it, busiest first. This is the rollout picture for app developers; counts only, no player is named. At most 200 versions: `meta.truncated` says when more existed. The domain keeps the answer for 30 minutes. For admins only (a key needs the `admin:read` scope). Charged 5.\n\nAccess: scope `admin:read`; policy an ORK admin; cost 5.",
+                "operationId": "listAdminAppVersions",
+                "responses": {
+                    "200": {
+                        "description": "The versions.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/AdminAppVersionListEnvelope"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "description": "Adds this operation's own `meta` keys to the list envelope.",
+                                            "properties": {
+                                                "meta": {
+                                                    "type": "object",
+                                                    "description": "Paging metadata plus the keys this operation documents.",
+                                                    "properties": {
+                                                        "truncated": {
+                                                            "type": "boolean",
+                                                            "description": "True when more than 200 versions had sessions and the list was cut.",
+                                                            "example": false
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "admin:read",
+                "x-ork-policy": {
+                    "name": "admin"
+                },
+                "x-ork-cost": 5,
+                "x-ork-replaces": [
+                    "Report/GetCommunityAppVersions"
+                ],
+                "x-ork-list-meta": {
+                    "truncated": {
+                        "type": "boolean",
+                        "description": "True when more than 200 versions had sessions and the list was cut.",
+                        "example": false
+                    }
+                }
+            }
+        },
+        "/v2/admin/audit-log": {
+            "get": {
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "List the danger audit log",
+                "description": "Returns the danger audit log, newest first: each sensitive change made through the website or the JSON service, who made it, and the record before and after. Filter by a day range (`from` to `to`, at most 366 days; default the last 7 days), method name, the player who made the change, or one record (`entity_type` with `entity_id`). Pages are by position, so pass the same filters and the same `limit` with `cursor`; a change made between two page requests can shift a row to the neighbouring page. Redaction is best effort over legacy text: any JSON key whose name contains token, secret, password, salt, hash, session, cookie, csrf, authorization, otp or pin is replaced by [redacted], as are text values that start with ork_sk_ or ork_pk_ or hold a 32 to 64 character hex run inside a URL or query string. Each JSON text is cut at 8000 characters. For admins only (a key needs the `admin:read` scope). Charged 5.\n\nAccess: scope `admin:read`; policy an ORK admin; cost 5.",
+                "operationId": "listAdminAuditLog",
+                "parameters": [
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "First day, YYYY-MM-DD. Default six days before `to`.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-11-24"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Last day, YYYY-MM-DD. Default today.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-11-30"
+                        }
+                    },
+                    {
+                        "name": "method",
+                        "in": "query",
+                        "description": "Only changes made by this method, as listed by `/admin/audit-log/methods`. An unknown name matches nothing.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 100,
+                            "example": "Player/SetBan"
+                        }
+                    },
+                    {
+                        "name": "by_player_id",
+                        "in": "query",
+                        "description": "Only changes made by this player.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 77
+                        }
+                    },
+                    {
+                        "name": "entity_id",
+                        "in": "query",
+                        "description": "Only changes to the record with this id; name its kind with `entity_type`.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 4412
+                        }
+                    },
+                    {
+                        "name": "entity_type",
+                        "in": "query",
+                        "description": "The kind of record `entity_id` names. Needs `entity_id`.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "player",
+                                "park",
+                                "kingdom",
+                                "event",
+                                "unit"
+                            ],
+                            "example": "player"
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/Limit"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Cursor"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "One page of audit rows.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AdminAuditLogEntryListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "admin:read",
+                "x-ork-policy": {
+                    "name": "admin"
+                },
+                "x-ork-cost": 5
+            }
+        },
+        "/v2/admin/audit-log/methods": {
+            "get": {
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "List the methods in the danger audit log",
+                "description": "Returns the distinct method names that have at least one row in the danger audit log, alphabetically, one page at a time with `cursor`. Use a name as the `method` filter of `/admin/audit-log`. The list is shared and kept for ten minutes. For admins only (a key needs the `admin:read` scope). Charged 5.\n\nAccess: scope `admin:read`; policy an ORK admin; cost 5.",
+                "operationId": "listAdminAuditLogMethods",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/Limit"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Cursor"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "One page of method names.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AdminAuditMethodListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "admin:read",
+                "x-ork-policy": {
+                    "name": "admin"
+                },
+                "x-ork-cost": 5
+            }
+        },
+        "/v2/admin/dashboard-stats": {
+            "get": {
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "Get the admin dashboard figures",
+                "description": "Returns the figures behind the admin dashboard: year-over-year counts of awards, sign-ins, players and recommendations, and the prior-period attendance of each kingdom. The counts scan a year or two of attendance, so the answer is computed once and kept for an hour (`as_of` says when). Charged 25. Needs a signed-in admin session (a Bearer token), because the figures are computed under that admin's authority; a key that acts as its owner without a session is refused. For admins only (a key needs the `admin:read` scope).\n\nAccess: scope `admin:read`; policy an ORK admin; cost 25.",
+                "operationId": "getAdminDashboardStats",
+                "responses": {
+                    "200": {
+                        "description": "The dashboard figures.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AdminDashboardStatsEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "admin:read",
+                "x-ork-policy": {
+                    "name": "admin"
+                },
+                "x-ork-cost": 25
+            }
+        },
+        "/v2/admin/release-utilization": {
+            "get": {
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "Get adoption of recent ORK releases",
+                "description": "Returns how much each feature of the recent ORK releases is used: newest release first, each feature with headline numbers, charts and example links, and the denominators the percentages use. The figures are expensive to compute, so they are computed once and kept for an hour (`generated_at` says when). Charged 25. For admins only (a key needs the `admin:read` scope).\n\nAccess: scope `admin:read`; policy an ORK admin; cost 25.",
+                "operationId": "getAdminReleaseUtilization",
+                "responses": {
+                    "200": {
+                        "description": "The release utilization.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AdminReleaseUtilizationEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "admin:read",
+                "x-ork-policy": {
+                    "name": "admin"
+                },
+                "x-ork-cost": 25,
+                "x-ork-replaces": [
+                    "Report/ReleaseFeatureUtilization"
+                ]
+            }
+        },
+        "/v2/admin/reports/inactive-kingdoms": {
+            "get": {
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "List inactive kingdoms",
+                "description": "Returns every kingdom and principality whose status is not Active, by name, with the type, the parent of a principality and the date of the last sign-in at any of its parks. Not paginated: at most 2000 rows, and `meta.truncated` says when more existed. Shared and kept on the server for 10 minutes. For admins only (a key needs the `admin:read` scope). Charged 5.\n\nAccess: scope `admin:read`; policy an ORK admin; cost 5.",
+                "operationId": "listAdminReportInactiveKingdoms",
+                "responses": {
+                    "200": {
+                        "description": "The inactive kingdoms.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/AdminInactiveKingdomListEnvelope"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "description": "Adds this operation's own `meta` keys to the list envelope.",
+                                            "properties": {
+                                                "meta": {
+                                                    "type": "object",
+                                                    "description": "Paging metadata plus the keys this operation documents.",
+                                                    "properties": {
+                                                        "truncated": {
+                                                            "type": "boolean",
+                                                            "description": "True when the report held more than 2000 rows and was cut.",
+                                                            "example": false
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "admin:read",
+                "x-ork-policy": {
+                    "name": "admin"
+                },
+                "x-ork-cost": 5,
+                "x-ork-replaces": [
+                    "Report/GetInactiveKingdoms"
+                ],
+                "x-ork-list-meta": {
+                    "truncated": {
+                        "type": "boolean",
+                        "description": "True when the report held more than 2000 rows and was cut.",
+                        "example": false
+                    }
+                }
+            }
+        },
+        "/v2/admin/reports/inactive-parks": {
+            "get": {
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "List inactive parks",
+                "description": "Returns every park whose status is not Active, by kingdom and name, with its title and the date of its last sign-in. `kingdom_id` narrows it to that kingdom and its counted principalities. Not paginated: at most 2000 rows, and `meta.truncated` says when more existed. Shared and kept on the server for 10 minutes. For admins only (a key needs the `admin:read` scope). Charged 5.\n\nAccess: scope `admin:read`; policy an ORK admin; cost 5.",
+                "operationId": "listAdminReportInactiveParks",
+                "parameters": [
+                    {
+                        "name": "kingdom_id",
+                        "in": "query",
+                        "description": "Only parks of this kingdom (and its counted principalities).",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 3
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The inactive parks.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/AdminInactiveParkListEnvelope"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "description": "Adds this operation's own `meta` keys to the list envelope.",
+                                            "properties": {
+                                                "meta": {
+                                                    "type": "object",
+                                                    "description": "Paging metadata plus the keys this operation documents.",
+                                                    "properties": {
+                                                        "truncated": {
+                                                            "type": "boolean",
+                                                            "description": "True when the report held more than 2000 rows and was cut.",
+                                                            "example": false
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "admin:read",
+                "x-ork-policy": {
+                    "name": "admin"
+                },
+                "x-ork-cost": 5,
+                "x-ork-replaces": [
+                    "Report/GetInactiveParks"
+                ],
+                "x-ork-list-meta": {
+                    "truncated": {
+                        "type": "boolean",
+                        "description": "True when the report held more than 2000 rows and was cut.",
+                        "example": false
+                    }
+                }
+            }
+        },
+        "/v2/admin/reports/new-player-attendance-by-kingdom": {
+            "get": {
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "List new-player figures by kingdom",
+                "description": "Returns, for each active kingdom, how many players signed in for the first time ever at one of its parks between `from` and `to`, how many of them signed in at least twice in that window, their visits and the averages. `attendance_type` narrows which sign-ins count (all, in person or online). Both dates are required and the window is at most 366 days. Counts only; no player is named. Shared and kept on the server for 10 minutes. For admins only (a key needs the `admin:read` scope). Charged 5.\n\nAccess: scope `admin:read`; policy an ORK admin; cost 5.",
+                "operationId": "listAdminReportNewPlayerAttendanceByKingdom",
+                "parameters": [
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "First day of the window, YYYY-MM-DD.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-01-01"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Last day of the window, YYYY-MM-DD.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-11-30"
+                        }
+                    },
+                    {
+                        "name": "attendance_type",
+                        "in": "query",
+                        "description": "Which sign-ins count: all, in_person or online.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "all",
+                            "enum": [
+                                "all",
+                                "in_person",
+                                "online"
+                            ],
+                            "example": "all"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The figures of each active kingdom.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/AdminNewPlayerKingdomListEnvelope"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "description": "Adds this operation's own `meta` keys to the list envelope.",
+                                            "properties": {
+                                                "meta": {
+                                                    "type": "object",
+                                                    "description": "Paging metadata plus the keys this operation documents.",
+                                                    "properties": {
+                                                        "truncated": {
+                                                            "type": "boolean",
+                                                            "description": "True when the report held more than 2000 rows and was cut.",
+                                                            "example": false
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "admin:read",
+                "x-ork-policy": {
+                    "name": "admin"
+                },
+                "x-ork-cost": 5,
+                "x-ork-replaces": [
+                    "Report/GetNewPlayerAttendanceByKingdom"
+                ],
+                "x-ork-list-meta": {
+                    "truncated": {
+                        "type": "boolean",
+                        "description": "True when the report held more than 2000 rows and was cut.",
+                        "example": false
+                    }
+                }
+            }
+        },
+        "/v2/admin/reports/park-activity": {
+            "get": {
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "List park activity",
+                "description": "Returns every active park (or retired ones too with `include_retired`), by kingdom and name, with its last sign-in and its sign-in totals (days with a sign-in, sign-ins, distinct players) over the last `months` whole months. `kingdom_id` narrows it to that kingdom and its counted principalities. Not paginated: at most 2000 rows, and `meta.truncated` says when more existed. `meta.report_date` and `meta.window_start` give the window. Shared and kept on the server for 10 minutes. For admins only (a key needs the `admin:read` scope). Charged 5.\n\nAccess: scope `admin:read`; policy an ORK admin; cost 5.",
+                "operationId": "listAdminReportParkActivity",
+                "parameters": [
+                    {
+                        "name": "kingdom_id",
+                        "in": "query",
+                        "description": "Only parks of this kingdom (and its counted principalities).",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 3
+                        }
+                    },
+                    {
+                        "name": "months",
+                        "in": "query",
+                        "description": "Length of the trailing window, in months.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 24,
+                            "maximum": 120,
+                            "minimum": 1,
+                            "example": 24
+                        }
+                    },
+                    {
+                        "name": "include_retired",
+                        "in": "query",
+                        "description": "Also list parks whose status is not Active.",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean",
+                            "default": false,
+                            "example": false
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The parks and their activity.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/AdminParkActivityListEnvelope"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "description": "Adds this operation's own `meta` keys to the list envelope.",
+                                            "properties": {
+                                                "meta": {
+                                                    "type": "object",
+                                                    "description": "Paging metadata plus the keys this operation documents.",
+                                                    "properties": {
+                                                        "truncated": {
+                                                            "type": "boolean",
+                                                            "description": "True when the report held more than 2000 rows and was cut.",
+                                                            "example": false
+                                                        },
+                                                        "report_date": {
+                                                            "type": "string",
+                                                            "format": "date",
+                                                            "description": "The day the window ends on (server date).",
+                                                            "example": "2026-11-30"
+                                                        },
+                                                        "window_start": {
+                                                            "type": "string",
+                                                            "format": "date",
+                                                            "description": "The day the window starts after.",
+                                                            "example": "2024-11-30"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "admin:read",
+                "x-ork-policy": {
+                    "name": "admin"
+                },
+                "x-ork-cost": 5,
+                "x-ork-replaces": [
+                    "Report/GetParkActivity"
+                ],
+                "x-ork-list-meta": {
+                    "truncated": {
+                        "type": "boolean",
+                        "description": "True when the report held more than 2000 rows and was cut.",
+                        "example": false
+                    },
+                    "report_date": {
+                        "type": "string",
+                        "format": "date",
+                        "description": "The day the window ends on (server date).",
+                        "example": "2026-11-30"
+                    },
+                    "window_start": {
+                        "type": "string",
+                        "format": "date",
+                        "description": "The day the window starts after.",
+                        "example": "2024-11-30"
+                    }
+                }
+            }
+        },
         "/v2/attendance-links": {
             "get": {
                 "tags": [
@@ -14065,6 +15291,2084 @@
     },
     "components": {
         "schemas": {
+            "AdminApiAuditEvent": {
+                "description": "One row of the v2 API audit log. Credentials are redacted before they are stored and again here.",
+                "properties": {
+                    "api_audit_id": {
+                        "description": "Row id; newest rows have the largest id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 91234,
+                        "x-ork-visibility": "admin"
+                    },
+                    "created_at": {
+                        "description": "When the row was written (UTC).",
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-11-30T14:05:09Z",
+                        "x-ork-visibility": "admin"
+                    },
+                    "event": {
+                        "description": "The event name.",
+                        "type": "string",
+                        "example": "request.write",
+                        "x-ork-visibility": "admin"
+                    },
+                    "key_prefix": {
+                        "description": "Public prefix of the key used. Null when the call had no key.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "a1B2c3D4e5F6",
+                        "x-ork-visibility": "admin"
+                    },
+                    "actor_player_id": {
+                        "description": "The player the call acted as. Null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 4412,
+                        "x-ork-visibility": "admin"
+                    },
+                    "operation": {
+                        "description": "The operation id. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "putPlayerBan",
+                        "x-ork-visibility": "admin"
+                    },
+                    "target": {
+                        "description": "What the call touched. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "player:4412",
+                        "x-ork-visibility": "admin"
+                    },
+                    "status": {
+                        "description": "The HTTP status answered.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 200,
+                        "x-ork-visibility": "admin"
+                    },
+                    "request_id": {
+                        "description": "The request id the response carried. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "01JD5K3Q8M7Z0W2X4B6N8P1R3T",
+                        "x-ork-visibility": "admin"
+                    },
+                    "ip": {
+                        "description": "The caller's address (shortened after 90 days). Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "203.0.113.0",
+                        "x-ork-visibility": "admin"
+                    },
+                    "detail": {
+                        "description": "Extra detail as JSON text, with credentials redacted (best effort). Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "{\"scope\":\"admin:write\"}",
+                        "x-ork-visibility": "admin"
+                    }
+                },
+                "type": "object"
+            },
+            "AdminApiAuditEventListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `AdminApiAuditEvent`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `AdminApiAuditEvent` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/AdminApiAuditEvent"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "AdminApiUsage": {
+                "description": "Usage of the v2 API over a date window: totals, then the busiest endpoints, clients and keys.",
+                "properties": {
+                    "from": {
+                        "description": "First UTC day counted.",
+                        "type": "string",
+                        "format": "date",
+                        "example": "2026-11-01",
+                        "x-ork-visibility": "admin"
+                    },
+                    "to": {
+                        "description": "Last UTC day counted.",
+                        "type": "string",
+                        "format": "date",
+                        "example": "2026-11-30",
+                        "x-ork-visibility": "admin"
+                    },
+                    "api_version": {
+                        "description": "The API version the counters were narrowed to; null when all versions are counted.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 2,
+                        "x-ork-visibility": "admin"
+                    },
+                    "totals": {
+                        "$ref": "#/components/schemas/AdminApiUsageTotals",
+                        "description": "Counters over the whole window.",
+                        "x-ork-visibility": "admin"
+                    },
+                    "endpoints": {
+                        "description": "The busiest endpoints, most calls first.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AdminApiUsageEndpoint"
+                        },
+                        "maxItems": 100,
+                        "example": [],
+                        "x-ork-visibility": "admin"
+                    },
+                    "clients": {
+                        "description": "The busiest client labels, most calls first.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AdminApiUsageClient"
+                        },
+                        "maxItems": 100,
+                        "example": [],
+                        "x-ork-visibility": "admin"
+                    },
+                    "keys": {
+                        "description": "The busiest keys, most calls first.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AdminApiUsageKeyRow"
+                        },
+                        "maxItems": 100,
+                        "example": [],
+                        "x-ork-visibility": "admin"
+                    }
+                },
+                "type": "object"
+            },
+            "AdminApiUsageBuckets": {
+                "description": "How many calls fell in each response-time band.",
+                "properties": {
+                    "lt100": {
+                        "description": "Calls answered in under 100 ms.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 1200,
+                        "x-ork-visibility": "admin"
+                    },
+                    "lt300": {
+                        "description": "Calls answered in 100 to under 300 ms.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 300,
+                        "x-ork-visibility": "admin"
+                    },
+                    "lt1000": {
+                        "description": "Calls answered in 300 ms to under 1 s.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 40,
+                        "x-ork-visibility": "admin"
+                    },
+                    "lt3000": {
+                        "description": "Calls answered in 1 to under 3 s.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 5,
+                        "x-ork-visibility": "admin"
+                    },
+                    "ge3000": {
+                        "description": "Calls that took 3 s or more.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 1,
+                        "x-ork-visibility": "admin"
+                    }
+                },
+                "type": "object"
+            },
+            "AdminApiUsageClient": {
+                "description": "Usage by one client label (the application that called).",
+                "properties": {
+                    "client": {
+                        "description": "The client label, at most 40 characters.",
+                        "type": "string",
+                        "example": "ApiKey/a1B2c3D4e5F6",
+                        "x-ork-visibility": "admin"
+                    },
+                    "usage": {
+                        "$ref": "#/components/schemas/AdminApiUsageTotals",
+                        "description": "The counters.",
+                        "x-ork-visibility": "admin"
+                    }
+                },
+                "type": "object"
+            },
+            "AdminApiUsageEndpoint": {
+                "description": "Usage of one endpoint.",
+                "properties": {
+                    "endpoint": {
+                        "description": "Operation id or route label the counters are kept under.",
+                        "type": "string",
+                        "example": "getKingdom",
+                        "x-ork-visibility": "admin"
+                    },
+                    "usage": {
+                        "$ref": "#/components/schemas/AdminApiUsageTotals",
+                        "description": "The counters.",
+                        "x-ork-visibility": "admin"
+                    }
+                },
+                "type": "object"
+            },
+            "AdminApiUsageEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `AdminApiUsage`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/AdminApiUsage"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "AdminApiUsageKey": {
+                "description": "Usage of one application key over a date window.",
+                "properties": {
+                    "key_prefix": {
+                        "description": "The 12-character public prefix of the key.",
+                        "type": "string",
+                        "example": "a1B2c3D4e5F6",
+                        "x-ork-visibility": "admin"
+                    },
+                    "name": {
+                        "description": "The name an admin gave the key.",
+                        "type": "string",
+                        "example": "Herald mobile app",
+                        "x-ork-visibility": "admin"
+                    },
+                    "key_type": {
+                        "description": "publishable or secret.",
+                        "type": "string",
+                        "example": "secret",
+                        "x-ork-visibility": "admin"
+                    },
+                    "environment": {
+                        "description": "live or test.",
+                        "type": "string",
+                        "example": "live",
+                        "x-ork-visibility": "admin"
+                    },
+                    "status": {
+                        "description": "The key's stored status.",
+                        "type": "string",
+                        "example": "active",
+                        "x-ork-visibility": "admin"
+                    },
+                    "from": {
+                        "description": "First UTC day counted.",
+                        "type": "string",
+                        "format": "date",
+                        "example": "2026-11-01",
+                        "x-ork-visibility": "admin"
+                    },
+                    "to": {
+                        "description": "Last UTC day counted.",
+                        "type": "string",
+                        "format": "date",
+                        "example": "2026-11-30",
+                        "x-ork-visibility": "admin"
+                    },
+                    "totals": {
+                        "$ref": "#/components/schemas/AdminApiUsageTotals",
+                        "description": "Counters over the whole window.",
+                        "x-ork-visibility": "admin"
+                    },
+                    "endpoints": {
+                        "description": "The key's busiest endpoints, most calls first.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AdminApiUsageEndpoint"
+                        },
+                        "maxItems": 100,
+                        "example": [],
+                        "x-ork-visibility": "admin"
+                    },
+                    "clients": {
+                        "description": "The client labels the key was used under, most calls first.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AdminApiUsageClient"
+                        },
+                        "maxItems": 100,
+                        "example": [],
+                        "x-ork-visibility": "admin"
+                    }
+                },
+                "type": "object"
+            },
+            "AdminApiUsageKeyEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `AdminApiUsageKey`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/AdminApiUsageKey"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "AdminApiUsageKeyRow": {
+                "description": "Usage by one application key, named by its public prefix. Hashes and secrets are never shown.",
+                "properties": {
+                    "key_prefix": {
+                        "description": "The 12-character public prefix of the key. Null for calls made without a key.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "a1B2c3D4e5F6",
+                        "x-ork-visibility": "admin"
+                    },
+                    "key_name": {
+                        "description": "The name an admin gave the key. Null for calls made without a key.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Herald mobile app",
+                        "x-ork-visibility": "admin"
+                    },
+                    "usage": {
+                        "$ref": "#/components/schemas/AdminApiUsageTotals",
+                        "description": "The counters.",
+                        "x-ork-visibility": "admin"
+                    }
+                },
+                "type": "object"
+            },
+            "AdminApiUsageTotals": {
+                "description": "Call counts and timing summed over some filtered rows of the v2 usage counters.",
+                "properties": {
+                    "calls": {
+                        "description": "Calls counted.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 1546,
+                        "x-ork-visibility": "admin"
+                    },
+                    "errors_4xx": {
+                        "description": "Calls answered with a 4xx status other than 429.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 21,
+                        "x-ork-visibility": "admin"
+                    },
+                    "errors_5xx": {
+                        "description": "Calls answered with a 5xx status.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 2,
+                        "x-ork-visibility": "admin"
+                    },
+                    "limited_429": {
+                        "description": "Calls refused by a rate limit (429).",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 4,
+                        "x-ork-visibility": "admin"
+                    },
+                    "total_ms": {
+                        "description": "Milliseconds spent answering, summed.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 183400,
+                        "x-ork-visibility": "admin"
+                    },
+                    "max_ms": {
+                        "description": "The slowest single call, in milliseconds.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 2410,
+                        "x-ork-visibility": "admin"
+                    },
+                    "avg_ms": {
+                        "description": "Average milliseconds per call, one decimal; 0 when there were no calls.",
+                        "type": "number",
+                        "example": 118.6,
+                        "x-ork-visibility": "admin"
+                    },
+                    "buckets": {
+                        "$ref": "#/components/schemas/AdminApiUsageBuckets",
+                        "description": "Calls by response-time band.",
+                        "x-ork-visibility": "admin"
+                    }
+                },
+                "type": "object"
+            },
+            "AdminApiUsageV1": {
+                "description": "Usage of the older JSON service (v1) over the last days: the callers, and the endpoints that cost the most time.",
+                "properties": {
+                    "days": {
+                        "description": "How many days back were summed.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "admin"
+                    },
+                    "clients": {
+                        "description": "The busiest clients (at most 15).",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AdminApiUsageV1Client"
+                        },
+                        "maxItems": 15,
+                        "example": [],
+                        "x-ork-visibility": "admin"
+                    },
+                    "endpoints": {
+                        "description": "The endpoints that cost the most total time (at most 10).",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AdminApiUsageV1Endpoint"
+                        },
+                        "maxItems": 10,
+                        "example": [],
+                        "x-ork-visibility": "admin"
+                    }
+                },
+                "type": "object"
+            },
+            "AdminApiUsageV1Client": {
+                "description": "JSON-service (v1) usage of one client.",
+                "properties": {
+                    "client": {
+                        "description": "The client label.",
+                        "type": "string",
+                        "example": "mORK",
+                        "x-ork-visibility": "admin"
+                    },
+                    "calls": {
+                        "description": "Calls in the window.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 5400,
+                        "x-ork-visibility": "admin"
+                    },
+                    "endpoints": {
+                        "description": "Distinct endpoints it called.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "admin"
+                    },
+                    "total_ms": {
+                        "description": "Milliseconds spent answering it, summed.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 640000,
+                        "x-ork-visibility": "admin"
+                    }
+                },
+                "type": "object"
+            },
+            "AdminApiUsageV1Endpoint": {
+                "description": "JSON-service (v1) usage of one endpoint.",
+                "properties": {
+                    "endpoint": {
+                        "description": "The endpoint, as Class/Method.",
+                        "type": "string",
+                        "example": "Player/GetPlayer",
+                        "x-ork-visibility": "admin"
+                    },
+                    "calls": {
+                        "description": "Calls in the window.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 5400,
+                        "x-ork-visibility": "admin"
+                    },
+                    "total_ms": {
+                        "description": "Milliseconds spent answering it, summed.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 640000,
+                        "x-ork-visibility": "admin"
+                    },
+                    "avg_ms": {
+                        "description": "Average milliseconds per call, one decimal.",
+                        "type": "number",
+                        "example": 118.5,
+                        "x-ork-visibility": "admin"
+                    }
+                },
+                "type": "object"
+            },
+            "AdminApiUsageV1Envelope": {
+                "type": "object",
+                "description": "Envelope of one `AdminApiUsageV1`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/AdminApiUsageV1"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "AdminAppVersion": {
+                "description": "Signed-in sessions of one community-app version.",
+                "properties": {
+                    "client": {
+                        "description": "The app and version, as the app reports it.",
+                        "type": "string",
+                        "example": "mORK/1.1.14 (Android)",
+                        "x-ork-visibility": "admin"
+                    },
+                    "sessions": {
+                        "description": "Unexpired sessions.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 41,
+                        "x-ork-visibility": "admin"
+                    },
+                    "players": {
+                        "description": "Distinct players behind those sessions.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 37,
+                        "x-ork-visibility": "admin"
+                    }
+                },
+                "type": "object"
+            },
+            "AdminAppVersionListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `AdminAppVersion`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `AdminAppVersion` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/AdminAppVersion"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "AdminAuditLogEntry": {
+                "description": "One row of the danger audit log: a sensitive change made through the website or the JSON service. Credentials are redacted before they are stored and again here.",
+                "properties": {
+                    "danger_audit_id": {
+                        "description": "Row id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 642001,
+                        "x-ork-visibility": "admin"
+                    },
+                    "method_call": {
+                        "description": "The domain method that was called.",
+                        "type": "string",
+                        "example": "Player/SetBan",
+                        "x-ork-visibility": "admin"
+                    },
+                    "entity": {
+                        "description": "The kind of record changed (Player, Park, Kingdom, Event, Unit and so on). Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Player",
+                        "x-ork-visibility": "admin"
+                    },
+                    "entity_id": {
+                        "description": "Id of the record changed. Null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 4412,
+                        "x-ork-visibility": "admin"
+                    },
+                    "by_player_id": {
+                        "description": "The player who made the change. Null when unknown.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 77,
+                        "x-ork-visibility": "admin"
+                    },
+                    "by_persona": {
+                        "description": "Persona of that player. Null when unknown.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Sir Example",
+                        "x-ork-visibility": "admin"
+                    },
+                    "modified_at": {
+                        "description": "When the change was made (server wall-clock time, no offset). Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2026-11-30T14:05:09",
+                        "x-ork-visibility": "admin"
+                    },
+                    "parameters": {
+                        "description": "The call's parameters as JSON text, credentials redacted (best effort), cut at 8000 characters; a cut text may not be valid JSON. Null when empty.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "{\"mundane_id\":4412}",
+                        "x-ork-visibility": "admin"
+                    },
+                    "prior_state": {
+                        "description": "The record before the change, as JSON text, credentials redacted (best effort), cut at 8000 characters; a cut text may not be valid JSON. Null when empty.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "{\"active\":1}",
+                        "x-ork-visibility": "admin"
+                    },
+                    "post_state": {
+                        "description": "The record after the change, as JSON text, credentials redacted (best effort), cut at 8000 characters; a cut text may not be valid JSON. Null when empty.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "{\"active\":0}",
+                        "x-ork-visibility": "admin"
+                    }
+                },
+                "type": "object"
+            },
+            "AdminAuditLogEntryListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `AdminAuditLogEntry`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `AdminAuditLogEntry` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/AdminAuditLogEntry"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "AdminAuditMethod": {
+                "description": "A domain method that has at least one row in the danger audit log.",
+                "properties": {
+                    "method_call": {
+                        "description": "The method name, usable as the `method` filter of the audit log.",
+                        "type": "string",
+                        "example": "Player/SetBan",
+                        "x-ork-visibility": "admin"
+                    }
+                },
+                "type": "object"
+            },
+            "AdminAuditMethodListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `AdminAuditMethod`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `AdminAuditMethod` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/AdminAuditMethod"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "AdminDashboardKingdomCount": {
+                "description": "A count of player-weeks or player-months for one kingdom.",
+                "properties": {
+                    "kingdom_id": {
+                        "description": "The kingdom.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "admin"
+                    },
+                    "count": {
+                        "description": "The count.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 640,
+                        "x-ork-visibility": "admin"
+                    }
+                },
+                "type": "object"
+            },
+            "AdminDashboardStats": {
+                "description": "The figures behind the admin dashboard: year-over-year trend counts and the prior-period attendance of each kingdom.",
+                "properties": {
+                    "trend": {
+                        "$ref": "#/components/schemas/AdminDashboardTrend",
+                        "description": "Year-over-year counts.",
+                        "x-ork-visibility": "admin"
+                    },
+                    "prior_weekly": {
+                        "description": "Per kingdom: players counted once per week over the 26 weeks that ended 26 weeks ago (the prior period of the weekly average).",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AdminDashboardKingdomCount"
+                        },
+                        "maxItems": 500,
+                        "example": [],
+                        "x-ork-visibility": "admin"
+                    },
+                    "prior_monthly": {
+                        "description": "Per kingdom: players counted once per month over the 12 months that ended 12 months ago (the prior period of the monthly average).",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AdminDashboardKingdomCount"
+                        },
+                        "maxItems": 500,
+                        "example": [],
+                        "x-ork-visibility": "admin"
+                    },
+                    "as_of": {
+                        "description": "When the figures were computed (UTC). They are kept for up to an hour.",
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-11-30T14:05:09Z",
+                        "x-ork-visibility": "admin"
+                    }
+                },
+                "type": "object"
+            },
+            "AdminDashboardStatsEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `AdminDashboardStats`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/AdminDashboardStats"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "AdminDashboardTrend": {
+                "description": "Year-over-year counts behind the admin dashboard trend rows.",
+                "properties": {
+                    "awards_year_to_date": {
+                        "description": "Awards entered this calendar year up to today.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 9100,
+                        "x-ork-visibility": "admin"
+                    },
+                    "awards_prior_year_to_date": {
+                        "description": "Awards entered in the same stretch of the previous year.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 8800,
+                        "x-ork-visibility": "admin"
+                    },
+                    "attendance_year_to_date": {
+                        "description": "Sign-ins recorded this calendar year up to today.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 52000,
+                        "x-ork-visibility": "admin"
+                    },
+                    "attendance_prior_year_to_date": {
+                        "description": "Sign-ins recorded in the same stretch of the previous year.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 50100,
+                        "x-ork-visibility": "admin"
+                    },
+                    "players_last_12_months": {
+                        "description": "Distinct players who signed in during the last 12 months.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 4100,
+                        "x-ork-visibility": "admin"
+                    },
+                    "players_prior_12_months": {
+                        "description": "Distinct players who signed in during the 12 months before that.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 3900,
+                        "x-ork-visibility": "admin"
+                    },
+                    "recommendations_year_to_date": {
+                        "description": "Award recommendations made this calendar year up to today (deleted ones excluded).",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 2400,
+                        "x-ork-visibility": "admin"
+                    },
+                    "recommendations_prior_year_to_date": {
+                        "description": "Award recommendations made in the same stretch of the previous year.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 2200,
+                        "x-ork-visibility": "admin"
+                    }
+                },
+                "type": "object"
+            },
+            "AdminInactiveKingdom": {
+                "description": "A kingdom or principality that is not active, with the date of its last sign-in.",
+                "properties": {
+                    "kingdom_id": {
+                        "description": "Kingdom id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 14,
+                        "x-ork-visibility": "admin"
+                    },
+                    "name": {
+                        "description": "Kingdom name.",
+                        "type": "string",
+                        "example": "The Old Marches",
+                        "x-ork-visibility": "admin"
+                    },
+                    "status": {
+                        "description": "The stored status (anything but Active).",
+                        "type": "string",
+                        "example": "Retired",
+                        "x-ork-visibility": "admin"
+                    },
+                    "type": {
+                        "description": "kingdom, or principality when it has a parent kingdom.",
+                        "type": "string",
+                        "example": "kingdom",
+                        "x-ork-visibility": "admin"
+                    },
+                    "parent_kingdom_id": {
+                        "description": "The parent kingdom of a principality. Null for a kingdom.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "admin"
+                    },
+                    "parent_kingdom_name": {
+                        "description": "Name of the parent kingdom. Null for a kingdom.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "admin"
+                    },
+                    "modified": {
+                        "description": "When the record last changed (server wall-clock time, no offset). Null when unknown.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2024-03-02T09:30:00",
+                        "x-ork-visibility": "admin"
+                    },
+                    "last_attendance": {
+                        "description": "The most recent sign-in at any park of the kingdom. Null when there is none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2023-08-19",
+                        "x-ork-visibility": "admin"
+                    }
+                },
+                "type": "object"
+            },
+            "AdminInactiveKingdomListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `AdminInactiveKingdom`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `AdminInactiveKingdom` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/AdminInactiveKingdom"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "AdminInactivePark": {
+                "description": "A park that is not active, with the date of its last sign-in.",
+                "properties": {
+                    "park_id": {
+                        "description": "Park id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 41,
+                        "x-ork-visibility": "admin"
+                    },
+                    "name": {
+                        "description": "Park name.",
+                        "type": "string",
+                        "example": "Old Hollow",
+                        "x-ork-visibility": "admin"
+                    },
+                    "status": {
+                        "description": "The stored status (anything but Active).",
+                        "type": "string",
+                        "example": "Retired",
+                        "x-ork-visibility": "admin"
+                    },
+                    "park_type": {
+                        "description": "The park's title, for example Shire or Barony. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Shire",
+                        "x-ork-visibility": "admin"
+                    },
+                    "kingdom_id": {
+                        "description": "The kingdom the park belongs to.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "admin"
+                    },
+                    "kingdom_name": {
+                        "description": "Name of that kingdom.",
+                        "type": "string",
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "admin"
+                    },
+                    "modified": {
+                        "description": "When the record last changed (server wall-clock time, no offset). Null when unknown.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2024-03-02T09:30:00",
+                        "x-ork-visibility": "admin"
+                    },
+                    "last_attendance": {
+                        "description": "The most recent sign-in at the park. Null when there is none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2023-08-19",
+                        "x-ork-visibility": "admin"
+                    }
+                },
+                "type": "object"
+            },
+            "AdminInactiveParkListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `AdminInactivePark`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `AdminInactivePark` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/AdminInactivePark"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "AdminNewPlayerKingdom": {
+                "description": "New-player figures of one active kingdom for a date window: players whose first ever sign-in was in the window, and how many came back.",
+                "properties": {
+                    "kingdom_id": {
+                        "description": "Kingdom id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "admin"
+                    },
+                    "kingdom_name": {
+                        "description": "Kingdom name.",
+                        "type": "string",
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "admin"
+                    },
+                    "new_players": {
+                        "description": "Players whose first sign-in was at a park of this kingdom inside the window.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 48,
+                        "x-ork-visibility": "admin"
+                    },
+                    "returning_players": {
+                        "description": "Of those, players who signed in at least twice inside the window.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 21,
+                        "x-ork-visibility": "admin"
+                    },
+                    "return_pct": {
+                        "description": "Returning players as a percentage of new players, one decimal; 0 when there are none.",
+                        "type": "number",
+                        "example": 43.8,
+                        "x-ork-visibility": "admin"
+                    },
+                    "new_player_visits": {
+                        "description": "Sign-ins of those new players inside the window.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 130,
+                        "x-ork-visibility": "admin"
+                    },
+                    "avg_visits_per_new_player": {
+                        "description": "Average sign-ins per new player, two decimals; 0 when there are none.",
+                        "type": "number",
+                        "example": 2.71,
+                        "x-ork-visibility": "admin"
+                    }
+                },
+                "type": "object"
+            },
+            "AdminNewPlayerKingdomListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `AdminNewPlayerKingdom`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `AdminNewPlayerKingdom` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/AdminNewPlayerKingdom"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "AdminParkActivity": {
+                "description": "A park with its latest sign-in and its sign-in totals over a trailing window of whole months.",
+                "properties": {
+                    "park_id": {
+                        "description": "Park id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 41,
+                        "x-ork-visibility": "admin"
+                    },
+                    "name": {
+                        "description": "Park name.",
+                        "type": "string",
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "admin"
+                    },
+                    "status": {
+                        "description": "The stored status.",
+                        "type": "string",
+                        "example": "Active",
+                        "x-ork-visibility": "admin"
+                    },
+                    "park_type": {
+                        "description": "The park's title, for example Shire or Barony. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Shire",
+                        "x-ork-visibility": "admin"
+                    },
+                    "kingdom_id": {
+                        "description": "The kingdom the park belongs to.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "admin"
+                    },
+                    "kingdom_name": {
+                        "description": "Name of that kingdom.",
+                        "type": "string",
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "admin"
+                    },
+                    "last_attendance": {
+                        "description": "The most recent sign-in at the park, ever. Null when there is none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-11-22",
+                        "x-ork-visibility": "admin"
+                    },
+                    "days_inactive": {
+                        "description": "Days from the last sign-in to the report date. Null when there is no sign-in.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 8,
+                        "x-ork-visibility": "admin"
+                    },
+                    "signin_days": {
+                        "description": "Distinct days with a sign-in inside the window.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 86,
+                        "x-ork-visibility": "admin"
+                    },
+                    "attendances": {
+                        "description": "Sign-ins inside the window.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 1420,
+                        "x-ork-visibility": "admin"
+                    },
+                    "distinct_players": {
+                        "description": "Distinct players who signed in inside the window.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 212,
+                        "x-ork-visibility": "admin"
+                    }
+                },
+                "type": "object"
+            },
+            "AdminParkActivityListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `AdminParkActivity`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `AdminParkActivity` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/AdminParkActivity"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "AdminRelease": {
+                "description": "One ORK release and the adoption of its features.",
+                "properties": {
+                    "version": {
+                        "description": "Release number.",
+                        "type": "string",
+                        "example": "3.5.7",
+                        "x-ork-visibility": "admin"
+                    },
+                    "name": {
+                        "description": "Release name.",
+                        "type": "string",
+                        "example": "Garber",
+                        "x-ork-visibility": "admin"
+                    },
+                    "date": {
+                        "description": "Release date. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-11-02",
+                        "x-ork-visibility": "admin"
+                    },
+                    "blurb": {
+                        "description": "One-line summary. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Surveys, and a lot of polish.",
+                        "x-ork-visibility": "admin"
+                    },
+                    "features": {
+                        "description": "The release's features.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AdminReleaseFeature"
+                        },
+                        "maxItems": 50,
+                        "example": [],
+                        "x-ork-visibility": "admin"
+                    }
+                },
+                "type": "object"
+            },
+            "AdminReleaseChart": {
+                "description": "A chart of a release feature: a bar or column chart carries `series`, a pie chart carries `data`.",
+                "properties": {
+                    "id": {
+                        "description": "Chart id, stable across releases of the site.",
+                        "type": "string",
+                        "example": "rfu-survey-status",
+                        "x-ork-visibility": "admin"
+                    },
+                    "type": {
+                        "description": "bar, column or pie.",
+                        "type": "string",
+                        "example": "bar",
+                        "x-ork-visibility": "admin"
+                    },
+                    "title": {
+                        "description": "Chart title.",
+                        "type": "string",
+                        "example": "Surveys by status",
+                        "x-ork-visibility": "admin"
+                    },
+                    "categories": {
+                        "description": "The category labels.",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "maxItems": 500,
+                        "example": [
+                            "Draft",
+                            "Open"
+                        ],
+                        "x-ork-visibility": "admin"
+                    },
+                    "series": {
+                        "description": "The series of a bar or column chart; empty for a pie chart.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AdminReleaseChartSeries"
+                        },
+                        "maxItems": 20,
+                        "example": [],
+                        "x-ork-visibility": "admin"
+                    },
+                    "data": {
+                        "description": "The values of a pie chart, one per category; empty for other charts.",
+                        "type": "array",
+                        "items": {
+                            "type": "number"
+                        },
+                        "maxItems": 500,
+                        "example": [],
+                        "x-ork-visibility": "admin"
+                    }
+                },
+                "type": "object"
+            },
+            "AdminReleaseChartSeries": {
+                "description": "One data series of a release chart.",
+                "properties": {
+                    "name": {
+                        "description": "Series name.",
+                        "type": "string",
+                        "example": "Surveys",
+                        "x-ork-visibility": "admin"
+                    },
+                    "data": {
+                        "description": "One value per category, in category order.",
+                        "type": "array",
+                        "items": {
+                            "type": "number"
+                        },
+                        "maxItems": 500,
+                        "example": [
+                            3,
+                            5
+                        ],
+                        "x-ork-visibility": "admin"
+                    }
+                },
+                "type": "object"
+            },
+            "AdminReleaseFeature": {
+                "description": "How much one feature of a release is used.",
+                "properties": {
+                    "key": {
+                        "description": "Stable feature key.",
+                        "type": "string",
+                        "example": "qual_adoption",
+                        "x-ork-visibility": "admin"
+                    },
+                    "title": {
+                        "description": "Feature title.",
+                        "type": "string",
+                        "example": "Qualification Tests",
+                        "x-ork-visibility": "admin"
+                    },
+                    "description": {
+                        "description": "What the feature is. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Kingdoms opt in to the Reeve's and Corpora qualification tests.",
+                        "x-ork-visibility": "admin"
+                    },
+                    "kpis": {
+                        "description": "Headline numbers.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AdminReleaseKpi"
+                        },
+                        "maxItems": 50,
+                        "example": [],
+                        "x-ork-visibility": "admin"
+                    },
+                    "charts": {
+                        "description": "Charts.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AdminReleaseChart"
+                        },
+                        "maxItems": 20,
+                        "example": [],
+                        "x-ork-visibility": "admin"
+                    },
+                    "links": {
+                        "description": "Link tiles with examples.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AdminReleaseLinkTile"
+                        },
+                        "maxItems": 20,
+                        "example": [],
+                        "x-ork-visibility": "admin"
+                    }
+                },
+                "type": "object"
+            },
+            "AdminReleaseKpi": {
+                "description": "One headline number of a release feature.",
+                "properties": {
+                    "label": {
+                        "description": "What is counted.",
+                        "type": "string",
+                        "example": "Surveys created",
+                        "x-ork-visibility": "admin"
+                    },
+                    "value": {
+                        "description": "The figure. Null when it could not be computed.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 12,
+                        "x-ork-visibility": "admin"
+                    },
+                    "denom": {
+                        "description": "What the figure is a share of. Null when it is not a share.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 40,
+                        "x-ork-visibility": "admin"
+                    },
+                    "pct": {
+                        "description": "The share as a percentage, one decimal. Null when it is not a share or the denominator is 0.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 30.0,
+                        "x-ork-visibility": "admin"
+                    },
+                    "hint": {
+                        "description": "How the figure is defined. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "every survey in the builder, whatever its status",
+                        "x-ork-visibility": "admin"
+                    },
+                    "delta": {
+                        "description": "Preformatted signed change, for example +37%. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "+37%",
+                        "x-ork-visibility": "admin"
+                    },
+                    "delta_dir": {
+                        "description": "Direction of the change: up, down or flat.",
+                        "type": "string",
+                        "example": "flat",
+                        "x-ork-visibility": "admin"
+                    },
+                    "pct_label": {
+                        "description": "What the percentage is of. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "of surveys created",
+                        "x-ork-visibility": "admin"
+                    },
+                    "suffix": {
+                        "description": "A unit to print after the value, for example %. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "%",
+                        "x-ork-visibility": "admin"
+                    },
+                    "decimals": {
+                        "description": "Decimal places to show the value with. Null for a whole number.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 1,
+                        "x-ork-visibility": "admin"
+                    }
+                },
+                "type": "object"
+            },
+            "AdminReleaseLink": {
+                "description": "One entry of a link tile.",
+                "properties": {
+                    "label": {
+                        "description": "Text of the link.",
+                        "type": "string",
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "admin"
+                    },
+                    "route": {
+                        "description": "The website route it opens, for example Kingdom/index/3.",
+                        "type": "string",
+                        "example": "Kingdom/index/3",
+                        "x-ork-visibility": "admin"
+                    },
+                    "sub": {
+                        "description": "A line under the label. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "November 2, 2026",
+                        "x-ork-visibility": "admin"
+                    }
+                },
+                "type": "object"
+            },
+            "AdminReleaseLinkTile": {
+                "description": "A titled list of links that give examples of a release feature in use.",
+                "properties": {
+                    "title": {
+                        "description": "Tile title.",
+                        "type": "string",
+                        "example": "Kingdoms with the Reeve's Test enabled",
+                        "x-ork-visibility": "admin"
+                    },
+                    "items": {
+                        "description": "The links.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AdminReleaseLink"
+                        },
+                        "maxItems": 500,
+                        "example": [],
+                        "x-ork-visibility": "admin"
+                    }
+                },
+                "type": "object"
+            },
+            "AdminReleaseTotals": {
+                "description": "The denominators the percentages of the release figures use.",
+                "properties": {
+                    "active_players": {
+                        "description": "Distinct players with attendance in the last two years.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 4100,
+                        "x-ork-visibility": "admin"
+                    },
+                    "players_with_design": {
+                        "description": "Players who have saved a heraldry design.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 310,
+                        "x-ork-visibility": "admin"
+                    },
+                    "active_recommendations": {
+                        "description": "Award recommendations that are not deleted.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 960,
+                        "x-ork-visibility": "admin"
+                    }
+                },
+                "type": "object"
+            },
+            "AdminReleaseUtilization": {
+                "description": "Adoption and utilization of recent ORK releases: newest release first, each with its features, headline numbers, charts and example links.",
+                "properties": {
+                    "generated_at": {
+                        "description": "When the figures were computed (server wall-clock time, no offset). They are kept for up to an hour.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2026-11-30T14:05:09",
+                        "x-ork-visibility": "admin"
+                    },
+                    "totals": {
+                        "$ref": "#/components/schemas/AdminReleaseTotals",
+                        "description": "The denominators the percentages use.",
+                        "x-ork-visibility": "admin"
+                    },
+                    "releases": {
+                        "description": "The releases, newest first.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AdminRelease"
+                        },
+                        "maxItems": 50,
+                        "example": [],
+                        "x-ork-visibility": "admin"
+                    }
+                },
+                "type": "object"
+            },
+            "AdminReleaseUtilizationEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `AdminReleaseUtilization`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/AdminReleaseUtilization"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
             "ApiRoot": {
                 "description": "The API root: name, version and where to find the documentation and the OpenAPI document.",
                 "required": [

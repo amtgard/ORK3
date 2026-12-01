@@ -264,6 +264,9 @@
     "Report/GetActivePlayers": [
         "listReportsActivePlayers"
     ],
+    "Report/GetApiUsage": [
+        "getAdminApiUsageV1"
+    ],
     "Report/GetAttendanceDates": [
         "getParkAttendanceDates"
     ],
@@ -273,6 +276,9 @@
     "Report/GetClosestParks": [
         "listReportsClosestParks"
     ],
+    "Report/GetCommunityAppVersions": [
+        "listAdminAppVersions"
+    ],
     "Report/GetCorporaQualified": [
         "listReportsCorporaQualified"
     ],
@@ -281,6 +287,12 @@
     ],
     "Report/GetDuesPaidList": [
         "listReportsRostersDuesPaid"
+    ],
+    "Report/GetInactiveKingdoms": [
+        "listAdminReportInactiveKingdoms"
+    ],
+    "Report/GetInactiveParks": [
+        "listAdminReportInactiveParks"
     ],
     "Report/GetKingdomExtendedParkAverages": [
         "getReportsKingdomExtendedParkAverages"
@@ -304,7 +316,11 @@
         "getReportsNewPlayerAttendance"
     ],
     "Report/GetNewPlayerAttendanceByKingdom": [
-        "getReportsNewPlayerAttendance"
+        "getReportsNewPlayerAttendance",
+        "listAdminReportNewPlayerAttendanceByKingdom"
+    ],
+    "Report/GetParkActivity": [
+        "listAdminReportParkActivity"
     ],
     "Report/GetParkDistanceMatrix": [
         "getReportsParkDistanceMatrix"
@@ -375,6 +391,9 @@
     ],
     "Report/RecentParkAttendees": [
         "listParkRecentAttendees"
+    ],
+    "Report/ReleaseFeatureUtilization": [
+        "getAdminReleaseUtilization"
     ],
     "Report/TournamentReport": [
         "listReportsTournaments"
