@@ -34,7 +34,7 @@ final class DomainResult
         $s = $r['Status'];
         unset($r['Status']);
 
-        return new self((int) $s['Status'], (string) ($s['Error'] ?? ''), $s['Detail'] ?? null, $r);
+        return new self(self::statusOf($s['Status']), (string) ($s['Error'] ?? ''), $s['Detail'] ?? null, $r);
     }
 
     /** ['Status' => int, 'Error', 'Detail', ...] (e.g. AddAward) */
@@ -43,12 +43,25 @@ final class DomainResult
         if (!is_array($r) || !isset($r['Status']) || is_array($r['Status'])) {
             return new self(1, '', null, null);
         }
-        $status = (int) $r['Status'];
+        $status = self::statusOf($r['Status']);
         $error = (string) ($r['Error'] ?? '');
         $detail = $r['Detail'] ?? null;
         unset($r['Status'], $r['Error'], $r['Detail']);
 
         return new self($status, $error, $detail, $r);
+    }
+
+    /** An int, or a string of digits (optionally signed), is a status. Anything else is an internal error (1), never success. */
+    private static function statusOf(mixed $v): int
+    {
+        if (is_int($v)) {
+            return $v;
+        }
+        if (is_string($v) && preg_match('/^-?\d+$/', $v) === 1) {
+            return (int) $v;
+        }
+
+        return 1;
     }
 
     /** payload or null/false */
@@ -120,6 +133,8 @@ final class DomainResult
             || preg_match('/\bork_[a-z_]+/', $text) === 1
             || preg_match('/\b(?:sel(?=ect\s)|ins(?=ert\s)|upd(?=ate\s)|fro(?=m\s)|whe(?=re\s))/i', $text) === 1
             || str_contains($text, 'Array (')
+            || stripos($text, 'SQLSTATE[') !== false
+            || stripos($text, 'Duplicate entry') !== false
             || preg_match('/\b[0-9a-f]{32}\b/i', $text) === 1;
         if ($unsafe) {
             error_log('ORK API domain detail dropped (request ' . (self::$requestId !== '' ? self::$requestId : '-') . '): ' . substr($text, 0, 500));
