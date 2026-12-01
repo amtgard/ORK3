@@ -35,37 +35,37 @@ return [
         'GET /v2/parks/nearby' => 61,
         'GET /v2/ping' => 76,
         'GET /v2/players' => 77,
-        'GET /v2/recap/trends' => 85,
-        'GET /v2/recap/weeks' => 86,
-        'GET /v2/reference/attendance-classes' => 90,
-        'GET /v2/reference/class-levels' => 91,
-        'GET /v2/reference/pride-flags' => 92,
-        'GET /v2/reference/pronouns' => 93,
-        'GET /v2/reference/schedule-categories' => 94,
-        'GET /v2/reference/survey-question-types' => 95,
-        'GET /v2/reference/voting-rules' => 96,
-        'GET /v2/reports/active-kingdoms' => 97,
-        'GET /v2/reports/active-players' => 98,
-        'GET /v2/reports/attendance-summary' => 99,
-        'GET /v2/reports/distinct-player-stats' => 100,
-        'GET /v2/reports/event-attendance' => 101,
-        'GET /v2/reports/monthly-chart' => 105,
-        'GET /v2/reports/new-player-attendance' => 106,
-        'GET /v2/reports/park-attendance' => 107,
-        'GET /v2/reports/top-parks' => 108,
-        'GET /v2/search' => 109,
-        'GET /v2/search/locations' => 110,
-        'GET /v2/units' => 112,
-        'GET /v2/units/activity' => 113,
-        'GET /v2/weather/archive' => 116,
-        'GET /v2/weather/freshness' => 117,
-        'GET /v2/weather/play' => 118,
-        'GET /v2/weather/severities' => 119,
-        'GET /v2/weather/summary' => 120,
-        'GET /v2/weather/upcoming-events' => 121,
+        'GET /v2/recap/trends' => 98,
+        'GET /v2/recap/weeks' => 99,
+        'GET /v2/reference/attendance-classes' => 103,
+        'GET /v2/reference/class-levels' => 104,
+        'GET /v2/reference/pride-flags' => 105,
+        'GET /v2/reference/pronouns' => 106,
+        'GET /v2/reference/schedule-categories' => 107,
+        'GET /v2/reference/survey-question-types' => 108,
+        'GET /v2/reference/voting-rules' => 109,
+        'GET /v2/reports/active-kingdoms' => 110,
+        'GET /v2/reports/active-players' => 111,
+        'GET /v2/reports/attendance-summary' => 112,
+        'GET /v2/reports/distinct-player-stats' => 113,
+        'GET /v2/reports/event-attendance' => 114,
+        'GET /v2/reports/monthly-chart' => 118,
+        'GET /v2/reports/new-player-attendance' => 119,
+        'GET /v2/reports/park-attendance' => 120,
+        'GET /v2/reports/top-parks' => 121,
+        'GET /v2/search' => 122,
+        'GET /v2/search/locations' => 123,
+        'GET /v2/units' => 125,
+        'GET /v2/units/activity' => 126,
+        'GET /v2/weather/archive' => 129,
+        'GET /v2/weather/freshness' => 130,
+        'GET /v2/weather/play' => 131,
+        'GET /v2/weather/severities' => 132,
+        'GET /v2/weather/summary' => 133,
+        'GET /v2/weather/upcoming-events' => 134,
         'POST /v2/me/authorization-checks' => 51,
         'POST /v2/me/sessions/current/rotate' => 56,
-        'POST /v2/sessions' => 111,
+        'POST /v2/sessions' => 124,
     ],
     'dynamic' => [
         'DELETE' => [
@@ -74,7 +74,7 @@ return [
                 [
                     'player_id',
                 ],
-                82,
+                93,
             ],
             [
                 '#^/v2/players/(\\d+)/notes/(\\d+)$#D',
@@ -82,7 +82,7 @@ return [
                     'player_id',
                     'note_id',
                 ],
-                83,
+                94,
             ],
         ],
         'GET' => [
@@ -105,21 +105,21 @@ return [
                 [
                     'kingdom_id',
                 ],
-                102,
+                115,
             ],
             [
                 '#^/v2/reports/kingdoms/(\\d+)/park\\-averages$#D',
                 [
                     'kingdom_id',
                 ],
-                103,
+                116,
             ],
             [
                 '#^/v2/reports/kingdoms/(\\d+)/park\\-monthly\\-averages$#D',
                 [
                     'kingdom_id',
                 ],
-                104,
+                117,
             ],
             [
                 '#^/v2/attendance\\-links/by\\-token/([^/]+)/sign\\-ins/me$#D',
@@ -189,14 +189,14 @@ return [
                 [
                     'week_start',
                 ],
-                87,
+                100,
             ],
             [
                 '#^/v2/units/(\\d+)$#D',
                 [
                     'unit_id',
                 ],
-                114,
+                127,
             ],
             [
                 '#^/v2/courts/(\\d+)/lines$#D',
@@ -374,25 +374,95 @@ return [
                 79,
             ],
             [
-                '#^/v2/players/(\\d+)/notes$#D',
+                '#^/v2/players/(\\d+)/authorizations$#D',
                 [
                     'player_id',
                 ],
                 80,
             ],
             [
+                '#^/v2/players/(\\d+)/awards$#D',
+                [
+                    'player_id',
+                ],
+                81,
+            ],
+            [
+                '#^/v2/players/(\\d+)/beltline$#D',
+                [
+                    'player_id',
+                ],
+                84,
+            ],
+            [
+                '#^/v2/players/(\\d+)/classes$#D',
+                [
+                    'player_id',
+                ],
+                85,
+            ],
+            [
+                '#^/v2/players/(\\d+)/dietary\\-preferences$#D',
+                [
+                    'player_id',
+                ],
+                86,
+            ],
+            [
+                '#^/v2/players/(\\d+)/dues$#D',
+                [
+                    'player_id',
+                ],
+                87,
+            ],
+            [
+                '#^/v2/players/(\\d+)/ladder\\-progress$#D',
+                [
+                    'player_id',
+                ],
+                89,
+            ],
+            [
+                '#^/v2/players/(\\d+)/milestones$#D',
+                [
+                    'player_id',
+                ],
+                90,
+            ],
+            [
+                '#^/v2/players/(\\d+)/notes$#D',
+                [
+                    'player_id',
+                ],
+                91,
+            ],
+            [
+                '#^/v2/players/(\\d+)/officer\\-roles$#D',
+                [
+                    'player_id',
+                ],
+                96,
+            ],
+            [
+                '#^/v2/players/(\\d+)/voting\\-eligibility$#D',
+                [
+                    'player_id',
+                ],
+                97,
+            ],
+            [
                 '#^/v2/recap/([^/]+)/kingdoms$#D',
                 [
                     'week_start',
                 ],
-                88,
+                101,
             ],
             [
                 '#^/v2/units/(\\d+)/members$#D',
                 [
                     'unit_id',
                 ],
-                115,
+                128,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/adjacent\\-dates$#D',
@@ -437,6 +507,27 @@ return [
                 75,
             ],
             [
+                '#^/v2/players/(\\d+)/awards/reconciliation$#D',
+                [
+                    'player_id',
+                ],
+                82,
+            ],
+            [
+                '#^/v2/players/(\\d+)/awards/revoked$#D',
+                [
+                    'player_id',
+                ],
+                83,
+            ],
+            [
+                '#^/v2/players/(\\d+)/dues/standing$#D',
+                [
+                    'player_id',
+                ],
+                88,
+            ],
+            [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)$#D',
                 [
                     'event_id',
@@ -450,7 +541,7 @@ return [
                     'week_start',
                     'kingdom_id',
                 ],
-                89,
+                102,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)/attendance$#D',
@@ -508,7 +599,7 @@ return [
                     'player_id',
                     'note_id',
                 ],
-                84,
+                95,
             ],
         ],
         'POST' => [
@@ -517,7 +608,7 @@ return [
                 [
                     'player_id',
                 ],
-                81,
+                92,
             ],
         ],
     ],
@@ -4792,6 +4883,571 @@ return [
             'person_level' => true,
         ],
         [
+            'id' => 'listPlayerAuthorizations',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\PlayerPrivateResource',
+                'listAuthorizations',
+            ],
+            'scope' => 'players:sensitive',
+            'policy' => [
+                'name' => 'self_or_officer',
+                'player' => 'path.player_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'AuthorizationGrant',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Authorization/GetAuthorizations',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listPlayerAwards',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\PlayerRecordsResource',
+                'listAwards',
+            ],
+            'scope' => 'players:read',
+            'policy' => [
+                'name' => 'key',
+                'player' => 'path.player_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'limit' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 200,
+                        'default' => 50,
+                    ],
+                    'cursor' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 1024,
+                    ],
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'PlayerAward',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Player/AwardsForPlayer',
+                'Search/PlayerAward',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => true,
+        ],
+        [
+            'id' => 'getPlayerAwardReconciliation',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\PlayerPrivateResource',
+                'getReconciliation',
+            ],
+            'scope' => 'awards:write',
+            'policy' => [
+                'name' => 'player.officer',
+                'player' => 'path.player_id',
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'PlayerAwardReconciliation',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/GetReconcilePageData',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listPlayerRevokedAwards',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\PlayerPrivateResource',
+                'listRevokedAwards',
+            ],
+            'scope' => 'players:sensitive',
+            'policy' => [
+                'name' => 'player.officer',
+                'player' => 'path.player_id',
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'PlayerRevokedAward',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Player/GetRevokedAwardsForPlayer',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'getPlayerBeltline',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\PlayerPrivateResource',
+                'getBeltline',
+            ],
+            'scope' => 'players:sensitive',
+            'policy' => [
+                'name' => 'self_or_officer',
+                'player' => 'path.player_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'PlayerBeltline',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/GetBeltlineForPlayer',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listPlayerClasses',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\PlayerRecordsResource',
+                'listClasses',
+            ],
+            'scope' => 'players:read',
+            'policy' => [
+                'name' => 'key',
+                'player' => 'path.player_id',
+            ],
+            'cost' => 1,
+            'cache' => 60,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'PlayerClass',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Player/GetPlayerClasses',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => true,
+        ],
+        [
+            'id' => 'getPlayerDietaryPreferences',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\PlayerPrivateResource',
+                'getDietaryPreferences',
+            ],
+            'scope' => 'players:sensitive',
+            'policy' => [
+                'name' => 'self',
+                'player' => 'path.player_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'PlayerDietaryPreferences',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/GetDietaryPreferences',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listPlayerDues',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\PlayerPrivateResource',
+                'listDues',
+            ],
+            'scope' => 'players:sensitive',
+            'policy' => [
+                'name' => 'self_or_officer',
+                'player' => 'path.player_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'include_revoked' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'default' => false,
+                    ],
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'PlayerDuesEntry',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Player/GetDues',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'getPlayerDuesStanding',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\PlayerPrivateResource',
+                'getDuesStanding',
+            ],
+            'scope' => 'players:sensitive',
+            'policy' => [
+                'name' => 'self_or_officer',
+                'player' => 'path.player_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'PlayerDuesStanding',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/GetDuesStanding',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listPlayerLadderProgress',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\PlayerRecordsResource',
+                'listLadderProgress',
+            ],
+            'scope' => 'players:read',
+            'policy' => [
+                'name' => 'key',
+                'player' => 'path.player_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'PlayerLadderProgress',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Player/GetLadderProgress',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => true,
+        ],
+        [
+            'id' => 'listPlayerMilestones',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\PlayerRecordsResource',
+                'listMilestones',
+            ],
+            'scope' => 'players:read',
+            'policy' => [
+                'name' => 'key',
+                'player' => 'path.player_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'PlayerMilestone',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Player/GetPlayerMilestones',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => true,
+        ],
+        [
             'id' => 'listPlayerNotes',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\PlayersResource',
@@ -5133,6 +5789,112 @@ return [
             'deprecated' => false,
             'sunset' => null,
             'person_level' => true,
+        ],
+        [
+            'id' => 'listPlayerOfficerRoles',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\PlayerPrivateResource',
+                'listOfficerRoles',
+            ],
+            'scope' => 'players:sensitive',
+            'policy' => [
+                'name' => 'self_or_officer',
+                'player' => 'path.player_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'PlayerOfficerRole',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Player/GetOfficerRoles',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'getPlayerVotingEligibility',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\PlayerRecordsResource',
+                'getVotingEligibility',
+            ],
+            'scope' => 'players:read',
+            'policy' => [
+                'name' => 'key',
+                'player' => 'path.player_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'PlayerVotingEligibility',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Report/GetVotingEligibleForPlayer',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => false,
         ],
         [
             'id' => 'getRecapTrend',

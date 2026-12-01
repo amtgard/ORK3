@@ -27,7 +27,8 @@
         "deleteMySessions"
     ],
     "Authorization/GetAuthorizations": [
-        "listMyAuthorizations"
+        "listMyAuthorizations",
+        "listPlayerAuthorizations"
     ],
     "Authorization/ListSessionsForToken": [
         "listMySessions"
@@ -166,20 +167,53 @@
     "Player/AttendanceForPlayer": [
         "listPlayerAttendance"
     ],
+    "Player/AwardsForPlayer": [
+        "listPlayerAwards"
+    ],
     "Player/ClearNotes": [
         "deletePlayerNotes"
     ],
     "Player/EditNote": [
         "updatePlayerNote"
     ],
+    "Player/GetBeltlineForPlayer": [
+        "getPlayerBeltline"
+    ],
+    "Player/GetDietaryPreferences": [
+        "getPlayerDietaryPreferences"
+    ],
+    "Player/GetDues": [
+        "listPlayerDues"
+    ],
+    "Player/GetDuesStanding": [
+        "getPlayerDuesStanding"
+    ],
+    "Player/GetLadderProgress": [
+        "listPlayerLadderProgress"
+    ],
     "Player/GetNotes": [
         "listPlayerNotes"
+    ],
+    "Player/GetOfficerRoles": [
+        "listPlayerOfficerRoles"
     ],
     "Player/GetPlayer": [
         "getPlayer"
     ],
     "Player/GetPlayerAttendanceList": [
         "listPlayerAttendance"
+    ],
+    "Player/GetPlayerClasses": [
+        "listPlayerClasses"
+    ],
+    "Player/GetPlayerMilestones": [
+        "listPlayerMilestones"
+    ],
+    "Player/GetReconcilePageData": [
+        "getPlayerAwardReconciliation"
+    ],
+    "Player/GetRevokedAwardsForPlayer": [
+        "listPlayerRevokedAwards"
     ],
     "Player/RemoveNote": [
         "deletePlayerNote"
@@ -238,6 +272,9 @@
     "Report/GetTopParksByAttendance": [
         "listReportTopParks"
     ],
+    "Report/GetVotingEligibleForPlayer": [
+        "getPlayerVotingEligibility"
+    ],
     "Report/GetWeeklyActivePlayersSeries": [
         "getRecapTrend"
     ],
@@ -276,6 +313,9 @@
     ],
     "Search/Player": [
         "listPlayers"
+    ],
+    "Search/PlayerAward": [
+        "listPlayerAwards"
     ],
     "Search/Unit": [
         "listUnits"

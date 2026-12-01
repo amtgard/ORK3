@@ -5389,6 +5389,646 @@
                 ]
             }
         },
+        "/v2/players/{player_id}/authorizations": {
+            "get": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "List the grants a player holds",
+                "description": "Lists the officer and staff grants the player holds, each with the name of the park, kingdom, event or unit it applies to (at most 500). Only the player themself, officers with edit authority over their home park or kingdom, and ORK admins may call it.\n\nAccess: scope `players:sensitive`; policy the player themself, an officer with edit authority over the player's home park or kingdom, or an ORK admin (player `path.player_id`); cost 1.",
+                "operationId": "listPlayerAuthorizations",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The grants.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AuthorizationGrantListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "players:sensitive",
+                "x-ork-policy": {
+                    "name": "self_or_officer",
+                    "player": "path.player_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Authorization/GetAuthorizations"
+                ]
+            }
+        },
+        "/v2/players/{player_id}/awards": {
+            "get": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "List a player's awards",
+                "description": "Returns the awards and titles the player holds, newest first (by date, then by record id), one page at a time: the award, rank, who gave it and where, and the note the public profile shows (plain text). A few legacy records are flagged revoked yet still held by the player; like the website, this list keeps them. Awards stripped from the player are not listed here; their own list is restricted to officers. Pages are stable: records added while a client pages through never repeat or shift a row. Any application key may call it.\n\nAccess: scope `players:read`; policy any valid application key, no signed-in user needed (player `path.player_id`); cost 1.",
+                "operationId": "listPlayerAwards",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Limit"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Cursor"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "One page of awards.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerAwardListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": []
+                    },
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "players:read",
+                "x-ork-policy": {
+                    "name": "key",
+                    "player": "path.player_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-person-level": true,
+                "x-ork-replaces": [
+                    "Player/AwardsForPlayer",
+                    "Search/PlayerAward"
+                ]
+            }
+        },
+        "/v2/players/{player_id}/awards/reconciliation": {
+            "get": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "Get the award reconciliation page data",
+                "description": "Returns the historical ladder awards (those with no giver on record) that still need a rank, with the rank the reconciliation page suggests for each. Only officers with edit authority over the player's home park or kingdom, and ORK admins, may call it. It changes nothing.\n\nAccess: scope `awards:write`; policy officer with edit authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`); cost 1.",
+                "operationId": "getPlayerAwardReconciliation",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The reconciliation data.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerAwardReconciliationEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "awards:write",
+                "x-ork-policy": {
+                    "name": "player.officer",
+                    "player": "path.player_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/GetReconcilePageData"
+                ]
+            }
+        },
+        "/v2/players/{player_id}/awards/revoked": {
+            "get": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "List awards stripped from a player",
+                "description": "Returns the awards and titles that were revoked from the player, newest revocation first, each marked as an award or a title or office, including legacy records flagged revoked that the player still holds. Only officers with edit authority over the player's home park or kingdom, and ORK admins, may call it: the website shows revocations to officers only, not to the player.\n\nAccess: scope `players:sensitive`; policy officer with edit authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`); cost 1.",
+                "operationId": "listPlayerRevokedAwards",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The revoked awards.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerRevokedAwardListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "players:sensitive",
+                "x-ork-policy": {
+                    "name": "player.officer",
+                    "player": "path.player_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/GetRevokedAwardsForPlayer"
+                ]
+            }
+        },
+        "/v2/players/{player_id}/beltline": {
+            "get": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "Get a player's beltline",
+                "description": "Returns who the player is a squire, page or person-at-arms to (peers), whom they have taken as such (associates) and the titles and peerages they hold. Only the player themself, officers with edit authority over their home park or kingdom, and ORK admins may call it; the website shows everyone else nothing.\n\nAccess: scope `players:sensitive`; policy the player themself, an officer with edit authority over the player's home park or kingdom, or an ORK admin (player `path.player_id`); cost 1.",
+                "operationId": "getPlayerBeltline",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The beltline.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerBeltlineEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "players:sensitive",
+                "x-ork-policy": {
+                    "name": "self_or_officer",
+                    "player": "path.player_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/GetBeltlineForPlayer"
+                ]
+            }
+        },
+        "/v2/players/{player_id}/classes": {
+            "get": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "List a player's classes and credits",
+                "description": "Returns every active class with the weeks and sign-ins the player has as that class and the credits toward its levels (attendance plus bonus credits; reconciled credits are separate). Classes the player never played are listed with zeros. Any application key may call it; there is no keyless access. Cached for a minute.\n\nAccess: scope `players:read`; policy any valid application key, no signed-in user needed (player `path.player_id`); cost 1; cached 60 s without a login (private cache only).",
+                "operationId": "listPlayerClasses",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The classes.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerClassListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": []
+                    },
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "players:read",
+                "x-ork-policy": {
+                    "name": "key",
+                    "player": "path.player_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 60,
+                "x-ork-person-level": true,
+                "x-ork-replaces": [
+                    "Player/GetPlayerClasses"
+                ]
+            }
+        },
+        "/v2/players/{player_id}/dietary-preferences": {
+            "get": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "Get my dietary preferences",
+                "description": "Returns the dietary flags and allergy severities the signed-in player saved for event feasts, including whether they let organisers count them without their name. A player who never saved any gets the defaults (anonymous, no flags). Only the player themself may call it: nobody else, officers and admins included, can read another player's preferences here.\n\nAccess: scope `players:sensitive`; policy the player themself (player `path.player_id`); cost 1.",
+                "operationId": "getPlayerDietaryPreferences",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The preferences.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerDietaryPreferencesEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "players:sensitive",
+                "x-ork-policy": {
+                    "name": "self",
+                    "player": "path.player_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/GetDietaryPreferences"
+                ]
+            }
+        },
+        "/v2/players/{player_id}/dues": {
+            "get": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "List a player's dues records",
+                "description": "Returns the player's dues records, newest first (at most 200): the kingdom and park paid to, the paid period and whether it is for life. Revoked records are left out unless `include_revoked` is true. A Legend has no dues: the website hides them for everyone, and so does this list. Only the player themself, officers with edit authority over their home park or kingdom, and ORK admins may call it.\n\nAccess: scope `players:sensitive`; policy the player themself, an officer with edit authority over the player's home park or kingdom, or an ORK admin (player `path.player_id`); cost 1.",
+                "operationId": "listPlayerDues",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    },
+                    {
+                        "name": "include_revoked",
+                        "in": "query",
+                        "description": "Also list revoked dues records.",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean",
+                            "default": false,
+                            "example": false
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The dues records.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerDuesEntryListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "players:sensitive",
+                "x-ork-policy": {
+                    "name": "self_or_officer",
+                    "player": "path.player_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/GetDues"
+                ]
+            }
+        },
+        "/v2/players/{player_id}/dues/standing": {
+            "get": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "Get where a player stands on dues",
+                "description": "Returns the furthest paid-until date among the player's non-revoked dues, whether a lifetime record exists, and whether dues are paid today. A Legend has no dues standing. Only the player themself, officers with edit authority over their home park or kingdom, and ORK admins may call it.\n\nAccess: scope `players:sensitive`; policy the player themself, an officer with edit authority over the player's home park or kingdom, or an ORK admin (player `path.player_id`); cost 1.",
+                "operationId": "getPlayerDuesStanding",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The standing.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerDuesStandingEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "players:sensitive",
+                "x-ork-policy": {
+                    "name": "self_or_officer",
+                    "player": "path.player_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/GetDuesStanding"
+                ]
+            }
+        },
+        "/v2/players/{player_id}/ladder-progress": {
+            "get": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "List a player's ladder progress",
+                "description": "Returns the player's progress on each ladder award they hold or have mastered: the rank reached, the ladder's maximum, whether they hold the Master award, and the ids of their award records that count. The rank is flagged approximate when it is inferred from the number of awards rather than a recorded rank. Any application key may call it.\n\nAccess: scope `players:read`; policy any valid application key, no signed-in user needed (player `path.player_id`); cost 1.",
+                "operationId": "listPlayerLadderProgress",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The ladders.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerLadderProgressListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": []
+                    },
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "players:read",
+                "x-ork-policy": {
+                    "name": "key",
+                    "player": "path.player_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-person-level": true,
+                "x-ork-replaces": [
+                    "Player/GetLadderProgress"
+                ]
+            }
+        },
+        "/v2/players/{player_id}/milestones": {
+            "get": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "List a player's milestones",
+                "description": "Returns the player's timeline, oldest first: their first sign-in, knighthood, master and paragon awards, titles, offices and the custom milestones they added. Milestone types the player switched off on their profile (custom ones included) are left out for every viewer. Beltline relationships are not part of it (they are a restricted read). Any application key may call it.\n\nAccess: scope `players:read`; policy any valid application key, no signed-in user needed (player `path.player_id`); cost 1.",
+                "operationId": "listPlayerMilestones",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The milestones.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerMilestoneListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": []
+                    },
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "players:read",
+                "x-ork-policy": {
+                    "name": "key",
+                    "player": "path.player_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-person-level": true,
+                "x-ork-replaces": [
+                    "Player/GetPlayerMilestones"
+                ]
+            }
+        },
         "/v2/players/{player_id}/notes": {
             "get": {
                 "tags": [
@@ -5721,6 +6361,133 @@
                 "x-ork-person-level": true,
                 "x-ork-replaces": [
                     "Player/EditNote"
+                ]
+            }
+        },
+        "/v2/players/{player_id}/officer-roles": {
+            "get": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "List the offices a player holds",
+                "description": "Returns the park and kingdom offices the player currently holds, with the name of the park or kingdom, in the order the profile page shows them. Only the player themself, officers with edit authority over their home park or kingdom, and ORK admins may call it.\n\nAccess: scope `players:sensitive`; policy the player themself, an officer with edit authority over the player's home park or kingdom, or an ORK admin (player `path.player_id`); cost 1.",
+                "operationId": "listPlayerOfficerRoles",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The offices.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerOfficerRoleListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "players:sensitive",
+                "x-ork-policy": {
+                    "name": "self_or_officer",
+                    "player": "path.player_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/GetOfficerRoles"
+                ]
+            }
+        },
+        "/v2/players/{player_id}/voting-eligibility": {
+            "get": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "Get a player's voting-eligibility badge",
+                "description": "Returns the booleans the public profile's voting badge shows: whether the kingdom has voting rules, whether the player is eligible under them, and the province, active-knight and active-member flags. It never shows attendance counts, dues or waiver status. `kingdom_id` checks the player against another kingdom's rules; by default their home kingdom is used. A retired player is never eligible. Any application key may call it.\n\nAccess: scope `players:read`; policy any valid application key, no signed-in user needed (player `path.player_id`); cost 1.",
+                "operationId": "getPlayerVotingEligibility",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    },
+                    {
+                        "name": "kingdom_id",
+                        "in": "query",
+                        "description": "Check the player against this kingdom's rules instead of their home kingdom.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 3
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The badge.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerVotingEligibilityEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": []
+                    },
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "players:read",
+                "x-ork-policy": {
+                    "name": "key",
+                    "player": "path.player_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-person-level": false,
+                "x-ork-replaces": [
+                    "Report/GetVotingEligibleForPlayer"
                 ]
             }
         },
@@ -9821,6 +10588,70 @@
                     }
                 },
                 "type": "object"
+            },
+            "AuthorizationGrantListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `AuthorizationGrant`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `AuthorizationGrant` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/AuthorizationGrant"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
             },
             "AuthorizationListEnvelope": {
                 "type": "object",
@@ -17796,6 +18627,1276 @@
                     }
                 }
             },
+            "PlayerAward": {
+                "description": "One active award or title a player holds (GET /v2/players/{player_id}/awards). Awards stripped from the player are a separate, officer-only list.",
+                "required": [
+                    "awards_id",
+                    "award_id",
+                    "kingdom_award_id",
+                    "name",
+                    "rank",
+                    "date",
+                    "given_by_id",
+                    "given_by",
+                    "entered_by_id",
+                    "entered_by",
+                    "note",
+                    "park_id",
+                    "park_name",
+                    "kingdom_id",
+                    "kingdom_name",
+                    "event_id",
+                    "event_name",
+                    "is_ladder",
+                    "is_title",
+                    "title_class",
+                    "officer_role",
+                    "peerage"
+                ],
+                "properties": {
+                    "awards_id": {
+                        "description": "Award record id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 9001,
+                        "x-ork-visibility": "public"
+                    },
+                    "award_id": {
+                        "description": "Id of the award in the global catalogue; null for a kingdom-original award with none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_award_id": {
+                        "description": "Id of the kingdom's own version of the award; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 301,
+                        "x-ork-visibility": "public"
+                    },
+                    "name": {
+                        "description": "Display name: the custom name when one was set, else the kingdom's name for it, else the catalogue name.",
+                        "type": "string",
+                        "example": "Order of the Rose",
+                        "x-ork-visibility": "public"
+                    },
+                    "rank": {
+                        "description": "Rank for a ladder award; null when unranked.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "date": {
+                        "description": "Date the award was given; null for a legacy record with no date.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-03-14",
+                        "x-ork-visibility": "public"
+                    },
+                    "given_by_id": {
+                        "description": "Player who gave the award; null when unknown.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 44,
+                        "x-ork-visibility": "public"
+                    },
+                    "given_by": {
+                        "description": "Persona of the player who gave the award; null when unknown.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Sir Reeve",
+                        "x-ork-visibility": "public"
+                    },
+                    "entered_by_id": {
+                        "description": "Player who entered the record; null when unknown. The website shows it to everyone.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 45,
+                        "x-ork-visibility": "public"
+                    },
+                    "entered_by": {
+                        "description": "Persona of the player who entered the record.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Lady Scribe",
+                        "x-ork-visibility": "public"
+                    },
+                    "note": {
+                        "description": "Free-text note on the award, plain text, shown on the public profile; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "For tireless service.",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Park where it was given; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Name of that park.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Mists of Avalon",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "Kingdom where it was given; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Name of that kingdom.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Emerald Hills",
+                        "x-ork-visibility": "public"
+                    },
+                    "event_id": {
+                        "description": "Event where it was given; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "event_name": {
+                        "description": "Name of that event.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "is_ladder": {
+                        "description": "True for a ladder award (given in ranks).",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    },
+                    "is_title": {
+                        "description": "True when the award is a title.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "title_class": {
+                        "description": "Cosmetic ordering class of titles; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 10,
+                        "x-ork-visibility": "public"
+                    },
+                    "officer_role": {
+                        "description": "The kind of office the award marks, or none.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "kingdom",
+                            "park",
+                            "principality",
+                            "bod",
+                            "other_officer"
+                        ],
+                        "example": "none",
+                        "x-ork-visibility": "public"
+                    },
+                    "peerage": {
+                        "description": "The peerage the award belongs to, or none.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "knight",
+                            "squire",
+                            "man_at_arms",
+                            "page",
+                            "lords_page",
+                            "master",
+                            "paragon",
+                            "apprentice",
+                            "kingdom_level_award"
+                        ],
+                        "example": "none",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "PlayerAwardListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `PlayerAward`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `PlayerAward` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/PlayerAward"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "PlayerAwardReconciliation": {
+                "description": "What the reconciliation page shows for a player (GET /v2/players/{player_id}/awards/reconciliation): historical ladder awards and suggested ranks.",
+                "required": [],
+                "properties": {
+                    "historical_awards": {
+                        "description": "Historical ladder awards that still need reconciling.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PlayerAwardReconciliationRow"
+                        },
+                        "example": [],
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "award_type_count": {
+                        "description": "Number of distinct ladders among them.",
+                        "type": "integer",
+                        "example": 1,
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "total_count": {
+                        "description": "Number of historical awards.",
+                        "type": "integer",
+                        "example": 2,
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "has_historical_ladder": {
+                        "description": "True when there is at least one.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "player.self_or_officer"
+                    }
+                },
+                "type": "object"
+            },
+            "PlayerAwardReconciliationEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `PlayerAwardReconciliation`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/PlayerAwardReconciliation"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "PlayerAwardReconciliationRow": {
+                "description": "A historical ladder award with no giver, with the rank the website suggests (inside PlayerAwardReconciliation).",
+                "required": [],
+                "properties": {
+                    "awards_id": {
+                        "description": "Award record id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 9001,
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "award_id": {
+                        "description": "Catalogue award id of the ladder.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "name": {
+                        "description": "Display name.",
+                        "type": "string",
+                        "example": "Order of the Rose",
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "rank": {
+                        "description": "Rank currently recorded; null when unranked.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "date": {
+                        "description": "Date of the award; null when unknown.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2015-06-01",
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "suggested_rank": {
+                        "description": "Rank the reconciliation page suggests for the record.",
+                        "type": "integer",
+                        "example": 2,
+                        "x-ork-visibility": "player.self_or_officer"
+                    }
+                },
+                "type": "object"
+            },
+            "PlayerBeltline": {
+                "description": "A player's beltline (GET /v2/players/{player_id}/beltline): who they are a squire, page or person-at-arms to, who they have taken, and the titles they hold.",
+                "required": [],
+                "properties": {
+                    "peers": {
+                        "description": "Players the subject is an associate to (their knight, master or similar).",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PlayerBeltlineLink"
+                        },
+                        "example": [],
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "associates": {
+                        "description": "Players the subject has taken as squire, page or person-at-arms.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PlayerBeltlineLink"
+                        },
+                        "example": [],
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "titles": {
+                        "description": "Titles and peerages the subject holds.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PlayerBeltlineTitle"
+                        },
+                        "example": [],
+                        "x-ork-visibility": "player.self_or_officer"
+                    }
+                },
+                "type": "object"
+            },
+            "PlayerBeltlineEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `PlayerBeltline`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/PlayerBeltline"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "PlayerBeltlineLink": {
+                "description": "A peer or associate relationship on a beltline (inside PlayerBeltline): the other player, the title and the date.",
+                "required": [],
+                "properties": {
+                    "player_id": {
+                        "description": "The other player.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 44,
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "persona": {
+                        "description": "Persona of the other player.",
+                        "type": "string",
+                        "example": "Sir Reeve",
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "title_name": {
+                        "description": "Title of the relationship (Squire, Page, ...).",
+                        "type": "string",
+                        "example": "Squire",
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "peerage": {
+                        "description": "Peerage of the title.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "knight",
+                            "squire",
+                            "man_at_arms",
+                            "page",
+                            "lords_page",
+                            "master",
+                            "paragon",
+                            "apprentice",
+                            "kingdom_level_award"
+                        ],
+                        "example": "squire",
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "date": {
+                        "description": "Date it began; null when unknown.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2025-04-01",
+                        "x-ork-visibility": "player.self_or_officer"
+                    }
+                },
+                "type": "object"
+            },
+            "PlayerBeltlineTitle": {
+                "description": "A title or peerage a player holds, for the beltline (inside PlayerBeltline).",
+                "required": [],
+                "properties": {
+                    "title_name": {
+                        "description": "Name of the title.",
+                        "type": "string",
+                        "example": "Knight of the Flame",
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "officer_role": {
+                        "description": "Office the title marks, or none.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "kingdom",
+                            "park",
+                            "principality",
+                            "bod",
+                            "other_officer"
+                        ],
+                        "example": "none",
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "peerage": {
+                        "description": "Peerage of the title.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "knight",
+                            "squire",
+                            "man_at_arms",
+                            "page",
+                            "lords_page",
+                            "master",
+                            "paragon",
+                            "apprentice",
+                            "kingdom_level_award"
+                        ],
+                        "example": "knight",
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "is_title": {
+                        "description": "True when it is a title.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "player.self_or_officer"
+                    }
+                },
+                "type": "object"
+            },
+            "PlayerClass": {
+                "description": "A class a player has played, with the credits toward its levels (GET /v2/players/{player_id}/classes). Every active class is listed, played or not.",
+                "required": [
+                    "class_id",
+                    "class_name",
+                    "weeks",
+                    "attendances",
+                    "credits",
+                    "bonus_credits",
+                    "reconciled_credits"
+                ],
+                "properties": {
+                    "class_id": {
+                        "description": "Class id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 6,
+                        "x-ork-visibility": "public"
+                    },
+                    "class_name": {
+                        "description": "Class name.",
+                        "type": "string",
+                        "example": "Barbarian",
+                        "x-ork-visibility": "public"
+                    },
+                    "weeks": {
+                        "description": "Distinct weeks of attendance as this class.",
+                        "type": "integer",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "attendances": {
+                        "description": "Attendance records counted for this class (one per day).",
+                        "type": "integer",
+                        "example": 14,
+                        "x-ork-visibility": "public"
+                    },
+                    "credits": {
+                        "description": "Credits earned by attendance plus bonus credits; reconciled credits are separate, so the class total is credits plus reconciled_credits.",
+                        "type": "number",
+                        "example": 14.5,
+                        "x-ork-visibility": "public"
+                    },
+                    "bonus_credits": {
+                        "description": "The part of `credits` that is bonus credit (not attendance).",
+                        "type": "number",
+                        "example": 0,
+                        "x-ork-visibility": "public"
+                    },
+                    "reconciled_credits": {
+                        "description": "Credits an officer reconciled for this class; null when none.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "PlayerClassListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `PlayerClass`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `PlayerClass` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/PlayerClass"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "PlayerDietaryPreferences": {
+                "description": "A player's own dietary preferences and allergies (GET /v2/players/{player_id}/dietary-preferences). Only the player can read them.",
+                "required": [],
+                "properties": {
+                    "is_anonymous": {
+                        "description": "True when the player lets organisers count their dietary needs without their name (the website's \"anonymous\" choice).",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "self"
+                    },
+                    "no_restrictions": {
+                        "description": "True when the player has stated they have no dietary restrictions.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "self"
+                    },
+                    "diet_vegetarian": {
+                        "description": "Dietary flag: diet vegetarian.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "self"
+                    },
+                    "diet_vegan": {
+                        "description": "Dietary flag: diet vegan.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "self"
+                    },
+                    "diet_halal": {
+                        "description": "Dietary flag: diet halal.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "self"
+                    },
+                    "diet_kosher": {
+                        "description": "Dietary flag: diet kosher.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "self"
+                    },
+                    "diet_keto": {
+                        "description": "Dietary flag: diet keto.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "self"
+                    },
+                    "diet_paleo": {
+                        "description": "Dietary flag: diet paleo.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "self"
+                    },
+                    "restrict_dairy": {
+                        "description": "Dietary flag: restrict dairy.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "self"
+                    },
+                    "restrict_eggs": {
+                        "description": "Dietary flag: restrict eggs.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "self"
+                    },
+                    "restrict_fish": {
+                        "description": "Dietary flag: restrict fish.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "self"
+                    },
+                    "restrict_honey": {
+                        "description": "Dietary flag: restrict honey.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "self"
+                    },
+                    "restrict_poultry": {
+                        "description": "Dietary flag: restrict poultry.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "self"
+                    },
+                    "restrict_beef": {
+                        "description": "Dietary flag: restrict beef.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "self"
+                    },
+                    "restrict_pork": {
+                        "description": "Dietary flag: restrict pork.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "self"
+                    },
+                    "restrict_shellfish": {
+                        "description": "Dietary flag: restrict shellfish.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "self"
+                    },
+                    "allergen_milk": {
+                        "description": "Severity of the allergy: none, mild or severe.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "mild",
+                            "severe"
+                        ],
+                        "example": "none",
+                        "x-ork-visibility": "self"
+                    },
+                    "allergen_eggs": {
+                        "description": "Severity of the allergy: none, mild or severe.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "mild",
+                            "severe"
+                        ],
+                        "example": "none",
+                        "x-ork-visibility": "self"
+                    },
+                    "allergen_fish": {
+                        "description": "Severity of the allergy: none, mild or severe.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "mild",
+                            "severe"
+                        ],
+                        "example": "none",
+                        "x-ork-visibility": "self"
+                    },
+                    "allergen_shellfish": {
+                        "description": "Severity of the allergy: none, mild or severe.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "mild",
+                            "severe"
+                        ],
+                        "example": "none",
+                        "x-ork-visibility": "self"
+                    },
+                    "allergen_treenuts": {
+                        "description": "Severity of the allergy: none, mild or severe.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "mild",
+                            "severe"
+                        ],
+                        "example": "none",
+                        "x-ork-visibility": "self"
+                    },
+                    "allergen_peanuts": {
+                        "description": "Severity of the allergy: none, mild or severe.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "mild",
+                            "severe"
+                        ],
+                        "example": "none",
+                        "x-ork-visibility": "self"
+                    },
+                    "allergen_wheat": {
+                        "description": "Severity of the allergy: none, mild or severe.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "mild",
+                            "severe"
+                        ],
+                        "example": "none",
+                        "x-ork-visibility": "self"
+                    },
+                    "allergen_soy": {
+                        "description": "Severity of the allergy: none, mild or severe.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "mild",
+                            "severe"
+                        ],
+                        "example": "none",
+                        "x-ork-visibility": "self"
+                    },
+                    "allergen_sesame": {
+                        "description": "Severity of the allergy: none, mild or severe.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "mild",
+                            "severe"
+                        ],
+                        "example": "none",
+                        "x-ork-visibility": "self"
+                    },
+                    "allergen_garlic": {
+                        "description": "Severity of the allergy: none, mild or severe.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "mild",
+                            "severe"
+                        ],
+                        "example": "none",
+                        "x-ork-visibility": "self"
+                    },
+                    "allergen_gluten": {
+                        "description": "Severity of the allergy: none, mild or severe.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "mild",
+                            "severe"
+                        ],
+                        "example": "none",
+                        "x-ork-visibility": "self"
+                    },
+                    "allergen_onion": {
+                        "description": "Severity of the allergy: none, mild or severe.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "mild",
+                            "severe"
+                        ],
+                        "example": "none",
+                        "x-ork-visibility": "self"
+                    },
+                    "allergen_mushroom": {
+                        "description": "Severity of the allergy: none, mild or severe.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "mild",
+                            "severe"
+                        ],
+                        "example": "none",
+                        "x-ork-visibility": "self"
+                    },
+                    "allergen_corn": {
+                        "description": "Severity of the allergy: none, mild or severe.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "mild",
+                            "severe"
+                        ],
+                        "example": "none",
+                        "x-ork-visibility": "self"
+                    },
+                    "allergen_coconut": {
+                        "description": "Severity of the allergy: none, mild or severe.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "mild",
+                            "severe"
+                        ],
+                        "example": "none",
+                        "x-ork-visibility": "self"
+                    },
+                    "allergen_cocoa": {
+                        "description": "Severity of the allergy: none, mild or severe.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "mild",
+                            "severe"
+                        ],
+                        "example": "none",
+                        "x-ork-visibility": "self"
+                    },
+                    "allergen_nightshades": {
+                        "description": "Severity of the allergy: none, mild or severe.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "mild",
+                            "severe"
+                        ],
+                        "example": "none",
+                        "x-ork-visibility": "self"
+                    }
+                },
+                "type": "object"
+            },
+            "PlayerDietaryPreferencesEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `PlayerDietaryPreferences`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/PlayerDietaryPreferences"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "PlayerDuesEntry": {
+                "description": "One dues payment record of a player (GET /v2/players/{player_id}/dues). Visible to the player and their officers; a Legend has none.",
+                "required": [],
+                "properties": {
+                    "dues_id": {
+                        "description": "Dues record id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 51,
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "kingdom_id": {
+                        "description": "Kingdom the dues were paid to.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "kingdom_name": {
+                        "description": "Name of that kingdom.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Emerald Hills",
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "park_id": {
+                        "description": "Park the dues were paid at.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "park_name": {
+                        "description": "Name of that park.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Mists of Avalon",
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "dues_from": {
+                        "description": "Start of the paid period.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-01-01",
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "dues_until": {
+                        "description": "End of the paid period; null for dues for life or no date.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-12-31",
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "terms": {
+                        "description": "Number of dues periods paid.",
+                        "type": "integer",
+                        "example": 1,
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "dues_for_life": {
+                        "description": "True for a lifetime dues record.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "revoked": {
+                        "description": "True when the record was revoked.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "revoked_on": {
+                        "description": "Date it was revoked.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": null,
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "created_on": {
+                        "description": "Date the record was entered.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-01-02",
+                        "x-ork-visibility": "player.self_or_officer"
+                    }
+                },
+                "type": "object"
+            },
+            "PlayerDuesEntryListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `PlayerDuesEntry`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `PlayerDuesEntry` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/PlayerDuesEntry"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "PlayerDuesStanding": {
+                "description": "Where a player stands on dues (GET /v2/players/{player_id}/dues/standing).",
+                "required": [],
+                "properties": {
+                    "dues_until": {
+                        "description": "Furthest paid-until date among non-revoked dues; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-12-31",
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "dues_for_life": {
+                        "description": "True when a non-revoked lifetime record exists.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "paid": {
+                        "description": "True when dues are currently paid (lifetime, or paid-until today or later).",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "player.self_or_officer"
+                    }
+                },
+                "type": "object"
+            },
+            "PlayerDuesStandingEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `PlayerDuesStanding`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/PlayerDuesStanding"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
             "PlayerEnvelope": {
                 "type": "object",
                 "description": "Envelope of one `Player`.",
@@ -17822,6 +19923,269 @@
                                 "type": "string",
                                 "description": "Path of this response from the server root.",
                                 "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "PlayerLadderProgress": {
+                "description": "A player's progress on one ladder award (GET /v2/players/{player_id}/ladder-progress).",
+                "required": [
+                    "award_id",
+                    "name",
+                    "short_name",
+                    "rank",
+                    "max_rank",
+                    "has_master",
+                    "approximate",
+                    "awards_ids"
+                ],
+                "properties": {
+                    "award_id": {
+                        "description": "Catalogue award id of the ladder.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "name": {
+                        "description": "Display name of the ladder.",
+                        "type": "string",
+                        "example": "Order of the Rose",
+                        "x-ork-visibility": "public"
+                    },
+                    "short_name": {
+                        "description": "Name without the leading \"Order of\".",
+                        "type": "string",
+                        "example": "Rose",
+                        "x-ork-visibility": "public"
+                    },
+                    "rank": {
+                        "description": "Highest rank reached, capped at the ladder maximum.",
+                        "type": "integer",
+                        "example": 4,
+                        "x-ork-visibility": "public"
+                    },
+                    "max_rank": {
+                        "description": "The ladder's maximum rank.",
+                        "type": "integer",
+                        "example": 10,
+                        "x-ork-visibility": "public"
+                    },
+                    "has_master": {
+                        "description": "True when the player holds the ladder's Master award.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "approximate": {
+                        "description": "True when the rank is inferred from the count of awards rather than a recorded rank.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "awards_ids": {
+                        "description": "Ids of the player's award records that count toward this ladder.",
+                        "type": "array",
+                        "items": {
+                            "type": "integer",
+                            "format": "int64",
+                            "example": 9001
+                        },
+                        "example": [
+                            9001,
+                            9002
+                        ],
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "PlayerLadderProgressListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `PlayerLadderProgress`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `PlayerLadderProgress` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/PlayerLadderProgress"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "PlayerMilestone": {
+                "description": "One milestone on a player's timeline (GET /v2/players/{player_id}/milestones): a first sign-in, a knighthood, a title, an office or a custom entry.",
+                "required": [
+                    "type",
+                    "date",
+                    "icon",
+                    "description",
+                    "milestone_id"
+                ],
+                "properties": {
+                    "type": {
+                        "description": "Kind of milestone.",
+                        "type": "string",
+                        "enum": [
+                            "first_signin",
+                            "knight",
+                            "master",
+                            "paragon",
+                            "title",
+                            "officer",
+                            "became_associate",
+                            "took_associate",
+                            "custom"
+                        ],
+                        "example": "knight",
+                        "x-ork-visibility": "public"
+                    },
+                    "date": {
+                        "description": "Date of the milestone; null when unknown.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2020-05-02",
+                        "x-ork-visibility": "public"
+                    },
+                    "icon": {
+                        "description": "Icon name (a FontAwesome class) the website shows.",
+                        "type": "string",
+                        "example": "fa-shield-alt",
+                        "x-ork-visibility": "public"
+                    },
+                    "description": {
+                        "description": "Plain-text description of the milestone.",
+                        "type": "string",
+                        "example": "Earned Knight of the Flame",
+                        "x-ork-visibility": "public"
+                    },
+                    "milestone_id": {
+                        "description": "Id of a custom milestone; null for a computed one.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "PlayerMilestoneListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `PlayerMilestone`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `PlayerMilestone` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/PlayerMilestone"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
                             }
                         }
                     }
@@ -18057,6 +20421,239 @@
                 },
                 "additionalProperties": false
             },
+            "PlayerOfficerRole": {
+                "description": "An office a player holds (GET /v2/players/{player_id}/officer-roles).",
+                "required": [],
+                "properties": {
+                    "role": {
+                        "description": "Office name as the website shows it.",
+                        "type": "string",
+                        "example": "Monarch",
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "entity_type": {
+                        "description": "Kind of unit: a park title (e.g. Park), Principality or Kingdom.",
+                        "type": "string",
+                        "example": "Park",
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "entity_name": {
+                        "description": "Name of the park or kingdom.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Mists of Avalon",
+                        "x-ork-visibility": "player.self_or_officer"
+                    }
+                },
+                "type": "object"
+            },
+            "PlayerOfficerRoleListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `PlayerOfficerRole`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `PlayerOfficerRole` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/PlayerOfficerRole"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "PlayerRevokedAward": {
+                "description": "An award or title stripped from a player (GET /v2/players/{player_id}/awards/revoked). Visible to officers over the player and admins only (the website does not show revocations to the player).",
+                "required": [],
+                "properties": {
+                    "awards_id": {
+                        "description": "Award record id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 9005,
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "award_name": {
+                        "description": "Name of the award or title.",
+                        "type": "string",
+                        "example": "Order of the Rose",
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "kind": {
+                        "description": "Whether the record was an award or a title or office.",
+                        "type": "string",
+                        "enum": [
+                            "award",
+                            "title"
+                        ],
+                        "example": "award",
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "rank": {
+                        "description": "Rank it carried; null when unranked.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 2,
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "date": {
+                        "description": "Date it was originally given.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2024-02-03",
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "revoked_at": {
+                        "description": "Date it was revoked.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-01-09",
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "revocation": {
+                        "description": "Reason recorded for the revocation.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Resigned from kingdom",
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "revoked_by": {
+                        "description": "Persona of the officer who revoked it.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Sir Reeve",
+                        "x-ork-visibility": "player.self_or_officer"
+                    }
+                },
+                "type": "object"
+            },
+            "PlayerRevokedAwardListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `PlayerRevokedAward`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `PlayerRevokedAward` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/PlayerRevokedAward"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
             "PlayerSummary": {
                 "description": "A player as another item embeds or lists them: identity, home park and kingdom, and status flags. Parent ids and names are null when the player has none (0 or an empty name never leaks).",
                 "required": [
@@ -18208,6 +20805,108 @@
                                 ],
                                 "description": "Path of the next page; null on the last page.",
                                 "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "PlayerVotingEligibility": {
+                "description": "The voting-eligibility badge of a player (GET /v2/players/{player_id}/voting-eligibility): booleans only, the same the public profile shows.",
+                "required": [
+                    "kingdom_id",
+                    "supported",
+                    "eligible",
+                    "province_mode",
+                    "province_eligible",
+                    "active_knight",
+                    "active_member",
+                    "exclude_online"
+                ],
+                "properties": {
+                    "kingdom_id": {
+                        "description": "Kingdom the check was made for; null when the player has none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "supported": {
+                        "description": "True when the kingdom has voting rules defined; when false, `eligible` is false.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    },
+                    "eligible": {
+                        "description": "True when the player is eligible to vote under the kingdom's rules; false for a retired player.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    },
+                    "province_mode": {
+                        "description": "True when the kingdom uses province rules.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "province_eligible": {
+                        "description": "True when the player is eligible under the province rule.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "active_knight": {
+                        "description": "True when the player counts as an active knight.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "active_member": {
+                        "description": "True when the player counts as an active member; null when the kingdom has no such threshold.",
+                        "type": [
+                            "boolean",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "exclude_online": {
+                        "description": "True when online attendance is not counted by the kingdom.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "PlayerVotingEligibilityEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `PlayerVotingEligibility`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/PlayerVotingEligibility"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
                             }
                         }
                     }
