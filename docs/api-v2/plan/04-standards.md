@@ -42,7 +42,7 @@ Never read identity or privilege from the request: the actor is `$ctx->actorId()
 1. `path`, HTTP method attribute, `operationId` (camelCase verbNoun, unique, never renamed after release).
 2. `summary` (one line, imperative) and `description` (what it returns or changes, who may call it, side effects, limits).
 3. `tags`: exactly one, from the list in `orkservice/Api/src/V2/OpenApi.php`.
-4. `security`: explicit. `[[], ['orkKey' => []]]` for public (no credential needed; a key, when sent, raises the rate limit, so generated clients should send it if configured), `[['orkKey' => []]]` for key-only, `[['orkKey' => [], 'bearer' => []]]` when an actor is needed.
+4. `security`: explicit. `[[], ['orkKey' => []]]` for public (no credential needed; a key, when sent, raises the rate limit, so generated clients should send it if configured), `[['orkKey' => []]]` for key-only, `[['orkKey' => [], 'bearer' => []]]` when an actor is needed, and `[[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]]` for a public route whose output widens with an actor (drafts for managers, officer-tier fields) and for `calendar_item.view`; the description then says what the actor adds.
 5. Every path, query and header parameter with `description`, `schema` and, for query parameters, bounds (`minimum`, `maximum`, `maxLength`, `enum`). Path parameters are `$ref`s to the shared parameters in `OpenApi.php` (names fixed in the catalog, section 0). Array query parameters declare `style: form, explode: false` (comma-separated) and `maxItems`.
 6. A request body schema for `POST`, `PUT`, `PATCH`, with `additionalProperties: false`, descriptions and at least one example. `PATCH` bodies have no `required` list: an absent property is left unchanged, `null` clears a nullable property, and any other value replaces it (merge semantics on the top level only; nested objects are replaced whole).
 7. Responses: the success response with a schema reference and an example; and each error it can return, by reference to the shared problem responses (401, 403, 404, 409, 412, 422, 428, 429 as applicable). JSON success bodies are always an envelope (`<Name>Envelope` or `<Name>ListEnvelope`, synthesized by the build from the data schema; never hand-written). Non-JSON responses (CSV, ICS, XLSX, plain-text exports, and `/openapi.json` itself) set `x-ork-stream: true` and declare their media type with `schema: {type: string}` (`format: binary` for XLSX).
@@ -114,7 +114,7 @@ The in-app explorer reads the committed spec, so there is no separate documentat
 - [ ] Tests: happy path per tier, missing key, missing scope, missing actor, cross-tenant, unknown id, invalid input.
 - [ ] New SQL uses bound parameters and has an `EXPLAIN` in the PR.
 - [ ] Free text passed into a legacy (non-`Api*`) method: the PR quotes the line that binds it.
-- [ ] Child ids under a parent path are checked through a fact reference in the policy, not in the handler.
+- [ ] Child ids under a parent path are checked through a fact reference in the policy, not in the handler. Exception: on `public` and `key` routes, which take no fact reference, the handler verifies the pair through `ApiFacts` or the family's `ApiData` lookup and answers 404 on a mismatch.
 - [ ] Generated files regenerated, not hand-edited.
 ```
 
@@ -127,10 +127,10 @@ Each rule has an id, used in error output and in the linter's tests. All are err
 | OP-01 | Operation has `operationId`, unique across the document, matching `^[a-z][A-Za-z0-9]+$` |
 | OP-02 | `summary` present, at most 80 characters; `description` present, at least 40 characters |
 | OP-03 | Exactly one tag, and the tag is declared in `OpenApi.php` |
-| OP-04 | `security` is explicitly present; an entry that is an empty requirement (`[]`, "no credential") is allowed only with `x-ork-policy: public`, where the value is exactly `[[], ['orkKey' => []]]` |
+| OP-04 | `security` is explicitly present; an entry that is an empty requirement (`[]`, "no credential") is allowed only with `x-ork-policy: public` or `calendar_item.view`, where the value is exactly `[[], ['orkKey' => []]]`, or exactly `[[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]]` when an actor widens the output (Phase 2 ruling P2-05) |
 | OP-05 | `x-ork-scope` present and in `Scopes::ALL` or `public` |
 | OP-06 | `x-ork-policy` present; every policy name exists in `PolicyRegistry::names()`; every `path.`/`query.`/`body.` reference resolves to a declared parameter or body property |
-| OP-07 | Consistency: policy `public` ⇔ `security` contains the empty requirement; scope `public` ⇔ policy `public` or `link_token` (a link-token write is the only non-public-policy route with scope `public`, OP-10). Any policy other than `public`, `key`, `link_token` requires the `bearer` security requirement |
+| OP-07 | Consistency: policy `public` ⇔ `security` contains the empty requirement; scope `public` ⇔ policy `public`, `link_token` or `calendar_item.view` (self-deciding policies; a link-token write is the only non-public-policy write with scope `public`, OP-10). Any policy other than `public`, `key`, `link_token`, `calendar_item.view` requires the `bearer` security requirement (P2-05) |
 | OP-08 | `x-ork-cost` is 1, 5 or 25 |
 | OP-09 | `x-ork-cache` only on `GET` and only with policy `public` or `key` (`key` routes are cached `private` only, overview section 7). Tiered response schemas are allowed: a cacheable variant is only ever emitted for a Principal with no actor, whose tier is always `public` (F-20) |
 | OP-10 | Non-GET operations: no `x-ork-cache`; scope is not `public` unless policy is `link_token` |

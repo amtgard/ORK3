@@ -326,9 +326,9 @@ The target is parity with the website: a field is public in v2 only if the corre
 
 Additional visibility rules:
 
-- **Restricted players.** Where the website hides a restricted player's profile, attendance or awards from logged-out visitors, the `key` and `public` routes return 404 for that player too. The rule lives in the `key` policy (using `ApiFacts::player_scope().restricted`), not in each handler.
+- **Restricted players.** The website never hides a restricted player's profile, attendance or awards; it hides only the real names and email. So a restricted player is never a 404: `given_name`, `surname` and `email` follow their named rules (which exclude restricted players for non-officers), and name search never matches a restricted player's real name unless the caller is an officer or admin (Phase 1 ruling F-18 I3; Phase 2 ruling P2-03).
 - **Waiver images.** No v2 response ever contains a URL or path to a waiver image; only the `waivered` flag (officer tier). See Phase 6 task S-10 for the storage issue.
-- **Survey anonymity.** For a survey configured as anonymous, respondent identity (player id, persona, name) is omitted from results, rows and exports for every tier, including admin.
+- **Survey anonymity (consent-based).** The domain has no anonymous-survey flag: identity is stored only for a response whose consent is `full` (with the data gate off, every response is anonymous). Respondent identity (player id, persona, and any free-text field the domain marks identifying) is emitted only for `full`-consent responses and only on `survey.manage` routes; results never carry identity, and `partial` rows follow the domain's minimum-cell rule (P2-26).
 - **Cost of tiering.** The viewer's tier is memoised per request by (actor, home park), not computed per item, so a 200-item page does not run 200 authority checks.
 - **Bulk exposure.** Person-level `key` routes (profiles, attendance, awards, rosters) are public data one record at a time but a location-and-schedule history in bulk. Without an actor they cost 5 (section 6.4) and the per-IP daily cap inside a key applies.
 
@@ -360,7 +360,7 @@ Further abuse controls:
 - **Client IP is only as good as the edge.** nginx takes the client address from `CF-Connecting-IP` for any trusted peer, including the host-side proxy range. If the origin can be reached without passing through the CDN, that header can be forged and every per-IP bucket is advisory. Restricting origin ingress to the CDN (or authenticated origin pulls) is therefore a go-live precondition (F-25, H-14), not a runbook nicety.
 - IPv6 clients are bucketed by /64, since one host commonly controls a whole /64.
 - Third-party cost: besides per-actor caps, each paid upstream (geocoding, weather archive) has a site-wide daily cap (`ORK_API_GEOCODE_DAILY_GLOBAL`, `ORK_API_WEATHER_ARCHIVE_DAILY_GLOBAL`); reaching it answers `503` for the rest of the day and raises a needs-attention item.
-- Heavy public reports (the aggregate report routes) cache their results server-side keyed by normalised parameters, cost 5 on a cache miss, and share a site-wide concurrency limit of 4 running report queries (`503 busy` beyond it). Explorer runs are also limited to 4 concurrent site-wide, in addition to the per-player single-flight lock.
+- Heavy reports (the aggregate report routes) cache their results server-side keyed by normalised parameters, are charged cost 5 on every call (the limiter charges before the handler runs; the server cache avoids the database work, not the charge), and share a site-wide concurrency limit of 4 running report queries (`503 busy` beyond it) (P2-35). Explorer runs are also limited to 4 concurrent site-wide, in addition to the per-player single-flight lock.
 - Person-level `key` routes cost 5 when there is no actor, and a publishable key's quota also applies per IP per day (5,000), so one extracted key cannot pull the whole player base from one address.
 
 ### 6.5 CORS, headers, transport
@@ -506,7 +506,7 @@ The maintainer answered every open decision on 2026-11-24. This table is the rec
 | U11 | Visibility versus v1 | **Tighten to website parity** | The migration guide documents every field difference per consumer-facing method (V-09) |
 | U12 | Cloudflare changes | Runbook **handed to the upstream `amtgard/ORK3` infrastructure maintainer** | v2 GA waits on their written confirmation that origin ingress is Cloudflare-only (F-25, H-14, 11.1) |
 | U13 | RapiDoc version | **Pin 12.3.0**, vendored with SRI | 3.1 render check and stop condition kept; theming via RapiDoc 12's CSS variables and `color-scheme` (D19, F-01, F-26) |
-| U14 | Keyless access | **Allow** keyless aggregate and reference endpoints at a low per-IP rate (default) | As 6.4, with server-side result caching and the report concurrency limit |
+| U14 | Keyless access | **Allow** keyless aggregate and reference endpoints at a low per-IP rate (default) | As 6.4, with server-side result caching and the report concurrency limit. Narrowed by U-P2-1 (2026-12-01): reports that name individual players (class masters, crown, reeve and corpora qualified, guilds, player and custom awards, beltline, tournaments, active players, and the single-park and player-detail forms of park and new-player attendance) require a signed-in caller, matching the website; pure aggregates stay keyless and cached (catalog section 13) |
 | U15 | `acts_as_owner` keys | **Keep, restricted** | Secret only, IP allow-list, mandatory expiry, no `admin:write`, ephemeral per-request session, owner notified, plus owner confirmation (U7×U15) |
 | U16 | Absolute session age on v2 | **180 days** (default) | `ORK_API_SESSION_MAX_AGE_DAYS = 180` |
 | U17 | Password reset on v2 | **Website only** for v2.0 (default) | `POST /password-resets` not ported; a token-based reset is a future item |
