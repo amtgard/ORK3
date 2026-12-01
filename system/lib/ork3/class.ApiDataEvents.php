@@ -210,6 +210,37 @@ class ApiDataEvents extends Ork3
         ];
     }
 
+    /**
+     * The event of each occurrence id, ANY status, keyed by occurrence id (unknown ids are absent). At most 200 ids.
+     * Served by the primary keys.
+     *
+     * @param list<int> $occurrence_ids
+     * @return array<int,array{event_id:int,status:string}>
+     */
+    public function occurrence_events(array $occurrence_ids): array
+    {
+        $ids = [];
+        foreach (array_unique(array_map('intval', $occurrence_ids)) as $id) {
+            if ($id > 0) {
+                $ids[] = (int)$id;
+            }
+        }
+        if ($ids === [] || count($ids) > 200) {
+            return [];
+        }
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            'SELECT cd.event_calendardetail_id, cd.event_id, e.status FROM ' . DB_PREFIX . 'event_calendardetail cd'
+            . ' JOIN ' . DB_PREFIX . 'event e ON e.event_id = cd.event_id'
+            . ' WHERE cd.event_calendardetail_id IN (' . implode(',', $ids) . ')'
+        );
+        $out = [];
+        foreach ($this->rows($rs, 'occurrence_events') as $r) {
+            $out[(int)$r['event_calendardetail_id']] = ['event_id' => (int)$r['event_id'], 'status' => (string)$r['status']];
+        }
+        return $out;
+    }
+
     /** `\`, `%` and `_` are literal in a LIKE pattern built from caller text (the value itself is bound). */
     private static function likeEscape(string $s): string
     {
