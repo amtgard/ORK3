@@ -1,0 +1,3620 @@
+{
+    "openapi": "3.1.0",
+    "info": {
+        "title": "ORK API",
+        "description": "The ORK REST API, version 2.\n\n**Credentials.** Every call that is not public sends an application key in `X-Ork-Key`. Calls made for a signed-in player also send `Authorization: Bearer <session token>`. Credentials are never accepted in the query string (`400 credentials_in_query`).\n\n**Client label.** Send `X-ORK-Client: <App>/<version> (<platform>)` on every call, so usage can be attributed and problems traced to a client version.\n\n**Responses.** Success bodies are an envelope: `{data, meta?, links: {self}}` for one resource and `{data: [...], meta: {next_cursor, count?}, links: {self, next}}` for a list (`links` are paths from the server root). Errors are RFC 9457 `application/problem+json` with a stable `code`. Every operation's description ends with an `Access:` line stating the scope, policy, cost and caching the server enforces.\n\n**Pagination.** `?limit=&cursor=`; follow `links.next` until it is null.\n\n**Compatibility.** Within v2 changes are additive only. Clients must tolerate unknown properties and unknown enum values.",
+        "contact": {
+            "name": "ORK maintainers",
+            "url": "https://github.com/amtgard/ORK3"
+        },
+        "version": "2.0.0"
+    },
+    "servers": [
+        {
+            "url": "https://ork.amtgard.com/api",
+            "description": "Production. The in-app explorer sends Try-it calls to the origin it is served from."
+        }
+    ],
+    "tags": [
+        {
+            "name": "Meta",
+            "description": "Service health, version and the OpenAPI document itself. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+        },
+        {
+            "name": "Reference",
+            "description": "Reference data that changes rarely: award definitions, classes, park titles and similar lists. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+        },
+        {
+            "name": "Sessions",
+            "description": "Sign in and sign out. A session token is sent as `Authorization: Bearer <token>`, never in a URL. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+        },
+        {
+            "name": "Me",
+            "description": "The signed-in player: profile, notifications and the sessions of the current account. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+        },
+        {
+            "name": "Account",
+            "description": "Account-level operations of the signed-in player, such as credentials and username checks. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+        },
+        {
+            "name": "Players",
+            "description": "Player profiles, classes, attendance summaries and officer notes. Real names and emails follow the website rules. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+        },
+        {
+            "name": "Player awards",
+            "description": "Awards and titles held by a player, and award grants. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+        },
+        {
+            "name": "Player records",
+            "description": "Player records kept by officers: milestones, dues, waivers and authorizations. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+        },
+        {
+            "name": "Kingdoms",
+            "description": "Kingdoms and principalities: details, officers, parks, players, awards and configuration. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+        },
+        {
+            "name": "Parks",
+            "description": "Parks: details, officers, park days, players and the park map. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+        },
+        {
+            "name": "Units",
+            "description": "Companies, households and other units, their members and officers. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+        },
+        {
+            "name": "Events",
+            "description": "Events, occurrences, schedules, staff and RSVPs. Event times are local to the event, without an offset. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+        },
+        {
+            "name": "Calendar",
+            "description": "Calendar listings and calendar items for kingdoms and parks. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+        },
+        {
+            "name": "Attendance",
+            "description": "Sign-ins at parks and events, and attendance links. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+        },
+        {
+            "name": "Recommendations",
+            "description": "Award recommendations, seconds and moderation. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+        },
+        {
+            "name": "Courts",
+            "description": "Court planning: courts, lines, notes, artisans and finalization. Court lines use If-Match. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+        },
+        {
+            "name": "Media",
+            "description": "Heraldry, banners and images. Uploads are multipart and re-encoded on the server. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+        },
+        {
+            "name": "Reports",
+            "description": "Read-only reports over attendance, awards, dues and activity. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+        },
+        {
+            "name": "Recap",
+            "description": "The stored weekly recap and its trend series. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+        },
+        {
+            "name": "Explorers",
+            "description": "Population and award explorers: registries and bounded queries. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+        },
+        {
+            "name": "Search",
+            "description": "Search across players, parks, kingdoms, units and events. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+        },
+        {
+            "name": "Weather",
+            "description": "Weather for parks and events, from the ORK weather cache. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+        },
+        {
+            "name": "Era Phoenice",
+            "description": "The Era Phoenice calendar: today, dates and holidays. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+        },
+        {
+            "name": "Live",
+            "description": "Live activity feeds. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+        },
+        {
+            "name": "Surveys",
+            "description": "Surveys: structure, responses and results. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+        },
+        {
+            "name": "Qualification tests",
+            "description": "Reeve and Corpora qualification tests: questions, sets and attempts. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+        },
+        {
+            "name": "Bonus credits",
+            "description": "Bonus credit categories and grants. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+        },
+        {
+            "name": "IdP",
+            "description": "Integration with the Amtgard identity provider. Secret keys only. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+        },
+        {
+            "name": "Admin",
+            "description": "ORK administration for global admins: usage, audit and global settings. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+        }
+    ],
+    "paths": {
+        "/v2": {
+            "get": {
+                "tags": [
+                    "Meta"
+                ],
+                "summary": "Get the API root",
+                "description": "Returns the API name and version and the paths of the documentation, the OpenAPI document and the liveness check. Anyone may call it, with or without a key. The path is `/api/v2` with no trailing slash.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.",
+                "operationId": "getApiRoot",
+                "responses": {
+                    "200": {
+                        "description": "The API root",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiRootEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 300
+            }
+        },
+        "/v2/me": {
+            "get": {
+                "tags": [
+                    "Me"
+                ],
+                "summary": "Get the signed-in player",
+                "description": "Returns the player behind the Bearer token: id, persona, home park and kingdom, the session's expiry and client label, and the scopes this request may use. It never rotates the token and does not extend the session beyond the ordinary sliding of any call.\n\nAccess: scope `account`; policy any signed-in user; cost 1.",
+                "operationId": "getMe",
+                "responses": {
+                    "200": {
+                        "description": "The signed-in player",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MeEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "account",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Authorization/WhoAmI"
+                ]
+            }
+        },
+        "/v2/me/authorization-checks": {
+            "post": {
+                "tags": [
+                    "Me"
+                ],
+                "summary": "Check my own authority",
+                "description": "Answers whether the signed-in player holds a role (`edit` or `create`) over a park, kingdom, event or unit, directly or through a parent scope, or global admin authority with type `admin`. It always asks about the caller; nothing is created and nothing changes.\n\nAccess: scope `account`; policy any signed-in user; cost 1.",
+                "operationId": "createMyAuthorizationCheck",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AuthorizationCheckInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The answer",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AuthorizationCheckEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "account",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "AuthorizationGate/HasAuthority"
+                ]
+            }
+        },
+        "/v2/me/authorizations": {
+            "get": {
+                "tags": [
+                    "Me"
+                ],
+                "summary": "List my grants",
+                "description": "Lists the officer and staff grants the signed-in player holds, each with the name of the park, kingdom, event or unit it applies to. At most 500 grants are returned (no player holds anywhere near that many). Only the caller's own grants are ever listed.\n\nAccess: scope `account`; policy any signed-in user; cost 1.",
+                "operationId": "listMyAuthorizations",
+                "responses": {
+                    "200": {
+                        "description": "The grants",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AuthorizationListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "account",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Authorization/GetAuthorizations"
+                ]
+            }
+        },
+        "/v2/me/sessions": {
+            "get": {
+                "tags": [
+                    "Me"
+                ],
+                "summary": "List my live sessions",
+                "description": "Lists the signed-in player's live device sessions, most recently used first, with `current` marking the one this request uses. Tokens are never returned. Needs a Bearer session token. The list is bounded (a player keeps a handful of sessions), so it has no cursor.\n\nAccess: scope `account`; policy any signed-in user; cost 1.",
+                "operationId": "listMySessions",
+                "responses": {
+                    "200": {
+                        "description": "The sessions",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SessionEntryListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "account",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Authorization/ListSessionsForToken"
+                ]
+            },
+            "delete": {
+                "tags": [
+                    "Me"
+                ],
+                "summary": "Sign out of every session",
+                "description": "Ends every session of the signed-in player (\"log out everywhere\"), this one included. With `except=current` the session this request uses is kept. Needs a Bearer session token.\n\nAccess: scope `account`; policy any signed-in user; cost 1.",
+                "operationId": "deleteMySessions",
+                "parameters": [
+                    {
+                        "name": "except",
+                        "in": "query",
+                        "description": "Set to `current` to keep the session making this request.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "current"
+                            ],
+                            "example": "current"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The sessions were ended"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "account",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Authorization/DestroySessionsForUser"
+                ]
+            }
+        },
+        "/v2/me/sessions/current": {
+            "delete": {
+                "tags": [
+                    "Sessions"
+                ],
+                "summary": "Sign out of the current session",
+                "description": "Ends the session the request is signed with; its token stops working at once. Other sessions of the player are untouched. Needs a Bearer session token; a key that acts as its owner has none and gets 403.\n\nAccess: scope `account`; policy any signed-in user; cost 1.",
+                "operationId": "deleteCurrentSession",
+                "responses": {
+                    "204": {
+                        "description": "Signed out"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "account",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Authorization/DestroySession"
+                ]
+            }
+        },
+        "/v2/me/sessions/current/rotate": {
+            "post": {
+                "tags": [
+                    "Sessions"
+                ],
+                "summary": "Replace the current session token",
+                "description": "Issues a new token for the session the request is signed with and retires the old one at once. The new token is returned only in this body and the answer is never stored or cached. The session keeps its age: rotation does not extend the 180-day absolute limit. Needs a Bearer session token; a key that acts as its owner has none and gets 403.\n\nAccess: scope `account`; policy any signed-in user; cost 1.",
+                "operationId": "rotateCurrentSession",
+                "responses": {
+                    "200": {
+                        "description": "The new session token",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SessionEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "account",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1
+            }
+        },
+        "/v2/openapi.json": {
+            "get": {
+                "tags": [
+                    "Meta"
+                ],
+                "summary": "Get the OpenAPI document",
+                "description": "Streams the OpenAPI 3.1 document of this API. Any signed-in player may call it with an application key; it is a speed bump against drive-by scanning, not a security control, and the document should be treated as public knowledge. The answer carries an `ETag` (send it back as `If-None-Match` for a 304), is never shared-cached, and sends `X-Robots-Tag: noindex`.\n\nAccess: scope `account`; policy any signed-in user; cost 1.",
+                "operationId": "getOpenApiDocument",
+                "responses": {
+                    "200": {
+                        "description": "The OpenAPI document",
+                        "content": {
+                            "application/vnd.oai.openapi+json": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "account",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1,
+                "x-ork-stream": true
+            }
+        },
+        "/v2/ping": {
+            "get": {
+                "tags": [
+                    "Meta"
+                ],
+                "summary": "Check that the API is up",
+                "description": "Liveness check for monitors and clients. It reads no database and is never cached. Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1.",
+                "operationId": "ping",
+                "responses": {
+                    "200": {
+                        "description": "The API is up",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PingEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1
+            }
+        },
+        "/v2/players/{player_id}": {
+            "get": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "Get a player's profile",
+                "description": "Returns the profile of one player: persona, home park and kingdom, status flags, the about texts and the heraldry and photo URLs. Real names and email follow the player's own opt-ins and are only shown to signed-in viewers (always to the player, an officer over their home park or kingdom, and admins); other name, waiver flag, restriction and suspension detail are for the player, those officers and admins only. A restricted player is not hidden: only their names and email are. Awards, classes and attendance are separate operations. Any application key may call it; send a session token as well to see what that player may see.\n\nAccess: scope `players:read`; policy any valid application key, no signed-in user needed (player `path.player_id`); cost 1.",
+                "operationId": "getPlayer",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The player.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": []
+                    },
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "players:read",
+                "x-ork-policy": {
+                    "name": "key",
+                    "player": "path.player_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-person-level": true,
+                "x-ork-replaces": [
+                    "Player/GetPlayer"
+                ]
+            }
+        },
+        "/v2/players/{player_id}/attendance": {
+            "get": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "List a player's attendance",
+                "description": "Returns the player's sign-ins, newest first (by date, then by record id), one page at a time: where, when, the class played and the credits earned. The sign-in note and who entered it, and how, are shown only to an officer over the player's home park or kingdom and to admins. Pages are stable: records added while a client pages through never repeat or shift a row. Any application key may call it.\n\nAccess: scope `attendance:read`; policy any valid application key, no signed-in user needed (player `path.player_id`); cost 1.",
+                "operationId": "listPlayerAttendance",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Limit"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Cursor"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "One page of sign-ins.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerAttendanceEntryListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": []
+                    },
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "attendance:read",
+                "x-ork-policy": {
+                    "name": "key",
+                    "player": "path.player_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-person-level": true,
+                "x-ork-replaces": [
+                    "Player/AttendanceForPlayer",
+                    "Player/GetPlayerAttendanceList"
+                ]
+            }
+        },
+        "/v2/players/{player_id}/notes": {
+            "get": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "List officer notes on a player",
+                "description": "Returns the notes officers have recorded about the player, newest first (at most 500). Only officers with edit authority over the player's home park (or its kingdom) and ORK admins may call this; the player themself may not. Notes are never public. Each call is recorded in the audit log.\n\nAccess: scope `players:sensitive`; policy officer with edit authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`); cost 1.",
+                "operationId": "listPlayerNotes",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The notes, newest first.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerNoteListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "players:sensitive",
+                "x-ork-policy": {
+                    "name": "player.officer",
+                    "player": "path.player_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-person-level": true,
+                "x-ork-replaces": [
+                    "Player/GetNotes"
+                ]
+            },
+            "post": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "Add an officer note to a player",
+                "description": "Records a new note about the player and returns it. The note is attributed to the signed-in officer. Only officers with edit authority over the player's home park (or its kingdom) and ORK admins may call this; a Legend's notes can only be changed by kingdom officers and admins (403 otherwise).\n\nAccess: scope `players:sensitive`; policy officer with edit authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`); cost 1.",
+                "operationId": "createPlayerNote",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PlayerNoteInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The note was created.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the new note.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerNoteEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "players:sensitive",
+                "x-ork-policy": {
+                    "name": "player.officer",
+                    "player": "path.player_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-person-level": true,
+                "x-ork-replaces": [
+                    "Player/AddNote"
+                ]
+            },
+            "delete": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "Delete all officer notes on a player",
+                "description": "Deletes every note on the player (recorded in the ORK audit trail with their content). Only officers with edit authority over the player's home park (or its kingdom) and ORK admins may call this. Deleting when there are no notes succeeds.\n\nAccess: scope `players:sensitive`; policy officer with edit authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`); cost 1.",
+                "operationId": "deletePlayerNotes",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The notes were deleted."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "players:sensitive",
+                "x-ork-policy": {
+                    "name": "player.officer",
+                    "player": "path.player_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-person-level": true,
+                "x-ork-replaces": [
+                    "Player/ClearNotes"
+                ]
+            }
+        },
+        "/v2/players/{player_id}/notes/{note_id}": {
+            "delete": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "Delete an officer note",
+                "description": "Deletes one note (the deletion is recorded in the ORK audit trail with the note's content). Only officers with edit authority over the player's home park (or its kingdom) and ORK admins may call this. A note id that does not belong to this player is 404.\n\nAccess: scope `players:sensitive`; policy officer with edit authority over the player's home park or its kingdom, or an ORK admin (player note.player_id of `path.note_id`, which must match `path.player_id`); cost 1.",
+                "operationId": "deletePlayerNote",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/NoteId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The note was deleted."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "players:sensitive",
+                "x-ork-policy": {
+                    "name": "player.officer",
+                    "player": {
+                        "fact": "note",
+                        "id": "path.note_id",
+                        "field": "player_id",
+                        "parent": "path.player_id"
+                    },
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-person-level": true,
+                "x-ork-replaces": [
+                    "Player/RemoveNote"
+                ]
+            },
+            "patch": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "Change an officer note",
+                "description": "Changes the properties sent and leaves the others as they are (`date_complete: null` clears it); returns the note. Only officers with edit authority over the player's home park (or its kingdom) and ORK admins may call this. A note id that does not belong to this player is 404.\n\nAccess: scope `players:sensitive`; policy officer with edit authority over the player's home park or its kingdom, or an ORK admin (player note.player_id of `path.note_id`, which must match `path.player_id`); cost 1.",
+                "operationId": "updatePlayerNote",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/NoteId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PlayerNotePatch"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The changed note.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerNoteEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "players:sensitive",
+                "x-ork-policy": {
+                    "name": "player.officer",
+                    "player": {
+                        "fact": "note",
+                        "id": "path.note_id",
+                        "field": "player_id",
+                        "parent": "path.player_id"
+                    },
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-person-level": true,
+                "x-ork-replaces": [
+                    "Player/EditNote"
+                ]
+            }
+        },
+        "/v2/sessions": {
+            "post": {
+                "tags": [
+                    "Sessions"
+                ],
+                "summary": "Sign in and get a session token",
+                "description": "Exchanges a username and password for a session token. Every failure (unknown user, wrong password, a restricted or suspended account, a Legend) is the same `401 invalid_credentials`, and takes at least 300 ms. Attempts are throttled before the password is checked: 10 per minute per address and 5 per 15 minutes per username (a locked username stays locked until its window ends, even for the right password), plus per-key and site-wide failure counters; a throttled attempt is `429 rate_limited`. The token is returned only in this body and the answer is never stored or cached. The session lasts until it goes unused for a while, or 180 days at most. Password reset is not part of the API: send players to the website. The key needs the `account` scope.\n\nAccess: scope `account`; policy any valid application key, no signed-in user needed; cost 5; body at most 4 KiB.",
+                "operationId": "createSession",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SessionCreate"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The session",
+                        "headers": {
+                            "Location": {
+                                "description": "The current-session path, `/api/v2/me/sessions/current`.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SessionEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "account",
+                "x-ork-policy": {
+                    "name": "key"
+                },
+                "x-ork-cost": 5,
+                "x-ork-person-level": false,
+                "x-ork-max-body": 4096,
+                "x-ork-replaces": [
+                    "Authorization/Authorize"
+                ]
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "ApiRoot": {
+                "description": "The API root: name, version and where to find the documentation and the OpenAPI document.",
+                "required": [
+                    "name",
+                    "api_version",
+                    "documentation_url",
+                    "openapi_url",
+                    "ping_url"
+                ],
+                "properties": {
+                    "name": {
+                        "description": "Name of the service.",
+                        "type": "string",
+                        "example": "ORK API",
+                        "x-ork-visibility": "public"
+                    },
+                    "api_version": {
+                        "description": "Version of this API (`2.minor.patch`); also sent as `Ork-Api-Version` on every response.",
+                        "type": "string",
+                        "example": "2.0.0",
+                        "x-ork-visibility": "public"
+                    },
+                    "documentation_url": {
+                        "description": "Path of the interactive documentation (an ORK login is needed).",
+                        "type": "string",
+                        "example": "/api",
+                        "x-ork-visibility": "public"
+                    },
+                    "openapi_url": {
+                        "description": "Path of the OpenAPI document (needs an application key and a signed-in player).",
+                        "type": "string",
+                        "example": "/api/v2/openapi.json",
+                        "x-ork-visibility": "public"
+                    },
+                    "ping_url": {
+                        "description": "Path of the liveness check.",
+                        "type": "string",
+                        "example": "/api/v2/ping",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ApiRootEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `ApiRoot`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/ApiRoot"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "Authorization": {
+                "description": "One grant the signed-in player holds: a role over a park, kingdom, event or unit (or over the whole ORK).",
+                "properties": {
+                    "authorization_id": {
+                        "description": "Grant id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 77,
+                        "x-ork-visibility": "self"
+                    },
+                    "role": {
+                        "description": "The role granted.",
+                        "type": "string",
+                        "enum": [
+                            "edit",
+                            "create",
+                            "admin"
+                        ],
+                        "example": "create",
+                        "x-ork-visibility": "self"
+                    },
+                    "scope_type": {
+                        "description": "What the grant applies to; `ork` is a global grant.",
+                        "type": "string",
+                        "enum": [
+                            "park",
+                            "kingdom",
+                            "event",
+                            "unit",
+                            "ork"
+                        ],
+                        "example": "park",
+                        "x-ork-visibility": "self"
+                    },
+                    "scope_id": {
+                        "description": "Id of the park, kingdom, event or unit; 0 for `ork`.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 4,
+                        "x-ork-visibility": "self"
+                    },
+                    "scope_name": {
+                        "description": "Name of that park, kingdom, event or unit; null for `ork`.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "self"
+                    },
+                    "modified": {
+                        "description": "When the grant last changed.",
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-01-15T10:00:00Z",
+                        "x-ork-visibility": "self"
+                    }
+                },
+                "type": "object"
+            },
+            "AuthorizationCheck": {
+                "description": "The answer to an authorization check about the signed-in player.",
+                "properties": {
+                    "type": {
+                        "description": "The type asked about.",
+                        "type": "string",
+                        "enum": [
+                            "park",
+                            "kingdom",
+                            "event",
+                            "unit",
+                            "admin"
+                        ],
+                        "example": "park",
+                        "x-ork-visibility": "self"
+                    },
+                    "id": {
+                        "description": "The id asked about (0 for `admin`).",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 4,
+                        "x-ork-visibility": "self"
+                    },
+                    "role": {
+                        "description": "The role asked about.",
+                        "type": "string",
+                        "enum": [
+                            "edit",
+                            "create"
+                        ],
+                        "example": "edit",
+                        "x-ork-visibility": "self"
+                    },
+                    "authorized": {
+                        "description": "True when the player holds that role, directly or through a parent scope (a kingdom officer over its parks).",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "self"
+                    }
+                },
+                "type": "object"
+            },
+            "AuthorizationCheckEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `AuthorizationCheck`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/AuthorizationCheck"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "AuthorizationCheckInput": {
+                "description": "A question: does the signed-in player hold this role over this thing? The player is always the caller; it is never part of the request.",
+                "required": [
+                    "type",
+                    "role"
+                ],
+                "properties": {
+                    "type": {
+                        "description": "What the role would apply to; `admin` asks about global ORK admin authority.",
+                        "type": "string",
+                        "enum": [
+                            "park",
+                            "kingdom",
+                            "event",
+                            "unit",
+                            "admin"
+                        ],
+                        "example": "park"
+                    },
+                    "id": {
+                        "description": "Id of the park, kingdom, event or unit; required (1 or more) except for `admin`.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 0,
+                        "example": 4
+                    },
+                    "role": {
+                        "description": "The role asked about; `create` is the stronger one.",
+                        "type": "string",
+                        "enum": [
+                            "edit",
+                            "create"
+                        ],
+                        "example": "edit"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "type": "park",
+                    "id": 4,
+                    "role": "edit"
+                },
+                "additionalProperties": false
+            },
+            "AuthorizationListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `Authorization`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `Authorization` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/Authorization"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "BatchItemResult": {
+                "description": "Outcome of one item of a batch (recommendation batches, court finalize, question imports, schedule batches).",
+                "required": [
+                    "id",
+                    "status",
+                    "code",
+                    "detail"
+                ],
+                "properties": {
+                    "id": {
+                        "description": "Id of the item the outcome is for; null when the item failed before it got an id.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 42,
+                        "x-ork-visibility": "public"
+                    },
+                    "status": {
+                        "description": "`ok` applied, `noop` nothing to change, `duplicate` already present, `error` refused (see `code`).",
+                        "type": "string",
+                        "enum": [
+                            "ok",
+                            "noop",
+                            "duplicate",
+                            "error"
+                        ],
+                        "example": "ok",
+                        "x-ork-visibility": "public"
+                    },
+                    "code": {
+                        "description": "Error code when `status` is `error`, otherwise null.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "detail": {
+                        "description": "What happened to this item, when there is more to say.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "Me": {
+                "description": "The signed-in player: who they are, their home park and kingdom, the session in use and what the application key may do.",
+                "required": [
+                    "player_id",
+                    "persona"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "The player's id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "persona": {
+                        "description": "The player's persona.",
+                        "type": "string",
+                        "example": "Sir Bob",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Home park id; null when the player has none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 4,
+                        "x-ork-visibility": "self"
+                    },
+                    "park_name": {
+                        "description": "Home park name.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "self"
+                    },
+                    "kingdom_id": {
+                        "description": "Home kingdom id; null when the player has none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 2,
+                        "x-ork-visibility": "self"
+                    },
+                    "kingdom_name": {
+                        "description": "Home kingdom name.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Crystal Groves",
+                        "x-ork-visibility": "self"
+                    },
+                    "acting_via": {
+                        "description": "`session` for a Bearer token; `service_key` for a key that acts as its owner.",
+                        "type": "string",
+                        "enum": [
+                            "session",
+                            "service_key"
+                        ],
+                        "example": "session",
+                        "x-ork-visibility": "self"
+                    },
+                    "session_expires_at": {
+                        "description": "When the session lapses if unused; null for a key that acts as its owner. Reading `/me` does not extend or rotate it.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "example": "2026-12-25T12:00:00Z",
+                        "x-ork-visibility": "self"
+                    },
+                    "session_client": {
+                        "description": "The label the session was created with (`<client> via <key prefix>`); null for a key that acts as its owner.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "ork-cli 1.2 via a1B2c3D4e5F6",
+                        "x-ork-visibility": "self"
+                    },
+                    "key_scopes": {
+                        "description": "The scopes this request may use: the key's scopes after the key-type rules.",
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "example": "account"
+                        },
+                        "maxItems": 40,
+                        "example": [
+                            "account",
+                            "players:read"
+                        ],
+                        "x-ork-visibility": "self"
+                    }
+                },
+                "type": "object"
+            },
+            "MeEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `Me`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/Me"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "Ping": {
+                "description": "Liveness answer. It touches no database, so it says only that the API process is up.",
+                "required": [
+                    "status",
+                    "time"
+                ],
+                "properties": {
+                    "status": {
+                        "description": "Always `ok`.",
+                        "type": "string",
+                        "enum": [
+                            "ok"
+                        ],
+                        "example": "ok",
+                        "x-ork-visibility": "public"
+                    },
+                    "time": {
+                        "description": "Server time of the answer.",
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-11-25T12:00:00Z",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "PingEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `Ping`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/Ping"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "Player": {
+                "description": "A player's profile. Properties above `public` are omitted, not nulled, when the viewer may not see them.",
+                "required": [
+                    "player_id",
+                    "persona",
+                    "park_id",
+                    "kingdom_id",
+                    "active",
+                    "suspended",
+                    "is_legend",
+                    "legend_year",
+                    "pronouns",
+                    "park_member_since",
+                    "about_persona",
+                    "about_story",
+                    "heraldry_url",
+                    "image_url"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "Player id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "persona": {
+                        "description": "Persona (the name the player is known by in game).",
+                        "type": "string",
+                        "example": "Bob the Bold",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Home park id; null when the player has no home park.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "Home kingdom id; null when the player has no home kingdom.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "active": {
+                        "description": "False when the player is retired (inactive).",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    },
+                    "suspended": {
+                        "description": "True while the player carries a suspension (the website shows the badge to everyone).",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "is_legend": {
+                        "description": "True for a Legend (an In Memoriam profile).",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "legend_year": {
+                        "description": "Year the player was recorded as a Legend; null when not a Legend or unknown.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "pronouns": {
+                        "description": "Pronouns as the profile displays them, e.g. `he[him]`; null when none are set.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "they[them]",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_member_since": {
+                        "description": "Date the player joined their home park; null when unknown.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2015-04-11",
+                        "x-ork-visibility": "public"
+                    },
+                    "about_persona": {
+                        "description": "The player's \"about my persona\" text (Markdown as entered); null when empty.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "A wandering bard.",
+                        "x-ork-visibility": "public"
+                    },
+                    "about_story": {
+                        "description": "The player's \"my story\" text (Markdown as entered); null when empty.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "heraldry_url": {
+                        "description": "Absolute URL of the player's heraldry image; null when none was uploaded.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "https://ork.amtgard.com/assets/heraldry/player/000012.png?v=1700000000",
+                        "x-ork-visibility": "public"
+                    },
+                    "image_url": {
+                        "description": "Absolute URL of the player's profile photo; null when none was uploaded.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "https://ork.amtgard.com/assets/players/000012.jpg?1700000000",
+                        "x-ork-visibility": "public"
+                    },
+                    "given_name": {
+                        "description": "Real given name. Rule `player.given_name`: self, officer or admin; any other signed-in viewer only when the player opted in and is not restricted.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Robert",
+                        "x-ork-visibility": "player.given_name"
+                    },
+                    "surname": {
+                        "description": "Real surname. Rule `player.surname`: as `given_name`, with its own opt-in.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Smith",
+                        "x-ork-visibility": "player.surname"
+                    },
+                    "email": {
+                        "description": "Email address. Rule `player.email`: self, officer or admin; any other signed-in viewer only when the player opted in, is not restricted and is not a Legend.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "bob@example.org",
+                        "x-ork-visibility": "player.email"
+                    },
+                    "other_name": {
+                        "description": "Other (alternate) name on file. Self, officer or admin only.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "waivered": {
+                        "description": "True when a waiver is on file. Self, officer or admin only; the waiver image itself is never exposed.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "restricted": {
+                        "description": "True when the player restricted the visibility of their real name and email. Self, officer or admin only.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "suspended_at": {
+                        "description": "Start of the current suspension; null when none. Self, officer or admin only.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": null,
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "suspended_until": {
+                        "description": "End of the current suspension; null when none or indefinite. Self, officer or admin only.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": null,
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "suspension_reason": {
+                        "description": "Reason recorded for the suspension; null when none. Self, officer or admin only.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "player.self_or_officer"
+                    }
+                },
+                "type": "object"
+            },
+            "PlayerAttendanceEntry": {
+                "description": "One attendance (sign-in) record of a player.",
+                "required": [
+                    "attendance_id",
+                    "date",
+                    "park_id",
+                    "park_name",
+                    "kingdom_id",
+                    "kingdom_name",
+                    "event_id",
+                    "event_name",
+                    "occurrence_id",
+                    "class_id",
+                    "class_name",
+                    "flavor",
+                    "credits",
+                    "online"
+                ],
+                "properties": {
+                    "attendance_id": {
+                        "description": "Attendance record id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 1203344,
+                        "x-ork-visibility": "public"
+                    },
+                    "date": {
+                        "description": "Date of the sign-in (local to the park or event); null for a legacy record stored without a date.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-11-21",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Park credited; for an event sign-in without one, the event's park. Null when neither is known.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Name of that park.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Mists of Avalon",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "Kingdom credited; for an event sign-in without one, the event's kingdom. Null when neither is known.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Name of that kingdom.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Emerald Hills",
+                        "x-ork-visibility": "public"
+                    },
+                    "event_id": {
+                        "description": "Event, for an event sign-in; null for a park day.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "event_name": {
+                        "description": "Name of that event.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "occurrence_id": {
+                        "description": "Event occurrence (dated instance), for an event sign-in; null otherwise.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "class_id": {
+                        "description": "Class played.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 6,
+                        "x-ork-visibility": "public"
+                    },
+                    "class_name": {
+                        "description": "Name of the class played.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Barbarian",
+                        "x-ork-visibility": "public"
+                    },
+                    "flavor": {
+                        "description": "Display label the website shows instead of the class name when set; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "credits": {
+                        "description": "Credits earned.",
+                        "type": "number",
+                        "example": 1,
+                        "x-ork-visibility": "public"
+                    },
+                    "online": {
+                        "description": "True for an online sign-in.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "note": {
+                        "description": "Short note recorded on the sign-in; null when none. Officer or admin only.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "officer"
+                    },
+                    "entered_by_id": {
+                        "description": "Player who entered the sign-in; null when unknown. Officer or admin only.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 44,
+                        "x-ork-visibility": "officer"
+                    },
+                    "entered_by": {
+                        "description": "Persona of that player. Officer or admin only.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Sir Reeve",
+                        "x-ork-visibility": "officer"
+                    },
+                    "entry_method": {
+                        "description": "How the sign-in was entered. Officer or admin only.",
+                        "type": "string",
+                        "enum": [
+                            "manual",
+                            "signin_link",
+                            "self_reg",
+                            "bulk_import"
+                        ],
+                        "example": "manual",
+                        "x-ork-visibility": "officer"
+                    }
+                },
+                "type": "object"
+            },
+            "PlayerAttendanceEntryListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `PlayerAttendanceEntry`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `PlayerAttendanceEntry` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/PlayerAttendanceEntry"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "PlayerEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `Player`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/Player"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "PlayerNote": {
+                "description": "A note officers recorded about a player. Officer or admin only.",
+                "properties": {
+                    "note_id": {
+                        "description": "Note id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 32001,
+                        "x-ork-visibility": "officer"
+                    },
+                    "title": {
+                        "description": "Short title of the note.",
+                        "type": "string",
+                        "example": "Completed reeve training",
+                        "x-ork-visibility": "officer"
+                    },
+                    "description": {
+                        "description": "Longer text; null when empty.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Shadowed two tournaments.",
+                        "x-ork-visibility": "officer"
+                    },
+                    "given_by": {
+                        "description": "Who recorded the note, as stored: the recording officer's player id for notes written through the website or this API, free text on older notes; null when empty.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "4412",
+                        "x-ork-visibility": "officer"
+                    },
+                    "date": {
+                        "description": "Date the note refers to; null when unknown.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-11-01",
+                        "x-ork-visibility": "officer"
+                    },
+                    "date_complete": {
+                        "description": "Completion date; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": null,
+                        "x-ork-visibility": "officer"
+                    }
+                },
+                "type": "object"
+            },
+            "PlayerNoteEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `PlayerNote`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/PlayerNote"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "PlayerNoteInput": {
+                "description": "A new officer note.",
+                "required": [
+                    "title",
+                    "date"
+                ],
+                "properties": {
+                    "title": {
+                        "description": "Short title of the note.",
+                        "type": "string",
+                        "maxLength": 400,
+                        "minLength": 1
+                    },
+                    "description": {
+                        "description": "Longer text.",
+                        "type": "string",
+                        "maxLength": 10000
+                    },
+                    "date": {
+                        "description": "Date the note refers to.",
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "date_complete": {
+                        "description": "Completion date, or null for none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "title": "Completed reeve training",
+                    "description": "Shadowed two tournaments.",
+                    "date": "2026-11-01",
+                    "date_complete": null
+                },
+                "additionalProperties": false
+            },
+            "PlayerNoteListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `PlayerNote`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `PlayerNote` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/PlayerNote"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "PlayerNotePatch": {
+                "description": "Changes to an officer note; absent properties are left unchanged.",
+                "properties": {
+                    "title": {
+                        "description": "Short title of the note.",
+                        "type": "string",
+                        "maxLength": 400,
+                        "minLength": 1,
+                        "example": "Completed reeve training"
+                    },
+                    "description": {
+                        "description": "Longer text.",
+                        "type": "string",
+                        "maxLength": 10000,
+                        "example": "Shadowed two tournaments."
+                    },
+                    "date": {
+                        "description": "Date the note refers to.",
+                        "type": "string",
+                        "format": "date",
+                        "example": "2026-11-01"
+                    },
+                    "date_complete": {
+                        "description": "Completion date, or null to clear it.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "date_complete": "2026-11-20"
+                },
+                "additionalProperties": false
+            },
+            "Problem": {
+                "description": "RFC 9457 problem details. `code` is the stable machine-readable value; `title` is fixed per code; `detail` describes this occurrence.",
+                "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "code",
+                    "request_id"
+                ],
+                "properties": {
+                    "type": {
+                        "description": "Always `https://ork.amtgard.com/api/v2/problems/<code>`.",
+                        "type": "string",
+                        "format": "uri",
+                        "example": "https://ork.amtgard.com/api/v2/problems/not_found",
+                        "x-ork-visibility": "public"
+                    },
+                    "title": {
+                        "description": "Fixed human title of the code (listed under `code`).",
+                        "type": "string",
+                        "example": "Not found",
+                        "x-ork-visibility": "public"
+                    },
+                    "status": {
+                        "description": "HTTP status code.",
+                        "type": "integer",
+                        "maximum": 599,
+                        "minimum": 400,
+                        "example": 404,
+                        "x-ork-visibility": "public"
+                    },
+                    "code": {
+                        "description": "Stable error code. Clients must tolerate codes added later.\n\nEach code has one fixed `title`:\n\n- `bad_request`: Bad request\n- `credentials_in_query`: Credentials in query string\n- `invalid_cursor`: Invalid cursor\n- `unsupported_media_type`: Unsupported media type\n- `payload_too_large`: Payload too large\n- `key_required`: API key required\n- `invalid_key`: Invalid API key\n- `key_revoked`: API key revoked\n- `key_expired`: API key expired\n- `key_suspended`: API key suspended\n- `origin_not_allowed`: Origin not allowed\n- `ip_not_allowed`: IP address not allowed\n- `invalid_token`: Invalid token\n- `token_expired`: Token expired\n- `actor_required`: Signed-in user required\n- `invalid_credentials`: Invalid credentials\n- `account_restricted`: Account restricted\n- `insufficient_scope`: Insufficient scope\n- `forbidden`: Forbidden\n- `not_found`: Not found\n- `method_not_allowed`: Method not allowed\n- `conflict`: Conflict\n- `stale_resource`: Stale resource\n- `precondition_required`: Precondition required\n- `validation_failed`: Validation failed\n- `idempotency_key_required`: Idempotency key required\n- `idempotency_key_reuse`: Idempotency key reused\n- `idempotency_in_progress`: Idempotent request in progress\n- `rate_limited`: Rate limit exceeded\n- `quota_exceeded`: Quota exceeded\n- `busy`: Service busy\n- `timeout`: Request timed out\n- `internal_error`: Internal error\n- `unavailable`: Service unavailable\n- `gone`: Gone",
+                        "type": "string",
+                        "enum": [
+                            "bad_request",
+                            "credentials_in_query",
+                            "invalid_cursor",
+                            "unsupported_media_type",
+                            "payload_too_large",
+                            "key_required",
+                            "invalid_key",
+                            "key_revoked",
+                            "key_expired",
+                            "key_suspended",
+                            "origin_not_allowed",
+                            "ip_not_allowed",
+                            "invalid_token",
+                            "token_expired",
+                            "actor_required",
+                            "invalid_credentials",
+                            "account_restricted",
+                            "insufficient_scope",
+                            "forbidden",
+                            "not_found",
+                            "method_not_allowed",
+                            "conflict",
+                            "stale_resource",
+                            "precondition_required",
+                            "validation_failed",
+                            "idempotency_key_required",
+                            "idempotency_key_reuse",
+                            "idempotency_in_progress",
+                            "rate_limited",
+                            "quota_exceeded",
+                            "busy",
+                            "timeout",
+                            "internal_error",
+                            "unavailable",
+                            "gone"
+                        ],
+                        "example": "not_found",
+                        "x-ork-visibility": "public"
+                    },
+                    "detail": {
+                        "description": "What went wrong in this occurrence. Omitted when there is nothing to add.",
+                        "type": "string",
+                        "example": "No player with that id.",
+                        "x-ork-visibility": "public"
+                    },
+                    "errors": {
+                        "description": "Per-field validation errors (422 only).",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ProblemFieldError"
+                        },
+                        "maxItems": 100,
+                        "x-ork-visibility": "public"
+                    },
+                    "request_id": {
+                        "description": "Id of this request (also in the `X-Request-Id` header).",
+                        "type": "string",
+                        "maxLength": 26,
+                        "minLength": 26,
+                        "example": "01JD3Q9T8V6W4X2Y0Z1A2B3C4D",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ProblemFieldError": {
+                "description": "One field that failed validation.",
+                "required": [
+                    "field",
+                    "code",
+                    "message"
+                ],
+                "properties": {
+                    "field": {
+                        "description": "Location plus dotted path: `body.items[2].name`, `query.limit`, `path.player_id`.",
+                        "type": "string",
+                        "example": "body.park_id",
+                        "x-ork-visibility": "public"
+                    },
+                    "code": {
+                        "description": "Validation rule that failed (`required`, `type`, `enum`, `max_length`, ...).",
+                        "type": "string",
+                        "example": "required",
+                        "x-ork-visibility": "public"
+                    },
+                    "message": {
+                        "description": "Human-readable message.",
+                        "type": "string",
+                        "example": "This field is required.",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "Session": {
+                "description": "A session token, returned once in the body of the answer that creates or rotates it and never again. Send it as `Authorization: Bearer <token>`; never put it in a URL.",
+                "required": [
+                    "token",
+                    "expires_at",
+                    "absolute_expires_at",
+                    "player_id"
+                ],
+                "properties": {
+                    "token": {
+                        "description": "The session token (32 hex characters). It is shown only in this response.",
+                        "type": "string",
+                        "example": "9f2c4a7e1b3d4c5e8f6a0b1c2d3e4f50",
+                        "x-ork-visibility": "public"
+                    },
+                    "expires_at": {
+                        "description": "When the session lapses if it goes unused; use pushes it forward.",
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-25T12:00:00Z",
+                        "x-ork-visibility": "public"
+                    },
+                    "absolute_expires_at": {
+                        "description": "When the session ends however often it is used (`created` plus the absolute session age, 180 days); null when no absolute age is enforced.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "example": "2027-05-24T12:00:00Z",
+                        "x-ork-visibility": "public"
+                    },
+                    "player_id": {
+                        "description": "The player the session belongs to.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "SessionCreate": {
+                "description": "Credentials for a new session.",
+                "required": [
+                    "username",
+                    "password"
+                ],
+                "properties": {
+                    "username": {
+                        "description": "The ORK username (not the persona). Surrounding spaces are ignored; case does not matter.",
+                        "type": "string",
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "example": "sir_bob"
+                    },
+                    "password": {
+                        "description": "The account password. It is checked and discarded; it is never stored, logged or returned.",
+                        "type": "string",
+                        "maxLength": 256,
+                        "minLength": 1,
+                        "example": "correct horse battery staple"
+                    },
+                    "client": {
+                        "description": "A stable label for the app or device (`Bob's Phone`, `ork-cli 1.2`), shown in the signed-in player's session list as `<client> via <key prefix>`. Labels beginning with `ApiKey/` are reserved and refused. Defaults to the `X-ORK-Client` header.",
+                        "type": "string",
+                        "maxLength": 80,
+                        "minLength": 1,
+                        "example": "ork-cli 1.2"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "username": "sir_bob",
+                    "password": "correct horse battery staple",
+                    "client": "ork-cli 1.2"
+                },
+                "additionalProperties": false
+            },
+            "SessionEntry": {
+                "description": "One live session of the signed-in player. The token is never part of it.",
+                "properties": {
+                    "session_id": {
+                        "description": "Session id (not the token).",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 301,
+                        "x-ork-visibility": "self"
+                    },
+                    "created": {
+                        "description": "When the session was created.",
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-11-01T09:00:00Z",
+                        "x-ork-visibility": "self"
+                    },
+                    "last_seen": {
+                        "description": "When the session last made a call.",
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-11-25T08:30:00Z",
+                        "x-ork-visibility": "self"
+                    },
+                    "client": {
+                        "description": "The label the session was created with.",
+                        "type": "string",
+                        "example": "ork-cli 1.2 via a1B2c3D4e5F6",
+                        "x-ork-visibility": "self"
+                    },
+                    "ip": {
+                        "description": "Address the session was created from.",
+                        "type": "string",
+                        "example": "203.0.113.7",
+                        "x-ork-visibility": "self"
+                    },
+                    "current": {
+                        "description": "True for the session this request is signed with.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "self"
+                    }
+                },
+                "type": "object"
+            },
+            "SessionEntryListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `SessionEntry`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `SessionEntry` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/SessionEntry"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "SessionEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `Session`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/Session"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "responses": {
+            "Problem400": {
+                "description": "Malformed request (`bad_request`, `credentials_in_query`, `invalid_cursor`, ...).",
+                "content": {
+                    "application/problem+json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Problem"
+                        }
+                    }
+                }
+            },
+            "Problem401": {
+                "description": "Missing or invalid credentials: no or bad application key, or no or bad session token where a signed-in user is needed.",
+                "content": {
+                    "application/problem+json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Problem"
+                        }
+                    }
+                }
+            },
+            "Problem403": {
+                "description": "The credentials are valid but not enough: missing scope, origin or IP not allowed, account restricted, or no authority over this resource.",
+                "content": {
+                    "application/problem+json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Problem"
+                        }
+                    }
+                }
+            },
+            "Problem404": {
+                "description": "Not found, or hidden from this caller.",
+                "content": {
+                    "application/problem+json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Problem"
+                        }
+                    }
+                }
+            },
+            "Problem405": {
+                "description": "Method not allowed on this path; the `Allow` header lists the allowed methods.",
+                "headers": {
+                    "Allow": {
+                        "description": "Allowed methods.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "content": {
+                    "application/problem+json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Problem"
+                        }
+                    }
+                }
+            },
+            "Problem409": {
+                "description": "The request conflicts with the current state of the resource (`conflict`, `idempotency_in_progress`).",
+                "content": {
+                    "application/problem+json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Problem"
+                        }
+                    }
+                }
+            },
+            "Problem410": {
+                "description": "Gone: the operation or resource no longer exists.",
+                "content": {
+                    "application/problem+json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Problem"
+                        }
+                    }
+                }
+            },
+            "Problem412": {
+                "description": "`If-Match` no longer matches the resource (`stale_resource`); fetch it again and retry.",
+                "content": {
+                    "application/problem+json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Problem"
+                        }
+                    }
+                }
+            },
+            "Problem413": {
+                "description": "The request body is larger than this operation accepts.",
+                "content": {
+                    "application/problem+json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Problem"
+                        }
+                    }
+                }
+            },
+            "Problem415": {
+                "description": "Unsupported media type, or a body sent to an operation that takes none.",
+                "content": {
+                    "application/problem+json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Problem"
+                        }
+                    }
+                }
+            },
+            "Problem422": {
+                "description": "Validation failed; `errors` lists each field (`body.items[2].name`, `query.limit`) with a code and message.",
+                "content": {
+                    "application/problem+json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Problem"
+                        }
+                    }
+                }
+            },
+            "Problem428": {
+                "description": "A precondition header is required (`If-Match`).",
+                "content": {
+                    "application/problem+json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Problem"
+                        }
+                    }
+                }
+            },
+            "Problem429": {
+                "description": "Rate limit or daily quota exceeded; retry after `Retry-After` seconds.",
+                "headers": {
+                    "Retry-After": {
+                        "description": "Seconds to wait before retrying.",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                },
+                "content": {
+                    "application/problem+json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Problem"
+                        }
+                    }
+                }
+            },
+            "Problem500": {
+                "description": "Internal error. Quote `request_id` when reporting it.",
+                "content": {
+                    "application/problem+json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Problem"
+                        }
+                    }
+                }
+            },
+            "Problem503": {
+                "description": "Temporarily unavailable, busy or timed out; retry later.",
+                "headers": {
+                    "Retry-After": {
+                        "description": "Seconds to wait before retrying, when known.",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                },
+                "content": {
+                    "application/problem+json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/Problem"
+                        }
+                    }
+                }
+            }
+        },
+        "parameters": {
+            "ArtisanId": {
+                "name": "artisan_id",
+                "in": "path",
+                "description": "Court artisan id.",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "format": "int64",
+                    "maximum": 4294967295,
+                    "minimum": 1,
+                    "example": 12
+                }
+            },
+            "AttendanceId": {
+                "name": "attendance_id",
+                "in": "path",
+                "description": "Attendance (sign-in) record id.",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "format": "int64",
+                    "maximum": 4294967295,
+                    "minimum": 1,
+                    "example": 12
+                }
+            },
+            "AttendanceLinkId": {
+                "name": "attendance_link_id",
+                "in": "path",
+                "description": "Attendance link id.",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "format": "int64",
+                    "maximum": 4294967295,
+                    "minimum": 1,
+                    "example": 12
+                }
+            },
+            "AuthorizationId": {
+                "name": "authorization_id",
+                "in": "path",
+                "description": "Authorization (officer grant) id.",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "format": "int64",
+                    "maximum": 4294967295,
+                    "minimum": 1,
+                    "example": 12
+                }
+            },
+            "AwardId": {
+                "name": "award_id",
+                "in": "path",
+                "description": "Award definition id.",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "format": "int64",
+                    "maximum": 4294967295,
+                    "minimum": 1,
+                    "example": 12
+                }
+            },
+            "BonusCreditCategoryId": {
+                "name": "bonus_credit_category_id",
+                "in": "path",
+                "description": "Bonus credit category id.",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "format": "int64",
+                    "maximum": 4294967295,
+                    "minimum": 1,
+                    "example": 12
+                }
+            },
+            "BonusCreditId": {
+                "name": "bonus_credit_id",
+                "in": "path",
+                "description": "Bonus credit id.",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "format": "int64",
+                    "maximum": 4294967295,
+                    "minimum": 1,
+                    "example": 12
+                }
+            },
+            "CalendarItemId": {
+                "name": "calendar_item_id",
+                "in": "path",
+                "description": "Calendar item id.",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "format": "int64",
+                    "maximum": 4294967295,
+                    "minimum": 1,
+                    "example": 12
+                }
+            },
+            "CourtId": {
+                "name": "court_id",
+                "in": "path",
+                "description": "Court id.",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "format": "int64",
+                    "maximum": 4294967295,
+                    "minimum": 1,
+                    "example": 12
+                }
+            },
+            "CourtNoteId": {
+                "name": "court_note_id",
+                "in": "path",
+                "description": "Court note id.",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "format": "int64",
+                    "maximum": 4294967295,
+                    "minimum": 1,
+                    "example": 12
+                }
+            },
+            "Cursor": {
+                "name": "cursor",
+                "in": "query",
+                "description": "Opaque cursor from `meta.next_cursor` of the previous page. Bound to the operation and its filters; reusing it elsewhere is `400 invalid_cursor`.",
+                "required": false,
+                "schema": {
+                    "type": "string",
+                    "maxLength": 1024,
+                    "example": "eyJwIjpbMTJdfQ.c2ln"
+                }
+            },
+            "Date": {
+                "name": "date",
+                "in": "path",
+                "description": "A calendar date.",
+                "required": true,
+                "schema": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                    "example": "2026-11-24"
+                }
+            },
+            "DuesId": {
+                "name": "dues_id",
+                "in": "path",
+                "description": "Dues record id.",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "format": "int64",
+                    "maximum": 4294967295,
+                    "minimum": 1,
+                    "example": 12
+                }
+            },
+            "EventId": {
+                "name": "event_id",
+                "in": "path",
+                "description": "Event id.",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "format": "int64",
+                    "maximum": 4294967295,
+                    "minimum": 1,
+                    "example": 12
+                }
+            },
+            "GranterId": {
+                "name": "granter_id",
+                "in": "path",
+                "description": "Granter id.",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "format": "int64",
+                    "maximum": 4294967295,
+                    "minimum": 1,
+                    "example": 12
+                }
+            },
+            "IdempotencyKey": {
+                "name": "Idempotency-Key",
+                "in": "header",
+                "description": "Client-chosen unique key for this write (a UUID is ideal). A retry with the same key and body replays the stored response with `Idempotent-Replayed: true`; a different body is `422 idempotency_key_reuse`.",
+                "required": true,
+                "schema": {
+                    "type": "string",
+                    "maxLength": 255,
+                    "minLength": 8,
+                    "example": "6f1c2a5e-4b7d-4c1e-9a3f-2d8e7b6c5a41"
+                }
+            },
+            "IfMatch": {
+                "name": "If-Match",
+                "in": "header",
+                "description": "The resource's current `etag` (from its body or `ETag` header). Missing is `428`, stale is `412`.",
+                "required": true,
+                "schema": {
+                    "type": "string",
+                    "maxLength": 255,
+                    "example": "\"rv-42\""
+                }
+            },
+            "IfNoneMatch": {
+                "name": "If-None-Match",
+                "in": "header",
+                "description": "An `ETag` from an earlier response; the server answers `304 Not Modified` when it still matches.",
+                "required": false,
+                "schema": {
+                    "type": "string",
+                    "maxLength": 255,
+                    "example": "W/\"5d41402abc4b2a76\""
+                }
+            },
+            "KeyPrefix": {
+                "name": "key_prefix",
+                "in": "path",
+                "description": "The 12-character public prefix of an application key.",
+                "required": true,
+                "schema": {
+                    "type": "string",
+                    "maxLength": 12,
+                    "minLength": 12,
+                    "pattern": "^[A-Za-z0-9]{12}$",
+                    "example": "a1B2c3D4e5F6"
+                }
+            },
+            "Kind": {
+                "name": "kind",
+                "in": "path",
+                "description": "Court line tracking kind.",
+                "required": true,
+                "schema": {
+                    "type": "string",
+                    "enum": [
+                        "scroll",
+                        "regalia"
+                    ],
+                    "example": "scroll"
+                }
+            },
+            "KingdomAwardId": {
+                "name": "kingdom_award_id",
+                "in": "path",
+                "description": "Kingdom award id (a kingdom's own award definition).",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "format": "int64",
+                    "maximum": 4294967295,
+                    "minimum": 1,
+                    "example": 12
+                }
+            },
+            "KingdomId": {
+                "name": "kingdom_id",
+                "in": "path",
+                "description": "Kingdom or principality id.",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "format": "int64",
+                    "maximum": 4294967295,
+                    "minimum": 1,
+                    "example": 12
+                }
+            },
+            "Limit": {
+                "name": "limit",
+                "in": "query",
+                "description": "Page size.",
+                "required": false,
+                "schema": {
+                    "type": "integer",
+                    "default": 50,
+                    "maximum": 200,
+                    "minimum": 1,
+                    "example": 50
+                }
+            },
+            "LineId": {
+                "name": "line_id",
+                "in": "path",
+                "description": "Court line id.",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "format": "int64",
+                    "maximum": 4294967295,
+                    "minimum": 1,
+                    "example": 12
+                }
+            },
+            "LinkToken": {
+                "name": "link_token",
+                "in": "path",
+                "description": "Capability token of a self-registration or attendance link. Possession is the authorization; it is not a credential and never identifies a player.",
+                "required": true,
+                "schema": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "minLength": 8,
+                    "pattern": "^[A-Za-z0-9_-]{8,128}$",
+                    "example": "k3J9x0QmZr7Tq2Lw"
+                }
+            },
+            "MilestoneId": {
+                "name": "milestone_id",
+                "in": "path",
+                "description": "Player milestone id.",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "format": "int64",
+                    "maximum": 4294967295,
+                    "minimum": 1,
+                    "example": 12
+                }
+            },
+            "NoteId": {
+                "name": "note_id",
+                "in": "path",
+                "description": "Officer note id (under a player).",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "format": "int64",
+                    "maximum": 4294967295,
+                    "minimum": 1,
+                    "example": 12
+                }
+            },
+            "NotificationId": {
+                "name": "notification_id",
+                "in": "path",
+                "description": "Notification id.",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "format": "int64",
+                    "maximum": 4294967295,
+                    "minimum": 1,
+                    "example": 12
+                }
+            },
+            "OccurrenceId": {
+                "name": "occurrence_id",
+                "in": "path",
+                "description": "Event occurrence id (one dated instance of an event).",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "format": "int64",
+                    "maximum": 4294967295,
+                    "minimum": 1,
+                    "example": 12
+                }
+            },
+            "OptionRole": {
+                "name": "option_role",
+                "in": "path",
+                "description": "Role of a survey question's option list (matrix questions have rows and columns). Declared for the survey option routes, whose catalog path still says `{role}`, which names the officer role everywhere else.",
+                "required": true,
+                "schema": {
+                    "type": "string",
+                    "enum": [
+                        "choice",
+                        "row",
+                        "column"
+                    ],
+                    "example": "choice"
+                }
+            },
+            "ParkDayId": {
+                "name": "park_day_id",
+                "in": "path",
+                "description": "Park day id.",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "format": "int64",
+                    "maximum": 4294967295,
+                    "minimum": 1,
+                    "example": 12
+                }
+            },
+            "ParkId": {
+                "name": "park_id",
+                "in": "path",
+                "description": "Park id.",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "format": "int64",
+                    "maximum": 4294967295,
+                    "minimum": 1,
+                    "example": 12
+                }
+            },
+            "PlayerAwardId": {
+                "name": "player_award_id",
+                "in": "path",
+                "description": "Id of one award held by a player (a row of the player's awards).",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "format": "int64",
+                    "maximum": 4294967295,
+                    "minimum": 1,
+                    "example": 12
+                }
+            },
+            "PlayerId": {
+                "name": "player_id",
+                "in": "path",
+                "description": "Player id.",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "format": "int64",
+                    "maximum": 4294967295,
+                    "minimum": 1,
+                    "example": 12
+                }
+            },
+            "QualAttemptId": {
+                "name": "qual_attempt_id",
+                "in": "path",
+                "description": "Qualification test attempt id.",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "format": "int64",
+                    "maximum": 4294967295,
+                    "minimum": 1,
+                    "example": 12
+                }
+            },
+            "QualQuestionId": {
+                "name": "qual_question_id",
+                "in": "path",
+                "description": "Qualification test question id.",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "format": "int64",
+                    "maximum": 4294967295,
+                    "minimum": 1,
+                    "example": 12
+                }
+            },
+            "QualSetId": {
+                "name": "qual_set_id",
+                "in": "path",
+                "description": "Qualification test question set id.",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "format": "int64",
+                    "maximum": 4294967295,
+                    "minimum": 1,
+                    "example": 12
+                }
+            },
+            "RecommendationId": {
+                "name": "recommendation_id",
+                "in": "path",
+                "description": "Award recommendation id.",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "format": "int64",
+                    "maximum": 4294967295,
+                    "minimum": 1,
+                    "example": 12
+                }
+            },
+            "Role": {
+                "name": "role",
+                "in": "path",
+                "description": "Officer role of a kingdom or park.",
+                "required": true,
+                "schema": {
+                    "type": "string",
+                    "enum": [
+                        "monarch",
+                        "regent",
+                        "prime_minister",
+                        "champion",
+                        "gmr"
+                    ],
+                    "example": "monarch"
+                }
+            },
+            "ScheduleItemId": {
+                "name": "schedule_item_id",
+                "in": "path",
+                "description": "Event schedule item id.",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "format": "int64",
+                    "maximum": 4294967295,
+                    "minimum": 1,
+                    "example": 12
+                }
+            },
+            "SecondId": {
+                "name": "second_id",
+                "in": "path",
+                "description": "Recommendation second id.",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "format": "int64",
+                    "maximum": 4294967295,
+                    "minimum": 1,
+                    "example": 12
+                }
+            },
+            "Section": {
+                "name": "section",
+                "in": "path",
+                "description": "Section of the State of Amtgard report.",
+                "required": true,
+                "schema": {
+                    "type": "string",
+                    "enum": [
+                        "kingdoms",
+                        "classes",
+                        "parks",
+                        "players",
+                        "cohorts",
+                        "longevity",
+                        "retention",
+                        "awards"
+                    ],
+                    "example": "kingdoms"
+                }
+            },
+            "Series": {
+                "name": "series",
+                "in": "path",
+                "description": "Name of a stored recap trend series; the operation lists the valid names and answers 404 for any other.",
+                "required": true,
+                "schema": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "pattern": "^[a-z][a-z0-9_]{0,39}$",
+                    "example": "weekly_active_players"
+                }
+            },
+            "Slug": {
+                "name": "slug",
+                "in": "path",
+                "description": "URL slug.",
+                "required": true,
+                "schema": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "pattern": "^[a-z0-9][a-z0-9-]{0,99}$",
+                    "example": "spring-war"
+                }
+            },
+            "StaffId": {
+                "name": "staff_id",
+                "in": "path",
+                "description": "Event staff entry id.",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "format": "int64",
+                    "maximum": 4294967295,
+                    "minimum": 1,
+                    "example": 12
+                }
+            },
+            "SurveyId": {
+                "name": "survey_id",
+                "in": "path",
+                "description": "Survey id.",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "format": "int64",
+                    "maximum": 4294967295,
+                    "minimum": 1,
+                    "example": 12
+                }
+            },
+            "SurveyImageId": {
+                "name": "survey_image_id",
+                "in": "path",
+                "description": "Survey image id.",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "format": "int64",
+                    "maximum": 4294967295,
+                    "minimum": 1,
+                    "example": 12
+                }
+            },
+            "SurveyPageId": {
+                "name": "survey_page_id",
+                "in": "path",
+                "description": "Survey page id.",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "format": "int64",
+                    "maximum": 4294967295,
+                    "minimum": 1,
+                    "example": 12
+                }
+            },
+            "SurveyQuestionId": {
+                "name": "survey_question_id",
+                "in": "path",
+                "description": "Survey question id.",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "format": "int64",
+                    "maximum": 4294967295,
+                    "minimum": 1,
+                    "example": 12
+                }
+            },
+            "Type": {
+                "name": "type",
+                "in": "path",
+                "description": "Qualification test type.",
+                "required": true,
+                "schema": {
+                    "type": "string",
+                    "enum": [
+                        "reeve",
+                        "corpora"
+                    ],
+                    "example": "reeve"
+                }
+            },
+            "UnitId": {
+                "name": "unit_id",
+                "in": "path",
+                "description": "Unit id.",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "format": "int64",
+                    "maximum": 4294967295,
+                    "minimum": 1,
+                    "example": 12
+                }
+            },
+            "UnitMemberId": {
+                "name": "unit_member_id",
+                "in": "path",
+                "description": "Unit membership id.",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "format": "int64",
+                    "maximum": 4294967295,
+                    "minimum": 1,
+                    "example": 12
+                }
+            },
+            "Username": {
+                "name": "username",
+                "in": "path",
+                "description": "ORK username, percent-encoded (usernames may contain spaces, non-ASCII characters and `/`, sent as `%2F`); the handler decodes it once. The decoded name is at most 200 characters, the width of the column, so the encoded segment is at most 600 characters.",
+                "required": true,
+                "schema": {
+                    "type": "string",
+                    "maxLength": 600,
+                    "minLength": 1,
+                    "pattern": "^[^/]{1,600}$",
+                    "example": "sir_bob"
+                }
+            },
+            "WeekStart": {
+                "name": "week_start",
+                "in": "path",
+                "description": "First day (Monday) of a recap week.",
+                "required": true,
+                "schema": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                    "example": "2026-11-23"
+                }
+            }
+        },
+        "securitySchemes": {
+            "bearer": {
+                "type": "http",
+                "description": "Session token of the signed-in player, from `POST /v2/sessions`. Always sent together with an application key.",
+                "scheme": "bearer"
+            },
+            "orkKey": {
+                "type": "apiKey",
+                "description": "Application key issued by an ORK admin: `ork_pk_…` (publishable, for browsers and mobile apps, origin-locked) or `ork_sk_…` (secret, server side only). Never put a key in a URL.",
+                "name": "X-Ork-Key",
+                "in": "header"
+            }
+        }
+    }
+}

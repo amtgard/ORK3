@@ -1,0 +1,47 @@
+{
+    "Authorization/Authorize": [
+        "createSession"
+    ],
+    "Authorization/DestroySession": [
+        "deleteCurrentSession"
+    ],
+    "Authorization/DestroySessionsForUser": [
+        "deleteMySessions"
+    ],
+    "Authorization/GetAuthorizations": [
+        "listMyAuthorizations"
+    ],
+    "Authorization/ListSessionsForToken": [
+        "listMySessions"
+    ],
+    "Authorization/WhoAmI": [
+        "getMe"
+    ],
+    "AuthorizationGate/HasAuthority": [
+        "createMyAuthorizationCheck"
+    ],
+    "Player/AddNote": [
+        "createPlayerNote"
+    ],
+    "Player/AttendanceForPlayer": [
+        "listPlayerAttendance"
+    ],
+    "Player/ClearNotes": [
+        "deletePlayerNotes"
+    ],
+    "Player/EditNote": [
+        "updatePlayerNote"
+    ],
+    "Player/GetNotes": [
+        "listPlayerNotes"
+    ],
+    "Player/GetPlayer": [
+        "getPlayer"
+    ],
+    "Player/GetPlayerAttendanceList": [
+        "listPlayerAttendance"
+    ],
+    "Player/RemoveNote": [
+        "deletePlayerNote"
+    ]
+}
