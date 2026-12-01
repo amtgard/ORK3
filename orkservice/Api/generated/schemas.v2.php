@@ -168,6 +168,58 @@ return [
         ],
         'additionalProperties' => false,
     ],
+    'AuthorizationGrant' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'authorization_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'player.self_or_officer',
+            ],
+            'role' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'edit',
+                    'create',
+                    'admin',
+                ],
+                'visibility' => 'player.self_or_officer',
+            ],
+            'scope_type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'park',
+                    'kingdom',
+                    'event',
+                    'unit',
+                    'ork',
+                ],
+                'visibility' => 'player.self_or_officer',
+            ],
+            'scope_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'player.self_or_officer',
+            ],
+            'scope_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'player.self_or_officer',
+            ],
+            'modified' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date-time',
+                'visibility' => 'player.self_or_officer',
+            ],
+        ],
+        'required' => [],
+    ],
     'BatchItemResult' => [
         'type' => 'object',
         'nullable' => false,
@@ -204,6 +256,93 @@ return [
             'status',
             'code',
             'detail',
+        ],
+    ],
+    'EventSummary' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'event_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'kingdom_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'park_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'event_id',
+            'name',
+            'kingdom_id',
+            'kingdom_name',
+            'park_id',
+            'park_name',
+        ],
+    ],
+    'KingdomSummary' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'abbreviation' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'parent_kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'active' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'kingdom_id',
+            'name',
+            'abbreviation',
+            'parent_kingdom_id',
+            'active',
         ],
     ],
     'Me' => [
@@ -277,6 +416,151 @@ return [
         'required' => [
             'player_id',
             'persona',
+        ],
+    ],
+    'OccurrenceSummary' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'occurrence_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'event_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'event_name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'start' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'local-date-time',
+                'visibility' => 'public',
+            ],
+            'end' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'local-date-time',
+                'visibility' => 'public',
+            ],
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'park_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'occurrence_id',
+            'event_id',
+            'event_name',
+            'start',
+            'end',
+            'park_id',
+            'park_name',
+        ],
+    ],
+    'Officer' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'role' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'monarch',
+                    'regent',
+                    'prime_minister',
+                    'champion',
+                    'gmr',
+                ],
+                'visibility' => 'public',
+            ],
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'persona' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'given_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'officer',
+            ],
+            'surname' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'officer',
+            ],
+        ],
+        'required' => [
+            'role',
+            'player_id',
+            'persona',
+        ],
+    ],
+    'ParkSummary' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'abbreviation' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'kingdom_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'active' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'park_id',
+            'name',
+            'abbreviation',
+            'kingdom_id',
+            'kingdom_name',
+            'active',
         ],
     ],
     'Ping' => [
@@ -671,6 +955,76 @@ return [
         ],
         'additionalProperties' => false,
     ],
+    'PlayerSummary' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'persona' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'park_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'kingdom_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'active' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'suspended' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'is_legend' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'banned' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'officer',
+            ],
+        ],
+        'required' => [
+            'player_id',
+            'persona',
+            'park_id',
+            'park_name',
+            'kingdom_id',
+            'kingdom_name',
+            'active',
+            'suspended',
+            'is_legend',
+        ],
+    ],
     'Problem' => [
         'type' => 'object',
         'nullable' => false,
@@ -915,6 +1269,38 @@ return [
                 'nullable' => false,
                 'visibility' => 'self',
             ],
+        ],
+    ],
+    'UnitSummary' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'unit_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'type' => [
+                'type' => 'string',
+                'nullable' => true,
+                'enum' => [
+                    'company',
+                    'household',
+                    'event',
+                ],
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'unit_id',
+            'name',
+            'type',
         ],
     ],
 ];

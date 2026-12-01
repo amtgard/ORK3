@@ -1366,6 +1366,67 @@
                 },
                 "additionalProperties": false
             },
+            "AuthorizationGrant": {
+                "description": "One grant a player holds: a role over a park, kingdom, event or unit (or over the whole ORK). Every property follows rule `player.self_or_officer`, so the player themself and the officers over them see grants.",
+                "required": [],
+                "properties": {
+                    "authorization_id": {
+                        "description": "Grant id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 77,
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "role": {
+                        "description": "The role granted.",
+                        "type": "string",
+                        "enum": [
+                            "edit",
+                            "create",
+                            "admin"
+                        ],
+                        "example": "create",
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "scope_type": {
+                        "description": "What the grant applies to; `ork` is a global grant.",
+                        "type": "string",
+                        "enum": [
+                            "park",
+                            "kingdom",
+                            "event",
+                            "unit",
+                            "ork"
+                        ],
+                        "example": "park",
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "scope_id": {
+                        "description": "Id of the park, kingdom, event or unit; 0 for `ork`.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 4,
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "scope_name": {
+                        "description": "Name of that park, kingdom, event or unit; null for `ork`.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "modified": {
+                        "description": "When the grant last changed.",
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-01-15T10:00:00Z",
+                        "x-ork-visibility": "player.self_or_officer"
+                    }
+                },
+                "type": "object"
+            },
             "AuthorizationListEnvelope": {
                 "type": "object",
                 "description": "Envelope of a list of `Authorization`.",
@@ -1476,6 +1537,122 @@
                             "null"
                         ],
                         "example": null,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "EventSummary": {
+                "description": "An event as another item embeds or lists it. Draft events are never listed here (they carry no flag).",
+                "required": [
+                    "event_id",
+                    "name",
+                    "kingdom_id",
+                    "kingdom_name",
+                    "park_id",
+                    "park_name"
+                ],
+                "properties": {
+                    "event_id": {
+                        "description": "Event id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 88,
+                        "x-ork-visibility": "public"
+                    },
+                    "name": {
+                        "description": "Event name.",
+                        "type": "string",
+                        "example": "Midwinter Melee",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "Hosting kingdom id; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Hosting kingdom name; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Hosting park id; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Hosting park name; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "KingdomSummary": {
+                "description": "A kingdom or principality as another item embeds or lists it.",
+                "required": [
+                    "kingdom_id",
+                    "name",
+                    "abbreviation",
+                    "parent_kingdom_id",
+                    "active"
+                ],
+                "properties": {
+                    "kingdom_id": {
+                        "description": "Kingdom id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "name": {
+                        "description": "Kingdom name.",
+                        "type": "string",
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    },
+                    "abbreviation": {
+                        "description": "Kingdom abbreviation; null when none is set.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "RW",
+                        "x-ork-visibility": "public"
+                    },
+                    "parent_kingdom_id": {
+                        "description": "Parent kingdom id for a principality; null for a kingdom.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "active": {
+                        "description": "False when the kingdom is retired (inactive).",
+                        "type": "boolean",
+                        "example": true,
                         "x-ork-visibility": "public"
                     }
                 },
@@ -1615,6 +1792,193 @@
                         }
                     }
                 }
+            },
+            "OccurrenceSummary": {
+                "description": "One dated occurrence of an event as another item embeds or lists it. Start and end are wall-clock times at the event, with no zone.",
+                "required": [
+                    "occurrence_id",
+                    "event_id",
+                    "event_name",
+                    "start",
+                    "end",
+                    "park_id",
+                    "park_name"
+                ],
+                "properties": {
+                    "occurrence_id": {
+                        "description": "Occurrence id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 412,
+                        "x-ork-visibility": "public"
+                    },
+                    "event_id": {
+                        "description": "Id of the event the occurrence belongs to.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 88,
+                        "x-ork-visibility": "public"
+                    },
+                    "event_name": {
+                        "description": "Name of that event.",
+                        "type": "string",
+                        "example": "Midwinter Melee",
+                        "x-ork-visibility": "public"
+                    },
+                    "start": {
+                        "description": "Start, wall-clock at the event.",
+                        "type": "string",
+                        "format": "local-date-time",
+                        "example": "2026-12-12T10:00:00",
+                        "x-ork-visibility": "public"
+                    },
+                    "end": {
+                        "description": "End, wall-clock at the event; null when none is set.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2026-12-12T18:00:00",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Park the occurrence is held at; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Name of that park; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "Officer": {
+                "description": "A kingdom or park officer. Real names are officer tier; there is no email property and the username is never mapped.",
+                "required": [
+                    "role",
+                    "player_id",
+                    "persona"
+                ],
+                "properties": {
+                    "role": {
+                        "description": "The office held.",
+                        "type": "string",
+                        "enum": [
+                            "monarch",
+                            "regent",
+                            "prime_minister",
+                            "champion",
+                            "gmr"
+                        ],
+                        "example": "monarch",
+                        "x-ork-visibility": "public"
+                    },
+                    "player_id": {
+                        "description": "Player id of the officer.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "persona": {
+                        "description": "Officer persona.",
+                        "type": "string",
+                        "example": "Bob the Bold",
+                        "x-ork-visibility": "public"
+                    },
+                    "given_name": {
+                        "description": "Real given name. Officer or admin only.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Robert",
+                        "x-ork-visibility": "officer"
+                    },
+                    "surname": {
+                        "description": "Real surname. Officer or admin only.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Smith",
+                        "x-ork-visibility": "officer"
+                    }
+                },
+                "type": "object"
+            },
+            "ParkSummary": {
+                "description": "A park as another item embeds or lists it.",
+                "required": [
+                    "park_id",
+                    "name",
+                    "abbreviation",
+                    "kingdom_id",
+                    "kingdom_name",
+                    "active"
+                ],
+                "properties": {
+                    "park_id": {
+                        "description": "Park id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "name": {
+                        "description": "Park name.",
+                        "type": "string",
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "abbreviation": {
+                        "description": "Park abbreviation; null when none is set.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "DS",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "Kingdom the park belongs to; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Name of that kingdom; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    },
+                    "active": {
+                        "description": "False when the park is retired (inactive).",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
             },
             "Ping": {
                 "description": "Liveness answer. It touches no database, so it says only that the API process is up.",
@@ -2395,6 +2759,98 @@
                 },
                 "additionalProperties": false
             },
+            "PlayerSummary": {
+                "description": "A player as another item embeds or lists them: identity, home park and kingdom, and status flags. Parent ids and names are null when the player has none (0 or an empty name never leaks).",
+                "required": [
+                    "player_id",
+                    "persona",
+                    "park_id",
+                    "park_name",
+                    "kingdom_id",
+                    "kingdom_name",
+                    "active",
+                    "suspended",
+                    "is_legend"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "Player id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "persona": {
+                        "description": "Persona (the name the player is known by in game).",
+                        "type": "string",
+                        "example": "Bob the Bold",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Home park id; null when the player has no home park.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Home park name; null when the player has no home park.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "Home kingdom id; null when the player has no home kingdom.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Home kingdom name; null when the player has no home kingdom.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    },
+                    "active": {
+                        "description": "False when the player is retired (inactive).",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    },
+                    "suspended": {
+                        "description": "True while the player carries a suspension (the website shows the badge to everyone).",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "is_legend": {
+                        "description": "True for a Legend (an In Memoriam profile).",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "banned": {
+                        "description": "True while the player is banned. Officer or admin only.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "officer"
+                    }
+                },
+                "type": "object"
+            },
             "Problem": {
                 "description": "RFC 9457 problem details. `code` is the stable machine-readable value; `title` is fixed per code; `detail` describes this occurrence.",
                 "required": [
@@ -2742,6 +3198,44 @@
                         }
                     }
                 }
+            },
+            "UnitSummary": {
+                "description": "A unit (company or household) as another item embeds or lists it.",
+                "required": [
+                    "unit_id",
+                    "name",
+                    "type"
+                ],
+                "properties": {
+                    "unit_id": {
+                        "description": "Unit id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 21,
+                        "x-ork-visibility": "public"
+                    },
+                    "name": {
+                        "description": "Unit name.",
+                        "type": "string",
+                        "example": "The Silver Hand",
+                        "x-ork-visibility": "public"
+                    },
+                    "type": {
+                        "description": "Kind of unit; null when the stored type is empty (the empty string maps to null).",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "enum": [
+                            "company",
+                            "household",
+                            "event"
+                        ],
+                        "example": "company",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
             }
         },
         "responses": {
