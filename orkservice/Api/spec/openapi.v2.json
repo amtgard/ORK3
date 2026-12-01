@@ -283,6 +283,68 @@
                 "x-ork-person-level": false
             }
         },
+        "/v2/map/parks": {
+            "get": {
+                "tags": [
+                    "Parks"
+                ],
+                "summary": "List active parks for the map",
+                "description": "Returns every active park with its name, kingdom, kingdom map colour, city, province and coordinates, optionally only those of one kingdom: the data behind the website's park map. A park with no geocoded location is listed with null coordinates. Anyone may call it.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.",
+                "operationId": "listMapParks",
+                "parameters": [
+                    {
+                        "name": "kingdom_id",
+                        "in": "query",
+                        "description": "Only parks of this kingdom.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 3
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The active parks.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ParkMapLocationListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 300,
+                "x-ork-person-level": false,
+                "x-ork-replaces": [
+                    "Map/GetParkLocations"
+                ]
+            }
+        },
         "/v2/me": {
             "get": {
                 "tags": [
@@ -651,6 +713,382 @@
                 },
                 "x-ork-cost": 1,
                 "x-ork-stream": true
+            }
+        },
+        "/v2/parks": {
+            "get": {
+                "tags": [
+                    "Parks"
+                ],
+                "summary": "Search parks",
+                "description": "Returns parks whose name contains the search text, ordered by name, optionally only those of one kingdom or all but one kingdom. Retired parks are included and flagged. With no search text it lists parks up to the limit. The result is capped at 100 parks and is not paginated: narrow it with `q` or `kingdom_id`. Anyone may call it.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.",
+                "operationId": "listParks",
+                "parameters": [
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "description": "Text the park name contains (2 to 100 characters, case-insensitive).",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 100,
+                            "minLength": 2,
+                            "example": "dragon"
+                        }
+                    },
+                    {
+                        "name": "kingdom_id",
+                        "in": "query",
+                        "description": "Only parks of this kingdom.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 3
+                        }
+                    },
+                    {
+                        "name": "exclude_kingdom_id",
+                        "in": "query",
+                        "description": "Leave out the parks of this kingdom.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 3
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "description": "Most parks to return (the route is not paginated).",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 25,
+                            "maximum": 100,
+                            "minimum": 1,
+                            "example": 25
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The matching parks.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ParkSummaryListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 300,
+                "x-ork-person-level": false,
+                "x-ork-replaces": [
+                    "Search/Park"
+                ]
+            }
+        },
+        "/v2/parks/nearby": {
+            "get": {
+                "tags": [
+                    "Parks"
+                ],
+                "summary": "Find park days near a point",
+                "description": "Returns upcoming park meetings within a distance of a latitude and longitude, soonest first and then nearest first, between two dates (both inclusive; at most 31 days apart; defaults to the next 14 days). Each result is one park day expanded onto a date by its recurrence rule, with the distance to its meeting place. Active parks only. At most 100 results (default 25); the route is not paginated. Results are cached for 5 minutes with the coordinates rounded to two decimals (about a kilometre). Anyone may call it.\n\nAccess: no scope (public); policy public, no credentials needed; cost 5; cached 300 s without a login.",
+                "operationId": "listParksNearby",
+                "parameters": [
+                    {
+                        "name": "lat",
+                        "in": "query",
+                        "description": "Latitude of the point, in degrees.",
+                        "required": true,
+                        "schema": {
+                            "type": "number",
+                            "maximum": 90,
+                            "minimum": -90,
+                            "example": 39.78
+                        }
+                    },
+                    {
+                        "name": "lng",
+                        "in": "query",
+                        "description": "Longitude of the point, in degrees.",
+                        "required": true,
+                        "schema": {
+                            "type": "number",
+                            "maximum": 180,
+                            "minimum": -180,
+                            "example": -89.65
+                        }
+                    },
+                    {
+                        "name": "distance_km",
+                        "in": "query",
+                        "description": "Search radius in kilometres.",
+                        "required": false,
+                        "schema": {
+                            "type": "number",
+                            "default": 40,
+                            "maximum": 500,
+                            "minimum": 1,
+                            "example": 40
+                        }
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "First date to include (default today, server time).",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-12-05"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Last date to include; at most 31 days after `from` (default `from` plus 13 days).",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-12-19"
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "description": "Most results to return (the route is not paginated).",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 25,
+                            "maximum": 100,
+                            "minimum": 1,
+                            "example": 25
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The upcoming park days.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ParkNearbyDayListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 5,
+                "x-ork-cache": 300,
+                "x-ork-person-level": false,
+                "x-ork-replaces": [
+                    "Park/PlayAmtgard"
+                ]
+            }
+        },
+        "/v2/parks/{park_id}": {
+            "get": {
+                "tags": [
+                    "Parks"
+                ],
+                "summary": "Get a park",
+                "description": "Returns one park: its name, rank title, kingdom, heraldry, website, meeting place (address, map link and coordinates), directions and description. All of it is shown on the park page to a logged-out visitor. Retired parks are returned with `active` false. Anyone may call it.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.",
+                "operationId": "getPark",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ParkId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The park.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ParkEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 300,
+                "x-ork-person-level": false,
+                "x-ork-replaces": [
+                    "Park/GetParkShortInfo",
+                    "Park/GetParkDetails"
+                ]
+            }
+        },
+        "/v2/parks/{park_id}/days": {
+            "get": {
+                "tags": [
+                    "Parks"
+                ],
+                "summary": "List a park's recurring days",
+                "description": "Returns the park's recurring meeting days (park days, fighter practice, arts days and others), each with its recurrence rule, wall-clock start time and, when it meets somewhere other than the park's usual place, the alternate location. The start time is local to the park and is never converted. A park with no days returns an empty list. Anyone may call it.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.",
+                "operationId": "listParkDays",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ParkId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The park's days.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ParkDayListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 300,
+                "x-ork-person-level": false,
+                "x-ork-replaces": [
+                    "Park/GetParkDays"
+                ]
+            }
+        },
+        "/v2/parks/{park_id}/officers": {
+            "get": {
+                "tags": [
+                    "Parks"
+                ],
+                "summary": "List a park's officers",
+                "description": "Returns the park's officers (monarch, regent, prime minister, champion, GMR) in that order: the office, the officer's player id and persona. A vacant park returns an empty list. Anyone may call it; real names are officer tier and email is never returned.\n\nWith a Bearer token: the officers' real given names and surnames when the caller holds officer authority over them\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.",
+                "operationId": "listParkOfficers",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ParkId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The park's officers.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OfficerListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    },
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 300,
+                "x-ork-person-level": true,
+                "x-ork-replaces": [
+                    "Park/GetOfficers"
+                ],
+                "x-ork-actor-adds": "the officers' real given names and surnames when the caller holds officer authority over them"
             }
         },
         "/v2/ping": {
@@ -2904,6 +3342,926 @@
                 },
                 "type": "object"
             },
+            "OfficerListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `Officer`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `Officer` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/Officer"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "Park": {
+                "description": "A park: where it meets and how to find it. The meeting place data is shown to everyone on the park page.",
+                "required": [
+                    "park_id",
+                    "name",
+                    "abbreviation",
+                    "kingdom_id",
+                    "kingdom_name",
+                    "active",
+                    "park_title",
+                    "heraldry_url",
+                    "website_url",
+                    "address",
+                    "city",
+                    "province",
+                    "postal_code",
+                    "map_url",
+                    "latitude",
+                    "longitude",
+                    "directions",
+                    "description"
+                ],
+                "properties": {
+                    "park_id": {
+                        "description": "Park id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "name": {
+                        "description": "Park name.",
+                        "type": "string",
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "abbreviation": {
+                        "description": "Park abbreviation; null when none is set.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "DS",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "Kingdom the park belongs to; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Name of that kingdom; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    },
+                    "active": {
+                        "description": "False when the park is retired.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_title": {
+                        "description": "Park rank title (Outpost, Shire, Barony, Duchy, Grand Duchy); null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Shire",
+                        "x-ork-visibility": "public"
+                    },
+                    "heraldry_url": {
+                        "description": "URL of the park heraldry image; null when the park has none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "https://ork.amtgard.com/assets/heraldry/park/00007.jpg",
+                        "x-ork-visibility": "public"
+                    },
+                    "website_url": {
+                        "description": "The park's own website; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "https://dragonspire.example.org",
+                        "x-ork-visibility": "public"
+                    },
+                    "address": {
+                        "description": "Meeting place street address; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "12 Oak Street",
+                        "x-ork-visibility": "public"
+                    },
+                    "city": {
+                        "description": "Meeting place city; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Springfield",
+                        "x-ork-visibility": "public"
+                    },
+                    "province": {
+                        "description": "Meeting place state or province; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "IL",
+                        "x-ork-visibility": "public"
+                    },
+                    "postal_code": {
+                        "description": "Meeting place postal code; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "62701",
+                        "x-ork-visibility": "public"
+                    },
+                    "map_url": {
+                        "description": "Link to a map of the meeting place; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "https://maps.example.org/dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "latitude": {
+                        "description": "Latitude of the meeting place; null when the park has no geocoded location.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 39.7817,
+                        "x-ork-visibility": "public"
+                    },
+                    "longitude": {
+                        "description": "Longitude of the meeting place; null when the park has no geocoded location.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": -89.6501,
+                        "x-ork-visibility": "public"
+                    },
+                    "directions": {
+                        "description": "Directions to the meeting place, as plain text; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Enter by the north gate.",
+                        "x-ork-visibility": "public"
+                    },
+                    "description": {
+                        "description": "About the park, as plain text; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "A friendly chapter that meets weekly.",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ParkDay": {
+                "description": "A recurring park day (meeting) of a park.",
+                "required": [
+                    "park_day_id",
+                    "park_id",
+                    "recurrence",
+                    "week_day",
+                    "week_of_month",
+                    "month_day",
+                    "week_interval",
+                    "start_date",
+                    "time",
+                    "purpose",
+                    "description",
+                    "online",
+                    "alternate_location",
+                    "address",
+                    "city",
+                    "province",
+                    "postal_code",
+                    "map_url",
+                    "location_url",
+                    "latitude",
+                    "longitude"
+                ],
+                "properties": {
+                    "park_day_id": {
+                        "description": "Park day id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 31,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Park the day belongs to.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "recurrence": {
+                        "description": "How the day repeats.",
+                        "type": "string",
+                        "enum": [
+                            "weekly",
+                            "monthly",
+                            "week_of_month",
+                            "every_x_weeks"
+                        ],
+                        "example": "weekly",
+                        "x-ork-visibility": "public"
+                    },
+                    "week_day": {
+                        "description": "Day of the week for weekly, week-of-month and every-x-weeks days; null for a monthly day.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "enum": [
+                            "monday",
+                            "tuesday",
+                            "wednesday",
+                            "thursday",
+                            "friday",
+                            "saturday",
+                            "sunday",
+                            null
+                        ],
+                        "example": "saturday",
+                        "x-ork-visibility": "public"
+                    },
+                    "week_of_month": {
+                        "description": "Which week of the month (1 to 5) for a week-of-month day; null otherwise.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 2,
+                        "x-ork-visibility": "public"
+                    },
+                    "month_day": {
+                        "description": "Day of the month (1 to 31) for a monthly day; null otherwise.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 15,
+                        "x-ork-visibility": "public"
+                    },
+                    "week_interval": {
+                        "description": "Number of weeks between meetings for an every-x-weeks day; null otherwise.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 2,
+                        "x-ork-visibility": "public"
+                    },
+                    "start_date": {
+                        "description": "First date of an every-x-weeks cycle; null otherwise.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-01-03",
+                        "x-ork-visibility": "public"
+                    },
+                    "time": {
+                        "description": "Wall-clock start time at the park, 24-hour HH:MM, never converted to another time zone; null when not set.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                        "example": "13:00",
+                        "x-ork-visibility": "public"
+                    },
+                    "purpose": {
+                        "description": "What the day is for.",
+                        "type": "string",
+                        "enum": [
+                            "park_day",
+                            "fighter_practice",
+                            "arts_day",
+                            "other"
+                        ],
+                        "example": "park_day",
+                        "x-ork-visibility": "public"
+                    },
+                    "description": {
+                        "description": "Free text about this day; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Bring a lawn chair.",
+                        "x-ork-visibility": "public"
+                    },
+                    "online": {
+                        "description": "True for an online day.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "alternate_location": {
+                        "description": "True when the day meets somewhere other than the park's usual place; the address fields below then apply.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "address": {
+                        "description": "Street address of the alternate location; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "500 Elm Avenue",
+                        "x-ork-visibility": "public"
+                    },
+                    "city": {
+                        "description": "City of the alternate location; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Springfield",
+                        "x-ork-visibility": "public"
+                    },
+                    "province": {
+                        "description": "State or province of the alternate location; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "IL",
+                        "x-ork-visibility": "public"
+                    },
+                    "postal_code": {
+                        "description": "Postal code of the alternate location; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "62701",
+                        "x-ork-visibility": "public"
+                    },
+                    "map_url": {
+                        "description": "Map link for the alternate location; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "https://maps.example.org/elm",
+                        "x-ork-visibility": "public"
+                    },
+                    "location_url": {
+                        "description": "Link with more about the location (an online meeting, for example); null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "https://meet.example.org/dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "latitude": {
+                        "description": "Latitude of the alternate location; null when it has none.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 39.79,
+                        "x-ork-visibility": "public"
+                    },
+                    "longitude": {
+                        "description": "Longitude of the alternate location; null when it has none.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": -89.65,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ParkDayListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `ParkDay`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `ParkDay` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/ParkDay"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "ParkEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `Park`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/Park"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "ParkMapLocation": {
+                "description": "The place of an active park on the map.",
+                "required": [
+                    "park_id",
+                    "name",
+                    "kingdom_id",
+                    "kingdom_name",
+                    "kingdom_color",
+                    "parent_kingdom_id",
+                    "city",
+                    "province",
+                    "latitude",
+                    "longitude"
+                ],
+                "properties": {
+                    "park_id": {
+                        "description": "Park id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "name": {
+                        "description": "Park name.",
+                        "type": "string",
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "Kingdom of the park; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Name of that kingdom; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_color": {
+                        "description": "The kingdom's map colour as six hex digits without a leading #; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "3a7d44",
+                        "x-ork-visibility": "public"
+                    },
+                    "parent_kingdom_id": {
+                        "description": "Parent kingdom when the park belongs to a principality; null otherwise.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 2,
+                        "x-ork-visibility": "public"
+                    },
+                    "city": {
+                        "description": "Meeting place city; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Springfield",
+                        "x-ork-visibility": "public"
+                    },
+                    "province": {
+                        "description": "Meeting place state or province; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "IL",
+                        "x-ork-visibility": "public"
+                    },
+                    "latitude": {
+                        "description": "Latitude of the park; null when it has no geocoded location.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 39.7817,
+                        "x-ork-visibility": "public"
+                    },
+                    "longitude": {
+                        "description": "Longitude of the park; null when it has no geocoded location.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": -89.6501,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ParkMapLocationListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `ParkMapLocation`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `ParkMapLocation` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/ParkMapLocation"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "ParkNearbyDay": {
+                "description": "One upcoming meeting of a park near a point: a recurring park day expanded onto a date.",
+                "required": [
+                    "park_day_id",
+                    "park_id",
+                    "park_name",
+                    "kingdom_id",
+                    "kingdom_name",
+                    "date",
+                    "time",
+                    "purpose",
+                    "description",
+                    "online",
+                    "recurrence",
+                    "distance_km"
+                ],
+                "properties": {
+                    "park_day_id": {
+                        "description": "Park day id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 31,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Park the day belongs to.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Park name.",
+                        "type": "string",
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "Kingdom of the park; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Name of that kingdom; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    },
+                    "date": {
+                        "description": "The date of this meeting.",
+                        "type": "string",
+                        "format": "date",
+                        "example": "2026-12-05",
+                        "x-ork-visibility": "public"
+                    },
+                    "time": {
+                        "description": "Wall-clock start time at the park, HH:MM, never converted to another time zone; null when not set.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                        "example": "13:00",
+                        "x-ork-visibility": "public"
+                    },
+                    "purpose": {
+                        "description": "What the day is for.",
+                        "type": "string",
+                        "enum": [
+                            "park_day",
+                            "fighter_practice",
+                            "arts_day",
+                            "other"
+                        ],
+                        "example": "park_day",
+                        "x-ork-visibility": "public"
+                    },
+                    "description": {
+                        "description": "Free text about this day; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Bring a lawn chair.",
+                        "x-ork-visibility": "public"
+                    },
+                    "online": {
+                        "description": "True for an online day.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "recurrence": {
+                        "description": "How the day repeats.",
+                        "type": "string",
+                        "enum": [
+                            "weekly",
+                            "monthly",
+                            "week_of_month",
+                            "every_x_weeks"
+                        ],
+                        "example": "weekly",
+                        "x-ork-visibility": "public"
+                    },
+                    "distance_km": {
+                        "description": "Distance in kilometres from the searched point to the meeting place, to one decimal.",
+                        "type": "number",
+                        "example": 12.4,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ParkNearbyDayListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `ParkNearbyDay`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `ParkNearbyDay` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/ParkNearbyDay"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
             "ParkSummary": {
                 "description": "A park as another item embeds or lists it.",
                 "required": [
@@ -2964,6 +4322,70 @@
                     }
                 },
                 "type": "object"
+            },
+            "ParkSummaryListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `ParkSummary`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `ParkSummary` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/ParkSummary"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
             },
             "Ping": {
                 "description": "Liveness answer. It touches no database, so it says only that the API process is up.",

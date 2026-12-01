@@ -6,27 +6,30 @@
 return [
     'api_version' => '2.0.0',
     'static' => [
-        'DELETE /v2/me/sessions' => 7,
-        'DELETE /v2/me/sessions/current' => 8,
+        'DELETE /v2/me/sessions' => 8,
+        'DELETE /v2/me/sessions/current' => 9,
         'GET /v2' => 0,
         'GET /v2/awards' => 1,
-        'GET /v2/me' => 3,
-        'GET /v2/me/authorizations' => 5,
-        'GET /v2/me/sessions' => 6,
-        'GET /v2/openapi.json' => 10,
-        'GET /v2/ping' => 11,
-        'GET /v2/reference/attendance-classes' => 19,
-        'GET /v2/reference/class-levels' => 20,
-        'GET /v2/reference/pride-flags' => 21,
-        'GET /v2/reference/pronouns' => 22,
-        'GET /v2/reference/schedule-categories' => 23,
-        'GET /v2/reference/survey-question-types' => 24,
-        'GET /v2/reference/voting-rules' => 25,
-        'GET /v2/units' => 27,
-        'GET /v2/units/activity' => 28,
-        'POST /v2/me/authorization-checks' => 4,
-        'POST /v2/me/sessions/current/rotate' => 9,
-        'POST /v2/sessions' => 26,
+        'GET /v2/map/parks' => 3,
+        'GET /v2/me' => 4,
+        'GET /v2/me/authorizations' => 6,
+        'GET /v2/me/sessions' => 7,
+        'GET /v2/openapi.json' => 11,
+        'GET /v2/parks' => 12,
+        'GET /v2/parks/nearby' => 13,
+        'GET /v2/ping' => 17,
+        'GET /v2/reference/attendance-classes' => 25,
+        'GET /v2/reference/class-levels' => 26,
+        'GET /v2/reference/pride-flags' => 27,
+        'GET /v2/reference/pronouns' => 28,
+        'GET /v2/reference/schedule-categories' => 29,
+        'GET /v2/reference/survey-question-types' => 30,
+        'GET /v2/reference/voting-rules' => 31,
+        'GET /v2/units' => 33,
+        'GET /v2/units/activity' => 34,
+        'POST /v2/me/authorization-checks' => 5,
+        'POST /v2/me/sessions/current/rotate' => 10,
+        'POST /v2/sessions' => 32,
     ],
     'dynamic' => [
         'DELETE' => [
@@ -35,7 +38,7 @@ return [
                 [
                     'player_id',
                 ],
-                16,
+                22,
             ],
             [
                 '#^/v2/players/(\\d+)/notes/(\\d+)$#D',
@@ -43,23 +46,30 @@ return [
                     'player_id',
                     'note_id',
                 ],
-                17,
+                23,
             ],
         ],
         'GET' => [
+            [
+                '#^/v2/parks/(\\d+)$#D',
+                [
+                    'park_id',
+                ],
+                14,
+            ],
             [
                 '#^/v2/players/(\\d+)$#D',
                 [
                     'player_id',
                 ],
-                12,
+                18,
             ],
             [
                 '#^/v2/units/(\\d+)$#D',
                 [
                     'unit_id',
                 ],
-                29,
+                35,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/voting\\-rules$#D',
@@ -69,25 +79,39 @@ return [
                 2,
             ],
             [
+                '#^/v2/parks/(\\d+)/days$#D',
+                [
+                    'park_id',
+                ],
+                15,
+            ],
+            [
+                '#^/v2/parks/(\\d+)/officers$#D',
+                [
+                    'park_id',
+                ],
+                16,
+            ],
+            [
                 '#^/v2/players/(\\d+)/attendance$#D',
                 [
                     'player_id',
                 ],
-                13,
+                19,
             ],
             [
                 '#^/v2/players/(\\d+)/notes$#D',
                 [
                     'player_id',
                 ],
-                14,
+                20,
             ],
             [
                 '#^/v2/units/(\\d+)/members$#D',
                 [
                     'unit_id',
                 ],
-                30,
+                36,
             ],
         ],
         'PATCH' => [
@@ -97,7 +121,7 @@ return [
                     'player_id',
                     'note_id',
                 ],
-                18,
+                24,
             ],
         ],
         'POST' => [
@@ -106,7 +130,7 @@ return [
                 [
                     'player_id',
                 ],
-                15,
+                21,
             ],
         ],
     ],
@@ -236,6 +260,52 @@ return [
                 'collection' => false,
             ],
             'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => false,
+        ],
+        [
+            'id' => 'listMapParks',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\ParksNearbyResource',
+                'mapParks',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => 300,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'ParkMapLocation',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Map/GetParkLocations',
+            ],
             'deprecated' => false,
             'sunset' => null,
             'person_level' => false,
@@ -576,6 +646,301 @@ return [
             'replaces' => [],
             'deprecated' => false,
             'sunset' => null,
+        ],
+        [
+            'id' => 'listParks',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\ParksResource',
+                'search',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => 300,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'q' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'minLength' => 2,
+                        'maxLength' => 100,
+                    ],
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'exclude_kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'limit' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 100,
+                        'default' => 25,
+                    ],
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'ParkSummary',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Search/Park',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => false,
+        ],
+        [
+            'id' => 'listParksNearby',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\ParksNearbyResource',
+                'nearby',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 5,
+            'cache' => 300,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'lat' => [
+                        'type' => 'number',
+                        'nullable' => false,
+                        'minimum' => -90,
+                        'maximum' => 90,
+                    ],
+                    'lng' => [
+                        'type' => 'number',
+                        'nullable' => false,
+                        'minimum' => -180,
+                        'maximum' => 180,
+                    ],
+                    'distance_km' => [
+                        'type' => 'number',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 500,
+                        'default' => 40,
+                    ],
+                    'from' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'maxLength' => 10,
+                    ],
+                    'to' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'maxLength' => 10,
+                    ],
+                    'limit' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 100,
+                        'default' => 25,
+                    ],
+                ],
+                'required' => [
+                    'lat',
+                    'lng',
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'ParkNearbyDay',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Park/PlayAmtgard',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => false,
+        ],
+        [
+            'id' => 'getPark',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\ParksResource',
+                'get',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => 300,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'Park',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Park/GetParkShortInfo',
+                'Park/GetParkDetails',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => false,
+        ],
+        [
+            'id' => 'listParkDays',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\ParksResource',
+                'listDays',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => 300,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'ParkDay',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Park/GetParkDays',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => false,
+        ],
+        [
+            'id' => 'listParkOfficers',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\ParksResource',
+                'listOfficers',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => 300,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'Officer',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Park/GetOfficers',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => true,
         ],
         [
             'id' => 'ping',

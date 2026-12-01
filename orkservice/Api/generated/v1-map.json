@@ -26,6 +26,24 @@
     "Award/GetAwardList": [
         "listAwards"
     ],
+    "Map/GetParkLocations": [
+        "listMapParks"
+    ],
+    "Park/GetOfficers": [
+        "listParkOfficers"
+    ],
+    "Park/GetParkDays": [
+        "listParkDays"
+    ],
+    "Park/GetParkDetails": [
+        "getPark"
+    ],
+    "Park/GetParkShortInfo": [
+        "getPark"
+    ],
+    "Park/PlayAmtgard": [
+        "listParksNearby"
+    ],
     "Player/AddNote": [
         "createPlayerNote"
     ],
@@ -49,6 +67,9 @@
     ],
     "Player/RemoveNote": [
         "deletePlayerNote"
+    ],
+    "Search/Park": [
+        "listParks"
     ],
     "Search/Unit": [
         "listUnits"
