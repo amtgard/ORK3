@@ -37,7 +37,7 @@ final class SurveysRespondentResource
         operationId: 'getSurveysBySlugPreview',
         summary: 'Get the public preview of a survey share link',
         description: 'Returns what a survey share link shows anyone, signed in or not (the website\'s link card): the title, who the '
-            . 'survey is for, whether answering earns a bonus credit while it is open, and its scheduled close. Nothing about the '
+            . 'survey is for, whether answering earns a bonus credit and its scheduled close, both only while it is open. Nothing about the '
             . 'questions. A draft survey, or a slug that names no survey, is 404.',
         tags: ['Surveys'],
         security: [[], ['orkKey' => []]],
@@ -70,7 +70,7 @@ final class SurveysRespondentResource
             'title' => trim((string) $row['title']) !== '' ? trim((string) $row['title']) : 'Amtgard survey',
             'audience' => \SurveyLinkPreview::audience($type, $survey->scopeName($type, (int) $row['scope_id'])),
             'offers_credit' => $open && (new \SurveyCredit())->hasConfigs((int) $row['survey_id']),
-            'close_at' => Values::dateTime($row['close_at'] ?? null),
+            'close_at' => $open ? Values::dateTime($row['close_at'] ?? null) : null,
         ], 'SurveyLinkPreview');
     }
 

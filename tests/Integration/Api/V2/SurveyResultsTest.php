@@ -283,14 +283,45 @@ final class SurveyResultsTest extends ApiTestCase
         $this->assertProblem($this->get('/v2/surveys/2147000000/export.csv', [], $this->kOfficer), 404, 'not_found');
     }
 
+    public function testExportKeepsEveryRowWithVeryLongCells(): void
+    {
+        // R-17 review C1: a regex escaper overflowed the PCRE JIT stack on a cell of a few KB and dropped the batch.
+        $sf = $this->sf;
+        $long = $sf->question($this->survey, $sf->page($this->survey, 1), 'paragraph', str_repeat('問', 3000) . ' LONGPROMPT', ['sort_order' => 0]);
+        $ids = $this->pdo->query('SELECT response_id FROM ' . DB_PREFIX . "survey_response WHERE survey_id = {$this->survey} ORDER BY response_id")->fetchAll(PDO::FETCH_COLUMN);
+        $sf->answer((int) $ids[0], $long, ['value_text' => str_repeat('語', 3000) . 'CJKEND']);           // 9 KB
+        $sf->answer((int) $ids[2], $long, ['value_text' => '=' . str_repeat('x"y', 21000) . 'BIGEND']);   // ~63 KB, the TEXT maximum
+
+        foreach (['raw' => 'Say more', 'analysis' => 'consent'] as $format => $header) {
+            $csv = $this->csv(['format' => $format]);
+            $this->assertStringContainsString($header, $csv);
+            $this->assertStringContainsString('CJKEND"', $csv, "$format: the 9 KB cell is whole");
+            $this->assertStringContainsString("\"'=x\"\"y", $csv, "$format: the 63 KB cell is escaped");
+            $this->assertStringContainsString('BIGEND"', $csv, "$format: the 63 KB cell is whole");
+            foreach (['"1","full"', '"2","partial"', '"3","anonymous"'] as $row) {
+                $this->assertStringContainsString($row, $csv, "$format: every response row is present");
+            }
+            $this->assertStringNotContainsString('ERROR', $csv);
+        }
+        $codebook = $this->csv(['format' => 'codebook']);
+        $this->assertStringContainsString('LONGPROMPT', $codebook, 'a 9 KB prompt survives the codebook');
+    }
+
     public function testCsvSafeRule(): void
     {
-        foreach (['=1+1', '+1+1', '-1+1', '@SUM(A1)', "\tx", "\rx", "\nx", '＝x', '＋x', '－x', '＠x', "=x\xFF"] as $v) {
+        foreach (['=1+1', '+1+1', '-1+1', '@SUM(A1)', "\tx", "\rx", "\nx", '＝x', '＋x', '－x', '＠x', "=x\xFF", "-5\n"] as $v) {
             $this->assertSame("'" . $v, SurveyResultsMapping::csvSafe($v), json_encode($v, JSON_INVALID_UTF8_SUBSTITUTE));
         }
         foreach (['', 'plain', '-5', '3.25', "'=already", 'a=b'] as $v) {
             $this->assertSame($v, SurveyResultsMapping::csvSafe($v));
         }
         $this->assertSame("\xEF\xBB\xBF\"a\",\"'=b\"\"c\"\"\"\r\n", SurveyResultsMapping::escapeCsvChunk("\xEF\xBB\xBF\"a\",\"=b\"\"c\"\"\"\r\n"));
+        $this->assertSame("\"\"\r\n\"multi\r\nline\"\r\n", SurveyResultsMapping::escapeCsvChunk("\"\"\r\n\"multi\r\nline\"\r\n"), 'empty cells and embedded CRLF');
+        $big = str_repeat('語"', 140000);                                                  // ~560 KB, quotes inside
+        $chunk = '"1","=' . str_replace('"', '""', $big) . '"' . "\r\n" . '"2","ok"' . "\r\n";
+        $out = SurveyResultsMapping::escapeCsvChunk($chunk);
+        $this->assertSame('"1","\'=' . str_replace('"', '""', $big) . '"' . "\r\n" . '"2","ok"' . "\r\n", $out, 'a 400 KB+ cell is escaped and the next row kept');
+        $this->expectException(\RuntimeException::class);
+        SurveyResultsMapping::escapeCsvChunk('"unterminated');
     }
 }

@@ -199,27 +199,68 @@ final class SurveyResultsMapping
      * Re-escapes the cells of one chunk of a SurveyReport CSV (every cell is quoted there, `""` inside, lines end in
      * CRLF) with the OWASP CSV-injection rule of csvSafe(). The domain's own csvSafe misses a leading LF and the
      * full-width forms, so this pass completes it; a cell the domain already prefixed starts with `'` and is unchanged.
+     *
+     * A linear scanner, not a regex: a cell of a few KB overflowed the PCRE JIT stack, preg_replace_callback returned
+     * null and a whole 500-row batch vanished from a 200 response (R-17 review C1). Anything it cannot parse throws, so
+     * the export's error row is written instead of a silently shortened file.
+     *
+     * @throws \RuntimeException on an unterminated quoted cell
      */
     public static function escapeCsvChunk(string $chunk): string
     {
-        return (string) preg_replace_callback('/"((?:[^"]|"")*)"/', static function (array $m): string {
-            return '"' . str_replace('"', '""', self::csvSafe(str_replace('""', '"', $m[1]))) . '"';
-        }, $chunk);
+        $out = '';
+        $len = strlen($chunk);
+        $i = 0;
+        while ($i < $len) {
+            $open = strpos($chunk, '"', $i);
+            if ($open === false) {
+                $out .= substr($chunk, $i);
+                break;
+            }
+            $out .= substr($chunk, $i, $open - $i);
+            $cell = '';
+            $j = $open + 1;
+            while (true) {
+                $q = strpos($chunk, '"', $j);
+                if ($q === false) {
+                    throw new \RuntimeException('Unterminated CSV cell in an export chunk.');
+                }
+                $cell .= substr($chunk, $j, $q - $j);
+                if ($q + 1 < $len && $chunk[$q + 1] === '"') {
+                    $cell .= '"';
+                    $j = $q + 2;
+                    continue;
+                }
+                $j = $q + 1;
+                break;
+            }
+            $out .= '"' . str_replace('"', '""', self::csvSafe($cell)) . '"';
+            $i = $j;
+        }
+        return $out;
     }
 
     /**
      * Neutralises spreadsheet formula injection: a cell starting with = + - @, a tab, CR or LF, or the full-width
-     * ＝ ＋ － ＠ gets a leading `'`. A plain decimal number (`-5`, `3.25`) is left alone, as the domain leaves it,
-     * so numeric answers stay numbers.
+     * ＝ ＋ － ＠ gets a leading `'`. A plain decimal number (`-5`, `3.25`, anchored with \z so `-5\n` is not one) is
+     * left alone, as the domain leaves it, so numeric answers stay numbers. Both patterns are anchored and linear, and
+     * a preg failure throws rather than passing the cell through unescaped.
+     *
+     * @throws \RuntimeException when PCRE fails
      */
     public static function csvSafe(string $v): string
     {
-        if ($v === '' || preg_match('/^-?\d+(\.\d+)?$/', $v) === 1) {
+        if ($v === '') {
             return $v;
         }
+        $number = preg_match('/^-?\d++(?:\.\d++)?\z/', $v);
         // Byte-wise, not /u: one invalid UTF-8 sequence anywhere in the cell would make a /u match fail and skip the prefix.
         // EF BC 9D/8B/8D/A0 are the UTF-8 bytes of ＝ ＋ － ＠.
-        return preg_match('/^(?:[=+\-@\t\r\n]|\xEF\xBC[\x9D\x8B\x8D\xA0])/', $v) === 1 ? "'" . $v : $v;
+        $formula = preg_match('/^(?:[=+\-@\t\r\n]|\xEF\xBC[\x9D\x8B\x8D\xA0])/', $v);
+        if ($number === false || $formula === false) {
+            throw new \RuntimeException('CSV cell check failed: ' . preg_last_error_msg());
+        }
+        return $number === 0 && $formula === 1 ? "'" . $v : $v;
     }
 
     private static function count(array $c): array

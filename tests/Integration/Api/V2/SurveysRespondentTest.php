@@ -121,7 +121,8 @@ final class SurveysRespondentTest extends ApiTestCase
         $this->assertProblem($this->get('/v2/surveys/by-slug/nosuchslug000/preview', [], null, null), 404, 'not_found');
 
         $this->pdo->exec('UPDATE ' . DB_PREFIX . "survey SET status = 'closed' WHERE survey_id = {$this->survey}");
-        $this->assertFalse($this->ok("/v2/surveys/by-slug/{$this->slug}/preview", 'SurveyLinkPreview', [], null, null)['data']['offers_credit'], 'a closed survey promises no credit');
+        $closed = $this->ok("/v2/surveys/by-slug/{$this->slug}/preview", 'SurveyLinkPreview', [], null, null)['data'];
+        $this->assertSame([false, null], [$closed['offers_credit'], $closed['close_at']], 'a closed survey promises no credit and names no close date');
     }
 
     public function testDefinitionForAnEligibleRespondentIsPure(): void
