@@ -225,7 +225,25 @@ final class RouteCompiler
         if ($personLevel !== null) {
             $entry['person_level'] = $personLevel;
         }
+        // `successor` (3.9): the path of a deprecated route's replacement, from x-ork-successor (an operationId or
+        // a path); emitted only when declared. The linter (OP-15) requires it on deprecated routes.
+        if (isset($op['x-ork-successor'])) {
+            $entry['successor'] = $this->successor($spec, $op['x-ork-successor'], $where);
+        }
         return $entry;
+    }
+
+    private function successor(array $spec, mixed $target, string $where): string
+    {
+        if (!is_string($target) || $target === '') {
+            throw new BuildError("$where: x-ork-successor must be an operationId or a path");
+        }
+        foreach ($this->operations($spec) as [$path, , $other]) {
+            if ($path === $target || ($other['operationId'] ?? null) === $target) {
+                return $path;
+            }
+        }
+        throw new BuildError("$where: x-ork-successor '$target' is neither an operationId nor a path of this document");
     }
 
     /** @return array{0: array, 1: array, 2: list<string>} params node, query node, path param names in path order */

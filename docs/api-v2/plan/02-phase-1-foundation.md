@@ -425,6 +425,8 @@ return [
      'response' => ['schema' => 'Player', 'collection' => false],   // or ['stream' => 'text/csv'] for x-ork-stream
      'replaces' => ['Player/GetPlayer'],
      'deprecated' => false, 'sunset' => null,   // from deprecated: true + x-ork-sunset
+     'person_level' => true,             // optional: only when x-ork-person-level is declared (OP-13); the kernel treats a `key` route without it as person-level
+     'successor' => '/v2/players/{player_id}', // optional: only when x-ork-successor is declared (OP-15, required on deprecated routes); the path of the replacement, sent as Link rel="successor-version"
   ]],
 ];
 ```
