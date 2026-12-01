@@ -184,6 +184,26 @@ final class AuthTest extends TestCase
         $this->assertNull($this->keyRow($id)['last_used_at'], 'a refused request does not count as use');
     }
 
+    public function testAuditRowsNeverCarryACapabilityTokenFromThePath(): void
+    {
+        $token = 'Tok' . bin2hex(random_bytes(10));
+        $k = $this->seed(['key_type' => 'secret']);
+        $id = $k['row']['api_key_id'];
+        $r = new Request('GET', "/v2/attendance-links/by-token/$token/sign-ins/me", [], ['x-ork-key' => $k['key'], 'origin' => 'https://a.example'], '', [], '127.0.0.1', '01HZZZZZZZZZZZZZZZZZZZZZZZ');
+        $r->route = ['scope' => 'public'];
+        $r->params = ['link_token' => $token];
+        $this->assertSame('403 origin_not_allowed', $this->code(fn () => (new KeyAuth($this->recording()))->handle($r, fn (Request $q): Response => new Response(200))));
+        $mine = array_values(array_filter($this->events, static fn (array $e) => $e[1]['api_key_id'] === $id));
+        $this->assertNotEmpty($mine);
+        foreach ($mine as [$event, $fields]) {
+            $this->assertStringNotContainsString($token, json_encode($fields), "$event row leaks the token");
+        }
+        $this->assertSame('GET /v2/attendance-links/by-token/{link_token}/sign-ins/me', $mine[0][1]['operation']);
+        $st = $this->pdo->prepare('SELECT COUNT(*) FROM ' . DB_PREFIX . 'api_audit WHERE operation LIKE ? OR target LIKE ?');
+        $st->execute(["%$token%", "%$token%"]);
+        $this->assertSame(0, (int) $st->fetchColumn());
+    }
+
     public function testPublishableOriginLock(): void
     {
         $k = $this->seed(['key_type' => 'publishable', 'allowed_origins' => ['https://ok.example']]);

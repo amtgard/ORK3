@@ -123,6 +123,21 @@ final class Request
         return $time . $rand;
     }
 
+    /**
+     * The request path with capability tokens hidden: the value of a `link_token` path parameter, or (before the
+     * route matched) the segment after `by-token`, becomes `{link_token}`. Every audit row, log line and
+     * `links.self` that records the path uses this and never the raw `$path`.
+     */
+    public function redactedPath(): string
+    {
+        $path = $this->path;
+        $token = $this->params['link_token'] ?? null;
+        if (is_string($token) && $token !== '') {
+            $path = str_replace([$token, rawurlencode($token)], '{link_token}', $path);
+        }
+        return preg_replace('#(/by-token/)[^/{][^/]*#', '$1{link_token}', $path) ?? $path;
+    }
+
     public function header(string $name): ?string
     {
         return $this->headers[strtolower($name)] ?? null;

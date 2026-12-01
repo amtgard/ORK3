@@ -87,4 +87,18 @@ final class RequestTest extends TestCase
         $this->assertSame(['Token', 'x-ork-key'], $r->queryCredentials);
         $this->assertSame([], $this->build('/api/v2/ping')->queryCredentials);
     }
+
+    public function testRedactedPathHidesCapabilityTokens(): void
+    {
+        $token = str_repeat('Zq9', 8);
+        $r = $this->build("/api/v2/attendance-links/by-token/$token/sign-ins/me");
+        $r->params = ['link_token' => $token];
+        $this->assertSame('/v2/attendance-links/by-token/{link_token}/sign-ins/me', $r->redactedPath());
+        // before the route matched (no params) the by-token segment is still hidden
+        $bare = $this->build("/api/v2/attendance-links/by-token/$token");
+        $this->assertSame('/v2/attendance-links/by-token/{link_token}', $bare->redactedPath());
+        $plain = $this->build('/api/v2/players/12/attendance');
+        $plain->params = ['player_id' => 12];
+        $this->assertSame('/v2/players/12/attendance', $plain->redactedPath());
+    }
 }

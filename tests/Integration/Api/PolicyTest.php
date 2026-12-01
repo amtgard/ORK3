@@ -841,4 +841,15 @@ final class PolicyTest extends TestCase
         $p = ['name' => 'kingdom', 'id' => 'body.target.kingdom_id', 'role' => 'edit'];
         $this->assertSame(200, $this->http($p, $this->offA, body: ['target' => ['kingdom_id' => $this->kA]]));
     }
+
+    public function testDenialAuditRowNeverCarriesACapabilityTokenFromThePath(): void
+    {
+        $token = 'Tok' . bin2hex(random_bytes(10));
+        $r = new \Ork\Api\Kernel\Request('GET', "/v2/attendance-links/by-token/$token", [], [], '', [], '127.0.0.1', 'rid');
+        $r->params = ['link_token' => $token];
+        $r->route = ['id' => 'getAttendanceLinkByToken'];
+        $row = PolicyEngine::denialAuditRow(\Ork\Api\Policy\Decision::deny('forbidden'), new \Ork\Api\Auth\Principal(null, 0, 'none', null, []), $r);
+        $this->assertStringNotContainsString($token, json_encode($row));
+        $this->assertSame('GET /v2/attendance-links/by-token/{link_token}', $row['target']);
+    }
 }
