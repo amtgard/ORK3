@@ -9,7 +9,7 @@ use Ork\Api\Kernel\Problem;
 
 /**
  * Site-wide concurrency slots (report queries, explorer runs): one memcached
- * key per slot taken with add() and a 30 s lease, so a crashed request frees
+ * key per slot taken with add() and a lease (30 s by default; a caller whose work can run longer passes its own), so a crashed request frees
  * its slot by itself. A store failure fails open (no slot is held).
  */
 final class Semaphore
@@ -19,12 +19,13 @@ final class Semaphore
     }
 
     /** @return string|null token to release, '' when the store is down (fail open), null when no slot is free */
-    public function acquire(string $name, int $slots): ?string
+    public function acquire(string $name, int $slots, ?int $lease = null): ?string
     {
+        $lease ??= Limits::SEMAPHORE_LEASE;
         $token = bin2hex(random_bytes(8));
         try {
             for ($i = 0; $i < $slots; $i++) {
-                if ($this->store->add($this->slotKey($name, $i), $token, Limits::SEMAPHORE_LEASE)) {
+                if ($this->store->add($this->slotKey($name, $i), $token, $lease)) {
                     return $name . ':' . $i . ':' . $token;
                 }
             }
@@ -53,10 +54,10 @@ final class Semaphore
         }
     }
 
-    /** Runs $work holding a slot; 503 busy when none is free. */
-    public function guard(string $name, int $slots, callable $work): mixed
+    /** Runs $work holding a slot for at most $lease seconds (default 30); 503 busy when none is free. */
+    public function guard(string $name, int $slots, callable $work, ?int $lease = null): mixed
     {
-        $token = $this->acquire($name, $slots);
+        $token = $this->acquire($name, $slots, $lease);
         if ($token === null) {
             throw new Problem(503, ErrorCodes::BUSY, 'no free slot for ' . $name, 'The server is busy; retry shortly.', [], ['Retry-After' => '5']);
         }

@@ -145,7 +145,7 @@ final class ExplorerSupport
     /** Runs $work holding one of the site-wide explorer slots (503 `busy` when none is free). @param callable():array<string,mixed> $work @return array<string,mixed> */
     public static function guard(Context $ctx, callable $work): array
     {
-        return (array) $ctx->semaphore()->guard('explorer', Limits::EXPLORER_CONCURRENCY, $work);
+        return (array) $ctx->semaphore()->guard('explorer', Limits::EXPLORER_CONCURRENCY, $work, Limits::EXPLORER_LEASE);
     }
 
     /** True when a domain run answered success. @param array<string,mixed> $r */
@@ -168,7 +168,7 @@ final class ExplorerSupport
             ]);
         }
         if (!empty($r['TimedOut']) || !empty($r['Timeout'])) {
-            return new Problem(503, ErrorCodes::TIMEOUT, 'Explorer query timed out', 'The query took longer than 10 seconds; narrow the filter or the scope.', [], ['Retry-After' => '30']);
+            return new Problem(503, ErrorCodes::TIMEOUT, 'Explorer query timed out', 'A database statement of the run took longer than 10 seconds; narrow the filter or the scope.', [], ['Retry-After' => '30']);
         }
         $path = $r['RulePath'] ?? ($r['Path'] ?? null);
         if ((int) ($r['Status']['Status'] ?? 0) === self::INVALID_PARAMETER && is_array($path)) {
