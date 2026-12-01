@@ -31,7 +31,7 @@ final class LiveResource
             new OA\Response(response: 200, description: 'The live counts.', content: new OA\JsonContent(ref: '#/components/schemas/LiveStatsEnvelope')),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 30, 'ork-person-level' => false, 'ork-replaces' => ['Live/GetStats']]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 30, 'ork-replaces' => ['Live/GetStats']]
     )]
     public function stats(Request $request, Context $ctx): Result
     {
@@ -105,7 +105,7 @@ final class LiveResource
             new OA\Response(response: 200, description: 'The recent sign-ins.', content: new OA\JsonContent(ref: '#/components/schemas/LiveSigninListEnvelope')),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 10, 'ork-person-level' => false, 'ork-replaces' => ['Live/GetRecent']]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 10, 'ork-replaces' => ['Live/GetRecent']]
     )]
     public function recent(Request $request, Context $ctx): Result
     {

@@ -56,7 +56,6 @@ final class UnitsResource
             'ork-policy' => ['name' => 'public'],
             'ork-cost' => 1,
             'ork-cache' => 300,
-            'ork-person-level' => false,
             'ork-replaces' => ['Search/Unit'],
         ]
     )]
@@ -107,7 +106,6 @@ final class UnitsResource
             'ork-policy' => ['name' => 'public'],
             'ork-cost' => 1,
             'ork-cache' => 300,
-            'ork-person-level' => false,
         ]
     )]
     public function activity(Request $request, Context $ctx): Result
@@ -143,7 +141,6 @@ final class UnitsResource
             'ork-policy' => ['name' => 'public'],
             'ork-cost' => 1,
             'ork-cache' => 300,
-            'ork-person-level' => false,
             'ork-replaces' => ['Unit/GetUnit'],
         ]
     )]
@@ -194,7 +191,6 @@ final class UnitsResource
             'ork-policy' => ['name' => 'public'],
             'ork-cost' => 1,
             'ork-cache' => 300,
-            'ork-person-level' => false,
             'ork-actor-adds' => 'the banned flag of each member the caller is an officer over',
         ]
     )]
@@ -228,7 +224,7 @@ final class UnitsResource
     private static function mapMember(array $r): array
     {
         return [
-            'member_id' => (int) $r['unit_mundane_id'],
+            'unit_member_id' => (int) $r['unit_mundane_id'],
             'role' => (string) $r['role'],
             'title' => self::text($r['title'] ?? null),
             'player' => [

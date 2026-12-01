@@ -15,7 +15,7 @@ use OpenApi\Attributes as OA;
     schema: 'SurveyPage',
     description: 'One page of a survey, with its questions in order.',
     properties: [
-        new OA\Property(property: 'page_id', type: 'integer', format: 'int64', description: 'Page id.', example: 88, x: ['ork-visibility' => 'authenticated']),
+        new OA\Property(property: 'survey_page_id', type: 'integer', format: 'int64', description: 'Page id.', example: 88, x: ['ork-visibility' => 'authenticated']),
         new OA\Property(property: 'title', type: ['string', 'null'], description: 'Page heading; null when none.', example: 'About you', x: ['ork-visibility' => 'authenticated']),
         new OA\Property(property: 'description_md', type: ['string', 'null'], description: 'Page introduction (Markdown); null when none.', example: null, x: ['ork-visibility' => 'authenticated']),
         new OA\Property(property: 'description_html', type: 'string', description: 'The introduction rendered to HTML; empty when none.', example: '', x: ['ork-visibility' => 'authenticated']),

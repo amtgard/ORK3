@@ -39,7 +39,7 @@ final class RecapResource
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
             new OA\Response(response: 503, ref: '#/components/responses/Problem503'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 5, 'ork-cache' => self::TTL, 'ork-person-level' => false, 'ork-replaces' => ['Report/ListRecapWeeks']]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 5, 'ork-cache' => self::TTL, 'ork-replaces' => ['Report/ListRecapWeeks']]
     )]
     public function weeks(Request $request, Context $ctx): Result
     {
@@ -75,7 +75,7 @@ final class RecapResource
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
             new OA\Response(response: 503, ref: '#/components/responses/Problem503'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 5, 'ork-cache' => self::TTL, 'ork-person-level' => false, 'ork-replaces' => ['Report/ReadWeeklyRecap']]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 5, 'ork-cache' => self::TTL, 'ork-replaces' => ['Report/ReadWeeklyRecap']]
     )]
     public function week(Request $request, Context $ctx): Result
     {
@@ -104,7 +104,7 @@ final class RecapResource
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
             new OA\Response(response: 503, ref: '#/components/responses/Problem503'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 5, 'ork-cache' => self::TTL, 'ork-person-level' => false, 'ork-replaces' => ['Report/ListRecapKingdoms']]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 5, 'ork-cache' => self::TTL, 'ork-replaces' => ['Report/ListRecapKingdoms']]
     )]
     public function kingdoms(Request $request, Context $ctx): Result
     {
@@ -138,7 +138,7 @@ final class RecapResource
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
             new OA\Response(response: 503, ref: '#/components/responses/Problem503'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 5, 'ork-cache' => self::TTL, 'ork-person-level' => false, 'ork-replaces' => ['Report/GetWeeklyRecapForKingdom']]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 5, 'ork-cache' => self::TTL, 'ork-replaces' => ['Report/GetWeeklyRecapForKingdom']]
     )]
     public function kingdom(Request $request, Context $ctx): Result
     {
@@ -176,7 +176,7 @@ final class RecapResource
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
             new OA\Response(response: 503, ref: '#/components/responses/Problem503'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 5, 'ork-cache' => self::TTL, 'ork-person-level' => false, 'ork-replaces' => ['Report/GetRecapTrendSeries', 'Report/GetSigninTrendSeries', 'Report/GetWeeklyActivePlayersSeries']]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 5, 'ork-cache' => self::TTL, 'ork-replaces' => ['Report/GetRecapTrendSeries', 'Report/GetSigninTrendSeries', 'Report/GetWeeklyActivePlayersSeries']]
     )]
     public function trend(Request $request, Context $ctx): Result
     {

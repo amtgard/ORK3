@@ -44,7 +44,7 @@ final class ParksNearbyResource
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 5, 'ork-cache' => 300, 'ork-person-level' => false, 'ork-replaces' => ['Park/PlayAmtgard']]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 5, 'ork-cache' => 300, 'ork-replaces' => ['Park/PlayAmtgard']]
     )]
     public function nearby(Request $request, Context $ctx): Result
     {
@@ -105,7 +105,7 @@ final class ParksNearbyResource
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 300, 'ork-person-level' => false, 'ork-replaces' => ['Map/GetParkLocations']]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 300, 'ork-replaces' => ['Map/GetParkLocations']]
     )]
     public function mapParks(Request $request, Context $ctx): Result
     {

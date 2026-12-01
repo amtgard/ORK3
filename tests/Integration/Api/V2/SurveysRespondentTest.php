@@ -98,7 +98,7 @@ final class SurveysRespondentTest extends ApiTestCase
         $this->assertBoundary('getSurveysBySlugPreview', ['slug' => $this->slug]);
         $this->assertBoundary('getSurveyDefinition', ['survey_id' => $this->survey]);
         $this->assertBoundary('getSurveyEligibility', ['survey_id' => $this->survey]);
-        $this->assertBoundary('listMeSurveysAvailable', []);
+        $this->assertBoundary('listMySurveysAvailable', []);
         $this->assertBoundary('getSurveyCredit', ['survey_id' => $this->survey]);
     }
 

@@ -14,9 +14,9 @@ use OpenApi\Attributes as OA;
 #[OA\Schema(
     schema: 'UnitMember',
     description: 'A member of a unit: the unit role and title, and who the member is.',
-    required: ['member_id', 'role', 'title', 'player'],
+    required: ['unit_member_id', 'role', 'title', 'player'],
     properties: [
-        new OA\Property(property: 'member_id', type: 'integer', format: 'int64', description: 'Membership id (the id the unit member write operations take).', example: 4401, x: ['ork-visibility' => 'public']),
+        new OA\Property(property: 'unit_member_id', type: 'integer', format: 'int64', description: 'Membership id (the id the unit member write operations take).', example: 4401, x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'role', type: 'string', enum: ['captain', 'lord', 'member', 'owner', 'organizer'], description: 'Role in the unit.', example: 'captain', x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'title', type: ['string', 'null'], description: 'Title the member holds in the unit; null when none.', example: 'Quartermaster', x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'player', ref: '#/components/schemas/PlayerSummary', description: 'The member.', x: ['ork-visibility' => 'public']),

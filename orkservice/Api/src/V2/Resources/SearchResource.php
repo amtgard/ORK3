@@ -58,7 +58,6 @@ final class SearchResource
             'ork-scope' => 'public',
             'ork-policy' => ['name' => 'public'],
             'ork-cost' => 5, // four scans (players, parks, kingdoms, units); the linter allows only 1, 5 or 25
-            'ork-person-level' => false,
             'ork-actor-adds' => 'players are also matched by given name, surname and username (never returned): an officer of the kingdom or park named by `kingdom_id` or `park_id` matches that org\'s own players, an admin with the admin:read scope matches everyone',
             'ork-replaces' => ['SearchService/UniversalSearch', 'Search/Universal'],
         ]
@@ -136,7 +135,6 @@ final class SearchResource
             'ork-scope' => 'public',
             'ork-policy' => ['name' => 'public'],
             'ork-cost' => 1,
-            'ork-person-level' => false,
             'ork-replaces' => ['SearchService/Location', 'Search/Location'],
         ]
     )]

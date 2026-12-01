@@ -46,7 +46,7 @@ final class ParksResource
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 300, 'ork-person-level' => false, 'ork-replaces' => ['Search/Park']]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 300, 'ork-replaces' => ['Search/Park']]
     )]
     public function search(Request $request, Context $ctx): Result
     {
@@ -84,7 +84,7 @@ final class ParksResource
             new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 300, 'ork-person-level' => false, 'ork-replaces' => ['Park/GetParkShortInfo', 'Park/GetParkDetails']]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 300, 'ork-replaces' => ['Park/GetParkShortInfo', 'Park/GetParkDetails']]
     )]
     public function get(Request $request, Context $ctx): Result
     {
@@ -140,7 +140,7 @@ final class ParksResource
             new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 300, 'ork-person-level' => false, 'ork-replaces' => ['Park/GetParkDays']]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 300, 'ork-replaces' => ['Park/GetParkDays']]
     )]
     public function listDays(Request $request, Context $ctx): Result
     {

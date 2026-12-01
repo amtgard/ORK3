@@ -41,7 +41,7 @@ final class WeatherResource extends WeatherMapping
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 300, 'ork-person-level' => false, 'ork-replaces' => ['Weather/GetDailySummary']]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 300, 'ork-replaces' => ['Weather/GetDailySummary']]
     )]
     public function summary(Request $request, Context $ctx): Result
     {
@@ -71,7 +71,7 @@ final class WeatherResource extends WeatherMapping
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 300, 'ork-person-level' => false, 'ork-replaces' => ['Weather/GetPlayForDate']]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 300, 'ork-replaces' => ['Weather/GetPlayForDate']]
     )]
     public function play(Request $request, Context $ctx): Result
     {
@@ -101,7 +101,7 @@ final class WeatherResource extends WeatherMapping
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 300, 'ork-person-level' => false, 'ork-replaces' => ['Weather/GetUpcomingEventsWithForecast']]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 300, 'ork-replaces' => ['Weather/GetUpcomingEventsWithForecast']]
     )]
     public function upcomingEvents(Request $request, Context $ctx): Result
     {
@@ -133,7 +133,7 @@ final class WeatherResource extends WeatherMapping
             new OA\Response(response: 200, description: 'The freshness phrase.', content: new OA\JsonContent(ref: '#/components/schemas/WeatherFreshnessEnvelope')),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 300, 'ork-person-level' => false, 'ork-replaces' => ['Weather/GetFreshnessPhrase']]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 300, 'ork-replaces' => ['Weather/GetFreshnessPhrase']]
     )]
     public function freshness(Request $request, Context $ctx): Result
     {
@@ -161,7 +161,7 @@ final class WeatherResource extends WeatherMapping
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 300, 'ork-person-level' => false, 'ork-replaces' => ['Weather/GetStripSeverities']]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 300, 'ork-replaces' => ['Weather/GetStripSeverities']]
     )]
     public function severities(Request $request, Context $ctx): Result
     {

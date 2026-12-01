@@ -213,7 +213,7 @@ final class SurveyResultsTest extends ApiTestCase
 
         $x = $this->ok("/v2/surveys/{$this->survey}/results", 'SurveyResults', ['crosstab_question_id' => $this->single], $this->kOfficer)['data'];
         $this->assertNull($x['questions'][1]['crosstab'], 'free text is never cross-tabbed');
-        $this->assertSame($this->single, $x['questions'][2]['crosstab']['question_id']);
+        $this->assertSame($this->single, $x['questions'][2]['crosstab']['survey_question_id']);
         $this->assertSame([true, true], array_column($x['questions'][2]['crosstab']['groups'], 'suppressed'), 'groups under the minimum cell are withheld');
         $this->assertSame([null, null], array_column($x['questions'][2]['crosstab']['groups'], 'agg'));
 

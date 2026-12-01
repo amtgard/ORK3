@@ -35,7 +35,7 @@ final class ReferenceResource
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 3600, 'ork-person-level' => false, 'ork-replaces' => ['Attendance/GetClasses']]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 3600, 'ork-replaces' => ['Attendance/GetClasses']]
     )]
     public function listAttendanceClasses(Request $request, Context $ctx): Result
     {
@@ -64,7 +64,7 @@ final class ReferenceResource
             new OA\Response(response: 200, description: 'The levels, lowest first.', content: new OA\JsonContent(ref: '#/components/schemas/ClassLevelListEnvelope')),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 86400, 'ork-person-level' => false]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 86400]
     )]
     public function listClassLevels(Request $request, Context $ctx): Result
     {
@@ -88,7 +88,7 @@ final class ReferenceResource
             new OA\Response(response: 200, description: 'The pronoun sets.', content: new OA\JsonContent(ref: '#/components/schemas/PronounListEnvelope')),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 86400, 'ork-person-level' => false]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 86400]
     )]
     public function listPronouns(Request $request, Context $ctx): Result
     {
@@ -116,7 +116,7 @@ final class ReferenceResource
             new OA\Response(response: 200, description: 'The flags, in display order.', content: new OA\JsonContent(ref: '#/components/schemas/PrideFlagListEnvelope')),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 86400, 'ork-person-level' => false]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 86400]
     )]
     public function listPrideFlags(Request $request, Context $ctx): Result
     {
@@ -142,7 +142,7 @@ final class ReferenceResource
             new OA\Response(response: 200, description: 'The categories, in display order.', content: new OA\JsonContent(ref: '#/components/schemas/ScheduleCategoryListEnvelope')),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 86400, 'ork-person-level' => false]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 86400]
     )]
     public function listScheduleCategories(Request $request, Context $ctx): Result
     {
@@ -179,7 +179,7 @@ final class ReferenceResource
             new OA\Response(response: 200, description: 'One rule set per kingdom that has one.', content: new OA\JsonContent(ref: '#/components/schemas/VotingRuleSetListEnvelope')),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 3600, 'ork-person-level' => false]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 3600]
     )]
     public function listVotingRules(Request $request, Context $ctx): Result
     {
@@ -206,7 +206,7 @@ final class ReferenceResource
             new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 3600, 'ork-person-level' => false]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 3600]
     )]
     public function getKingdomVotingRules(Request $request, Context $ctx): Result
     {
@@ -234,7 +234,7 @@ final class ReferenceResource
             new OA\Response(response: 200, description: 'The question types, in palette order.', content: new OA\JsonContent(ref: '#/components/schemas/SurveyQuestionTypeListEnvelope')),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 3600, 'ork-person-level' => false]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 3600]
     )]
     public function listSurveyQuestionTypes(Request $request, Context $ctx): Result
     {
@@ -268,7 +268,7 @@ final class ReferenceResource
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 3600, 'ork-person-level' => false, 'ork-replaces' => ['Award/GetAwardList']]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 3600, 'ork-replaces' => ['Award/GetAwardList']]
     )]
     public function listAwards(Request $request, Context $ctx): Result
     {

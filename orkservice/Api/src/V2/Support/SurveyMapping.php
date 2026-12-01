@@ -95,7 +95,7 @@ final class SurveyMapping
             'data_gate_enabled' => !empty($s['data_gate_enabled']),
             'results_share' => (string) ($s['results_share'] ?? 'none'),
             'results_share_timing' => (string) ($s['results_share_timing'] ?? 'after_close'),
-            'bonus_category_id' => Values::id($s['bonus_category_id'] ?? null),
+            'bonus_credit_category_id' => Values::id($s['bonus_category_id'] ?? null),
             'show_banner' => !empty($s['show_banner']),
             'show_progress' => !empty($s['show_progress']),
             'allow_resume' => !empty($s['allow_resume']),
@@ -134,7 +134,7 @@ final class SurveyMapping
         foreach ($pages as $p) {
             $pid = (int) $p['page_id'];
             $out[] = [
-                'page_id' => $pid,
+                'survey_page_id' => $pid,
                 'title' => Values::text($p['title'] ?? null),
                 'description_md' => Values::text($p['description_md'] ?? null),
                 'description_html' => $survey->renderMarkdown($p['description_md'] ?? null),
@@ -160,7 +160,7 @@ final class SurveyMapping
         }
         $imageId = Values::id($q['image_id'] ?? null);
         return [
-            'question_id' => (int) $q['question_id'],
+            'survey_question_id' => (int) $q['question_id'],
             'type' => $type,
             'prompt' => (string) $q['prompt'],
             'help_md' => Values::text($q['help_md'] ?? null),
@@ -191,7 +191,7 @@ final class SurveyMapping
     /** ork_survey_image row (image_id, ext, token, width, height) for `SurveyImage`. */
     public static function image(array $img, \Survey $survey): array
     {
-        return ['image_id' => (int) $img['image_id']] + $survey->imagePayload($img);
+        return ['survey_image_id' => (int) $img['image_id']] + $survey->imagePayload($img);
     }
 
     /**

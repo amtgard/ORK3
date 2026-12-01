@@ -86,6 +86,21 @@ final class ReportsAttendanceTest extends ApiTestCase
         $this->fail("no row with $field = $value in " . $r->body);
     }
 
+    /** The fixture players' stored-case secrets (username, email, given name, surname) must not appear in a body. */
+    private function assertNoPlayerSecrets(string $body): void
+    {
+        $t = $this->tag;
+        $needles = [];
+        foreach (['alice', 'bob', 'stranger', 'admin'] as $key) {
+            $needles[] = "ra$key$t";
+            $needles[] = "ra$key.$t@example.org";
+        }
+        array_push($needles, "Alis$t", "Quill$t", "Robb$t", "Stone$t");
+        foreach ($needles as $needle) {
+            $this->assertStringNotContainsString($needle, $body, "player secret $needle leaked");
+        }
+    }
+
     // ---- R-12.1 ---------------------------------------------------------------------------------------------------
 
     public function testBoundary121(): void
@@ -105,7 +120,7 @@ final class ReportsAttendanceTest extends ApiTestCase
         $this->assertFalse($row['is_principality']);
         $this->assertNull($row['parent_kingdom_id']);
         $this->assertSame(2, $row['park_count']);
-        $this->assertStringNotContainsString("ra{$this->tag}", strtolower((string) $r->body));
+        $this->assertNoPlayerSecrets((string) $r->body);
     }
 
     public function testActiveKingdomsAttendanceTypeNarrows(): void

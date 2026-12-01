@@ -32,6 +32,8 @@ final class Limits
     public const REPORT_CONCURRENCY = 4;
     public const EXPLORER_CONCURRENCY = 4;
     public const SEMAPHORE_LEASE = 30;
+    /** An explorer run is up to three statements of 10 s each plus PHP time; the slot must outlive the worst case. */
+    public const EXPLORER_LEASE = 45;
 
     /** Per-actor daily caps (cost units via Limiter::hitDay); tunable defaults, P2-01d. */
     public const EXPLORER_PER_ACTOR_DAY = 300; // population and awards explorers, query and export share it

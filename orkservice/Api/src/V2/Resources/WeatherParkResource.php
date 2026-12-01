@@ -46,7 +46,7 @@ final class WeatherParkResource extends WeatherMapping
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 300, 'ork-person-level' => false, 'ork-replaces' => ['Weather/GetForecastForPark']]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 300, 'ork-replaces' => ['Weather/GetForecastForPark']]
     )]
     public function parkWeather(Request $request, Context $ctx): Result
     {
@@ -88,7 +88,7 @@ final class WeatherParkResource extends WeatherMapping
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
             new OA\Response(response: 503, ref: '#/components/responses/Problem503'),
         ],
-        x: ['ork-scope' => 'attendance:read', 'ork-policy' => ['name' => 'authenticated'], 'ork-cost' => 5, 'ork-person-level' => false, 'ork-replaces' => ['Weather/GetArchiveForPark']]
+        x: ['ork-scope' => 'attendance:read', 'ork-policy' => ['name' => 'authenticated'], 'ork-cost' => 5, 'ork-replaces' => ['Weather/GetArchiveForPark']]
     )]
     public function parkArchive(Request $request, Context $ctx): Result
     {
@@ -130,7 +130,7 @@ final class WeatherParkResource extends WeatherMapping
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
             new OA\Response(response: 503, ref: '#/components/responses/Problem503'),
         ],
-        x: ['ork-scope' => 'attendance:read', 'ork-policy' => ['name' => 'authenticated'], 'ork-cost' => 25, 'ork-person-level' => false, 'ork-replaces' => ['Weather/GetArchiveForCoords']]
+        x: ['ork-scope' => 'attendance:read', 'ork-policy' => ['name' => 'authenticated'], 'ork-cost' => 25, 'ork-replaces' => ['Weather/GetArchiveForCoords']]
     )]
     public function coordinateArchive(Request $request, Context $ctx): Result
     {

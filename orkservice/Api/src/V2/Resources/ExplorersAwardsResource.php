@@ -83,8 +83,8 @@ final class ExplorersAwardsResource
         description: 'Returns one page of award grants matching the filter, newest first (grants with no recorded date last), one row per grant with the columns asked for. '
             . 'Revoked grants and grants stripped from a player are left out unless asked for. Pages by `limit` (at most 5000) and `offset`: `truncated` and `next_offset` '
             . 'say when more follow; `total` is counted only with `with_total`. For any signed-in caller. Charged 25 and counted against the per-caller daily explorer '
-            . 'allowance (300 a day, shared with the Population Explorer; 429 when spent). One run per caller at a time (429 with `Retry-After`); a query over 10 seconds '
-            . 'is stopped (503 `timeout`); 503 `busy` when every explorer slot of the site is in use. Recorded in the audit log.',
+            . 'allowance (300 a day, shared with the Population Explorer; 429 when spent). One run per caller at a time (429 with `Retry-After`); each database statement is limited to 10 seconds '
+            . '(503 `timeout`); 503 `busy` when every explorer slot of the site is in use. Recorded in the audit log.',
         tags: ['Explorers'],
         security: [['orkKey' => [], 'bearer' => []]],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/ExplorerAwardQuery')),

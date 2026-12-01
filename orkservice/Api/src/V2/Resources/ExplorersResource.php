@@ -85,7 +85,7 @@ final class ExplorersResource
             . '(at most 5000 rows: `truncated`; `total` counts every match and `scope_total` every player in the scope). For any signed-in caller; '
             . 'dues, waiver, suspended and banned rules and columns are refused (422 `restricted`) unless the caller is an officer of the scope. '
             . 'Charged 25 and counted against a per-caller daily allowance shared with the export (300 a day; 429 when spent). One run per caller at a time: '
-            . 'a second while the first is running is 429 with `Retry-After`. A query over 10 seconds is stopped (503 `timeout`); when every explorer slot '
+            . 'a second while the first is running is 429 with `Retry-After`. Each database statement is limited to 10 seconds (503 `timeout`); when every explorer slot '
             . 'of the site is busy the answer is 503 `busy`. Recorded in the audit log.',
         tags: ['Explorers'],
         security: [['orkKey' => [], 'bearer' => []]],

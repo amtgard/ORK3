@@ -52,7 +52,6 @@ final class SurveysRespondentResource
             'ork-policy' => ['name' => 'public'],
             'ork-cost' => 1,
             'ork-cache' => 300,
-            'ork-person-level' => false,
         ]
     )]
     public function getSurveysBySlugPreview(Request $request, Context $ctx): Result
@@ -178,7 +177,7 @@ final class SurveysRespondentResource
 
     #[OA\Get(
         path: '/v2/me/surveys/available',
-        operationId: 'listMeSurveysAvailable',
+        operationId: 'listMySurveysAvailable',
         summary: 'List the open surveys the caller may answer',
         description: 'Returns the open surveys the caller may answer now, soonest close first (undated last): those that reach their '
             . 'home park, kingdom or an event they attended and whose audience rules they meet, plus ones they answered and may '
@@ -199,7 +198,7 @@ final class SurveysRespondentResource
             'ork-list-meta' => ['truncated' => ['type' => 'boolean', 'description' => 'True when the list was cut at 200 surveys.', 'example' => false]],
         ]
     )]
-    public function listMeSurveysAvailable(Request $request, Context $ctx): Result
+    public function listMySurveysAvailable(Request $request, Context $ctx): Result
     {
         $items = array_map(static fn (array $r): array => [
             'survey_id' => (int) $r['survey_id'],
@@ -364,7 +363,7 @@ final class SurveysRespondentResource
             'survey_status' => (string) $c['survey_status'],
             'gate_enabled' => !empty($c['gate_enabled']),
             'category' => is_array($cat) ? [
-                'category_id' => (int) $cat['category_id'],
+                'bonus_credit_category_id' => (int) $cat['category_id'],
                 'name' => (string) $cat['name'],
                 'scope_type' => (string) $cat['scope_type'],
                 'scope_name' => (string) $cat['scope_name'],

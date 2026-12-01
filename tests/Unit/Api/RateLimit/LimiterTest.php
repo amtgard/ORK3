@@ -372,6 +372,26 @@ final class LimiterTest extends TestCase
         $this->assertNotNull($s->acquire('report', 4));
     }
 
+    public function testSemaphoreExplorerLeaseOutlivesThreeTenSecondStatements(): void
+    {
+        // A population run is three statements of up to 10 s each: its slot must still be held at 40 s.
+        $this->assertGreaterThanOrEqual(45, Limits::EXPLORER_LEASE);
+        $this->assertGreaterThan(Limits::SEMAPHORE_LEASE, Limits::EXPLORER_LEASE);
+        $s = new Semaphore($this->store);
+        $held = [];
+        for ($i = 0; $i < Limits::EXPLORER_CONCURRENCY; $i++) {
+            $held[] = $s->acquire('explorer', Limits::EXPLORER_CONCURRENCY, Limits::EXPLORER_LEASE);
+        }
+        $this->now += 40;
+        $this->assertNull($s->acquire('explorer', Limits::EXPLORER_CONCURRENCY, Limits::EXPLORER_LEASE), 'the slots are still held after 40 s');
+        $this->now += 6; // 46 s: past the explorer lease
+        $this->assertNotNull($s->acquire('explorer', Limits::EXPLORER_CONCURRENCY, Limits::EXPLORER_LEASE));
+        // A default-lease slot still lapses at 30 s.
+        $s->acquire('report', 1);
+        $this->now += 31;
+        $this->assertNotNull($s->acquire('report', 1));
+    }
+
     public function testRateLimitMiddlewareAddsHeadersAndAuthFailGuardCounts401(): void
     {
         $req = new Request('GET', '/v2/ping', [], [], '', [], '203.0.113.50', '01ARZ3NDEKTSV4RRFFQ69G5FAV');

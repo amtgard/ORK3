@@ -190,7 +190,7 @@ final class ReportsAwardsResource
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
             new OA\Response(response: 503, ref: '#/components/responses/Problem503'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 5, 'ork-cache' => 600, 'ork-person-level' => false, 'ork-actor-adds' => 'the player list (type=player), which needs a signed-in caller', 'ork-list-meta' => ['truncated' => ['type' => 'boolean', 'description' => 'True when the report held more rows than the 2000-row cap and was cut.', 'example' => false]], 'ork-replaces' => ['Report/HeraldryReport']]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 5, 'ork-cache' => 600, 'ork-actor-adds' => 'the player list (type=player), which needs a signed-in caller', 'ork-list-meta' => ['truncated' => ['type' => 'boolean', 'description' => 'True when the report held more rows than the 2000-row cap and was cut.', 'example' => false]], 'ork-replaces' => ['Report/HeraldryReport']]
     )]
     public function heraldry(Request $request, Context $ctx): Result
     {

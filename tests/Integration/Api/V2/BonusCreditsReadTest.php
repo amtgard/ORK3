@@ -295,6 +295,51 @@ final class BonusCreditsReadTest extends ApiTestCase
         }
     }
 
+    public function testAllowanceWithoutAHostPageNeedsAHomePark(): void
+    {
+        // A player with no home park is refused even for the defining kingdom's own people and an ORK admin (no host, no park).
+        $base = "/v2/bonus-credit-categories/{$this->catLive}/allowance";
+        foreach ([$this->definer, $this->editor, $this->admin] as $actor) {
+            $this->assertProblem($this->get($base, $actor, ['player_id' => $this->stranger]), 403, 'forbidden');
+        }
+        $w = new ApiDataBonusCredits();
+        $this->assertSame(5, $w->read_allowance($this->definer, $this->catLive, $this->stranger, '', 0)['Status']);
+        $this->assertSame(0, $w->read_allowance($this->definer, $this->catLive, $this->target, '', 0)['Status']);
+    }
+
+    public function testIncludeRevokedIsRefusedByTheWrapperItself(): void
+    {
+        // Independent of the route policy: the wrapper refuses a non-officer's include_revoked, and still serves the live list.
+        $w = new ApiDataBonusCredits();
+        $this->assertSame(5, $w->read_player_credits($this->target, $this->target, true)['Status'], 'the player themself');
+        $this->assertArrayNotHasKey('Items', $w->read_player_credits($this->target, $this->target, true));
+        $this->assertSame(0, $w->read_player_credits($this->target, $this->target, false)['Status']);
+        $this->assertSame(0, $w->read_player_credits($this->parkOfficer, $this->target, true)['Status']);
+        // A granter without an authorization row passes the wrapper's officer test (the website's rule) with revoked credits.
+        $this->assertSame(0, $w->read_player_credits($this->granterAll, $this->target, true)['Status']);
+        $this->assertSame(5, $w->read_player_credits($this->other, $this->target, true)['Status']);
+    }
+
+    public function testAdminOnAPublishableKeyActsThroughTheSessionOnly(): void
+    {
+        // A publishable key carries no authority of its own: the signed-in admin's session does (H-4 parity), and without
+        // one the same routes refuse.
+        $pub = ['key_type' => 'publishable', 'scopes' => ['credits:read']];
+        $adoptions = "/v2/bonus-credit-categories/{$this->catOrk}/adoptions";
+        $r = $this->call('GET', $adoptions, ['key' => $pub, 'actor' => $this->admin]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $r = $this->call('GET', "/v2/players/{$this->target}/bonus-credits", ['key' => $pub, 'actor' => $this->admin]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame([$this->creditTarget], $this->ids($r, 'bonus_credit_id'));
+        foreach ([$adoptions, "/v2/players/{$this->target}/bonus-credits"] as $path) {
+            $r = $this->call('GET', $path, ['key' => $pub]);
+            $this->assertContains($r->status, [401, 403], $path);
+            $this->assertStringNotContainsString("Note{$this->tag}", (string) $r->body);
+        }
+        // A non-admin on the same publishable key is still refused on the admin-only route.
+        $this->assertProblem($this->call('GET', $adoptions, ['key' => $pub, 'actor' => $this->definer]), 403, 'forbidden');
+    }
+
     public function testAllowanceInputErrors(): void
     {
         $base = "/v2/bonus-credit-categories/{$this->catLive}/allowance";

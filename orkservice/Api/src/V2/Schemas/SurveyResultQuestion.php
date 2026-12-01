@@ -15,7 +15,7 @@ use OpenApi\Attributes as OA;
     schema: 'SurveyResultQuestion',
     description: 'The results of one survey question, with an optional cross-tab by another question.',
     properties: [
-        new OA\Property(property: 'question_id', type: 'integer', format: 'int64', description: 'Question id.', example: 301, x: ['ork-visibility' => 'authenticated']),
+        new OA\Property(property: 'survey_question_id', type: 'integer', format: 'int64', description: 'Question id.', example: 301, x: ['ork-visibility' => 'authenticated']),
         new OA\Property(property: 'type', type: 'string', description: 'Question type.', example: 'single', x: ['ork-visibility' => 'authenticated']),
         new OA\Property(property: 'prompt', type: 'string', description: 'The question text.', example: 'How was your year?', x: ['ork-visibility' => 'authenticated']),
         new OA\Property(property: 'n', type: ['integer', 'null'], description: 'Respondents who answered; null when the view is suppressed.', example: 120, x: ['ork-visibility' => 'authenticated']),
