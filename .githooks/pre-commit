@@ -2,7 +2,7 @@
 #
 # ORK3 shared pre-commit hook (versioned; activated via core.hooksPath=.githooks).
 #
-# Does four things:
+# Does five things:
 #   1. Keeps the local-only class.Authorization.php (login-bypass override) out of every commit.
 #   1b. Runs the JS unit tests (npm run test:js) when the commit stages a schedule board
 #      script (orkui/template/revised-frontend/script/event-board/) or a test under tests/js/,
@@ -10,6 +10,13 @@
 #      older than 21 (node --test expands glob patterns only from 21), or node_modules is
 #      absent, and never changes or stages a file. The tests run against the working
 #      tree, so unstaged edits to those files count too.
+#   1c. API v2 spec gate (docs/api-v2/plan/04-standards.md section 4). When a staged path is under
+#      orkservice/Api/{src,generated,spec}/, tools/api-spec/ or is a system/lib/ork3/class.Api*.php, it runs
+#      tools/api-spec/gates.sh, then `php tools/api-spec/build.php` (ORK lint rules; prints rule ids) and
+#      redocly lint, and blocks the commit when any fails. Unless ORK_API_SPEC_STAGE=0 it stages the four
+#      generated outputs when the build changed them (never a partially staged one). It skips with a loud
+#      warning when php or swagger-php/redocly cannot be found under ORK_API_TOOLS_ROOT, this checkout or the
+#      main checkout; CI (.github/workflows/api.yml) is the enforcing gate.
 #   2. Auto-formats the PHP files you are committing to PSR-12 via tools/php-cs-fixer/php-cs-fixer.phar.
 #      --path-mode=intersection makes the fixer honor the excludes in .php-cs-fixer.dist.php
 #      (vendor, tools, import, db-migrations, ...); without it, explicitly-passed paths bypass
@@ -24,7 +31,7 @@
 # rewritten files are re-staged automatically.
 #
 # It never blocks a commit because of formatting (missing tools / errors only warn); only
-# failing JS unit tests (1b) block one.
+# failing JS unit tests (1b) and the API spec checks (1c) block one.
 
 REPO_ROOT=$(git rev-parse --show-toplevel)
 cd "$REPO_ROOT" || exit 0
@@ -82,6 +89,118 @@ run_js_tests() {
 }
 
 run_js_tests || exit 1
+
+# ---------------------------------------------------------------------------
+# 1c. API v2 spec: gates, build + lint, redocly lint; stage the regenerated outputs.
+#     Runs after the JS tests and before the formatters (the generated PHP is excluded from php-cs-fixer
+#     in .php-cs-fixer.dist.php, so the formatter can never make a later --check report drift).
+#     ORK_API_SPEC_STAGE=0 (fan-out task branches): the build and lint still run, nothing is staged.
+#     Tools resolve like tools/api-spec/build.php: ORK_API_TOOLS_ROOT, this checkout, the main checkout.
+# ---------------------------------------------------------------------------
+API_SPEC_GENERATED="orkservice/Api/spec/openapi.v2.json orkservice/Api/generated/routes.v2.php orkservice/Api/generated/schemas.v2.php orkservice/Api/generated/v1-map.json"
+
+api_spec_warn() {
+    {
+        echo "⚠️  ================================================================"
+        for line in "$@"; do echo "⚠️  $line"; done
+        echo "⚠️  The commit continues; what is named above was NOT checked locally. CI is the enforcing gate."
+        echo "⚠️  ================================================================"
+    } >&2
+}
+
+# Print the first existing <root>/<relative> over ORK_API_TOOLS_ROOT, this checkout, the main checkout.
+api_spec_find_tool() {
+    relative=$1
+    common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+    main_root=""
+    [ -n "$common" ] && main_root=$(dirname "$common")
+    for root in "${ORK_API_TOOLS_ROOT%/}" "$REPO_ROOT" "$main_root"; do
+        [ -n "$root" ] || continue
+        if [ -e "$root/$relative" ]; then
+            echo "$root/$relative"
+            return 0
+        fi
+    done
+    return 1
+}
+
+run_api_spec() {
+    git diff --cached --name-only \
+        | grep -qE '^(orkservice/Api/src/|orkservice/Api/generated/|orkservice/Api/spec/|tools/api-spec/|system/lib/ork3/class\.Api.*\.php$)' || return 0
+
+    PHP_BIN=$(command -v php 2>/dev/null)
+    if [ -z "$PHP_BIN" ]; then
+        api_spec_warn "API spec check SKIPPED: php was not found on PATH."
+        return 0
+    fi
+
+    # Gates need only php, so they run even when the composer/npm tools are absent.
+    GATE_OUT=$(sh tools/api-spec/gates.sh 2>&1)
+    if [ "$?" -ne 0 ]; then
+        printf '%s\n' "$GATE_OUT"
+        echo "❌ API v2 gates failed (sh tools/api-spec/gates.sh) — commit blocked."
+        return 1
+    fi
+    echo "✅ API v2 gates pass."
+    printf '%s\n' "$GATE_OUT" | grep -E '^(info gate 5|       escape )'
+
+    if ! api_spec_find_tool vendor/zircote/swagger-php >/dev/null || ! api_spec_find_tool vendor/autoload.php >/dev/null; then
+        api_spec_warn "API spec build SKIPPED: vendor/zircote/swagger-php not found in ORK_API_TOOLS_ROOT, this checkout or the main checkout." \
+            "Run 'composer install --ignore-platform-req=ext-redis', or set ORK_API_TOOLS_ROOT to a checkout that has it."
+        return 0
+    fi
+
+    # Generated files that are partially staged are never touched by this hook's staging step.
+    PARTIAL=""
+    for f in $API_SPEC_GENERATED; do
+        if git diff --cached --name-only -- "$f" | grep -q . && git diff --name-only -- "$f" | grep -q .; then
+            PARTIAL="$PARTIAL $f"
+        fi
+    done
+
+    BUILD_OUT=$("$PHP_BIN" tools/api-spec/build.php 2>&1)
+    BUILD_RC=$?
+    if [ "$BUILD_RC" -ne 0 ]; then
+        printf '%s\n' "$BUILD_OUT"
+        echo "❌ API spec build/lint failed (php tools/api-spec/build.php) — commit blocked. Fix the rules listed above."
+        return 1
+    fi
+    echo "✅ API spec builds and passes the ORK lint rules."
+
+    REDOCLY=$(api_spec_find_tool node_modules/.bin/redocly)
+    if [ -z "$REDOCLY" ]; then
+        api_spec_warn "redocly lint SKIPPED: node_modules/.bin/redocly not found in ORK_API_TOOLS_ROOT, this checkout or the main checkout." \
+            "Run 'npm ci', or set ORK_API_TOOLS_ROOT to a checkout that has it."
+    else
+        RD_OUT=$("$REDOCLY" lint orkservice/Api/spec/openapi.v2.json 2>&1)
+        if [ "$?" -ne 0 ]; then
+            printf '%s\n' "$RD_OUT"
+            echo "❌ redocly lint failed on orkservice/Api/spec/openapi.v2.json — commit blocked."
+            return 1
+        fi
+        echo "✅ redocly lint passes."
+    fi
+
+    if [ "${ORK_API_SPEC_STAGE:-1}" = "0" ]; then
+        echo "ℹ️  ORK_API_SPEC_STAGE=0 — generated spec files were built but not staged."
+        return 0
+    fi
+    for f in $API_SPEC_GENERATED; do
+        [ -f "$f" ] || continue
+        case " $PARTIAL " in
+            *" $f "*)
+                echo "⚠️  $f is partially staged — not re-staged; stage it yourself." >&2
+                continue
+                ;;
+        esac
+        if ! git ls-files --error-unmatch -- "$f" >/dev/null 2>&1 || ! git diff --quiet -- "$f"; then
+            git add -- "$f" && echo "ℹ️  staged regenerated $f"
+        fi
+    done
+    return 0
+}
+
+run_api_spec || exit 1
 
 # Echo only the FULLY-staged files from a newline-delimited list on stdin (drop
 # any with lingering unstaged changes), warning about the partially-staged ones.

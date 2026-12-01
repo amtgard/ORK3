@@ -49,6 +49,37 @@ if (!class_exists('Memcached', false)) {
             return true;
         }
 
+        /** @var array<string, int|string> counters and add()-created keys (increment/decrement/add only) */
+        private array $counters = [];
+
+        /** Memcached semantics: false when the key is missing. */
+        public function increment(string $key, int $offset = 1): int|false
+        {
+            if (!array_key_exists($key, $this->counters)) {
+                return false;
+            }
+            return $this->counters[$key] = (int) $this->counters[$key] + $offset;
+        }
+
+        /** Memcached semantics: false when the key is missing; never below zero. */
+        public function decrement(string $key, int $offset = 1): int|false
+        {
+            if (!array_key_exists($key, $this->counters)) {
+                return false;
+            }
+            return $this->counters[$key] = max(0, (int) $this->counters[$key] - $offset);
+        }
+
+        /** Memcached semantics: false when the key already exists. */
+        public function add(string $key, mixed $value, int $expiration = 0): bool
+        {
+            if (array_key_exists($key, $this->counters)) {
+                return false;
+            }
+            $this->counters[$key] = $value;
+            return true;
+        }
+
         /** @return array<string, array<string, int>> */
         public function getStats(): array
         {
@@ -83,6 +114,7 @@ require_once __DIR__ . '/Support/PlayerProfileFixture.php';
 require_once __DIR__ . '/Support/ReportsFixture.php';
 require_once __DIR__ . '/Support/SearchFixture.php';
 require_once __DIR__ . '/Support/AttendanceFixture.php';
+require_once __DIR__ . '/Support/LegendFixture.php';
 require_once __DIR__ . '/Support/InfrastructureFixture.php';
 require_once __DIR__ . '/Support/SurveyOrgFixture.php';
 require_once __DIR__ . '/Support/CourtFixture.php';
@@ -93,6 +125,14 @@ require_once DIR_UI . 'model/model.Reports.php';
 require_once DIR_UI . 'model/model.Award.php';
 require_once DIR_UI . 'controller/controller.PlayerAjax.php';
 require_once DIR_SERVICE . 'Common.definitions.php';
+
+// v2 API: autoloader only (startup.php is already loaded above, and
+// orkservice/Api/bootstrap.php must not replace this suite's handler).
+require_once ORK3_ROOT . '/orkservice/Api/autoload.php';
+// API fixtures and ApiTestCase added by later tasks register themselves here.
+foreach (glob(__DIR__ . '/Support/Api*.php') ?: [] as $f) {
+    require_once $f;
+}
 
 /**
  * Whether the configured test database (sandbox) accepts connections.

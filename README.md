@@ -146,6 +146,24 @@ Weather needs no key at all — it comes from [Open-Meteo](https://open-meteo.co
 
 If you do need a real key locally, there is no separate override file: edit `config.dev.php`, which **is tracked by git**, so take care not to commit it. Two of them can come from the environment instead, which avoids that — `CF_API_TOKEN` and `GA4_SA_KEY_PATH` fall back to `getenv()`, so you can pass them to the container with `-e`.
 
+### API v2 settings
+
+The v2 REST API (`orkservice/Api/`) reads these constants. Each is defined in `config.dist.php`, `config.dev.php` and `config.test.php` as `define('X', getenv('X') ?: <default>)`, so an environment variable overrides it. Production `config.php` is outside the repo.
+
+| constant | purpose | dev/test default |
+|---|---|---|
+| `ORK_API_KEY_PEPPER` | HMAC pepper for API key hashes. Outside DEV/TEST, an empty, under-32-byte or dev-default value makes key verification answer 503 `unavailable`. | `ORK_API_DEV_PEPPER` |
+| `ORK_API_KEY_PEPPER_VERSION` | Integer version of the current pepper (rotation: move the old pepper to `..._PREVIOUS`, set the new one, increment). | `1` |
+| `ORK_API_KEY_PEPPER_PREVIOUS` | Previous pepper during rotation. | empty |
+| `ORK_API_CURSOR_SECRET` | HMAC secret for pagination cursors; same fail-closed rule as the pepper. | `ORK_API_DEV_CURSOR_SECRET` |
+| `ORK_API_SESSION_MAX_AGE_DAYS` | Absolute session age accepted on v2; `0` = off. | `180` |
+| `ORK_API_GEOCODE_DAILY_GLOBAL`, `ORK_API_WEATHER_ARCHIVE_DAILY_GLOBAL` | Site-wide daily caps on paid upstreams. | `500` / `1000` |
+| `ORK_API_V2_ENABLED` | Kill switch; `0` answers 503. | `1` |
+| `ORK_API_DOCS_KEY` | Publishable docs key shown to the explorer. | empty |
+| `ORK_API_V1_DEPRECATION_DATE` | `Deprecation` header on v1; empty = off. | empty |
+
+The two dev strings are defined once, in `system/lib/ork3/api_dev_defaults.php`.
+
 ### Starting over with a clean database
 
 If you're re-importing — refreshing from a newer dump, say — drop and recreate first so the new data isn't merged into the old:

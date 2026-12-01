@@ -19,6 +19,13 @@
 5. Controller sets `$this->data['key']` for template rendering
 6. View renders template from `orkui/template/default/{controller}[_request[_action]].tpl`
 
+### API v2 (`orkservice/Api/`)
+- REST API at `/api/v2`, described by `orkservice/Api/spec/openapi.v2.json`, which is generated. Do not edit it.
+- Endpoints are PHP methods with OpenAPI attributes in `orkservice/Api/src/V2/Resources/`. The router is compiled from
+  those attributes by `php tools/api-spec/build.php`; an endpoint without complete attributes does not route.
+- Follow `agent-instructions/api-v2-standard.md` for every change under `orkservice/Api/` or `system/lib/ork3/class.Api*.php`; `orkservice/Api/README.md` is the step-by-step guide, and the Players resource is the example to copy.
+- The JSON bridge (`orkservice/Json/`) and the `...Service.php?Action=` endpoints are v1: deprecated and frozen. Do not add to them.
+
 ## Key Conventions
 
 ### Naming & Files

@@ -40,7 +40,7 @@ This file is written at the level of defect class and endpoint family. It contai
 | # | Defect class | Local id | v2 control | Built by | Proven by | v1 disposition |
 |---|---|---|---|---|---|---|
 | T-20 | Anonymous reads of officer notes, dues, dietary data (04, 08) | SF-C4, SF-H3 | Officer or self policies; `players:sensitive` scope; tiered schemas | F-28, R-09 | H-02, H-03 | Floor S-02, S-04 |
-| T-21 | Usernames, real names, emails, suspension and ban flags in anonymous responses (02, 04, 05, 06) | SF-H3 | No username property in public schemas; names by the `player.real_name` rule; email officer tier; flags officer tier | F-06, R-02, R-03, R-08, R-11 | H-03 | Floor S-02 |
+| T-21 | Usernames, real names, emails, suspension and ban flags in anonymous responses (02, 04, 05, 06) | SF-H3 | No username property in public schemas; names by the `player.given_name` / `player.surname` rules; email by the `player.email` rule (website parity); flags officer tier | F-06, R-02, R-03, R-08, R-11 | H-03 | Floor S-02 |
 | T-22 | Per-player lookups by id without being that player (RSVPs, sign-in, last class, preferences) (04, 05) | SF-H3 | Moved under `/me/…`; no player id parameter | R-10, R-22, W-12 | H-02 | Floor S-02 |
 | T-23 | Raw `SELECT *` style payloads carrying columns nobody intended to publish (04) | SF-H3 | Presenter emits declared properties only | F-06 | H-03 canary | Retirement |
 | T-24 | Draft events visible through read, search, calendar, schedule, feed and weather paths (05, 06) | SF-H5 | One visibility rule applied to every event route; new published-only queries for calendar, ICS and weather; hidden → 404 | R-05, R-06, R-07 | R-05 tests, H-02 | Floor S-02 |

@@ -852,6 +852,7 @@
 							<li><a href="<?= UIR ?>Reports/player_status_reconciliation/Kingdom&id=<?= $kingdom_id ?>">Player Status Reconciliation</a></li>
 							<li><a href="<?= UIR ?>Reports/guilds&KingdomId=<?= $kingdom_id ?>"><?= $entityLabel ?> Guilds</a></li>
 							<li><a href="<?= UIR ?>Reports/population_explorer&KingdomId=<?= $kingdom_id ?>"><i class="fas fa-users-viewfinder"></i> Population Explorer</a></li>
+							<li><a href="<?= UIR ?>Legend/kingdom/<?= $kingdom_id ?>"><i class="fas fa-feather-alt"></i> Hall of Legends</a></li>
 							<?php endif; ?>
 							<li><a href="<?= UIR ?>Reports/kingdom_officer_directory&KingdomId=<?= $kingdom_id ?>"><i class="fas fa-crown"></i> Park Officer Directory</a></li>
 						</ul>
@@ -1074,9 +1075,12 @@
 			</style>
 			<div class="kn-cp-toolbar">
 				<span style="font-size:13px;color:#718096"><?= count($CourtList ?? []) ?> court<?= count($CourtList ?? []) !== 1 ? 's' : '' ?> planned</span>
-				<button class="kn-btn kn-btn-primary" onclick="knCpOpenNewCourt()">
-					<i class="fas fa-plus"></i> Plan a Court
-				</button>
+				<span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+					<a class="kn-cp-btn-link" href="<?= UIR ?>Reports/ladder_grid&KingdomId=<?= $kingdom_id ?>&SmartCourt=1"><i class="fas fa-th"></i> Plan Court from Smart Grid</a>
+					<button class="kn-btn kn-btn-primary" onclick="knCpOpenNewCourt()">
+						<i class="fas fa-plus"></i> Plan a Court
+					</button>
+				</span>
 			</div>
 			<?php
 				$_cpStatusLabel = ['draft' => 'Draft', 'published' => 'Published', 'complete' => 'Complete'];

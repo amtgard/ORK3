@@ -115,8 +115,11 @@ final class MigrationClassifier
                 continue;
             }
 
-            $line = preg_replace('/`(?:ork|[\w]+)`\.`(\w+)`/', '`\1`', $line) ?? $line;
-            $line = preg_replace('/\b(?:ork|[\w]+)\.(\w+)/', '\1', $line) ?? $line;
+            // Drop only a database qualifier (`ork`.`t`, ork.t, ork_test.t). Table
+            // aliases such as r.park_id must survive: stripping every `x.` made
+            // multi-table UPDATEs ambiguous and broke the sandbox load.
+            $line = preg_replace('/`ork(?:_test)?`\.`(\w+)`/', '`\1`', $line) ?? $line;
+            $line = preg_replace('/\bork(?:_test)?\.(\w+)/', '\1', $line) ?? $line;
 
             $kept[] = $line;
         }

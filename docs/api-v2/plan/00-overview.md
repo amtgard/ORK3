@@ -135,7 +135,7 @@ flowchart TD
   U --> E["Emit JSON or problem+json"]
 ```
 
-Fixed order, one place. A handler never sees a request that has not been authenticated, rate limited, scope checked, validated and policy checked, and never emits a field the schema does not declare.
+Fixed order, one place. The diagram shows the logical sequence; the exact nesting (the usage recorder and write audit wrap the error boundary so they see every final status, per-route body limits apply right after routing, presentation and cache headers run inside idempotency) is Phase 1 section 3.10. A handler never sees a request that has not been authenticated, rate limited, scope checked, validated and policy checked, and never emits a field the schema does not declare.
 
 ### 3.3 The spec is the router
 
@@ -193,7 +193,7 @@ Each decision lists what was rejected and why.
 
 `env` is `live` or `test`. The secret part is 32 characters of base62 from `random_bytes` (190 bits). The pepper is a config constant `ORK_API_KEY_PEPPER` read from the environment (pattern already used for other secrets in `config.*.php`); keys cannot be verified without it, so a database dump alone yields nothing usable. High-entropy random keys do not need a slow hash. Comparison is `hash_equals`.
 
-Pepper handling: the pepper is at least 32 random bytes and is never the dev/test default outside `DEV`/`TEST`. If it is missing, short or equal to a known default in production, key verification fails closed (`503 unavailable`) and `bin/api-key` refuses to issue. Each key row records `hash_version`; `ORK_API_KEY_PEPPER_PREVIOUS` lets a key hashed under the previous pepper verify once and be re-hashed under the current one, so the pepper can rotate without reissuing keys. A wrong secret answers `401 invalid_key` whatever the stored key's state, so status is never disclosed to someone holding only a prefix. Revocation and suspension take effect on the next request (any verification cache is busted on change and lives at most 60 s).
+Pepper handling: the pepper is at least 32 random bytes and is never the dev/test default outside `DEV`/`TEST`. If it is missing, short or equal to a known default in production, key verification fails closed (`503 unavailable`) and `bin/api-key` refuses to issue. Each key row records `hash_version` (the `ORK_API_KEY_PEPPER_VERSION` that hashed it); `ORK_API_KEY_PEPPER_PREVIOUS` lets a key hashed under the previous pepper verify once and be re-hashed under the current one, so the pepper can rotate without reissuing keys. A wrong secret answers `401 invalid_key` whatever the stored key's state, so status is never disclosed to someone holding only a prefix. Revocation and suspension take effect on the next request (any verification cache is busted on change and lives at most 60 s).
 
 Credentials are never accepted in the query string. A request carrying `token`, `Token`, `key` or `x-ork-key` as a query parameter is rejected with `400 credentials_in_query` so clients learn early and tokens stay out of access logs.
 
@@ -224,7 +224,7 @@ Rules:
   - Owner not restricted, both when confirming and on every request (see account state below).
   - Audited on request, confirmation, decline, lapse, rotation and revocation, and the owner gets an in-app notification on request (with a link to the confirmation page), activation, rotation and revocation.
   - The actor session is **ephemeral**: `ApiActorSession` writes a dedicated `ork_session` row for the request (5-minute expiry, label `ApiKey/<prefix>`) and deletes it when the request ends. It never goes through `CreateSession`, so it cannot evict the owner's own device sessions (cap of 6, LRU), and no long-lived, unscoped token exists that v1 would also accept.
-- Account state is checked at the boundary on every request, with the same rule as website login: an actor with `penalty_box = 1`, or an effective suspension (`suspended = 1` and `suspended_until` empty or not yet past), gets `403 account_restricted`. `active = 0` (has not played recently) is **not** a restriction; such players can log in to the website and must be able to use the API. F-31 adds the same suspension rule inside `IsAuthorized` for v1; the v2 boundary check stays as defence in depth and is in force before F-31 deploys.
+- Account state is checked at the boundary on every request: an actor with `penalty_box = 1`, or an effective suspension (`suspended = 1` and `suspended_until` empty or not yet past), gets `403 account_restricted`. This effective-suspension rule is a deliberate choice for token checks and is not the website-login rule: every login path refuses any `suspended = 1` whatever `suspended_until` says, so a lapsed but not yet cleared suspension can keep using an existing token but cannot log in until the flag is cleared. `active = 0` (has not played recently) is **not** a restriction; such players can log in to the website and must be able to use the API. F-31 adds the same suspension rule inside `IsAuthorized` for v1; the v2 boundary check stays as defence in depth and is in force before F-31 deploys.
 - A secret key is a server credential. Responses to secret-key requests never carry `Access-Control-Allow-Origin`, and a secret-key request that arrives with a browser `Origin` header is refused (`403 origin_not_allowed`) and recorded as `key.secret_in_browser` so the key can be rotated.
 - Origin allow-lists on publishable keys are friction against other websites reusing a key in a browser, not authentication: any non-browser client can send any `Origin`. Nothing is granted on a publishable key alone beyond `public` and `key` policies, and `key`-policy data is treated as public for exposure purposes (section 6.2).
 
@@ -236,7 +236,7 @@ Because the token table is shared, a token minted by v1 `Authorize` works on v2 
 
 Login hardening (task F-24, tested in H-05):
 
-- The per-username bucket is keyed on the resolved player id when the username exists, otherwise on the username trimmed and case- and accent-folded. The column collation is case- and accent-insensitive and ignores trailing spaces, so a bucket keyed on the raw string could be bypassed by changing case.
+- The per-username bucket is keyed on the database collation weight of the trimmed username (`WEIGHT_STRING(... COLLATE utf8mb4_unicode_ci)`, trailing space weights stripped), for every attempt whether or not the account exists. The column collation is case- and accent-insensitive and ignores trailing spaces of any width, so names the login lookup treats as one username share one bucket, and the bucket never reveals whether a name is registered. A name with no comparable characters is `422`; if the weight cannot be computed (or the column's collation is not the expected one) login is refused `503`, never keyed another way.
 - A correct password on a restricted account answers the same generic `401 invalid_credentials` as a wrong one (the website's distinct message confirms the password).
 - Besides per IP and per username, failures are also counted per app key (an extracted publishable key is the usual stuffing vehicle) and site-wide (circuit breaker); both raise a needs-attention item (H-07).
 - The login, reset and self-registration buckets fail **closed** (`503 unavailable`) if the limiter store is unreachable; other buckets fail open.
@@ -303,7 +303,7 @@ No request field is ever treated as the caller's identity or as a privilege flag
 
 Objects the caller may not know exist (drafts, Monarchy Only recommendations, officer-only calendar items) answer `404`, not `403`.
 
-**Child ids are resolved before policy, never trusted from the path.** Every id nested under a parent (`note_id` under `player_id`, `park_day_id` under `park_id`, `authorization_id` under a kingdom, `item_id` under an occurrence) is resolved through `ApiFacts` (`*_scope` or `child_scope`) and must belong to the parent in the path, else `404`. Routes whose rule depends on a row's owner ("own row") express it in the policy with a fact reference (`{'fact': 'attendance', 'id': 'path.attendance_id', 'field': 'player_id'}`), not in the handler.
+**Child ids are never trusted from the path.** A child id must belong to the parent in the path (`404` for a caller the parent allows); a parent-bound fact is verified after the policy tree allows, and a refused caller gets the parent leaf's own status (phase plan 3.6). Every id nested under a parent (`note_id` under `player_id`, `park_day_id` under `park_id`, `authorization_id` under a kingdom, `item_id` under an occurrence) is resolved through `ApiFacts` (`*_scope` or `child_scope`) and must belong to the parent in the path, else `404`. Routes whose rule depends on a row's owner ("own row") express it in the policy with a fact reference (`{'fact': 'attendance', 'id': 'path.attendance_id', 'field': 'player_id'}`), not in the handler.
 
 **`domain` policy routes** (actor required, the domain method decides) are the weakest link because they rely on legacy code being right. Each one gets its own entry in H-02's refusal table with a cross-tenant negative test, and the fan-out PR quotes the domain check it relies on.
 
@@ -319,16 +319,16 @@ Each schema property declares a tier. The Presenter computes the viewer's tier f
 | `authenticated` | any valid actor |
 | `self` | the actor is the subject player |
 | `officer` | the actor has edit authority over the subject's home park or kingdom (cascading as `HasAuthority` does), or is an ORK admin |
-| `admin` | ORK admin |
-| named rule | e.g. `player.real_name`: `officer`/`self`, or `authenticated` when the player opted in on their profile and is not restricted |
+| `admin` | ORK admin, and only when the request's effective scopes include `admin:read`; an admin acting through a key without that scope is capped at `officer` |
+| named rule | e.g. `player.given_name` / `player.surname` (one per opt-in): `officer`/`self`/admin always, otherwise `authenticated` when the player opted in to that field on their profile and is not restricted; `player.email` likewise with its own opt-in; `player.self_or_officer` for fields only the player and their officers see |
 
 The target is parity with the website: a field is public in v2 only if the corresponding page shows it to a logged-out visitor. Starting assignments (prior art: the gate and filter tables of unmerged PR #552) are in the catalog. Usernames, password metadata and email addresses are never `public`. Notes, dues history, dietary preferences and revocation reasons are `officer` or `self`. Every family task includes a parity audit step against its page template.
 
 Additional visibility rules:
 
-- **Restricted players.** Where the website hides a restricted player's profile, attendance or awards from logged-out visitors, the `key` and `public` routes return 404 for that player too. The rule lives in the `key` policy (using `ApiFacts::player_scope().restricted`), not in each handler.
+- **Restricted players.** The website never hides a restricted player's profile, attendance or awards; it hides only the real names and email. So a restricted player is never a 404: `given_name`, `surname` and `email` follow their named rules (which exclude restricted players for non-officers), and name search never matches a restricted player's real name unless the caller is an officer or admin (Phase 1 ruling F-18 I3; Phase 2 ruling P2-03).
 - **Waiver images.** No v2 response ever contains a URL or path to a waiver image; only the `waivered` flag (officer tier). See Phase 6 task S-10 for the storage issue.
-- **Survey anonymity.** For a survey configured as anonymous, respondent identity (player id, persona, name) is omitted from results, rows and exports for every tier, including admin.
+- **Survey anonymity (consent-based).** The domain has no anonymous-survey flag: identity is stored only for a response whose consent is `full` (with the data gate off, every response is anonymous). Respondent identity (player id, persona, and any free-text field the domain marks identifying) is emitted only for `full`-consent responses and only on `survey.manage` routes; results never carry identity, and `partial` rows follow the domain's minimum-cell rule (P2-26).
 - **Cost of tiering.** The viewer's tier is memoised per request by (actor, home park), not computed per item, so a 200-item page does not run 200 authority checks.
 - **Bulk exposure.** Person-level `key` routes (profiles, attendance, awards, rosters) are public data one record at a time but a location-and-schedule history in bulk. Without an actor they cost 5 (section 6.4) and the per-IP daily cap inside a key applies.
 
@@ -353,14 +353,14 @@ Additional visibility rules:
 
 Each route has a cost class (`x-ork-cost`: 1, 5 or 25). Explorer queries, distance matrices, geocoding and weather archive fetches cost 25 and have their own hard daily caps per actor. Explorer runs keep the existing per-player single-flight lock, 10 second statement timeout and 5,000 row cap, surfaced as `429` with `Retry-After` and `503`.
 
-Responses carry `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset`; `429` adds `Retry-After`. If memcached is unreachable the limiter fails open and logs, except the login, self-registration and failed-authentication buckets, which fail closed; authentication itself always fails closed.
+Responses carry `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset`; `429` adds `Retry-After`. If memcached is unreachable the limiter fails open and logs, except the login, self-registration and username-availability buckets, which fail closed; the failed-authentication bucket fails open like the others (ruling I3). Authentication itself always fails closed.
 
 Further abuse controls:
 
 - **Client IP is only as good as the edge.** nginx takes the client address from `CF-Connecting-IP` for any trusted peer, including the host-side proxy range. If the origin can be reached without passing through the CDN, that header can be forged and every per-IP bucket is advisory. Restricting origin ingress to the CDN (or authenticated origin pulls) is therefore a go-live precondition (F-25, H-14), not a runbook nicety.
 - IPv6 clients are bucketed by /64, since one host commonly controls a whole /64.
 - Third-party cost: besides per-actor caps, each paid upstream (geocoding, weather archive) has a site-wide daily cap (`ORK_API_GEOCODE_DAILY_GLOBAL`, `ORK_API_WEATHER_ARCHIVE_DAILY_GLOBAL`); reaching it answers `503` for the rest of the day and raises a needs-attention item.
-- Heavy public reports (the aggregate report routes) cache their results server-side keyed by normalised parameters, cost 5 on a cache miss, and share a site-wide concurrency limit of 4 running report queries (`503 busy` beyond it). Explorer runs are also limited to 4 concurrent site-wide, in addition to the per-player single-flight lock.
+- Heavy reports (the aggregate report routes) cache their results server-side keyed by normalised parameters, are charged cost 5 on every call (the limiter charges before the handler runs; the server cache avoids the database work, not the charge), and share a site-wide concurrency limit of 4 running report queries (`503 busy` beyond it) (P2-35). Explorer runs are also limited to 4 concurrent site-wide, in addition to the per-player single-flight lock.
 - Person-level `key` routes cost 5 when there is no actor, and a publishable key's quota also applies per IP per day (5,000), so one extracted key cannot pull the whole player base from one address.
 
 ### 6.5 CORS, headers, transport
@@ -373,10 +373,10 @@ Further abuse controls:
 
 ### 6.6 Audit
 
-- `ork_api_audit`: key lifecycle events, and one row per mutating v2 request (request id, key id, actor, operation id, path parameters, status). No bodies, no secrets.
+- `ork_api_audit`: key lifecycle events, and one row per mutating v2 request (request id, key id, actor, operation id, path parameters, status): a row is written only for a mutating request that reached `PolicyCheck` with a verified key (ruling G-07); refusals before that point (keyless 401, 429, scope 403, precondition 412/428, body or input 400/422) mutate nothing and are counted in `ork_api_usage` and `auth.denied_burst` instead. A future keyless write route must audit itself. No bodies, no secrets.
 - **Sensitive reads are audited too**: one `request.read_sensitive` row per successful request to a route with scope `players:sensitive`, `admin:read` or an export or explorer route, and per request that returned officer-tier person data. The ORK has had compromised officer accounts before; reads are where that abuse shows.
 - **Security signals** are aggregated per minute rather than one row per event: `auth.denied_burst` (failed key or token per IP), `auth.login_failed` and `auth.login_locked` (per key, per username bucket, site-wide), `authz.denied_burst` (policy denials per actor, the signature of id-walking), `origin.denied`, `key.secret_in_browser`. H-07 turns them into needs-attention items.
-- **Retention**: `ork_api_audit` rows are kept 400 days; the `ip` column is truncated to /24 (IPv4) or /48 (IPv6) after 90 days. `ApiAudit::purge_expired()` runs from the existing daily job runner.
+- **Retention**: `ork_api_audit` rows are kept 400 days; the `ip` column is truncated to /24 (IPv4) or /48 (IPv6) after 90 days. `ApiAudit::purge_expired()` runs daily from `bin/api-maintenance.php`, scheduled by a host cron line in the F-25 runbook (the repository has no shared job runner; each `bin/*.php` job carries its own cron line).
 - **Tamper resistance** is limited: the application's database user can modify audit rows. The runbook (F-25) asks whoever runs production to ship the PHP error log and the `ork_api_audit` stream to storage the application cannot write, and to grant the app user only `INSERT, SELECT, DELETE` on that table if per-table grants are available.
 - Existing `DangerAudit` rows keep working for v2 writes because the boundary resolves the actor through `IsAuthorized`, which is what that class reads. Its redaction list gains the new header and field names.
 
@@ -479,7 +479,7 @@ These steps need access agents do not have. Each is tracked on the H-14 checklis
 | Cloudflare and origin runbook (F-25): apply the edge rules and restrict origin ingress to Cloudflare (or authenticated origin pulls), then confirm in writing | The upstream `amtgard/ORK3` infrastructure maintainer (U12) | v2 GA waits on the written confirmation that origin ingress is Cloudflare-only |
 | Enable GitHub Actions on `baltinerdist/ORK3-tobias` and `amtgard/ORK3`, and make the `api.yml` jobs required checks on the default branches | Repository admins of each (U5) | GA (CI green and required on both) |
 | Development database dump scrub: the copy of the nightly production backup handed to developers excludes `ork_session` rows and blanks session-token columns (including `ork_mundane.token`), password-verifier columns (`ork_credential` and any password hash on `ork_mundane`), IdP access and refresh tokens (`ork_idp_auth`) and `ork_api_idempotency` bodies. Production disaster-recovery backups stay intact | Whoever produces the dump | Not a GA gate; applies now, independent of v2 |
-| F-31 production deploy: code first, then the token-hashing migration, then a check that existing sessions still work (F-31 entry) | Whoever deploys | GA (H-14) |
+| F-31 production deploy: the column-widening migration first, then the code, then the token-hashing migration, then a check that existing sessions still work (F-31 entry; the code cannot store a 64-character digest in today's 35-character columns) | Whoever deploys | GA (H-14) |
 | Production configuration constants (pepper, cursor secret, docs key, kill switch; 3.12 of Phase 1) | Whoever deploys | GA |
 
 Related project, outside this plan: upgrade the containers to PHP 8.3 or 8.4 (U4). v2 is not waiting on it and stays 8.1-compatible; once it lands, D3's swagger-php pin and the `php81` CI job can be revisited.
@@ -506,7 +506,7 @@ The maintainer answered every open decision on 2026-11-24. This table is the rec
 | U11 | Visibility versus v1 | **Tighten to website parity** | The migration guide documents every field difference per consumer-facing method (V-09) |
 | U12 | Cloudflare changes | Runbook **handed to the upstream `amtgard/ORK3` infrastructure maintainer** | v2 GA waits on their written confirmation that origin ingress is Cloudflare-only (F-25, H-14, 11.1) |
 | U13 | RapiDoc version | **Pin 12.3.0**, vendored with SRI | 3.1 render check and stop condition kept; theming via RapiDoc 12's CSS variables and `color-scheme` (D19, F-01, F-26) |
-| U14 | Keyless access | **Allow** keyless aggregate and reference endpoints at a low per-IP rate (default) | As 6.4, with server-side result caching and the report concurrency limit |
+| U14 | Keyless access | **Allow** keyless aggregate and reference endpoints at a low per-IP rate (default) | As 6.4, with server-side result caching and the report concurrency limit. Narrowed by U-P2-1 (2026-12-01): reports that name individual players (class masters, crown, reeve and corpora qualified, guilds, player and custom awards, beltline, tournaments, active players, and the single-park and player-detail forms of park and new-player attendance) require a signed-in caller, matching the website; pure aggregates stay keyless and cached (catalog section 13) |
 | U15 | `acts_as_owner` keys | **Keep, restricted** | Secret only, IP allow-list, mandatory expiry, no `admin:write`, ephemeral per-request session, owner notified, plus owner confirmation (U7×U15) |
 | U16 | Absolute session age on v2 | **180 days** (default) | `ORK_API_SESSION_MAX_AGE_DAYS = 180` |
 | U17 | Password reset on v2 | **Website only** for v2.0 (default) | `POST /password-resets` not ported; a token-based reset is a future item |
@@ -558,3 +558,4 @@ The maintainer answered every open decision on 2026-11-24. This table is the rec
 - Admin maintenance and server-health operations removed from the catalog (E2); development dump scrub recorded (E1); park-local times confirmed and per-park time zone recorded as a future item (E3); `oasdiff` and `openapi-typescript` approved (E4).
 - Counts: Phase 1 now 33 tasks (F-31, F-32, F-33 added); totals 109 scheduled tasks in Phases 1 to 5, 127 documented. No task removed.
 
+**2026-11-24, Phase 1 pre-flight scan.** Rulings R-01 to R-50 were applied to `02-phase-1-foundation.md` (list at its end). Matching edits here: 5.2 no longer calls the effective-suspension rule "the same rule as website login" (R-43); 5.1 names `ORK_API_KEY_PEPPER_VERSION` (R-25); 6.6 schedules the audit purge through `bin/api-maintenance.php` and a cron line, since no daily job runner exists (R-32); 11.1 deploys F-31 as widen migration, code, then hashing migration (R-42); 3.2 points at Phase 1 section 3.10 for the exact middleware nesting (R-08, R-09).

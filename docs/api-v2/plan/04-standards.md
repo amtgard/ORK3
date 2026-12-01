@@ -42,7 +42,7 @@ Never read identity or privilege from the request: the actor is `$ctx->actorId()
 1. `path`, HTTP method attribute, `operationId` (camelCase verbNoun, unique, never renamed after release).
 2. `summary` (one line, imperative) and `description` (what it returns or changes, who may call it, side effects, limits).
 3. `tags`: exactly one, from the list in `orkservice/Api/src/V2/OpenApi.php`.
-4. `security`: explicit. `[[], ['orkKey' => []]]` for public (no credential needed; a key, when sent, raises the rate limit, so generated clients should send it if configured), `[['orkKey' => []]]` for key-only, `[['orkKey' => [], 'bearer' => []]]` when an actor is needed.
+4. `security`: explicit. `[[], ['orkKey' => []]]` for public (no credential needed; a key, when sent, raises the rate limit, so generated clients should send it if configured), `[['orkKey' => []]]` for key-only, `[['orkKey' => [], 'bearer' => []]]` when an actor is needed, and `[[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]]` for a public route whose output widens with an actor (drafts for managers, officer-tier fields) and for `calendar_item.view`; the description then says what the actor adds.
 5. Every path, query and header parameter with `description`, `schema` and, for query parameters, bounds (`minimum`, `maximum`, `maxLength`, `enum`). Path parameters are `$ref`s to the shared parameters in `OpenApi.php` (names fixed in the catalog, section 0). Array query parameters declare `style: form, explode: false` (comma-separated) and `maxItems`.
 6. A request body schema for `POST`, `PUT`, `PATCH`, with `additionalProperties: false`, descriptions and at least one example. `PATCH` bodies have no `required` list: an absent property is left unchanged, `null` clears a nullable property, and any other value replaces it (merge semantics on the top level only; nested objects are replaced whole).
 7. Responses: the success response with a schema reference and an example; and each error it can return, by reference to the shared problem responses (401, 403, 404, 409, 412, 422, 428, 429 as applicable). JSON success bodies are always an envelope (`<Name>Envelope` or `<Name>ListEnvelope`, synthesized by the build from the data schema; never hand-written). Non-JSON responses (CSV, ICS, XLSX, plain-text exports, and `/openapi.json` itself) set `x-ork-stream: true` and declare their media type with `schema: {type: string}` (`format: binary` for XLSX).
@@ -50,10 +50,13 @@ Never read identity or privilege from the request: the actor is `$ctx->actorId()
    - `x-ork-scope`: one scope from `Ork\Api\Auth\Scopes::ALL`, or `public`.
    - `x-ork-policy`: a policy from the registry with its arguments, or `any`/`all` of several.
    - `x-ork-cost`: 1, 5 or 25.
+   - `x-ork-person-level`: `true` or `false`, required on every operation whose `x-ork-policy` includes `key` (OP-13), and omitted on every other operation (OP-16), where it has no effect. `true` where the response exposes where and when named people play, their awards, rosters or profiles (attendance by park or occurrence, recent attendees, player profiles, award and dues lists); the compiler emits `person_level` and the kernel then charges such a route at least cost 5 while the caller has no actor (overview 6.4).
    - `x-ork-cache`: seconds, only on `GET` routes whose response is identical for every viewer without a token.
    - `x-ork-idempotent`: `required` or `optional`, on retry-prone writes.
+     `Idempotency-Key` is ignored (never stored, never replayed) on routes without `x-ork-idempotent`. The F-28 `createPlayerNote` route is the reference for `optional`: header parameter, 409 and a replay test.
    - `x-ork-if-match`: `true` where the resource carries a version.
    - `x-ork-replaces`: the v1 `Class/Method` names this operation supersedes, if any.
+   - `x-ork-max-body`: the route's request body cap in bytes (default 65536); upload routes set it explicitly and never above 6 MiB (6291456, RB-03).
    - `x-ork-stream`: `true` on operations whose success body is not a JSON envelope.
    - `x-ork-sunset`: an RFC 3339 date, only together with `deprecated: true`; the kernel then sends `Deprecation`, `Sunset` and a `Link rel="successor-version"` header on that operation.
 
@@ -68,12 +71,12 @@ website shows the same value to a logged-out visitor. When unsure, choose the st
 - A property above `public` is never in `required`: it is omitted, not nulled, when the viewer's tier hides it.
 - Enums are lower-case snake_case strings. Clients must tolerate unknown enum values and unknown properties (say so in
   the tag description); adding either is an additive change.
-- No `oneOf`, `anyOf`, `allOf` or `not` in v2.0 schemas. A mixed list (calendar entries, search hits) is one flat schema
+- No `oneOf`, `anyOf`, `allOf` or `not` in v2.0 schemas, except the nullable reference `oneOf: [{$ref: X}, {type: 'null'}]` (SC-06). A mixed list (calendar entries, search hits) is one flat schema
   with a `kind` enum and kind-specific properties declared nullable.
 - Times: instants (created, modified, expiry, last used) are `format: date-time`, emitted in UTC with `Z`, converted
   from the server time zone by the Presenter. Wall-clock times people entered for a place (event and occurrence start
   and end, schedule items, park days) are not instants: emit them as `format: local-date-time`
-  (`YYYY-MM-DDTHH:MM:SS`, no offset) or `format: time` (`HH:MM`), exactly as stored, and never convert them.
+  (`YYYY-MM-DDTHH:MM:SS`, no offset) or, for a time of day, `type: string` with `pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'` (`HH:MM`; not `format: time`, which Redocly validates as RFC 3339 with seconds and an offset), exactly as stored, and never convert them.
 - Resources that take `If-Match` carry their current version in the body as `etag`, so list responses are usable.
 - Schema names are PascalCase, unique, and prefixed with the family noun unless the schema is one of the shared ones
   in `src/V2/Schemas/Shared/` (`PlayerSummary`, `ParkSummary`, `Officer`, …): `CourtReport`, not `Report`.
@@ -111,7 +114,7 @@ The in-app explorer reads the committed spec, so there is no separate documentat
 - [ ] Tests: happy path per tier, missing key, missing scope, missing actor, cross-tenant, unknown id, invalid input.
 - [ ] New SQL uses bound parameters and has an `EXPLAIN` in the PR.
 - [ ] Free text passed into a legacy (non-`Api*`) method: the PR quotes the line that binds it.
-- [ ] Child ids under a parent path are checked through a fact reference in the policy, not in the handler.
+- [ ] Child ids under a parent path are checked through a fact reference in the policy, not in the handler. Exception: on `public` and `key` routes, which take no fact reference, the handler verifies the pair through `ApiFacts` or the family's `ApiData` lookup and answers 404 on a mismatch.
 - [ ] Generated files regenerated, not hand-edited.
 ```
 
@@ -124,15 +127,19 @@ Each rule has an id, used in error output and in the linter's tests. All are err
 | OP-01 | Operation has `operationId`, unique across the document, matching `^[a-z][A-Za-z0-9]+$` |
 | OP-02 | `summary` present, at most 80 characters; `description` present, at least 40 characters |
 | OP-03 | Exactly one tag, and the tag is declared in `OpenApi.php` |
-| OP-04 | `security` is explicitly present; an entry that is an empty requirement (`[]`, "no credential") is allowed only with `x-ork-policy: public`, where the value is exactly `[[], ['orkKey' => []]]` |
+| OP-04 | `security` is explicitly present; an entry that is an empty requirement (`[]`, "no credential") is allowed only with `x-ork-policy: public` or `calendar_item.view`, where the value is exactly `[[], ['orkKey' => []]]`, or exactly `[[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]]` when an actor widens the output (Phase 2 ruling P2-05). The three-element form requires `x-ork-actor-adds: "<text>"` (non-empty, at most 300 characters; the build appends it to the description as "With a Bearer token: ...") and the annotation is forbidden with any other form |
 | OP-05 | `x-ork-scope` present and in `Scopes::ALL` or `public` |
 | OP-06 | `x-ork-policy` present; every policy name exists in `PolicyRegistry::names()`; every `path.`/`query.`/`body.` reference resolves to a declared parameter or body property |
-| OP-07 | Consistency: policy `public` ⇔ scope `public` ⇔ `security` contains the empty requirement. Any policy other than `public`, `key`, `link_token` requires the `bearer` security requirement |
+| OP-07 | Consistency: policy `public` ⇔ `security` contains the empty requirement; scope `public` ⇔ policy `public`, `link_token` or `calendar_item.view` (self-deciding policies; a link-token write is the only non-public-policy write with scope `public`, OP-10). Any policy other than `public`, `key`, `link_token`, `calendar_item.view` requires the `bearer` security requirement (P2-05). `calendar_item.view` with scope `public` requires the empty requirement, and the empty requirement on it requires scope `public` |
 | OP-08 | `x-ork-cost` is 1, 5 or 25 |
 | OP-09 | `x-ork-cache` only on `GET` and only with policy `public` or `key` (`key` routes are cached `private` only, overview section 7). Tiered response schemas are allowed: a cacheable variant is only ever emitted for a Principal with no actor, whose tier is always `public` (F-20) |
 | OP-10 | Non-GET operations: no `x-ork-cache`; scope is not `public` unless policy is `link_token` |
 | OP-11 | Path matches `^/v2/[a-z0-9{}_./-]+$`, parameters are snake_case, no trailing slash, no verbs from a deny list (`get`, `list`, `create`, `update`, `delete`, `set`, `do`) as a path segment |
 | OP-12 | Handler method exists, is public, and has the signature `(Request, Context): Result` |
+| OP-13 | Every operation whose `x-ork-policy` tree includes `key` declares `x-ork-person-level` as a boolean (a declared value on any other operation must also be a boolean; OP-16 then forbids it there) |
+| OP-14 | Every policy leaf (including each leaf inside `any`/`all`) names only arguments its policy declares in `ARGS`, supplies every required argument, and gives any argument with a declared enum a value from it when the value is a literal. A value that is a `path.`/`query.`/`body.` reference or a fact reference is not a literal and is not enum-checked; the inside of a fact reference is checked: only the keys `fact`, `id`, `field` and `parent`, with `fact`, `id` and `field` present as strings, and its `id`/`parent` references resolve as in OP-06 (the kind of fact is the engine's list and is not checked). The linter reads `ARGS` from the policy classes through `PolicyRegistry`, the same test `PolicyEngine::checkArgs` runs at request time |
+| OP-15 | `deprecated: true` operations declare `x-ork-successor`, the `operationId` or the path of another operation in the document, `x-ork-successor` appears only on deprecated operations, and the target is neither the operation itself nor itself deprecated. The compiler emits it as the route's `successor` path (plan 3.9) and the kernel sends it as `Link: <path>; rel="successor-version"` |
+| OP-16 | `x-ork-person-level` is forbidden on any operation whose `x-ork-policy` tree (including every leaf inside `any`/`all`) does not include `key`: the kernel reads it only on `key` routes (`Kernel/PersonLevel.php`), so on any other policy a `true` or `false` is dead text that later authors copy (ruling J-4; Phase 2 gate, wave 2C review C-8). Lands with the one-time sweep that removes the annotation from the Phase 2 operations that carry it (K-4, SW-1); until then the build does not enforce it |
 | PA-01 | Every parameter has `description` and `schema`; path parameters are `required` and typed integer or a pattern-bound string |
 | PA-02 | Numeric query parameters have `minimum` and `maximum`; string query parameters have `maxLength` or `enum`; `limit` parameters cap at 200 |
 | PA-03 | No parameter or body property is named (case- and separator-insensitive) `token`, `key`, `api_key`, `session`, `password_salt`, `requested_by`, `caller_user_id`, `caller_id`, `viewer_id`, `actor_id`, `user_id`, `by_whom_id`, `created_by`, `entered_by`, `suspended_by_id`, `owner_player_id`, `is_admin`, `admin`, `include_drafts`, `include_hidden`, `as_user`, `impersonate`, `mundane_id` (deny list held in the linter). Reviewed exceptions are listed in the linter with a reason, the same way as SC-03 (for example `password` and `current_password` on the credentials and login inputs, `given_by_id` on award inputs, where it is a real attribute and not the actor) |
@@ -140,7 +147,7 @@ Each rule has an id, used in error output and in the linter's tests. All are err
 | PA-05 | Array query parameters declare `style: form`, `explode: false` and `maxItems` |
 | RB-01 | `POST`/`PUT`/`PATCH` with a body declare a schema with `additionalProperties: false` and at least one example |
 | RB-02 | Request schemas use only validator-supported keywords |
-| RB-03 | Upload routes declare `multipart/form-data` and a `max_body` no larger than 6 MiB |
+| RB-03 | Upload routes declare `multipart/form-data` and `x-ork-max-body` set and no larger than 6 MiB (6291456 bytes); no operation declares more than that |
 | RS-01 | At least one 2xx response; 200 and 201 JSON responses reference a synthesized envelope schema (`<Name>Envelope` / `<Name>ListEnvelope`); operations with `x-ork-stream: true` instead declare a non-JSON media type with a string schema; 201 documents `Location` |
 | RS-02 | Declared error responses are references to the shared problem responses; any operation with a non-public policy declares 401 and 403; any with a path parameter declares 404; any with a body declares 422 |
 | RS-03 | `x-ork-idempotent: required` operations declare the `Idempotency-Key` header parameter and 409; `x-ork-if-match` operations declare `If-Match`, 412 and 428 |
@@ -149,12 +156,13 @@ Each rule has an id, used in error output and in the linter's tests. All are err
 | SC-03 | No response schema declares a property named `username`, `password`, `password_salt`, `password_expires`, `token`, `xtoken`, `secret_hash`, `access_token`, `refresh_token`, `appauthkey`, `code_hash`, `edit_key`, `waiver_url` unless the property is listed in the linter's reviewed exceptions (currently: `token` on the `Session` schema only). Capability tokens returned when an attendance or self-registration link is created are named `link_token`, which is not on the list |
 | SC-04 | Schema names are PascalCase and unique; no inline anonymous object schemas in responses |
 | SC-05 | In response schemas, every `public` property is in `required` and every property above `public` is not |
-| SC-06 | No `oneOf`, `anyOf`, `allOf` or `not` anywhere; nullability only as `type: [T, 'null']`; enum values match `^[a-z0-9_]+$` |
+| SC-06 | No `oneOf`, `anyOf`, `allOf` or `not` anywhere, with one exception: a nullable reference written exactly `oneOf: [{$ref: X}, {type: 'null'}]` (what `ref: X, nullable: true` renders as in 3.1; the compiler inlines X with `nullable: true`, and `x-ork-visibility` sits on the wrapper). Any other nullability only as `type: [T, 'null']`; enum values match `^[a-z0-9_]+$` |
 | DOC-01 | Every public method on a class under `src/V2/Resources` either has an operation attribute or is listed as a private helper by being non-public (a public method with no attribute is an error) |
 | DOC-02 | `info.version` matches `^2\.\d+\.\d+$`. The version constant in `OpenApi.php` is owned by the orchestrator, never by a task: it stays `2.0.0` until general availability (T0), and after T0 the orchestrator bumps the minor version once per merged change set that adds operations or properties. The bump requirement is enforced by the CI `breaking` job against the base branch, not by the local build (a task branch has no stable "previous spec" to compare with) |
+| DOC-03 | Every name in `Idempotency::NEVER_STORE` (operations whose responses carry a credential) is a compiled `operationId` or one of the reserved credential-operation names listed in the linter, and `POST /v2/sessions` and `POST /v2/me/sessions/current/rotate` carry an id from that list, so a rename cannot silently start storing credentials |
 | MAP-01 | Each `x-ork-replaces` entry matches `^[A-Za-z]+/[A-Za-z0-9]+$` and is not repeated within one operation. A v1 method may be listed by several operations; `v1-map.json` maps each method to the sorted list of its operation ids |
 
-`--check` additionally fails when the regenerated `openapi.v2.json`, `routes.v2.php`, `schemas.v2.php` or `v1-map.json` differ from the files on disk. In CI and on the integration branch the files on disk are the committed ones. On a task branch (generated files deliberately not committed) the task runs a plain build first, so `--check` there proves lint passes and the build is deterministic, which is all a task branch can prove.
+The normal build (`php tools/api-spec/build.php`) runs every rule before it writes anything: a route that fails lint never compiles, and the generated files are left as they were. `--check` also runs `redocly lint` on the freshly built spec (redocly is found under `ORK_API_TOOLS_ROOT`, then this checkout, then the main checkout; when none has it a notice is printed and the step is skipped) and additionally fails when the regenerated `openapi.v2.json`, `routes.v2.php`, `schemas.v2.php` or `v1-map.json` differ from the files on disk. In CI and on the integration branch the files on disk are the committed ones. On a task branch (generated files deliberately not committed) the task runs a plain build first, so `--check` there proves lint passes and the build is deterministic, which is all a task branch can prove.
 
 `build.php` never loads `startup.php` (no database, no `Ork3::$Lib`). It loads Composer's autoloader from `vendor/autoload.php`, and when that is absent (a worktree under `.worktrees/`) from the main checkout, located with `git rev-parse --path-format=absolute --git-common-dir` + `/../vendor/autoload.php`; it prints which one it used. The hook and `gates.sh` resolve `vendor/` and `node_modules/.bin/redocly` the same way, so the gates also run inside worktrees.
 

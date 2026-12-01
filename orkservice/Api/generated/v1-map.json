@@ -1,0 +1,470 @@
+{
+    "Attendance/GetAdjacentParkDates": [
+        "getParkAttendanceAdjacentDates"
+    ],
+    "Attendance/GetAttendanceLinkInfo": [
+        "getAttendanceLinkByToken"
+    ],
+    "Attendance/GetAttendanceLinks": [
+        "listAttendanceLinks"
+    ],
+    "Attendance/GetClasses": [
+        "listAttendanceClasses"
+    ],
+    "Attendance/GetExistingSignin": [
+        "getMyAttendanceLinkSignIn"
+    ],
+    "Attendance/GetPlayerLastClass": [
+        "getMyLastAttendanceClass"
+    ],
+    "Authorization/Authorize": [
+        "createSession"
+    ],
+    "Authorization/DestroySession": [
+        "deleteCurrentSession"
+    ],
+    "Authorization/DestroySessionsForUser": [
+        "deleteMySessions"
+    ],
+    "Authorization/GetAuthorizations": [
+        "listMyAuthorizations",
+        "listPlayerAuthorizations"
+    ],
+    "Authorization/ListSessionsForToken": [
+        "listMySessions"
+    ],
+    "Authorization/WhoAmI": [
+        "getMe"
+    ],
+    "AuthorizationGate/HasAuthority": [
+        "createMyAuthorizationCheck"
+    ],
+    "Award/GetAwardList": [
+        "listAwards"
+    ],
+    "Award/GetAwardOptionGroups": [
+        "listKingdomAwardOptions"
+    ],
+    "Calendar/Next": [
+        "listCalendar"
+    ],
+    "Court/GetCourtAwards": [
+        "getCourt",
+        "listCourtLines"
+    ],
+    "Court/GetCourtDetail": [
+        "getCourt"
+    ],
+    "Court/GetCourtList": [
+        "listCourts"
+    ],
+    "Court/GetCourtNotes": [
+        "getCourt",
+        "listCourtNotes"
+    ],
+    "Court/GetCourtReportDetail": [
+        "getCourtReport"
+    ],
+    "Court/GetCourtReportList": [
+        "listCourtReports"
+    ],
+    "Court/GetCourtState": [
+        "getCourtState"
+    ],
+    "Court/GetStalledCourts": [
+        "listStalledCourts"
+    ],
+    "Court/GetUnrecordedCourts": [
+        "listUnrecordedCourts"
+    ],
+    "EraPhoenice/GetDate": [
+        "getEraPhoeniceDate"
+    ],
+    "EraPhoenice/GetHolidays": [
+        "listEraPhoeniceHolidays"
+    ],
+    "EraPhoenice/GetToday": [
+        "getEraPhoeniceToday"
+    ],
+    "Event/GetEvent": [
+        "getEvent"
+    ],
+    "Event/GetEventDetail": [
+        "getOccurrence"
+    ],
+    "Event/GetEventDetails": [
+        "listEventOccurrences"
+    ],
+    "Event/GetEvents": [
+        "listEvents"
+    ],
+    "Event/GetRsvpList": [
+        "listEventOccurrenceRsvps"
+    ],
+    "Event/GetUpcomingRsvps": [
+        "listMyRsvps"
+    ],
+    "Heraldry/GetHeraldryUrl": [
+        "getEventHeraldry",
+        "getKingdomHeraldry",
+        "getParkHeraldry",
+        "getPlayerHeraldry",
+        "getUnitHeraldry"
+    ],
+    "Kingdom/GetAwardList": [
+        "listKingdomAwards"
+    ],
+    "Kingdom/GetKingdomDetails": [
+        "getKingdom"
+    ],
+    "Kingdom/GetKingdomParkTitles": [
+        "listKingdomParkTitles"
+    ],
+    "Kingdom/GetKingdomShortInfo": [
+        "getKingdom"
+    ],
+    "Kingdom/GetKingdoms": [
+        "listKingdoms"
+    ],
+    "Kingdom/GetOfficers": [
+        "listKingdomOfficers"
+    ],
+    "Kingdom/GetParks": [
+        "listKingdomParks"
+    ],
+    "Kingdom/GetPrincipalities": [
+        "listKingdomPrincipalities"
+    ],
+    "KingdomProfile/ExportKingdomEventsIcs": [
+        "getKingdomEventsIcs"
+    ],
+    "KingdomProfile/GetKingdomCalendarFeed": [
+        "listKingdomCalendar"
+    ],
+    "Live/GetRecent": [
+        "listLiveRecent"
+    ],
+    "Live/GetStats": [
+        "getLiveStats"
+    ],
+    "Map/GetParkLocations": [
+        "listMapParks"
+    ],
+    "Park/GetOfficers": [
+        "listParkOfficers"
+    ],
+    "Park/GetParkDayTypeForDate": [
+        "getParkDayType"
+    ],
+    "Park/GetParkDays": [
+        "listParkDays"
+    ],
+    "Park/GetParkDetails": [
+        "getPark"
+    ],
+    "Park/GetParkShortInfo": [
+        "getPark"
+    ],
+    "Park/PlayAmtgard": [
+        "listParksNearby"
+    ],
+    "ParkProfile/GetParkAttendanceAverages": [
+        "getParkAttendanceAverages"
+    ],
+    "Player/AddNote": [
+        "createPlayerNote"
+    ],
+    "Player/AttendanceForPlayer": [
+        "listPlayerAttendance"
+    ],
+    "Player/AwardsForPlayer": [
+        "listPlayerAwards"
+    ],
+    "Player/ClearNotes": [
+        "deletePlayerNotes"
+    ],
+    "Player/EditNote": [
+        "updatePlayerNote"
+    ],
+    "Player/GetBeltlineForPlayer": [
+        "getPlayerBeltline"
+    ],
+    "Player/GetDietaryPreferences": [
+        "getPlayerDietaryPreferences"
+    ],
+    "Player/GetDues": [
+        "listPlayerDues"
+    ],
+    "Player/GetDuesStanding": [
+        "getPlayerDuesStanding"
+    ],
+    "Player/GetLadderProgress": [
+        "listPlayerLadderProgress"
+    ],
+    "Player/GetNotes": [
+        "listPlayerNotes"
+    ],
+    "Player/GetOfficerRoles": [
+        "listPlayerOfficerRoles"
+    ],
+    "Player/GetPeerAwardRecommendations": [
+        "listRecommendationsPeers"
+    ],
+    "Player/GetPlayer": [
+        "getPlayer"
+    ],
+    "Player/GetPlayerAttendanceList": [
+        "listPlayerAttendance"
+    ],
+    "Player/GetPlayerClasses": [
+        "listPlayerClasses"
+    ],
+    "Player/GetPlayerMilestones": [
+        "listPlayerMilestones"
+    ],
+    "Player/GetReconcilePageData": [
+        "getPlayerAwardReconciliation"
+    ],
+    "Player/GetRevokedAwardsForPlayer": [
+        "listPlayerRevokedAwards"
+    ],
+    "Player/GetSecondsForRecommendations": [
+        "listRecommendationSeconds"
+    ],
+    "Player/RemoveNote": [
+        "deletePlayerNote"
+    ],
+    "Report/AttendanceForDate": [
+        "listParkAttendance"
+    ],
+    "Report/AttendanceForEvent": [
+        "listEventOccurrenceAttendance"
+    ],
+    "Report/AttendanceSummary": [
+        "listReportsAttendanceSummary"
+    ],
+    "Report/BeltlineData": [
+        "getReportsBeltline"
+    ],
+    "Report/ClassMasters": [
+        "listReportsClassMasters"
+    ],
+    "Report/CrownQualed": [
+        "listReportsCrownQualified"
+    ],
+    "Report/CustomAwards": [
+        "listReportsCustomAwards"
+    ],
+    "Report/EventAttendanceReport": [
+        "listReportsEventAttendance"
+    ],
+    "Report/GetActiveKingdomsSummary": [
+        "listReportsActiveKingdoms"
+    ],
+    "Report/GetActivePlayers": [
+        "listReportsActivePlayers"
+    ],
+    "Report/GetApiUsage": [
+        "getAdminApiUsageV1"
+    ],
+    "Report/GetAttendanceDates": [
+        "getParkAttendanceDates"
+    ],
+    "Report/GetAuthorizations": [
+        "listReportsRostersAuthorizations"
+    ],
+    "Report/GetClosestParks": [
+        "listReportsClosestParks"
+    ],
+    "Report/GetCommunityAppVersions": [
+        "listAdminAppVersions"
+    ],
+    "Report/GetCorporaQualified": [
+        "listReportsCorporaQualified"
+    ],
+    "Report/GetDistinctPlayerStats": [
+        "getReportsDistinctPlayerStats"
+    ],
+    "Report/GetDuesPaidList": [
+        "listReportsRostersDuesPaid"
+    ],
+    "Report/GetInactiveKingdoms": [
+        "listAdminReportInactiveKingdoms"
+    ],
+    "Report/GetInactiveParks": [
+        "listAdminReportInactiveParks"
+    ],
+    "Report/GetKingdomExtendedParkAverages": [
+        "getReportsKingdomExtendedParkAverages"
+    ],
+    "Report/GetKingdomOfficerDirectoryMerged": [
+        "listReportsOfficerDirectory"
+    ],
+    "Report/GetKingdomParkAverages": [
+        "listReportsKingdomParkAverages"
+    ],
+    "Report/GetKingdomParkMonthlyAverages": [
+        "listReportsKingdomParkMonthlyAverages"
+    ],
+    "Report/GetLadderAwardGrid": [
+        "listReportsLadderGrid"
+    ],
+    "Report/GetMonthlyChartData": [
+        "listReportsMonthlyChart"
+    ],
+    "Report/GetNewPlayerAttendance": [
+        "getReportsNewPlayerAttendance"
+    ],
+    "Report/GetNewPlayerAttendanceByKingdom": [
+        "getReportsNewPlayerAttendance",
+        "listAdminReportNewPlayerAttendanceByKingdom"
+    ],
+    "Report/GetParkActivity": [
+        "listAdminReportParkActivity"
+    ],
+    "Report/GetParkDistanceMatrix": [
+        "getReportsParkDistanceMatrix"
+    ],
+    "Report/GetParkFieldCountToday": [
+        "getParkFieldCount"
+    ],
+    "Report/GetPlayerRoster": [
+        "listKingdomPlayers",
+        "listParkPlayers"
+    ],
+    "Report/GetPlayerStatusReconciliation": [
+        "listReportsPlayerStatusReconciliation"
+    ],
+    "Report/GetRecapTrendSeries": [
+        "getRecapTrend"
+    ],
+    "Report/GetReeveQualified": [
+        "listReportsReeveQualified"
+    ],
+    "Report/GetSigninTrendSeries": [
+        "getRecapTrend"
+    ],
+    "Report/GetTopParksByAttendance": [
+        "listReportsTopParks"
+    ],
+    "Report/GetVotingEligible": [
+        "listReportsVotingEligible"
+    ],
+    "Report/GetVotingEligibleForPlayer": [
+        "getPlayerVotingEligibility"
+    ],
+    "Report/GetWeeklyActivePlayersSeries": [
+        "getRecapTrend"
+    ],
+    "Report/GetWeeklyRecapForKingdom": [
+        "getRecapKingdom"
+    ],
+    "Report/Guilds": [
+        "listReportsGuilds"
+    ],
+    "Report/HeraldryReport": [
+        "listReportsHeraldry"
+    ],
+    "Report/KingdomOfficerDirectory": [
+        "listReportsOfficerDirectory"
+    ],
+    "Report/ListRecapKingdoms": [
+        "listRecapKingdoms"
+    ],
+    "Report/ListRecapWeeks": [
+        "listRecapWeeks"
+    ],
+    "Report/ParkAttendanceAllParks": [
+        "getReportsParkAttendance"
+    ],
+    "Report/ParkAttendanceSinglePark": [
+        "getReportsParkAttendance"
+    ],
+    "Report/PlayerAwardRecommendations": [
+        "listRecommendations"
+    ],
+    "Report/PlayerAwards": [
+        "listReportsPlayerAwards"
+    ],
+    "Report/ReadWeeklyRecap": [
+        "getRecap"
+    ],
+    "Report/RecentParkAttendees": [
+        "listParkRecentAttendees"
+    ],
+    "Report/ReleaseFeatureUtilization": [
+        "getAdminReleaseUtilization"
+    ],
+    "Report/TournamentReport": [
+        "listReportsTournaments"
+    ],
+    "Report/UnitSummary": [
+        "listReportsUnitSummary"
+    ],
+    "Search/CalendarDetail": [
+        "getOccurrence"
+    ],
+    "Search/Kingdom": [
+        "listKingdoms"
+    ],
+    "Search/Location": [
+        "searchLocations"
+    ],
+    "Search/Park": [
+        "listParks"
+    ],
+    "Search/Player": [
+        "listPlayers"
+    ],
+    "Search/PlayerAward": [
+        "listPlayerAwards"
+    ],
+    "Search/Unit": [
+        "listUnits"
+    ],
+    "Search/Universal": [
+        "searchAll"
+    ],
+    "SearchService/Event": [
+        "listEvents"
+    ],
+    "SearchService/Location": [
+        "searchLocations"
+    ],
+    "SearchService/Player": [
+        "listPlayers"
+    ],
+    "SearchService/ScopedPlayerSearch": [
+        "listPlayers"
+    ],
+    "SearchService/UniversalSearch": [
+        "searchAll"
+    ],
+    "Unit/GetUnit": [
+        "getUnit"
+    ],
+    "Weather/GetArchiveForCoords": [
+        "getWeatherArchive"
+    ],
+    "Weather/GetArchiveForPark": [
+        "getParkWeatherArchive"
+    ],
+    "Weather/GetDailySummary": [
+        "getWeatherSummary"
+    ],
+    "Weather/GetForecastForPark": [
+        "getParkWeather"
+    ],
+    "Weather/GetFreshnessPhrase": [
+        "getWeatherFreshness"
+    ],
+    "Weather/GetPlayForDate": [
+        "listWeatherPlay"
+    ],
+    "Weather/GetStripSeverities": [
+        "listWeatherSeverities"
+    ],
+    "Weather/GetUpcomingEventsWithForecast": [
+        "listWeatherUpcomingEvents"
+    ]
+}
