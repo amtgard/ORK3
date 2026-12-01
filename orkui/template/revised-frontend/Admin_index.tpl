@@ -252,6 +252,11 @@ function _cp_trend($cur, $prev, $fmt = 'number') {
 					<div class="cp-action-label">API Keys</div>
 					<div class="cp-action-desc">Issue, rotate &amp; revoke API v2 keys</div>
 				</a>
+				<a class="cp-action-card" href="<?= UIR ?>ApiDocs">
+					<div class="cp-action-icon cp-action-icon-blue"><i class="fas fa-code"></i></div>
+					<div class="cp-action-label">API Documentation</div>
+					<div class="cp-action-desc">Explore and try the API v2 endpoints</div>
+				</a>
 				</div>
 		</div>
 
