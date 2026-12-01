@@ -7415,6 +7415,604 @@
                 ]
             }
         },
+        "/v2/reports/beltline": {
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "Get the beltline explorer data of a kingdom",
+                "description": "Returns every squire, page, man-at-arms and woman-at-arms award that is not revoked (across all kingdoms, by recipient persona, cut at 3000 rows: `truncated`), the knights of the given kingdom (and its counted principalities), and the kinds of knighthood every knight of the order holds. This is the data behind the Beltline Explorer. Names individual players, so a signed-in caller is required. Charged 5; cached on the server for 10 minutes.\n\nAccess: scope `reports:read`; policy any signed-in user; cost 5.",
+                "operationId": "getReportsBeltline",
+                "parameters": [
+                    {
+                        "name": "kingdom_id",
+                        "in": "query",
+                        "description": "The kingdom whose knights are listed.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 3
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The beltline data.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReportBeltlineEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "reports:read",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 5,
+                "x-ork-replaces": [
+                    "Report/BeltlineData"
+                ]
+            }
+        },
+        "/v2/reports/class-masters": {
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "List class masters and paragons",
+                "description": "Returns the active players (and Legends) holding a Master or Paragon award, optionally of one kingdom (and its counted principalities) or one park, ordered by kingdom, park and persona. With no scope it lists every kingdom, cut at 2000 rows (`meta.truncated`). Names individual players, so a signed-in caller is required. Charged 5; the result is cached on the server for 10 minutes.\n\nAccess: scope `reports:read`; policy any signed-in user; cost 5.",
+                "operationId": "listReportsClassMasters",
+                "parameters": [
+                    {
+                        "name": "kingdom_id",
+                        "in": "query",
+                        "description": "Only players of this kingdom (and its counted principalities). Not with park_id.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 3
+                        }
+                    },
+                    {
+                        "name": "park_id",
+                        "in": "query",
+                        "description": "Only players of this park. Not with kingdom_id.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 7
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The class masters.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ReportClassMasterListEnvelope"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "description": "Adds this operation's own `meta` keys to the list envelope.",
+                                            "properties": {
+                                                "meta": {
+                                                    "type": "object",
+                                                    "description": "Paging metadata plus the keys this operation documents.",
+                                                    "properties": {
+                                                        "truncated": {
+                                                            "type": "boolean",
+                                                            "description": "True when the report held more rows than the 2000-row cap and was cut; narrow it with kingdom_id or park_id.",
+                                                            "example": false
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "reports:read",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 5,
+                "x-ork-list-meta": {
+                    "truncated": {
+                        "type": "boolean",
+                        "description": "True when the report held more rows than the 2000-row cap and was cut; narrow it with kingdom_id or park_id.",
+                        "example": false
+                    }
+                },
+                "x-ork-replaces": [
+                    "Report/ClassMasters"
+                ]
+            }
+        },
+        "/v2/reports/closest-parks": {
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "List the parks closest to a park",
+                "description": "Returns the 25 active parks nearest to the given park, nearest first, with the great-circle distance in miles. A park with no geocoded location has none. `meta.origin_park` is the given park's name. Anyone may call it. Charged 5; cached on the server for 10 minutes.\n\nAccess: no scope (public); policy public, no credentials needed; cost 5; cached 600 s without a login.",
+                "operationId": "listReportsClosestParks",
+                "parameters": [
+                    {
+                        "name": "park_id",
+                        "in": "query",
+                        "description": "The park to measure from.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 7
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The nearest parks.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ReportClosestParkListEnvelope"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "description": "Adds this operation's own `meta` keys to the list envelope.",
+                                            "properties": {
+                                                "meta": {
+                                                    "type": "object",
+                                                    "description": "Paging metadata plus the keys this operation documents.",
+                                                    "properties": {
+                                                        "origin_park": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ],
+                                                            "description": "Name of the park the distances are from.",
+                                                            "example": "Dragonspire"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 5,
+                "x-ork-cache": 600,
+                "x-ork-person-level": false,
+                "x-ork-list-meta": {
+                    "origin_park": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Name of the park the distances are from.",
+                        "example": "Dragonspire"
+                    }
+                },
+                "x-ork-replaces": [
+                    "Report/GetClosestParks"
+                ]
+            }
+        },
+        "/v2/reports/corpora-qualified": {
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "List corpora-qualified players",
+                "description": "Returns the unsuspended, non-Legend players whose corpora qualification has not expired, optionally of one kingdom (and its counted principalities) or one park, with the date it runs to. With no scope it lists every kingdom, cut at 2000 rows (`meta.truncated`). Names individual players, so a signed-in caller is required. Charged 5; the result is cached on the server for 10 minutes.\n\nAccess: scope `reports:read`; policy any signed-in user; cost 5.",
+                "operationId": "listReportsCorporaQualified",
+                "parameters": [
+                    {
+                        "name": "kingdom_id",
+                        "in": "query",
+                        "description": "Only players of this kingdom (and its counted principalities). Not with park_id.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 3
+                        }
+                    },
+                    {
+                        "name": "park_id",
+                        "in": "query",
+                        "description": "Only players of this park. Not with kingdom_id.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 7
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The corpora-qualified players.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ReportQualifiedPlayerListEnvelope"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "description": "Adds this operation's own `meta` keys to the list envelope.",
+                                            "properties": {
+                                                "meta": {
+                                                    "type": "object",
+                                                    "description": "Paging metadata plus the keys this operation documents.",
+                                                    "properties": {
+                                                        "truncated": {
+                                                            "type": "boolean",
+                                                            "description": "True when the report held more rows than the 2000-row cap and was cut; narrow it with kingdom_id or park_id.",
+                                                            "example": false
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "reports:read",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 5,
+                "x-ork-list-meta": {
+                    "truncated": {
+                        "type": "boolean",
+                        "description": "True when the report held more rows than the 2000-row cap and was cut; narrow it with kingdom_id or park_id.",
+                        "example": false
+                    }
+                },
+                "x-ork-replaces": [
+                    "Report/GetCorporaQualified"
+                ]
+            }
+        },
+        "/v2/reports/crown-qualified": {
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "List crown-qualified players of a kingdom",
+                "description": "Returns the players of one kingdom (and its counted principalities) whose kingdom and ducal crown points reach the crown-qualified threshold (4 kingdom points, or 6 combined or ducal points), with the points. Legends are not listed. Names individual players, so a signed-in caller is required. Charged 5; the result is cached on the server for 10 minutes.\n\nAccess: scope `reports:read`; policy any signed-in user; cost 5.",
+                "operationId": "listReportsCrownQualified",
+                "parameters": [
+                    {
+                        "name": "kingdom_id",
+                        "in": "query",
+                        "description": "The kingdom to report on.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 3
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The crown-qualified players.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ReportCrownQualifiedListEnvelope"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "description": "Adds this operation's own `meta` keys to the list envelope.",
+                                            "properties": {
+                                                "meta": {
+                                                    "type": "object",
+                                                    "description": "Paging metadata plus the keys this operation documents.",
+                                                    "properties": {
+                                                        "truncated": {
+                                                            "type": "boolean",
+                                                            "description": "True when the report held more rows than the 2000-row cap and was cut.",
+                                                            "example": false
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "reports:read",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 5,
+                "x-ork-list-meta": {
+                    "truncated": {
+                        "type": "boolean",
+                        "description": "True when the report held more rows than the 2000-row cap and was cut.",
+                        "example": false
+                    }
+                },
+                "x-ork-replaces": [
+                    "Report/CrownQualed"
+                ]
+            }
+        },
+        "/v2/reports/custom-awards": {
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "List custom-named awards",
+                "description": "Returns the custom-named, non-ladder award records of active players who signed in during the last year (and Legends), optionally of one kingdom (and its counted principalities) or one park, with the giver and note. With no scope it lists every kingdom, cut at 2000 rows (`meta.truncated`). Names individual players, so a signed-in caller is required. Charged 5; cached on the server for 10 minutes.\n\nAccess: scope `reports:read`; policy any signed-in user; cost 5.",
+                "operationId": "listReportsCustomAwards",
+                "parameters": [
+                    {
+                        "name": "kingdom_id",
+                        "in": "query",
+                        "description": "Only players of this kingdom (and its counted principalities). Not with park_id.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 3
+                        }
+                    },
+                    {
+                        "name": "park_id",
+                        "in": "query",
+                        "description": "Only players of this park. Not with kingdom_id.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 7
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The custom awards.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ReportCustomAwardListEnvelope"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "description": "Adds this operation's own `meta` keys to the list envelope.",
+                                            "properties": {
+                                                "meta": {
+                                                    "type": "object",
+                                                    "description": "Paging metadata plus the keys this operation documents.",
+                                                    "properties": {
+                                                        "truncated": {
+                                                            "type": "boolean",
+                                                            "description": "True when the report held more rows than the 2000-row cap and was cut; narrow it with kingdom_id or park_id.",
+                                                            "example": false
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "reports:read",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 5,
+                "x-ork-list-meta": {
+                    "truncated": {
+                        "type": "boolean",
+                        "description": "True when the report held more rows than the 2000-row cap and was cut; narrow it with kingdom_id or park_id.",
+                        "example": false
+                    }
+                },
+                "x-ork-replaces": [
+                    "Report/CustomAwards"
+                ]
+            }
+        },
         "/v2/reports/distinct-player-stats": {
             "get": {
                 "tags": [
@@ -7598,6 +8196,286 @@
                 "x-ork-cache": 600,
                 "x-ork-replaces": [
                     "Report/EventAttendanceReport"
+                ]
+            }
+        },
+        "/v2/reports/guilds": {
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "List class (guild) attendance of a kingdom or park",
+                "description": "Returns, for each player and class, how many sign-ins in that class a kingdom's (and its counted principalities') or one park's unsuspended players have in the last `months` months, keeping those with at least `min_attendance`. A scope is required, as on the website. Cut at 2000 rows (`meta.truncated`). Names individual players, so a signed-in caller is required. Charged 5; the result is cached on the server for 10 minutes.\n\nAccess: scope `reports:read`; policy any signed-in user; cost 5.",
+                "operationId": "listReportsGuilds",
+                "parameters": [
+                    {
+                        "name": "kingdom_id",
+                        "in": "query",
+                        "description": "The kingdom to report on. Exactly one of kingdom_id and park_id is required.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 3
+                        }
+                    },
+                    {
+                        "name": "park_id",
+                        "in": "query",
+                        "description": "The park to report on. Exactly one of kingdom_id and park_id is required.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 7
+                        }
+                    },
+                    {
+                        "name": "months",
+                        "in": "query",
+                        "description": "How many months back to count.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 6,
+                            "maximum": 24,
+                            "minimum": 1,
+                            "example": 6
+                        }
+                    },
+                    {
+                        "name": "min_attendance",
+                        "in": "query",
+                        "description": "Fewest sign-ins in a class for a player to be listed.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 1,
+                            "maximum": 100,
+                            "minimum": 1,
+                            "example": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The class attendance rows.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ReportGuildEntryListEnvelope"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "description": "Adds this operation's own `meta` keys to the list envelope.",
+                                            "properties": {
+                                                "meta": {
+                                                    "type": "object",
+                                                    "description": "Paging metadata plus the keys this operation documents.",
+                                                    "properties": {
+                                                        "truncated": {
+                                                            "type": "boolean",
+                                                            "description": "True when the report held more rows than the 2000-row cap and was cut.",
+                                                            "example": false
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "reports:read",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 5,
+                "x-ork-list-meta": {
+                    "truncated": {
+                        "type": "boolean",
+                        "description": "True when the report held more rows than the 2000-row cap and was cut.",
+                        "example": false
+                    }
+                },
+                "x-ork-replaces": [
+                    "Report/Guilds"
+                ]
+            }
+        },
+        "/v2/reports/heraldry": {
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "List heraldry of players, parks, kingdoms, units or events",
+                "description": "Returns the name and heraldry image of every player (not suspended), park (not retired), kingdom, unit or published event, by `type`. `show` picks those with heraldry (default), all, or those still missing it. `kingdom_id` and `park_id` narrow players, parks and events (`park_id` not kingdoms; neither for units); any other combination is a 422. Players are listed by persona, so `type=player` needs a signed-in caller and a scope; the other types are open to any key. Cut at 2000 rows (`meta.truncated`). Charged 5; cached on the server for 10 minutes, and publicly for 10 minutes when the caller has no token.\n\nWith a Bearer token: the player list (type=player), which needs a signed-in caller\n\nAccess: no scope (public); policy public, no credentials needed; cost 5; cached 600 s without a login.",
+                "operationId": "listReportsHeraldry",
+                "parameters": [
+                    {
+                        "name": "type",
+                        "in": "query",
+                        "description": "What to list.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "player",
+                                "park",
+                                "kingdom",
+                                "unit",
+                                "event"
+                            ],
+                            "example": "park"
+                        }
+                    },
+                    {
+                        "name": "show",
+                        "in": "query",
+                        "description": "Which rows: those with heraldry, all, or those without.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "with",
+                            "enum": [
+                                "with",
+                                "all",
+                                "missing"
+                            ],
+                            "example": "with"
+                        }
+                    },
+                    {
+                        "name": "kingdom_id",
+                        "in": "query",
+                        "description": "Only of this kingdom (players, parks, kingdoms, events).",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 3
+                        }
+                    },
+                    {
+                        "name": "park_id",
+                        "in": "query",
+                        "description": "Only of this park (players, parks, events).",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 7
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The heraldry rows.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ReportHeraldryEntryListEnvelope"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "description": "Adds this operation's own `meta` keys to the list envelope.",
+                                            "properties": {
+                                                "meta": {
+                                                    "type": "object",
+                                                    "description": "Paging metadata plus the keys this operation documents.",
+                                                    "properties": {
+                                                        "truncated": {
+                                                            "type": "boolean",
+                                                            "description": "True when the report held more rows than the 2000-row cap and was cut.",
+                                                            "example": false
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    },
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 5,
+                "x-ork-cache": 600,
+                "x-ork-person-level": false,
+                "x-ork-actor-adds": "the player list (type=player), which needs a signed-in caller",
+                "x-ork-list-meta": {
+                    "truncated": {
+                        "type": "boolean",
+                        "description": "True when the report held more rows than the 2000-row cap and was cut.",
+                        "example": false
+                    }
+                },
+                "x-ork-replaces": [
+                    "Report/HeraldryReport"
                 ]
             }
         },
@@ -8228,6 +9106,333 @@
                 ]
             }
         },
+        "/v2/reports/park-distance-matrix": {
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "Get the distances between the parks of a kingdom",
+                "description": "Returns the straight-line distance in miles between every pair of active, geocoded parks of one kingdom, as the parks in name order and a square matrix aligned to them. Charged 25, and each call counts against a per-caller daily allowance (50 calls a day; 429 with `Retry-After` when spent); a cached answer is cheap for the server but still counts. Cached on the server for 10 minutes. A signed-in caller is required.\n\nAccess: scope `reports:read`; policy any signed-in user; cost 25.",
+                "operationId": "getReportsParkDistanceMatrix",
+                "parameters": [
+                    {
+                        "name": "kingdom_id",
+                        "in": "query",
+                        "description": "The kingdom whose parks are measured.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 3
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The distance matrix.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReportParkDistanceMatrixEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "reports:read",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 25,
+                "x-ork-replaces": [
+                    "Report/GetParkDistanceMatrix"
+                ]
+            }
+        },
+        "/v2/reports/player-awards": {
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "List knighthoods, masterhoods, ladder awards and titles",
+                "description": "Returns award records of active players (and Legends) that are knighthoods, masterhoods, ladder awards at or above `ladder_minimum`, or titles, as chosen, optionally of one kingdom (and its counted principalities) or one park; revoked awards are left out. Ordered by award record id and paginated by cursor. With no scope and no admin tier, `ladder_minimum` must be at least 7, as on the website. Names individual players, so a signed-in caller is required. Charged 5; each page is cached on the server for 10 minutes.\n\nAccess: scope `reports:read`; policy any signed-in user; cost 5.",
+                "operationId": "listReportsPlayerAwards",
+                "parameters": [
+                    {
+                        "name": "kingdom_id",
+                        "in": "query",
+                        "description": "Only players of this kingdom (and its counted principalities). Not with park_id.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 3
+                        }
+                    },
+                    {
+                        "name": "park_id",
+                        "in": "query",
+                        "description": "Only players of this park. Not with kingdom_id.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 7
+                        }
+                    },
+                    {
+                        "name": "include_knights",
+                        "in": "query",
+                        "description": "List knighthoods.",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean",
+                            "default": true,
+                            "example": true
+                        }
+                    },
+                    {
+                        "name": "include_masters",
+                        "in": "query",
+                        "description": "List masterhoods.",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean",
+                            "default": true,
+                            "example": true
+                        }
+                    },
+                    {
+                        "name": "include_ladder",
+                        "in": "query",
+                        "description": "List ladder awards at or above `ladder_minimum`.",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean",
+                            "default": true,
+                            "example": true
+                        }
+                    },
+                    {
+                        "name": "ladder_minimum",
+                        "in": "query",
+                        "description": "Lowest ladder level to list.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 7,
+                            "maximum": 10,
+                            "minimum": 1,
+                            "example": 7
+                        }
+                    },
+                    {
+                        "name": "include_titles",
+                        "in": "query",
+                        "description": "List title awards.",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean",
+                            "default": false,
+                            "example": false
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/Limit"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Cursor"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "A page of award records.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReportPlayerAwardListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "reports:read",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 5,
+                "x-ork-replaces": [
+                    "Report/PlayerAwards"
+                ]
+            }
+        },
+        "/v2/reports/reeve-qualified": {
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "List reeve-qualified players",
+                "description": "Returns the unsuspended, non-Legend players whose reeve qualification has not expired, optionally of one kingdom (and its counted principalities) or one park, with the date it runs to. With no scope it lists every kingdom, cut at 2000 rows (`meta.truncated`). Names individual players, so a signed-in caller is required. Charged 5; the result is cached on the server for 10 minutes.\n\nAccess: scope `reports:read`; policy any signed-in user; cost 5.",
+                "operationId": "listReportsReeveQualified",
+                "parameters": [
+                    {
+                        "name": "kingdom_id",
+                        "in": "query",
+                        "description": "Only players of this kingdom (and its counted principalities). Not with park_id.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 3
+                        }
+                    },
+                    {
+                        "name": "park_id",
+                        "in": "query",
+                        "description": "Only players of this park. Not with kingdom_id.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 7
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The reeve-qualified players.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/ReportQualifiedPlayerListEnvelope"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "description": "Adds this operation's own `meta` keys to the list envelope.",
+                                            "properties": {
+                                                "meta": {
+                                                    "type": "object",
+                                                    "description": "Paging metadata plus the keys this operation documents.",
+                                                    "properties": {
+                                                        "truncated": {
+                                                            "type": "boolean",
+                                                            "description": "True when the report held more rows than the 2000-row cap and was cut; narrow it with kingdom_id or park_id.",
+                                                            "example": false
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "reports:read",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 5,
+                "x-ork-list-meta": {
+                    "truncated": {
+                        "type": "boolean",
+                        "description": "True when the report held more rows than the 2000-row cap and was cut; narrow it with kingdom_id or park_id.",
+                        "example": false
+                    }
+                },
+                "x-ork-replaces": [
+                    "Report/GetReeveQualified"
+                ]
+            }
+        },
         "/v2/reports/top-parks": {
             "get": {
                 "tags": [
@@ -8326,6 +9531,246 @@
                 "x-ork-cache": 600,
                 "x-ork-replaces": [
                     "Report/GetTopParksByAttendance"
+                ]
+            }
+        },
+        "/v2/reports/tournaments": {
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "List tournaments",
+                "description": "Returns tournaments, newest first, narrowed by every filter given: a kingdom or park (the tournament's own or its event's), an event, or one event occurrence. At most `limit` rows (default 100, at most 200; the whole table is about 150 rows); the route is not paginated. The name of a draft event is never shown. Names no player but is members-only on the website, so a signed-in caller is required. Charged 5; cached on the server for 10 minutes.\n\nAccess: scope `reports:read`; policy any signed-in user; cost 5.",
+                "operationId": "listReportsTournaments",
+                "parameters": [
+                    {
+                        "name": "kingdom_id",
+                        "in": "query",
+                        "description": "Only tournaments of this kingdom or of its events.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 3
+                        }
+                    },
+                    {
+                        "name": "park_id",
+                        "in": "query",
+                        "description": "Only tournaments of this park or of its events.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 7
+                        }
+                    },
+                    {
+                        "name": "event_id",
+                        "in": "query",
+                        "description": "Only tournaments of this event.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 21
+                        }
+                    },
+                    {
+                        "name": "occurrence_id",
+                        "in": "query",
+                        "description": "Only tournaments of this event occurrence.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 88
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "description": "Most rows to return (the route is not paginated).",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 100,
+                            "maximum": 200,
+                            "minimum": 1,
+                            "example": 100
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The tournaments.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReportTournamentListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "reports:read",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 5,
+                "x-ork-replaces": [
+                    "Report/TournamentReport"
+                ]
+            }
+        },
+        "/v2/reports/unit-summary": {
+            "get": {
+                "tags": [
+                    "Reports"
+                ],
+                "summary": "List the largest units",
+                "description": "Returns the largest units by roster size, optionally only those with members in one kingdom (and its counted principalities) or one park, of the chosen kinds. Retired units are left out unless `include_retired`. At most `limit` units (default 100). The unit list never names a member other than the active captains and lords. Anyone may call it. Charged 5; cached on the server for 10 minutes.\n\nAccess: no scope (public); policy public, no credentials needed; cost 5; cached 600 s without a login.",
+                "operationId": "listReportsUnitSummary",
+                "parameters": [
+                    {
+                        "name": "kingdom_id",
+                        "in": "query",
+                        "description": "Only units with members in this kingdom (and its counted principalities). Not with park_id.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 3
+                        }
+                    },
+                    {
+                        "name": "park_id",
+                        "in": "query",
+                        "description": "Only units with members in this park. Not with kingdom_id.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 7
+                        }
+                    },
+                    {
+                        "name": "type",
+                        "in": "query",
+                        "description": "Which kind of unit to list.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "all",
+                            "enum": [
+                                "all",
+                                "company",
+                                "household",
+                                "event"
+                            ],
+                            "example": "company"
+                        }
+                    },
+                    {
+                        "name": "include_retired",
+                        "in": "query",
+                        "description": "Also list retired units.",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean",
+                            "default": false,
+                            "example": false
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "description": "Most units to return (the route is not paginated).",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 100,
+                            "maximum": 200,
+                            "minimum": 1,
+                            "example": 100
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The units, largest first.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReportUnitSummaryListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 5,
+                "x-ork-cache": 600,
+                "x-ork-person-level": false,
+                "x-ork-replaces": [
+                    "Report/UnitSummary"
                 ]
             }
         },
@@ -23053,6 +24498,811 @@
                     }
                 }
             },
+            "ReportBeltline": {
+                "description": "The squire, page and man-at-arms relationships across the order, the knights of one kingdom, and the kinds of knighthood every knight holds: the data behind the Beltline Explorer.",
+                "required": [
+                    "kingdom_id",
+                    "relationships",
+                    "knights",
+                    "knight_types",
+                    "truncated"
+                ],
+                "properties": {
+                    "kingdom_id": {
+                        "description": "The kingdom whose knights are listed in `knights`.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "relationships": {
+                        "description": "Every squire, page, man-at-arms and woman-at-arms award that is not revoked, by recipient persona, across all kingdoms.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ReportBeltlineLink"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "knights": {
+                        "description": "The knights of the kingdom (and its counted principalities), by persona.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ReportBeltlineKnight"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "knight_types": {
+                        "description": "The kinds of knighthood of every knight in the order, across all kingdoms.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ReportBeltlineKnightTypes"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "truncated": {
+                        "description": "True when `relationships` was cut at its 3000-row cap.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ReportBeltlineEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `ReportBeltline`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/ReportBeltline"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "ReportBeltlineKnight": {
+                "description": "A knight of the report's kingdom.",
+                "required": [
+                    "player_id",
+                    "persona"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "Player id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 15,
+                        "x-ork-visibility": "public"
+                    },
+                    "persona": {
+                        "description": "Persona.",
+                        "type": "string",
+                        "example": "Sir Alys",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ReportBeltlineKnightTypes": {
+                "description": "The kinds of knighthood one player holds, with the \"Knight of\" prefix removed.",
+                "required": [
+                    "player_id",
+                    "types"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "Player id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 15,
+                        "x-ork-visibility": "public"
+                    },
+                    "types": {
+                        "description": "The kinds of knighthood.",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "example": [
+                            "the Sword"
+                        ],
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ReportBeltlineLink": {
+                "description": "One squire, page, man-at-arms or woman-at-arms award and who gave it.",
+                "required": [
+                    "recipient_id",
+                    "recipient_persona",
+                    "giver_id",
+                    "giver_persona",
+                    "title_name",
+                    "peerage",
+                    "date"
+                ],
+                "properties": {
+                    "recipient_id": {
+                        "description": "Player who received the award.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "recipient_persona": {
+                        "description": "Persona of the recipient.",
+                        "type": "string",
+                        "example": "Bob the Bold",
+                        "x-ork-visibility": "public"
+                    },
+                    "giver_id": {
+                        "description": "Player who gave the award. Null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 15,
+                        "x-ork-visibility": "public"
+                    },
+                    "giver_persona": {
+                        "description": "Persona of the giver. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Sir Alys",
+                        "x-ork-visibility": "public"
+                    },
+                    "title_name": {
+                        "description": "Name of the award.",
+                        "type": "string",
+                        "example": "Squire to Sir Alys",
+                        "x-ork-visibility": "public"
+                    },
+                    "peerage": {
+                        "description": "Peerage of the award: Squire, Man-At-Arms, Page or Lords-Page; null for a custom woman-at-arms title. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Squire",
+                        "x-ork-visibility": "public"
+                    },
+                    "date": {
+                        "description": "Date the award was given. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2022-06-18",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ReportClassMaster": {
+                "description": "One class master or paragon award of an active player (or Legend), as the Class Masters report lists it.",
+                "required": [
+                    "player_id",
+                    "persona",
+                    "park_id",
+                    "park_name",
+                    "kingdom_id",
+                    "kingdom_name",
+                    "suspended",
+                    "is_legend"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "Player id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "persona": {
+                        "description": "Persona.",
+                        "type": "string",
+                        "example": "Bob the Bold",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Home park id. Null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Home park name. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "Home kingdom id. Null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Home kingdom name. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    },
+                    "award_name": {
+                        "description": "Name of the award (the kingdom's own name for it).",
+                        "type": "string",
+                        "example": "Master Archer",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "rank": {
+                        "description": "Rank of the award; 0 when it has none.",
+                        "type": "integer",
+                        "format": "int32",
+                        "example": 1,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "date": {
+                        "description": "Date the award was given. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2024-05-04",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "last_attended": {
+                        "description": "Date of the player's last sign-in. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-11-20",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "suspended": {
+                        "description": "True while the player is suspended.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "is_legend": {
+                        "description": "True for a Legend (an In Memoriam profile).",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ReportClassMasterListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `ReportClassMaster`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `ReportClassMaster` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/ReportClassMaster"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "ReportClosestPark": {
+                "description": "An active park near a given park, with the distance between them.",
+                "required": [
+                    "park_id",
+                    "park_name",
+                    "kingdom_id",
+                    "kingdom_name",
+                    "city",
+                    "province",
+                    "miles"
+                ],
+                "properties": {
+                    "park_id": {
+                        "description": "Park id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Park name.",
+                        "type": "string",
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "Kingdom id. Null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Kingdom name. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    },
+                    "city": {
+                        "description": "Meeting place city. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Springfield",
+                        "x-ork-visibility": "public"
+                    },
+                    "province": {
+                        "description": "Meeting place state or province. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "IL",
+                        "x-ork-visibility": "public"
+                    },
+                    "miles": {
+                        "description": "Great-circle distance in miles, to one decimal.",
+                        "type": "number",
+                        "format": "double",
+                        "example": 42.5,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ReportClosestParkListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `ReportClosestPark`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `ReportClosestPark` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/ReportClosestPark"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "ReportCrownQualified": {
+                "description": "A player who has earned enough crown points in a kingdom to be crown qualified.",
+                "required": [
+                    "player_id",
+                    "persona"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "Player id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "persona": {
+                        "description": "Persona.",
+                        "type": "string",
+                        "example": "Bob the Bold",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_points": {
+                        "description": "Points from kingdom-level awards.",
+                        "type": "integer",
+                        "format": "int32",
+                        "example": 4,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "ducal_points": {
+                        "description": "Points from ducal-level awards.",
+                        "type": "integer",
+                        "format": "int32",
+                        "example": 2,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "award_name": {
+                        "description": "Summary of the points, as the website prints it.",
+                        "type": "string",
+                        "example": "4 Kingdom Points, 6 Ducal Points",
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "ReportCrownQualifiedListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `ReportCrownQualified`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `ReportCrownQualified` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/ReportCrownQualified"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "ReportCustomAward": {
+                "description": "A custom-named award held by an active player, as the Custom Awards report lists it.",
+                "required": [
+                    "player_id",
+                    "persona",
+                    "park_id",
+                    "park_name",
+                    "kingdom_id",
+                    "kingdom_name",
+                    "custom_award_name",
+                    "date",
+                    "is_legend"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "Player id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "persona": {
+                        "description": "Persona.",
+                        "type": "string",
+                        "example": "Bob the Bold",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Home park id. Null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Home park name. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "Home kingdom id. Null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Home kingdom name. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    },
+                    "custom_award_name": {
+                        "description": "The award's custom name.",
+                        "type": "string",
+                        "example": "Order of the Golden Spoon",
+                        "x-ork-visibility": "public"
+                    },
+                    "date": {
+                        "description": "Date the award was given. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2025-03-02",
+                        "x-ork-visibility": "public"
+                    },
+                    "note": {
+                        "description": "Note recorded with the award. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "For the feast",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "given_by_id": {
+                        "description": "Player who gave the award. Null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 15,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "given_by": {
+                        "description": "Persona of the player who gave the award. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Lady Ann",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "is_legend": {
+                        "description": "True for a Legend (an In Memoriam profile).",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ReportCustomAwardListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `ReportCustomAward`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `ReportCustomAward` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/ReportCustomAward"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
             "ReportDistinctPlayerStats": {
                 "description": "Distinct players over a window (GET /v2/reports/distinct-player-stats).",
                 "required": [
@@ -23280,6 +25530,262 @@
                         "description": "The `ReportEventAttendanceRow` items of this page.",
                         "items": {
                             "$ref": "#/components/schemas/ReportEventAttendanceRow"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "ReportGuildEntry": {
+                "description": "A player's attendance count in one class (guild) over the report window.",
+                "required": [
+                    "player_id",
+                    "persona",
+                    "park_id",
+                    "park_name",
+                    "kingdom_id",
+                    "kingdom_name",
+                    "class_id",
+                    "class_name"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "Player id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "persona": {
+                        "description": "Persona.",
+                        "type": "string",
+                        "example": "Bob the Bold",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Home park id. Null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Home park name. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "Home kingdom id. Null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Home kingdom name. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    },
+                    "class_id": {
+                        "description": "Class id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "class_name": {
+                        "description": "Class name.",
+                        "type": "string",
+                        "example": "Archer",
+                        "x-ork-visibility": "public"
+                    },
+                    "attendance_count": {
+                        "description": "Sign-ins in that class during the window.",
+                        "type": "integer",
+                        "format": "int32",
+                        "example": 9,
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "ReportGuildEntryListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `ReportGuildEntry`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `ReportGuildEntry` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/ReportGuildEntry"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "ReportHeraldryEntry": {
+                "description": "One row of the heraldry report: a player, park, kingdom, unit or event, with its heraldry image.",
+                "required": [
+                    "id",
+                    "name",
+                    "has_heraldry",
+                    "heraldry_url"
+                ],
+                "properties": {
+                    "id": {
+                        "description": "Id of the player, park, kingdom, unit or event (as the requested type).",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "name": {
+                        "description": "Persona or name.",
+                        "type": "string",
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "has_heraldry": {
+                        "description": "True when a heraldry image is on file.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    },
+                    "heraldry_url": {
+                        "description": "Address of the heraldry image. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uri",
+                        "example": "https://ork.amtgard.com/assets/heraldry/park/00007.png?v=1",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ReportHeraldryEntryListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `ReportHeraldryEntry`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `ReportHeraldryEntry` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/ReportHeraldryEntry"
                         }
                     },
                     "meta": {
@@ -24057,6 +26563,130 @@
                     }
                 }
             },
+            "ReportParkDistanceMatrix": {
+                "description": "Straight-line distances in miles between the active, geocoded parks of one kingdom.",
+                "required": [
+                    "kingdom_id",
+                    "parks",
+                    "miles"
+                ],
+                "properties": {
+                    "kingdom_id": {
+                        "description": "The kingdom.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "parks": {
+                        "description": "The parks, by name; the rows and columns of `miles` follow this order.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ReportParkDistancePark"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "miles": {
+                        "description": "Row i, column j is the distance in miles from park i to park j (one decimal); the diagonal is null.",
+                        "type": "array",
+                        "items": {
+                            "type": "array",
+                            "items": {
+                                "type": [
+                                    "number",
+                                    "null"
+                                ]
+                            }
+                        },
+                        "example": [
+                            [
+                                null,
+                                12.5
+                            ],
+                            [
+                                12.5,
+                                null
+                            ]
+                        ],
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ReportParkDistanceMatrixEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `ReportParkDistanceMatrix`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/ReportParkDistanceMatrix"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "ReportParkDistancePark": {
+                "description": "A park in the distance matrix.",
+                "required": [
+                    "park_id",
+                    "name",
+                    "city",
+                    "province"
+                ],
+                "properties": {
+                    "park_id": {
+                        "description": "Park id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "name": {
+                        "description": "Park name.",
+                        "type": "string",
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "city": {
+                        "description": "City. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Springfield",
+                        "x-ork-visibility": "public"
+                    },
+                    "province": {
+                        "description": "State or province. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "IL",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
             "ReportParkExtendedAverage": {
                 "description": "One park in the extended averages overlay (GET /v2/reports/kingdoms/{kingdom_id}/extended-park-averages).",
                 "required": [
@@ -24204,6 +26834,351 @@
                     }
                 }
             },
+            "ReportPlayerAward": {
+                "description": "One award record in the Player Awards report: a knighthood, masterhood, ladder award or title held by an active player.",
+                "required": [
+                    "awards_id",
+                    "player_id",
+                    "persona",
+                    "park_id",
+                    "park_name",
+                    "kingdom_id",
+                    "kingdom_name",
+                    "award_name",
+                    "peerage",
+                    "rank",
+                    "date",
+                    "suspended",
+                    "is_legend"
+                ],
+                "properties": {
+                    "awards_id": {
+                        "description": "Id of the award record; the report is ordered by it.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 4411,
+                        "x-ork-visibility": "public"
+                    },
+                    "player_id": {
+                        "description": "Player id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "persona": {
+                        "description": "Persona.",
+                        "type": "string",
+                        "example": "Bob the Bold",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Home park id. Null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Home park name. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "Home kingdom id. Null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Home kingdom name. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    },
+                    "award_name": {
+                        "description": "Name of the award (a custom name, the kingdom's name, or the award's).",
+                        "type": "string",
+                        "example": "Order of the Rose",
+                        "x-ork-visibility": "public"
+                    },
+                    "peerage": {
+                        "description": "Peerage of the award: Knight, Master, Paragon, Squire, Lords-Page, Man-At-Arms, Page, Kingdom-Level-Award or None. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Knight",
+                        "x-ork-visibility": "public"
+                    },
+                    "rank": {
+                        "description": "Level of a ladder award; 0 for others.",
+                        "type": "integer",
+                        "format": "int32",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "date": {
+                        "description": "Date the award was given. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2024-05-04",
+                        "x-ork-visibility": "public"
+                    },
+                    "suspended": {
+                        "description": "True while the player is suspended.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "is_legend": {
+                        "description": "True for a Legend (an In Memoriam profile).",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "entered_by_id": {
+                        "description": "Player who entered the award record. Null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 15,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "entered_by": {
+                        "description": "Persona of the player who entered the award record. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Lady Ann",
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "ReportPlayerAwardListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `ReportPlayerAward`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `ReportPlayerAward` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/ReportPlayerAward"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "ReportQualifiedPlayer": {
+                "description": "An active player whose reeve or corpora qualification has not expired.",
+                "required": [
+                    "player_id",
+                    "persona",
+                    "park_id",
+                    "park_name",
+                    "kingdom_id",
+                    "kingdom_name"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "Player id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "persona": {
+                        "description": "Persona.",
+                        "type": "string",
+                        "example": "Bob the Bold",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Home park id. Null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Home park name. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "Home kingdom id. Null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Home kingdom name. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    },
+                    "qualified_until": {
+                        "description": "Last day the qualification is valid. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2027-03-01",
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "ReportQualifiedPlayerListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `ReportQualifiedPlayer`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `ReportQualifiedPlayer` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/ReportQualifiedPlayer"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
             "ReportTopPark": {
                 "description": "One park in the top parks by attendance (GET /v2/reports/top-parks).",
                 "required": [
@@ -24278,6 +27253,331 @@
                         "description": "The `ReportTopPark` items of this page.",
                         "items": {
                             "$ref": "#/components/schemas/ReportTopPark"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "ReportTournament": {
+                "description": "A tournament, with the kingdom, park and event it was held for.",
+                "required": [
+                    "tournament_id",
+                    "name",
+                    "description",
+                    "url",
+                    "date_time",
+                    "kingdom_id",
+                    "kingdom_name",
+                    "park_id",
+                    "park_name",
+                    "occurrence_id",
+                    "event_name"
+                ],
+                "properties": {
+                    "tournament_id": {
+                        "description": "Tournament id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 31,
+                        "x-ork-visibility": "public"
+                    },
+                    "name": {
+                        "description": "Tournament name.",
+                        "type": "string",
+                        "example": "Spring Melee Tournament",
+                        "x-ork-visibility": "public"
+                    },
+                    "description": {
+                        "description": "Description, as entered. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Open bouts.",
+                        "x-ork-visibility": "public"
+                    },
+                    "url": {
+                        "description": "Address of the tournament page. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "https://example.org/t/31",
+                        "x-ork-visibility": "public"
+                    },
+                    "date_time": {
+                        "description": "When the tournament was held (wall-clock time, no offset). Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2026-05-02T10:00:00",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "Kingdom it was held for. Null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Kingdom name. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Park it was held for. Null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Park name. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "occurrence_id": {
+                        "description": "Event occurrence it was part of. Null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 88,
+                        "x-ork-visibility": "public"
+                    },
+                    "event_name": {
+                        "description": "Name of that event (published events only). Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Spring Melee",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ReportTournamentListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `ReportTournament`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `ReportTournament` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/ReportTournament"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "ReportUnitSummary": {
+                "description": "One unit in the unit summary: a company, household or event team, with its roster size.",
+                "required": [
+                    "unit_id",
+                    "type",
+                    "name",
+                    "active",
+                    "has_heraldry",
+                    "url",
+                    "member_count",
+                    "total_member_count",
+                    "leader_names"
+                ],
+                "properties": {
+                    "unit_id": {
+                        "description": "Unit id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 21,
+                        "x-ork-visibility": "public"
+                    },
+                    "type": {
+                        "description": "Unit kind.",
+                        "type": "string",
+                        "example": "company",
+                        "x-ork-visibility": "public"
+                    },
+                    "name": {
+                        "description": "Unit name.",
+                        "type": "string",
+                        "example": "The Iron Company",
+                        "x-ork-visibility": "public"
+                    },
+                    "active": {
+                        "description": "False when the unit is retired.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    },
+                    "has_heraldry": {
+                        "description": "True when the unit has a heraldry image.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    },
+                    "url": {
+                        "description": "The unit's own web page. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "https://example.org/iron",
+                        "x-ork-visibility": "public"
+                    },
+                    "member_count": {
+                        "description": "Members on the roster.",
+                        "type": "integer",
+                        "format": "int32",
+                        "example": 18,
+                        "x-ork-visibility": "public"
+                    },
+                    "total_member_count": {
+                        "description": "Every roster row of the unit, including past members.",
+                        "type": "integer",
+                        "format": "int32",
+                        "example": 24,
+                        "x-ork-visibility": "public"
+                    },
+                    "leader_names": {
+                        "description": "Personas of the unit's active captains and lords, comma separated. Null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Bob the Bold, Alys",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ReportUnitSummaryListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `ReportUnitSummary`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `ReportUnitSummary` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/ReportUnitSummary"
                         }
                     },
                     "meta": {

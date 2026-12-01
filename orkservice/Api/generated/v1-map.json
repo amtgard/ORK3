@@ -227,6 +227,18 @@
     "Report/AttendanceSummary": [
         "listReportAttendanceSummary"
     ],
+    "Report/BeltlineData": [
+        "getReportsBeltline"
+    ],
+    "Report/ClassMasters": [
+        "listReportsClassMasters"
+    ],
+    "Report/CrownQualed": [
+        "listReportsCrownQualified"
+    ],
+    "Report/CustomAwards": [
+        "listReportsCustomAwards"
+    ],
     "Report/EventAttendanceReport": [
         "listReportEventAttendance"
     ],
@@ -238,6 +250,12 @@
     ],
     "Report/GetAttendanceDates": [
         "getParkAttendanceDates"
+    ],
+    "Report/GetClosestParks": [
+        "listReportsClosestParks"
+    ],
+    "Report/GetCorporaQualified": [
+        "listReportsCorporaQualified"
     ],
     "Report/GetDistinctPlayerStats": [
         "getReportDistinctPlayerStats"
@@ -260,11 +278,17 @@
     "Report/GetNewPlayerAttendanceByKingdom": [
         "getReportNewPlayerAttendance"
     ],
+    "Report/GetParkDistanceMatrix": [
+        "getReportsParkDistanceMatrix"
+    ],
     "Report/GetParkFieldCountToday": [
         "getParkFieldCount"
     ],
     "Report/GetRecapTrendSeries": [
         "getRecapTrend"
+    ],
+    "Report/GetReeveQualified": [
+        "listReportsReeveQualified"
     ],
     "Report/GetSigninTrendSeries": [
         "getRecapTrend"
@@ -281,6 +305,12 @@
     "Report/GetWeeklyRecapForKingdom": [
         "getRecapKingdom"
     ],
+    "Report/Guilds": [
+        "listReportsGuilds"
+    ],
+    "Report/HeraldryReport": [
+        "listReportsHeraldry"
+    ],
     "Report/ListRecapKingdoms": [
         "listRecapKingdoms"
     ],
@@ -293,11 +323,20 @@
     "Report/ParkAttendanceSinglePark": [
         "getReportParkAttendance"
     ],
+    "Report/PlayerAwards": [
+        "listReportsPlayerAwards"
+    ],
     "Report/ReadWeeklyRecap": [
         "getRecap"
     ],
     "Report/RecentParkAttendees": [
         "listParkRecentAttendees"
+    ],
+    "Report/TournamentReport": [
+        "listReportsTournaments"
+    ],
+    "Report/UnitSummary": [
+        "listReportsUnitSummary"
     ],
     "Search/CalendarDetail": [
         "getOccurrence"
