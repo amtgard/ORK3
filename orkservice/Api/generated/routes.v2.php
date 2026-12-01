@@ -7006,7 +7006,7 @@ return [
             'person_level' => false,
         ],
         [
-            'id' => 'listReportActiveKingdoms',
+            'id' => 'listReportsActiveKingdoms',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\ReportsAttendanceResource',
                 'listActiveKingdoms',
@@ -7054,7 +7054,7 @@ return [
             'sunset' => null,
         ],
         [
-            'id' => 'listReportActivePlayers',
+            'id' => 'listReportsActivePlayers',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\ReportsAttendancePlayersResource',
                 'listActivePlayers',
@@ -7144,7 +7144,7 @@ return [
             'sunset' => null,
         ],
         [
-            'id' => 'listReportAttendanceSummary',
+            'id' => 'listReportsAttendanceSummary',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\ReportsAttendanceSeriesResource',
                 'listAttendanceSummary',
@@ -7541,7 +7541,7 @@ return [
             'sunset' => null,
         ],
         [
-            'id' => 'getReportDistinctPlayerStats',
+            'id' => 'getReportsDistinctPlayerStats',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\ReportsAttendanceSeriesResource',
                 'getDistinctPlayerStats',
@@ -7613,7 +7613,7 @@ return [
             'sunset' => null,
         ],
         [
-            'id' => 'listReportEventAttendance',
+            'id' => 'listReportsEventAttendance',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\ReportsAttendanceSeriesResource',
                 'listEventAttendance',
@@ -7812,7 +7812,7 @@ return [
             'person_level' => false,
         ],
         [
-            'id' => 'getReportKingdomExtendedParkAverages',
+            'id' => 'getReportsKingdomExtendedParkAverages',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\ReportsAttendanceResource',
                 'getKingdomExtendedParkAverages',
@@ -7871,7 +7871,7 @@ return [
             'sunset' => null,
         ],
         [
-            'id' => 'listReportKingdomParkAverages',
+            'id' => 'listReportsKingdomParkAverages',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\ReportsAttendanceResource',
                 'listKingdomParkAverages',
@@ -7937,7 +7937,7 @@ return [
             'sunset' => null,
         ],
         [
-            'id' => 'listReportKingdomParkMonthlyAverages',
+            'id' => 'listReportsKingdomParkMonthlyAverages',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\ReportsAttendanceResource',
                 'listKingdomParkMonthlyAverages',
@@ -8053,7 +8053,7 @@ return [
             'sunset' => null,
         ],
         [
-            'id' => 'listReportMonthlyChart',
+            'id' => 'listReportsMonthlyChart',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\ReportsAttendanceSeriesResource',
                 'listMonthlyChart',
@@ -8119,7 +8119,7 @@ return [
             'sunset' => null,
         ],
         [
-            'id' => 'getReportNewPlayerAttendance',
+            'id' => 'getReportsNewPlayerAttendance',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\ReportsAttendancePlayersResource',
                 'getNewPlayerAttendance',
@@ -8248,7 +8248,7 @@ return [
             'person_level' => true,
         ],
         [
-            'id' => 'getReportParkAttendance',
+            'id' => 'getReportsParkAttendance',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\ReportsAttendancePlayersResource',
                 'getParkAttendance',
@@ -8745,7 +8745,7 @@ return [
             'sunset' => null,
         ],
         [
-            'id' => 'listReportTopParks',
+            'id' => 'listReportsTopParks',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\ReportsAttendanceResource',
                 'listTopParks',

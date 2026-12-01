@@ -231,7 +231,7 @@
         "listEventOccurrenceAttendance"
     ],
     "Report/AttendanceSummary": [
-        "listReportAttendanceSummary"
+        "listReportsAttendanceSummary"
     ],
     "Report/BeltlineData": [
         "getReportsBeltline"
@@ -246,13 +246,13 @@
         "listReportsCustomAwards"
     ],
     "Report/EventAttendanceReport": [
-        "listReportEventAttendance"
+        "listReportsEventAttendance"
     ],
     "Report/GetActiveKingdomsSummary": [
-        "listReportActiveKingdoms"
+        "listReportsActiveKingdoms"
     ],
     "Report/GetActivePlayers": [
-        "listReportActivePlayers"
+        "listReportsActivePlayers"
     ],
     "Report/GetAttendanceDates": [
         "getParkAttendanceDates"
@@ -267,34 +267,34 @@
         "listReportsCorporaQualified"
     ],
     "Report/GetDistinctPlayerStats": [
-        "getReportDistinctPlayerStats"
+        "getReportsDistinctPlayerStats"
     ],
     "Report/GetDuesPaidList": [
         "listReportsRostersDuesPaid"
     ],
     "Report/GetKingdomExtendedParkAverages": [
-        "getReportKingdomExtendedParkAverages"
+        "getReportsKingdomExtendedParkAverages"
     ],
     "Report/GetKingdomOfficerDirectoryMerged": [
         "listReportsOfficerDirectory"
     ],
     "Report/GetKingdomParkAverages": [
-        "listReportKingdomParkAverages"
+        "listReportsKingdomParkAverages"
     ],
     "Report/GetKingdomParkMonthlyAverages": [
-        "listReportKingdomParkMonthlyAverages"
+        "listReportsKingdomParkMonthlyAverages"
     ],
     "Report/GetLadderAwardGrid": [
         "listReportsLadderGrid"
     ],
     "Report/GetMonthlyChartData": [
-        "listReportMonthlyChart"
+        "listReportsMonthlyChart"
     ],
     "Report/GetNewPlayerAttendance": [
-        "getReportNewPlayerAttendance"
+        "getReportsNewPlayerAttendance"
     ],
     "Report/GetNewPlayerAttendanceByKingdom": [
-        "getReportNewPlayerAttendance"
+        "getReportsNewPlayerAttendance"
     ],
     "Report/GetParkDistanceMatrix": [
         "getReportsParkDistanceMatrix"
@@ -319,7 +319,7 @@
         "getRecapTrend"
     ],
     "Report/GetTopParksByAttendance": [
-        "listReportTopParks"
+        "listReportsTopParks"
     ],
     "Report/GetVotingEligible": [
         "listReportsVotingEligible"
@@ -349,10 +349,10 @@
         "listRecapWeeks"
     ],
     "Report/ParkAttendanceAllParks": [
-        "getReportParkAttendance"
+        "getReportsParkAttendance"
     ],
     "Report/ParkAttendanceSinglePark": [
-        "getReportParkAttendance"
+        "getReportsParkAttendance"
     ],
     "Report/PlayerAwardRecommendations": [
         "listRecommendations"

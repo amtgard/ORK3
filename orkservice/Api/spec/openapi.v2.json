@@ -7816,7 +7816,7 @@
                 ],
                 "summary": "Active kingdoms with attendance figures",
                 "description": "Returns every active kingdom and principality with its park count and attendance over rolling windows: player-weeks in the last 26 weeks, player-months and the average distinct players per month in the last 12 months, and the parks with attendance in the last 4 weeks. `attendance_type` narrows the figures to in-person or online sign-ins. The answer names no player and is kept on the server for 10 minutes. Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 5; cached 600 s without a login.",
-                "operationId": "listReportActiveKingdoms",
+                "operationId": "listReportsActiveKingdoms",
                 "parameters": [
                     {
                         "name": "attendance_type",
@@ -7879,8 +7879,8 @@
                     "Reports"
                 ],
                 "summary": "Active players of a kingdom or park",
-                "description": "Returns the players of a kingdom (`kingdom_id`, with its principalities) or a park (`park_id`) who meet the attendance minimums over a window (the last `months` months, 6 by default, or the last `weeks` weeks), by kingdom, park and persona, with their weeks, days and credits. Whether each player has current dues and a waiver is shown only to an officer over that player (and an admin with the admin:read scope). Suspended players and Legends are left out. This report is members-only: it needs a signed-in caller. At most 5000 players are answered; a wider answer is a 422. The answer is kept on the server for 10 minutes.\n\nAccess: scope `reports:read`; policy any signed-in user; cost 5.",
-                "operationId": "listReportActivePlayers",
+                "description": "Returns the players of a kingdom (`kingdom_id`, with its principalities) or a park (`park_id`) who meet the attendance minimums over a window (the last `months` months, 6 by default, or the last `weeks` weeks), by kingdom, park and persona, with their weeks, days and credits. Whether each player has current dues and a waiver is shown only to the player themselves or an officer over that player (and an admin with the admin:read scope). Suspended players and Legends are left out. This report is members-only: it needs a signed-in caller. At most 5000 players are answered; a wider answer is a 422. The answer is kept on the server for 10 minutes.\n\nAccess: scope `reports:read`; policy any signed-in user; cost 5.",
+                "operationId": "listReportsActivePlayers",
                 "parameters": [
                     {
                         "name": "kingdom_id",
@@ -8036,7 +8036,7 @@
                 ],
                 "summary": "Attendance by day or week",
                 "description": "Returns sign-in counts between `from` and `to` (at most 366 days), newest first, grouped by day (`by=date`, the default: one row per day, or per event occurrence on a day) or by week. Give exactly one of `kingdom_id` (with its principalities), `park_id` or `event_id`. At most 5000 rows are answered; a wider answer is a 422 asking for a narrower window or scope. Draft events are left out. The answer names no player and is kept on the server for 10 minutes. Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 5; cached 600 s without a login.",
-                "operationId": "listReportAttendanceSummary",
+                "operationId": "listReportsAttendanceSummary",
                 "parameters": [
                     {
                         "name": "from",
@@ -8760,7 +8760,7 @@
                 ],
                 "summary": "Distinct players over a date window",
                 "description": "Returns the number of distinct players with a sign-in between `from` and `to` (at most 366 days), split into in-person and online, and the average per week. Give at most one of `kingdom_id` (with its principalities), `park_id` or `event_id`; with none, the count is site-wide. The answer names no player and is kept on the server for 10 minutes. Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 5; cached 600 s without a login.",
-                "operationId": "getReportDistinctPlayerStats",
+                "operationId": "getReportsDistinctPlayerStats",
                 "parameters": [
                     {
                         "name": "from",
@@ -8871,7 +8871,7 @@
                 ],
                 "summary": "Attendance and RSVPs of a kingdom's or park's events",
                 "description": "Returns every occurrence of the published events of a kingdom or a park, newest first, with the sign-ins and RSVPs counted for it (at most 1000 occurrences). Give exactly one of `kingdom_id` or `park_id`. Draft events are never listed. The answer names no player and is kept on the server for 10 minutes. Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 5; cached 600 s without a login.",
-                "operationId": "listReportEventAttendance",
+                "operationId": "listReportsEventAttendance",
                 "parameters": [
                     {
                         "name": "kingdom_id",
@@ -9226,7 +9226,7 @@
                 ],
                 "summary": "Extended park averages of a kingdom",
                 "description": "Returns, for every park of the kingdom (and its principalities) with figures, weekly attendance over 6 months, the monthly average and the distinct players and home-park members over 12 months, plus the kingdom-wide totals. An ORK admin (with the admin:read scope) also gets the figures for the period before. The answer names no player and is kept on the server for 20 minutes. The signed-in admin form is never shared with other callers. Anyone may call it, with or without a key.\n\nWith a Bearer token: the figures for the previous period, when the caller is an ORK admin whose key has the admin:read scope\n\nAccess: no scope (public); policy public, no credentials needed; cost 5; cached 600 s without a login.",
-                "operationId": "getReportKingdomExtendedParkAverages",
+                "operationId": "getReportsKingdomExtendedParkAverages",
                 "parameters": [
                     {
                         "$ref": "#/components/parameters/KingdomId"
@@ -9301,7 +9301,7 @@
                 ],
                 "summary": "Weekly attendance of a kingdom's parks",
                 "description": "Returns each active park of the kingdom with its player-weeks of attendance over the last `weeks` weeks (default 26), by park name. The list shows the kingdom's own parks only; principalities have their own. The answer names no player and is kept on the server for 10 minutes. Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 5; cached 600 s without a login.",
-                "operationId": "listReportKingdomParkAverages",
+                "operationId": "listReportsKingdomParkAverages",
                 "parameters": [
                     {
                         "$ref": "#/components/parameters/KingdomId"
@@ -9384,7 +9384,7 @@
                 ],
                 "summary": "Monthly attendance averages of a kingdom's parks",
                 "description": "Returns, for each park of the kingdom with attendance in the last year, the average number of distinct players per month, counted over the months the park had attendance. The answer names no player and is kept on the server for 10 minutes. Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 5; cached 600 s without a login.",
-                "operationId": "listReportKingdomParkMonthlyAverages",
+                "operationId": "listReportsKingdomParkMonthlyAverages",
                 "parameters": [
                     {
                         "$ref": "#/components/parameters/KingdomId"
@@ -9651,7 +9651,7 @@
                 ],
                 "summary": "Distinct players per month",
                 "description": "Returns, for each calendar month with a sign-in between `from` and `to` (at most 366 days), the distinct players, split into in-person and online, oldest month first. Give at most one of `kingdom_id` (with its principalities) or `park_id`; with neither, the counts are site-wide. The answer names no player and is kept on the server for 10 minutes. Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 5; cached 600 s without a login.",
-                "operationId": "listReportMonthlyChart",
+                "operationId": "listReportsMonthlyChart",
                 "parameters": [
                     {
                         "name": "from",
@@ -9750,7 +9750,7 @@
                 ],
                 "summary": "New players and how many return",
                 "description": "Returns, for each active park of a kingdom (`kingdom_id`) or for one park (`park_id`), the players whose first ever sign-in falls between `from` and `to` (at most 366 days), how many of them came back, and their visits; with neither id, one row per active kingdom. With `include_player_details=true` it also lists the new players by persona with their first and last sign-in; that form needs a signed-in caller (401 without one) and a `kingdom_id` or `park_id`. At most 5000 players are listed; a wider answer is a 422. The summary names no player; anyone may call it.\n\nWith a Bearer token: the list of new players by persona (`include_player_details`), which needs a signed-in caller\n\nAccess: no scope (public); policy public, no credentials needed; cost 5; cached 300 s without a login.",
-                "operationId": "getReportNewPlayerAttendance",
+                "operationId": "getReportsNewPlayerAttendance",
                 "parameters": [
                     {
                         "name": "from",
@@ -9957,7 +9957,7 @@
                 ],
                 "summary": "Park attendance by period",
                 "description": "Without `park_id` (the all-parks form) returns, for the kingdom and its active parks, sign-ins, distinct players and members, and how many home-park members signed in 2, 3 or 4 or more times, per period (`weekly`, `monthly` by default, `quarterly` or `annually`), plus kingdom-wide distinct counts; it names no player and anyone may call it. With `park_id` (the single-park form) returns one row per player and period, with persona and sign-in count, and whether the player has a waiver and current dues (for an officer of the park only); this form needs a signed-in caller (401 without one). `from` and `to` are required (at most 366 days). At most 5000 rows are answered; a wider answer is a 422. `local_players_only` keeps home-park members, `min_sign_ins` (single-park form) keeps players with at least that many sign-ins in the window.\n\nWith a Bearer token: the single-park form (`park_id`), which lists players by persona, and for an officer of the park whether each has a waiver and current dues\n\nAccess: no scope (public); policy public, no credentials needed; cost 5; cached 300 s without a login.",
-                "operationId": "getReportParkAttendance",
+                "operationId": "getReportsParkAttendance",
                 "parameters": [
                     {
                         "name": "from",
@@ -10723,7 +10723,7 @@
                 ],
                 "summary": "Top parks by attendance",
                 "description": "Returns the active parks of active kingdoms ranked by player-weeks of attendance in a window (a player counts once per week), highest first. `from` and `to` give the window (at most 366 days; the default is the last 365 days), `limit` the number of parks (default 25). The answer names no player and is kept on the server for 10 minutes. Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 5; cached 600 s without a login.",
-                "operationId": "listReportTopParks",
+                "operationId": "listReportsTopParks",
                 "parameters": [
                     {
                         "name": "from",
@@ -27117,16 +27117,16 @@
                         "x-ork-visibility": "public"
                     },
                     "dues_paid": {
-                        "description": "True when the player has current dues in their home kingdom. Officer of the player, or admin.",
+                        "description": "True when the player has current dues in their home kingdom. The player themselves, or an officer of the player.",
                         "type": "boolean",
                         "example": true,
-                        "x-ork-visibility": "officer"
+                        "x-ork-visibility": "player.self_or_officer"
                     },
                     "waivered": {
-                        "description": "True when the player has a waiver on file. Officer of the player, or admin.",
+                        "description": "True when the player has a waiver on file. The player themselves, or an officer of the player.",
                         "type": "boolean",
                         "example": true,
-                        "x-ork-visibility": "officer"
+                        "x-ork-visibility": "player.self_or_officer"
                     }
                 },
                 "type": "object"

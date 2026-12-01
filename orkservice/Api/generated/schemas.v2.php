@@ -10984,12 +10984,12 @@ return [
             'dues_paid' => [
                 'type' => 'boolean',
                 'nullable' => false,
-                'visibility' => 'officer',
+                'visibility' => 'player.self_or_officer',
             ],
             'waivered' => [
                 'type' => 'boolean',
                 'nullable' => false,
-                'visibility' => 'officer',
+                'visibility' => 'player.self_or_officer',
             ],
         ],
         'required' => [
