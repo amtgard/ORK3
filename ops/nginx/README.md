@@ -145,6 +145,15 @@ There is no shared job runner; each `bin/*.php` carries its own cron line. For
 15 3 * * * www-data /usr/bin/php /var/www/ORK3/bin/api-maintenance.php >> /var/log/ork-api-maintenance.log 2>&1
 ```
 
+The daily run purges audit rows, expires unanswered acting-key requests (7 days), purges
+expired idempotency rows and stale actor sessions. The actor-session backstop for crashed
+requests also runs hourly, on its own line:
+
+```
+# /etc/cron.d/ork-api-maintenance-hourly
+5 * * * * www-data /usr/bin/php /var/www/ORK3/bin/api-maintenance.php --only=actor-sessions >> /var/log/ork-api-maintenance.log 2>&1
+```
+
 ### Staging
 
 Staging runs `ENVIRONMENT=DEV` (`Dockerfile.nginx-php8`, `docker-compose.staging.yml`)
