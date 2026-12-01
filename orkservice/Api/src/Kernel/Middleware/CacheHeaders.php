@@ -14,8 +14,8 @@ use Ork\Api\Kernel\Response;
  * outside, always no-store).
  *
  * Cache-Control: `public, max-age=N` only when the route has `cache`, its policy is `public` and the Principal
- * has no actor (an acts_as_owner secret key has an actor without an Authorization header); `private,
- * max-age=N` for other cached routes; anything with a Bearer token `private, no-store`; everything else `no-store`.
+ * has no actor; `private, max-age=N` for other cached routes with no actor; anything with an actor (a Bearer
+ * session or an acts_as_owner key) or a Bearer header `private, no-store`; everything else `no-store`.
  */
 final class CacheHeaders implements Middleware
 {
@@ -31,15 +31,16 @@ final class CacheHeaders implements Middleware
             return $response;
         }
         $p = $request->principal;
-        $bearer = ($p !== null && $p->actorVia === 'session')
+        $hasActor = $p !== null && $p->hasActor();
+        // Any actor (a Bearer session, or an acts_as_owner key that sends no Authorization header) means no-store.
+        $bearer = $hasActor || ($p !== null && $p->actorVia === 'session')
             || preg_match('/^\s*Bearer\s/i', (string) ($request->header('authorization') ?? '')) === 1;
         $maxAge = isset($route['cache']) && is_int($route['cache']) && $route['cache'] > 0 ? $route['cache'] : null;
         $policyName = is_array($route['policy'] ?? null) ? ($route['policy']['name'] ?? '') : '';
-        $hasActor = $p !== null && $p->hasActor();
 
         if ($bearer) {
             $control = 'private, no-store';
-        } elseif ($maxAge !== null && $policyName === 'public' && !$hasActor) {
+        } elseif ($maxAge !== null && $policyName === 'public') {
             $control = 'public, max-age=' . $maxAge;
         } elseif ($maxAge !== null && ($policyName === 'key' || $policyName === 'public')) {
             $control = 'private, max-age=' . $maxAge;
