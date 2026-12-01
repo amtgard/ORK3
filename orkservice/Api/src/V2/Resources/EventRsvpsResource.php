@@ -6,6 +6,8 @@ namespace Ork\Api\V2\Resources;
 
 use OpenApi\Attributes as OA;
 use Ork\Api\Kernel\Context;
+use Ork\Api\Kernel\ErrorCodes;
+use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
@@ -96,10 +98,12 @@ final class EventRsvpsResource
         path: '/v2/events/{event_id}/occurrences/{occurrence_id}/dietary-summary',
         operationId: 'listEventOccurrenceDietarySummary',
         summary: 'List the dietary needs of an occurrence\'s attendees',
-        description: 'Returns one row per player who is going to or has signed in at the occurrence, by persona (at most 1000; '
-            . '`meta.count` is the full number), with their recorded diets, foods avoided and allergies. Rows of players who '
-            . 'chose to stay anonymous, or recorded nothing, carry no player id or persona. Only feast staff, the event\'s '
-            . 'managers and admins may call it.',
+        description: 'Returns, by persona, one row per player who is going to or has signed in at the occurrence and recorded '
+            . 'dietary preferences without asking to stay anonymous (at most 1000; `meta.count` is the full number): diets, '
+            . 'foods avoided and allergies with their severity. Anonymous attendees are never listed: `meta.anonymous` counts '
+            . 'them (`count`, `no_restrictions`, and per-name counts in `diets`, `restrictions` and `allergens` (each '
+            . '`{mild, severe}`)), and `meta.no_preferences` counts attendees who recorded nothing. Only the event\'s '
+            . 'managers, staff with the feast flag and admins may call it.',
         tags: ['Events'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/EventId'), new OA\Parameter(ref: '#/components/parameters/OccurrenceId')],
@@ -118,36 +122,89 @@ final class EventRsvpsResource
     )]
     public function listDietary(Request $request, Context $ctx): Result
     {
+        $eventId = $request->params['event_id'];
+        $occurrenceId = $request->params['occurrence_id'];
+        // I2 (R-05 fix round 1): the website shows the dietary summary to its CanManageFeast set only: event authority or
+        // staff `manage` (CanManageEventDetail 'manage') or the staff `feast` flag on this occurrence. The policy's
+        // event.cap(feast) also admits schedule-only staff (EventPlanning maps schedule to feast), so they are refused
+        // here; they can see the occurrence anyway, so a 403 reveals nothing.
+        $actor = $ctx->actorId();
+        if (!\Ork3::$Lib->eventplanning->CanManageEventDetail($actor, $eventId, $occurrenceId, 'manage')
+            && !$ctx->domain(\ApiDataEvents::class)->staff_caps($eventId, $occurrenceId, $actor)['CanFeast']) {
+            throw new Problem(403, ErrorCodes::FORBIDDEN, 'Forbidden');
+        }
         // GetDietarySummaryForOccurrence: FLAT on refusal (BadToken, NoAuthorization), NESTED on success; re-checks feast.
         $r = EventPageData::mixed($ctx->domain(\EventPlanning::class)->GetDietarySummaryForOccurrence([
             'Token' => $ctx->token(),
-            'EventCalendarDetailId' => $request->params['occurrence_id'],
+            'EventCalendarDetailId' => $occurrenceId,
         ]))->orThrow();
-        $rows = array_map(static function (array $x): array {
-            $anonymous = (int) ($x['IsAnonymous'] ?? 1) !== 0;
-            $flags = static fn (array $map): array => array_values(array_filter(
-                array_map(static fn (string $k, string $v): ?string => (int) ($x[$k] ?? 0) === 1 ? $v : null, array_keys($map), $map),
-                static fn (?string $v): bool => $v !== null
-            ));
-            return [
-                // Anonymous rows lose their identity (P2-18), here and never later.
-                'player_id' => $anonymous ? null : (int) $x['MundaneId'],
-                'persona' => $anonymous ? null : (string) ($x['Persona'] ?? ''),
-                'anonymous' => $anonymous,
+
+        // I1: only named rows (preferences recorded, not anonymous) are listed; everyone else is a count in meta.
+        $named = [];
+        $anon = [
+            'count' => 0,
+            'no_restrictions' => 0,
+            'diets' => array_fill_keys(array_values(self::DIETS), 0),
+            'restrictions' => array_fill_keys(array_values(self::RESTRICTIONS), 0),
+            'allergens' => array_fill_keys(array_values(self::ALLERGENS), ['mild' => 0, 'severe' => 0]),
+        ];
+        $noPreferences = 0;
+        foreach ((array) ($r->payload()['Items'] ?? []) as $x) {
+            if (empty($x['HasPrefs'])) {
+                $noPreferences++;
+                continue;
+            }
+            $diets = self::on($x, self::DIETS);
+            $restrictions = self::on($x, self::RESTRICTIONS);
+            $allergens = [];
+            foreach (self::ALLERGENS as $key => $name) {
+                $level = (int) ($x[$key] ?? 0); // 0 none, 1 mild, 2 (or more) severe
+                if ($level >= 1) {
+                    $allergens[] = ['name' => $name, 'severity' => $level >= 2 ? 'severe' : 'mild'];
+                }
+            }
+            if ((int) ($x['IsAnonymous'] ?? 1) !== 0) {
+                $anon['count']++;
+                $anon['no_restrictions'] += !empty($x['NoRestrictions']) ? 1 : 0;
+                foreach ($diets as $d) {
+                    $anon['diets'][$d]++;
+                }
+                foreach ($restrictions as $d) {
+                    $anon['restrictions'][$d]++;
+                }
+                foreach ($allergens as $al) {
+                    $anon['allergens'][$al['name']][$al['severity']]++;
+                }
+                continue;
+            }
+            $named[] = [
+                'player_id' => (int) $x['MundaneId'],
+                'persona' => (string) ($x['Persona'] ?? ''),
                 'checked_in' => !empty($x['CheckedIn']),
-                'has_preferences' => !empty($x['HasPrefs']),
                 'no_restrictions' => !empty($x['NoRestrictions']),
-                'diets' => $flags(self::DIETS),
-                'restrictions' => $flags(self::RESTRICTIONS),
-                'allergens' => $flags(self::ALLERGENS),
+                'diets' => $diets,
+                'restrictions' => $restrictions,
+                'allergens' => $allergens,
             ];
-        }, (array) ($r->payload()['Items'] ?? []));
+        }
         return Result::collection(
-            array_slice($rows, 0, self::MAX_ROWS),
+            array_slice($named, 0, self::MAX_ROWS),
             'EventDietarySummary',
             null,
-            static fn (array $row): Subject => $row['player_id'] === null ? Subject::none() : Subject::player($row['player_id']),
-            ['count' => count($rows)]
+            static fn (array $row): Subject => Subject::player($row['player_id']),
+            ['count' => count($named), 'anonymous' => $anon, 'no_preferences' => $noPreferences]
         );
+    }
+
+    /** @param array<string,string> $map domain flag => name; the names whose flag is 1 or more, in map order */
+    private static function on(array $x, array $map): array
+    {
+        $out = [];
+        foreach ($map as $key => $name) {
+            if ((int) ($x[$key] ?? 0) >= 1) {
+                $out[] = $name;
+            }
+        }
+        return $out;
     }
 }

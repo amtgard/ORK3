@@ -221,12 +221,78 @@ final class EventsTest extends ApiTestCase
         $this->assertSame([$this->w->kingdomEvent], $this->ids($one));
         $two = $this->json($this->call('GET', $path, ['key' => self::WRITE_KEY, 'actor' => $this->w->stranger, 'query' => ['limit' => 1, 'cursor' => $one['meta']['next_cursor']]]));
         $this->assertSame([$this->w->published], $this->ids($two));
-        // The third page holds only the hidden draft: empty for the stranger, but the cursor still ends.
-        $three = $this->json($this->call('GET', $path, ['key' => self::WRITE_KEY, 'actor' => $this->w->stranger, 'query' => ['limit' => 1, 'cursor' => $two['meta']['next_cursor']]]));
-        $this->assertSame([], $three['data']);
-        $this->assertNull($three['meta']['next_cursor'] ?? null);
+        // Only the hidden draft remains after it, so the stranger's listing ends here (no empty third page).
+        $this->assertNull($two['meta']['next_cursor'] ?? null);
 
         $this->assertProblem($this->call('GET', '/v2/kingdoms/2147000000/event-templates', ['key' => self::WRITE_KEY, 'actor' => $this->w->stranger]), 404, 'not_found');
         $this->assertProblem($this->call('GET', $path, ['key' => self::WRITE_KEY, 'actor' => $this->w->stranger, 'query' => ['cursor' => 'garbage']]), 400, 'invalid_cursor');
+    }
+
+    // ---- fix round 1 -----------------------------------------------------------------------------------------------
+
+    /** The signed (not encrypted) cursor's plaintext. */
+    private static function cursorText(string $cursor): string
+    {
+        $raw = (string) base64_decode(strtr($cursor, '-_', '+/'));
+        return substr($raw, 0, -16);
+    }
+
+    /** C1: a template page never hands out a cursor built from a hidden draft, and pages fill with visible rows. */
+    public function testTemplateCursorNeverCarriesAHiddenRowAndPagesFill(): void
+    {
+        $w = $this->w;
+        $zulu = $w->event("{$w->tag} Zulu Tourney", $w->kingdom, $w->park, $w->creator, 'published'); // sorts after "Secret Draft"
+        $path = "/v2/kingdoms/{$w->kingdom}/event-templates";
+        $seen = [];
+        $cursor = null;
+        for ($i = 0; $i < 10; $i++) {
+            $b = $this->json($this->call('GET', $path, ['key' => self::WRITE_KEY, 'actor' => $w->stranger, 'query' => ['limit' => 1] + ($cursor !== null ? ['cursor' => $cursor] : [])]));
+            $cursor = $b['meta']['next_cursor'] ?? null;
+            $this->assertCount(1, $b['data'], "page $i is empty while visible rows remain");
+            $seen[] = $b['data'][0]['event_id'];
+            if ($cursor === null) {
+                break;
+            }
+            $text = self::cursorText($cursor);
+            $this->assertStringNotContainsString('Secret Draft', $text);
+            $this->assertStringNotContainsString((string) $w->draft, $text);
+            $this->assertStringNotContainsString('"name"', $text, 'the cursor carries only the event id');
+        }
+        $this->assertSame([$w->kingdomEvent, $w->published, $zulu], $seen);
+
+        // The creator pages through all four, the draft in its sorted place.
+        $all = [];
+        $cursor = null;
+        for ($i = 0; $i < 10; $i++) {
+            $b = $this->json($this->call('GET', $path, ['key' => self::WRITE_KEY, 'actor' => $w->creator, 'query' => ['limit' => 2] + ($cursor !== null ? ['cursor' => $cursor] : [])]));
+            $all = [...$all, ...array_column($b['data'], 'event_id')];
+            $cursor = $b['meta']['next_cursor'] ?? null;
+            if ($cursor === null) {
+                break;
+            }
+        }
+        $this->assertSame([$w->kingdomEvent, $w->published, $w->draft, $zulu], $all);
+    }
+
+    /** Minor: a status of '' is a draft for the single route and the lists alike (the SQL predicate's reading). */
+    public function testAnEmptyStatusIsADraftEverywhere(): void
+    {
+        $w = $this->w;
+        $blank = $w->event("{$w->tag} Blank Status", $w->kingdom, $w->park, $w->creator, '');
+        $this->assertProblem($this->call('GET', "/v2/events/$blank"), 404, 'not_found');
+        $this->assertNotContains($blank, $this->ids($this->json($this->call('GET', "/v2/kingdoms/{$w->kingdom}/events"))));
+        $this->assertSame(200, $this->call('GET', "/v2/events/$blank", ['key' => self::KEY, 'actor' => $w->creator])->status);
+    }
+
+    /** Reviewer gaps: an officer of another park of the same kingdom is a stranger; an admin on a key without admin:read still sees drafts (accepted, P2-28). */
+    public function testDraftVisibilityForOtherParkOfficerAndCappedAdmin(): void
+    {
+        $w = $this->w;
+        $otherPark = $this->fx->insert('park', ['kingdom_id' => $w->kingdom, 'name' => "{$w->tag}Other", 'abbreviation' => 'EO', 'active' => 'Active']);
+        $otherOfficer = $this->fx->player(['persona' => "{$w->tag} OtherParkOfficer", 'kingdom_id' => $w->kingdom, 'park_id' => $otherPark]);
+        $this->fx->insert('authorization', ['mundane_id' => $otherOfficer, 'park_id' => $otherPark, 'kingdom_id' => 0, 'event_id' => 0, 'unit_id' => 0, 'role' => 'create']);
+        $this->assertProblem($this->call('GET', "/v2/events/{$w->draft}", ['key' => self::KEY, 'actor' => $otherOfficer]), 404, 'not_found');
+        $this->assertNotContains('admin:read', self::KEY['scopes']);
+        $this->assertSame(200, $this->call('GET', "/v2/events/{$w->draft}", ['key' => self::KEY, 'actor' => $w->admin])->status);
     }
 }

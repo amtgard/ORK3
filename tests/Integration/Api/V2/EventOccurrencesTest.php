@@ -252,6 +252,17 @@ final class EventOccurrencesTest extends ApiTestCase
         $this->assertSame([], $this->json($r)['data']);
     }
 
+    /** Minor: occurrence visibility is the event's, so a staff member of one occurrence sees every occurrence of the draft. */
+    public function testOccurrenceVisibilityFollowsTheEvent(): void
+    {
+        $w = $this->w;
+        $second = $w->occurrence($w->draft, '2027-02-20 10:00:00', '2027-02-20 16:00:00'); // the scheduler is not staff here
+        $list = array_column($this->json($this->call('GET', "/v2/events/{$w->draft}/occurrences", ['key' => self::KEY, 'actor' => $w->scheduleStaff]))['data'], 'occurrence_id');
+        $this->assertContains($second, $list);
+        $this->assertSame(200, $this->call('GET', "/v2/occurrences/$second", ['key' => self::KEY, 'actor' => $w->scheduleStaff])->status);
+        $this->assertProblem($this->call('GET', "/v2/occurrences/$second", ['key' => self::KEY, 'actor' => $w->stranger]), 404, 'not_found');
+    }
+
     private static function sortedKeys(array $a): array
     {
         $k = array_keys($a);

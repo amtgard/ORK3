@@ -198,7 +198,7 @@ final class EventOccurrencesResource
         $visible = [];
         foreach ($ids as $id) {
             $e = $events[$id] ?? null;
-            if ($e !== null && (EventVisibility::isPublished($e['status']) || EventVisibility::canView($ctx, $e['event_id'], $id))) {
+            if ($e !== null && EventVisibility::canView($ctx, $e['event_id'])) {
                 $visible[] = $id;
             }
         }
@@ -268,11 +268,10 @@ final class EventOccurrencesResource
         ]));
         $rows = $r->isOk() ? (array) ($r->payload()['ParkDays'] ?? []) : self::emptyOnNoRows($r);
         // PlayAmtgard has no draft filter: a list shows published events only (P2-28b).
-        $events = $ctx->domain(\ApiDataEvents::class)->event_rows(array_map(static fn (array $x): int => (int) $x['EventId'], $rows));
+        $published = array_flip(EventVisibility::publishedOnly($ctx, array_map(static fn (array $x): int => (int) $x['EventId'], $rows)));
         $items = [];
         foreach ($rows as $x) {
-            $e = $events[(int) $x['EventId']] ?? null;
-            if ($e === null || !EventVisibility::isPublished($e['status'] ?? null)) {
+            if (!isset($published[(int) $x['EventId']])) {
                 continue;
             }
             $items[] = [

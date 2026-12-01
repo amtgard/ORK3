@@ -192,8 +192,8 @@ final class EventsResource
         operationId: 'listKingdomEventTemplates',
         summary: 'List a kingdom\'s events as templates',
         description: 'Returns the kingdom\'s events ordered by name, one page at a time, for pickers that start a new event or '
-            . 'tournament from an existing one. Draft events are included only where the caller may manage them, so a page '
-            . 'can hold fewer items than `limit` while `meta.next_cursor` still continues. Any signed-in player may call it.',
+            . 'tournament from an existing one. Draft events are included only where the caller may manage them. Any signed-in '
+            . 'player may call it.',
         tags: ['Kingdoms'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
@@ -221,22 +221,38 @@ final class EventsResource
         $filters = ['kingdom_id' => $kingdomId];
         $after = null;
         if (isset($q['cursor'])) {
+            // The cursor holds only the id of the last row RETURNED to this caller (never a hidden one); the query
+            // re-reads its sort key. Cursors are signed, not encrypted, so they must carry nothing the caller may not see.
             $pos = Cursor::decode((string) $q['cursor'], 'listKingdomEventTemplates', $filters);
-            if (!is_string($pos['name'] ?? null) || !is_int($pos['id'] ?? null)) {
+            if (!is_int($pos['id'] ?? null) || array_keys($pos) !== ['id']) {
                 throw new Problem(400, ErrorCodes::INVALID_CURSOR, 'Invalid cursor', 'Malformed cursor.');
             }
-            $after = ['name' => $pos['name'], 'id' => $pos['id']];
+            $after = $pos['id'];
         }
-        // Replaces Event::GetEventTemplatesForKingdom (one unbounded list; P2-33) with a keyset page.
-        $page = $ctx->domain(\ApiDataEvents::class)->template_page($kingdomId, $limit, $after);
-        $items = [];
-        foreach ($page['items'] as $r) {
-            // Row by row (P2-28c): a draft stays only when this caller may see it.
-            if (EventVisibility::isPublished($r['status'] ?? null) || EventVisibility::canView($ctx, (int) $r['event_id'])) {
-                $items[] = M::summary($r);
+        // Replaces Event::GetEventTemplatesForKingdom (one unbounded list; P2-33). Batches of limit + 1 are read and
+        // filtered row by row (P2-28c: a draft stays only when this caller may see it) until limit + 1 visible rows are
+        // found or the kingdom is exhausted, so a page is full whenever visible rows remain.
+        $data = $ctx->domain(\ApiDataEvents::class);
+        $visible = [];
+        $scan = $after;
+        do {
+            $rows = $data->template_rows($kingdomId, $limit + 1, $scan);
+            foreach ($rows as $r) {
+                $scan = (int) $r['event_id'];
+                if (EventVisibility::isPublished($r['status'] ?? null) || EventVisibility::canView($ctx, (int) $r['event_id'])) {
+                    $visible[] = $r;
+                    if (count($visible) > $limit) {
+                        break 2;
+                    }
+                }
             }
+        } while (count($rows) === $limit + 1);
+        $next = null;
+        if (count($visible) > $limit) {
+            $visible = array_slice($visible, 0, $limit);
+            $next = Cursor::encode(['id' => (int) $visible[$limit - 1]['event_id']], 'listKingdomEventTemplates', $filters);
         }
-        $next = $page['next'] === null ? null : Cursor::encode($page['next'], 'listKingdomEventTemplates', $filters);
+        $items = array_map(M::summary(...), $visible);
         return Result::collection($items, 'EventSummary', $next);
     }
 

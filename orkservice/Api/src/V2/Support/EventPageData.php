@@ -16,7 +16,8 @@ final class EventPageData
      * EventPlanning::GetOccurrencePageData (P2-30). It is FLAT on error (InvalidParameter, BadToken, NoAuthorization:
      * `['Status' => int, ...]`) and NESTED on success (`['Status' => Success(), ...]`), so the shape is told apart by
      * `is_array($r['Status'])`. It applies the draft rule itself; the caller ran EventVisibility first, so a refusal
-     * here (a race with a status change) is answered 404 like the pre-check, never 401/403.
+     * here (a race with a status change) is answered 404 like the pre-check, never 401/403. So is BadToken (2) for a
+     * caller acting through a key with no session token, whom the domain cannot identify.
      * `MundaneId` is the actor (never a request value); dietary data is never asked for here.
      */
     public static function get(Context $ctx, int $eventId, int $occurrenceId): array

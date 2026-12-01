@@ -136,42 +136,35 @@ class ApiDataEvents extends Ork3
     }
 
     /**
-     * One page of a kingdom's events as templates (the tournament and copy pickers), by name then id, ANY status:
-     * the handler drops the drafts the viewer may not see row by row (P2-28c). Replaces
-     * Event::GetEventTemplatesForKingdom, which returns every event of the kingdom in one list (8,145 rows for the
-     * largest kingdom in the production copy, P2-33). Served by the kingdom_id index.
+     * Up to $batch of a kingdom's events as templates (the tournament and copy pickers), by name then id, ANY status,
+     * starting strictly after the event $after_id in that order: the handler drops the drafts the viewer may not see row
+     * by row (P2-28c) and keeps reading batches until a page is full. The position is only an event id; its sort key
+     * (name, event_id) is re-read here, so a cursor never has to carry a name. An anchor that no longer exists ends the
+     * listing. Replaces Event::GetEventTemplatesForKingdom, which returns every event of the kingdom in one list (8,145
+     * rows for the largest kingdom in the production copy, P2-33). Served by the kingdom_id index plus a filesort.
      *
-     * @param array{name:string,id:int}|null $after
-     * @return array{items: list<array<string,mixed>>, next: array{name:string,id:int}|null}
+     * @return list<array<string,mixed>>
      */
-    public function template_page(int $kingdom_id, int $limit, ?array $after): array
+    public function template_rows(int $kingdom_id, int $batch, ?int $after_id): array
     {
-        $limit = max(1, min(200, $limit));
-        if ($after !== null && (!is_string($after['name'] ?? null) || !is_int($after['id'] ?? null))) {
-            throw new \InvalidArgumentException('template_page: malformed position');
-        }
+        $batch = max(1, min(500, $batch));
         $this->db->Clear();
         $this->db->kid = $kingdom_id;
-        if ($after !== null) {
-            $this->db->n1 = $after['name'];
-            $this->db->n2 = $after['name'];
-            $this->db->aid = (int)$after['id'];
+        if ($after_id !== null) {
+            $this->db->a1 = $after_id;
+            $this->db->a2 = $after_id;
+            $this->db->a3 = $after_id;
         }
         $rs = $this->db->DataSet(
             'SELECT ' . self::SUMMARY_COLUMNS . ' FROM ' . DB_PREFIX . 'event e' . self::SUMMARY_JOINS
             . ' WHERE e.kingdom_id = :kid'
-            . ($after !== null ? ' AND (e.name > :n1 OR (e.name = :n2 AND e.event_id > :aid))' : '')
-            . ' ORDER BY e.name ASC, e.event_id ASC LIMIT ' . (int)($limit + 1)
+            . ($after_id !== null
+                ? ' AND (e.name > (SELECT x1.name FROM ' . DB_PREFIX . 'event x1 WHERE x1.event_id = :a1)'
+                . ' OR (e.name = (SELECT x2.name FROM ' . DB_PREFIX . 'event x2 WHERE x2.event_id = :a2) AND e.event_id > :a3))'
+                : '')
+            . ' ORDER BY e.name ASC, e.event_id ASC LIMIT ' . (int)$batch
         );
-        $rows = $this->rows($rs, 'template_page');
-
-        $next = null;
-        if (count($rows) > $limit) {
-            $rows = array_slice($rows, 0, $limit);
-            $last = $rows[$limit - 1];
-            $next = ['name' => (string)$last['name'], 'id' => (int)$last['event_id']];
-        }
-        return ['items' => $rows, 'next' => $next];
+        return $this->rows($rs, 'template_rows');
     }
 
     /**
