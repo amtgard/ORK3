@@ -109,6 +109,6 @@ final class SharedSchemasTest extends TestCase
         $t = self::$schemas['UnitSummary']['properties']['type'];
         $this->assertSame(['company', 'household', 'event'], $t['enum']);
         $this->assertTrue($t['nullable']);
-        $this->assertNotContains('type', self::$schemas['UnitSummary']['required']);
+        $this->assertContains('type', self::$schemas['UnitSummary']['required']);
     }
 }
