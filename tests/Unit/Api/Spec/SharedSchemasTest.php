@@ -99,6 +99,15 @@ final class SharedSchemasTest extends TestCase
         }
     }
 
+    /** Production has occurrences with a zero start (R-05 measured 305), which the handler maps to null. */
+    public function testOccurrenceStartAndEndAreNullable(): void
+    {
+        foreach (['start', 'end'] as $f) {
+            $this->assertTrue(self::$schemas['OccurrenceSummary']['properties'][$f]['nullable'], "OccurrenceSummary.$f");
+            $this->assertContains($f, self::$schemas['OccurrenceSummary']['required'], "OccurrenceSummary.$f stays present");
+        }
+    }
+
     public function testOfficerRoleEnum(): void
     {
         $this->assertSame(['monarch', 'regent', 'prime_minister', 'champion', 'gmr'], self::$schemas['Officer']['properties']['role']['enum']);

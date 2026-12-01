@@ -41,7 +41,8 @@ final class FixtureResource
             new OA\Parameter(name: 'ids', in: 'query', description: 'Ids.', style: 'form', explode: false, schema: new OA\Schema(type: 'array', maxItems: 20, items: new OA\Items(type: 'integer', minimum: 1))),
         ],
         responses: [new OA\Response(response: 200, description: 'The players', content: new OA\JsonContent(ref: '#/components/schemas/FixturePlayerListEnvelope')), new OA\Response(response: 401, ref: '#/components/responses/Problem401'), new OA\Response(response: 403, ref: '#/components/responses/Problem403'), new OA\Response(response: 422, ref: '#/components/responses/Problem422'), new OA\Response(response: 429, ref: '#/components/responses/Problem429')],
-        x: ['ork-scope' => 'players:read', 'ork-policy' => ['name' => 'key'], 'ork-cost' => 5, 'ork-person-level' => true, 'ork-replaces' => ['Player/GetPlayer', 'Search/Player']]
+        x: ['ork-scope' => 'players:read', 'ork-policy' => ['name' => 'key'], 'ork-cost' => 5, 'ork-person-level' => true, 'ork-replaces' => ['Player/GetPlayer', 'Search/Player'],
+            'ork-list-meta' => ['truncated' => ['type' => 'boolean', 'description' => 'True when the list was cut at the cap.', 'example' => false]]]
     )]
     public function list(Request $request, Context $ctx): Result
     {

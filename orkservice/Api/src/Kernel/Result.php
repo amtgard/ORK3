@@ -6,6 +6,9 @@ namespace Ork\Api\Kernel;
 
 final class Result
 {
+    /** `meta` keys every list envelope carries; a route declares any others with `x-ork-list-meta` (A-1). */
+    public const BASE_LIST_META = ['next_cursor', 'count'];
+
     private function __construct(
         public readonly string $kind,
         public readonly ?array $data = null,

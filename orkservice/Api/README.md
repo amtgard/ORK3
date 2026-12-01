@@ -78,6 +78,20 @@ Open it beside this list and copy its shape.
    the response shows named people's whereabouts, awards, rosters or profiles), `ork-replaces` (`['Class/Method']` of
    the v1 method), and where they apply `ork-cache` (seconds; `GET` only, public or `key` policy), `ork-idempotent`,
    `ork-if-match`, `ork-max-body`, `ork-stream`, `ork-sunset`.
+   **Extra list meta.** A list's `meta` is `next_cursor` and `count` only. Any other key the handler puts in
+   `Result::collection(..., $meta)` is declared per operation with `ork-list-meta`, a map of meta key to property
+   schema, each with `type` (nullable as `['T', 'null']`), a `description` of at least 10 characters and an `example`:
+   ```php
+   x: [..., 'ork-list-meta' => [
+       'truncated' => ['type' => 'boolean', 'description' => 'True when the list was cut at the cap.', 'example' => false],
+       'anonymous' => ['type' => 'object', 'description' => 'Counts of attendees who are not named.', 'example' => ['count' => 2],
+           'properties' => ['count' => ['type' => 'integer', 'description' => 'Number of anonymous attendees.', 'example' => 2]]],
+   ]]
+   ```
+   The build publishes the operation's 200 as `allOf: [<Name>ListEnvelope, {meta: {truncated, anonymous}}]` and the
+   route table carries `response.meta`; lint RS-01 checks the declaration (snake_case key, not `next_cursor` or `count`,
+   a hand-written `allOf` is an error). In DEV and TEST a list response whose `meta` has an undeclared key is a 500.
+   A route whose policy decides for itself (`public`, `link_token`, `calendar_item.view`) declares no 401 or 403 (RS-02).
    **Defaults for a public org-data read** (a `GET` on kingdom, park, event or unit data the website shows a
    logged-out visitor; copy the neighbouring catalog row when it says otherwise):
 
@@ -131,7 +145,7 @@ Open it beside this list and copy its shape.
    `parent::tearDown()`). Seed rows through `new ApiFactsFixture($this->pdo)` in `setUp` (`$fx->insert('kingdom',
    ['name' => ..., 'abbreviation' => ..., 'parent_kingdom_id' => 0, 'active' => 'Active'])`, `insert('park', ...)`,
    `$fx->player([...])`; `active` is the string `Active` or `Retired`) and call `$fx->cleanup()` in `tearDown`. Tests
-   never log in as a real account. `assertBoundary($operationId, $pathParams[, $body])` reads the **built** spec and
+   never log in as a real account. `assertBoundary($operationId, $pathParams[, $body[, $query]])` (pass a valid `$query` when the route has a required query parameter; it is merged into every case) reads the **built** spec and
    the compiled routes, so run `php tools/api-spec/build.php` before the tests. Test matrix per policy class (`assertBoundary` skips the cases that do not apply):
 
    | Policy | Cases |

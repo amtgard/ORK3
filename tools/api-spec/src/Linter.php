@@ -48,6 +48,9 @@ final class Linter
      */
     public const PARAM_EXCEPTIONS = [];
 
+    /** RS-02: policies that decide for themselves, so a route made only of them declares no 401/403. */
+    public const SELF_DECIDING = ['public', 'link_token', 'calendar_item.view'];
+
     /** SC-03 deny list (exact names). */
     public const RESPONSE_DENY = [
         'username', 'password', 'password_salt', 'password_expires', 'token', 'xtoken', 'secret_hash',
@@ -879,6 +882,9 @@ final class Linter
             $this->add('RS-01', $where, 'at least one 2xx response is required');
         }
         $stream = ($op['x-ork-stream'] ?? false) === true;
+        if (array_key_exists('x-ork-list-meta', $op)) {
+            $this->listMeta($where, $op['x-ork-list-meta']);
+        }
         foreach ($success as $code) {
             $response = $this->deref(is_array($responses[$code]) ? $responses[$code] : []);
             $content = (array) ($response['content'] ?? []);
@@ -891,10 +897,14 @@ final class Linter
                     $this->add('RS-01', $where, "$code: " . self::STREAM_FAILS);
                 }
             } elseif ($content !== [] && ($code === '200' || $code === '201' || isset($content['application/json']))) {
-                $ref = $content['application/json']['schema']['$ref'] ?? null;
+                $schema = $content['application/json']['schema'] ?? [];
+                $wrapped = isset($schema['allOf']);
+                $ref = $schema['$ref'] ?? ($schema['allOf'][0]['$ref'] ?? null);
                 if (count($content) !== 1 || !is_string($ref)
                     || preg_match('#^\#/components/schemas/([A-Za-z0-9]+)$#', $ref, $m) !== 1 || !SchemaCompiler::isEnvelope($m[1])) {
                     $this->add('RS-01', $where, "$code JSON response must be one application/json content that references a <Name>Envelope or <Name>ListEnvelope schema");
+                } elseif ($wrapped !== array_key_exists('x-ork-list-meta', $op) || ($wrapped && !str_ends_with($m[1], 'ListEnvelope'))) {
+                    $this->add('RS-01', $where, "$code: extra list meta is declared with x-ork-list-meta on a <Name>ListEnvelope response (the build publishes it as allOf); a hand-written allOf, or a declaration the response does not carry, is an error");
                 }
             } elseif ($content === [] && ($code === '200' || $code === '201')) {
                 $this->add('RS-01', $where, "$code must declare its envelope content");
@@ -913,7 +923,9 @@ final class Linter
             }
         }
         $need = [];
-        if ($top !== 'public') {
+        // A-2: a route whose every policy leaf decides for itself (public, link_token, calendar_item.view) answers a
+        // key-less or actor-less caller, so it has no 401 or 403 to declare.
+        if (array_diff($leaves, self::SELF_DECIDING) !== []) {
             array_push($need, '401', '403');
         }
         foreach ($params as ['p' => $p]) {
@@ -927,6 +939,39 @@ final class Linter
         foreach (array_unique($need) as $code) {
             if (!in_array($code, $codes, true)) {
                 $this->add('RS-02', $where, "declare a $code response" . ($code === '401' || $code === '403' ? ' (non-public policy)' : ($code === '404' ? ' (path parameter)' : ' (request body)')));
+            }
+        }
+    }
+
+    /**
+     * RS-01 (A-1): `x-ork-list-meta` is `key => property schema`. A key is snake_case and not one the list envelope
+     * already carries; a property declares a type, a description and an example (null is a valid example only for a
+     * nullable type), like every response property.
+     */
+    private function listMeta(string $where, mixed $declared): void
+    {
+        if (!is_array($declared) || $declared === [] || array_is_list($declared)) {
+            $this->add('RS-01', $where, 'x-ork-list-meta must be a non-empty object of meta key => property schema');
+            return;
+        }
+        $types = ['string', 'integer', 'number', 'boolean', 'object', 'array', 'null'];
+        foreach ($declared as $key => $prop) {
+            $key = (string) $key;
+            if (preg_match('/^[a-z][a-z0-9_]*$/', $key) !== 1 || in_array($key, Result::BASE_LIST_META, true)) {
+                $this->add('RS-01', $where, "x-ork-list-meta key '$key' must be snake_case and not one of " . implode(', ', Result::BASE_LIST_META));
+                continue;
+            }
+            $type = is_array($prop) ? ($prop['type'] ?? null) : null;
+            $typeList = is_array($type) ? $type : [$type];
+            if (!is_array($prop) || $typeList === [] || array_diff($typeList, $types) !== [] || in_array(null, $typeList, true)) {
+                $this->add('RS-01', $where, "x-ork-list-meta.$key declares a type (one of " . implode(', ', $types) . ')');
+                continue;
+            }
+            if (!is_string($prop['description'] ?? null) || mb_strlen(trim($prop['description'])) < 10) {
+                $this->add('RS-01', $where, "x-ork-list-meta.$key declares a description of at least 10 characters");
+            }
+            if (!array_key_exists('example', $prop) || ($prop['example'] === null && !in_array('null', $typeList, true))) {
+                $this->add('RS-01', $where, "x-ork-list-meta.$key declares an example");
             }
         }
     }
@@ -1152,6 +1197,11 @@ final class Linter
             }
             yield from $media("$where request", $op['requestBody'] ?? null);
             foreach ((array) ($op['responses'] ?? []) as $code => $r) {
+                // A-1: the published list-meta wrapper is the one sanctioned allOf; its declared properties are
+                // checked by RS-01, and the envelope it wraps is walked as the bare reference.
+                if (array_key_exists('x-ork-list-meta', $op) && isset($r['content']['application/json']['schema']['allOf'][0]['$ref'])) {
+                    $r['content']['application/json']['schema'] = ['$ref' => $r['content']['application/json']['schema']['allOf'][0]['$ref']];
+                }
                 yield from $media("$where $code", $r);
             }
         }

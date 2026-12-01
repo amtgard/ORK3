@@ -366,7 +366,9 @@ final class RouteCompiler
         if ($content === []) {
             return ['schema' => null, 'collection' => false];
         }
-        $ref = $content['application/json']['schema']['$ref'] ?? null;
+        // A-1: an operation with declared extra meta publishes allOf: [{$ref envelope}, {meta extension}].
+        $schema = $content['application/json']['schema'] ?? [];
+        $ref = $schema['$ref'] ?? ($schema['allOf'][0]['$ref'] ?? null);
         if (!is_string($ref) || preg_match('#^\#/components/schemas/([A-Za-z0-9]+)$#', $ref, $m) !== 1
             || preg_match(SchemaCompiler::ENVELOPE_PATTERN, $m[1], $e) !== 1) {
             throw new BuildError("$where: the {$codes[0]} JSON response must reference a <Name>Envelope or <Name>ListEnvelope schema");
@@ -376,7 +378,13 @@ final class RouteCompiler
             throw new BuildError("$where: envelope data schema '$name' does not exist");
         }
         $this->schemas->assertPresentable($this->schemas->compileNamed($name), "components.schemas.$name");
-        return ['schema' => $name, 'collection' => ($e['list'] ?? '') === 'List'];
+        $out = ['schema' => $name, 'collection' => ($e['list'] ?? '') === 'List'];
+        $meta = array_map('strval', array_keys((array) ($op['x-ork-list-meta'] ?? [])));
+        if ($meta !== []) {
+            sort($meta, SORT_STRING);
+            $out['meta'] = $meta; // the declared extra meta keys, emitted only when declared (Present enforces them in DEV/TEST)
+        }
+        return $out;
     }
 
     private function resolve(array $spec, mixed $obj, string $section, string $where): array

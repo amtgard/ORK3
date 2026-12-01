@@ -6,6 +6,7 @@ namespace Ork\Api\Kernel\Middleware;
 
 use Ork\Api\Auth\PrincipalFactory;
 use Ork\Api\Kernel\Context;
+use Ork\Api\Kernel\Env;
 use Ork\Api\Kernel\Middleware;
 use Ork\Api\Kernel\Presenter;
 use Ork\Api\Kernel\Request;
@@ -23,6 +24,12 @@ use Ork\Api\Kernel\Tier;
  */
 final class Present implements Middleware
 {
+    /**
+     * Wave-2A routes that emitted undeclared meta before A-1 existed. Each is removed when its task declares the keys
+     * with `x-ork-list-meta` (B-3 for the calendar lists, the RSVP task for the dietary summary); nothing is added.
+     */
+    private const UNDECLARED_META_DEBT = ['listCalendar', 'listKingdomCalendar', 'listParkCalendar', 'listEventOccurrenceDietarySummary'];
+
     public function __construct(private readonly Presenter $presenter)
     {
     }
@@ -56,6 +63,7 @@ final class Present implements Middleware
                 }
                 return Response::stream((string) $result->contentType, $result->emit, $headers);
             case 'collection':
+                $this->assertMetaDeclared($request, $result);
                 $items = [];
                 foreach ($result->data ?? [] as $item) {
                     $items[] = $this->item($ctx, (array) $item, (string) $result->schema, $this->subjectOfItem($result, $item), $note);
@@ -79,6 +87,28 @@ final class Present implements Middleware
         }
         $response->internal = $note;
         return $response;
+    }
+
+    /**
+     * A-1: a list's `meta` carries `next_cursor` and `count` plus the keys the operation declares with
+     * `x-ork-list-meta` (compiled to `response.meta`); any other key would be published nowhere. A contract bug,
+     * so DEV and TEST throw and production only logs, as the Presenter does.
+     */
+    private function assertMetaDeclared(Request $request, Result $result): void
+    {
+        if (in_array($request->route['id'] ?? '', self::UNDECLARED_META_DEBT, true)) {
+            return;
+        }
+        $declared = (array) ($request->route['response']['meta'] ?? []);
+        $undeclared = array_diff(array_map('strval', array_keys($result->meta)), Result::BASE_LIST_META, $declared);
+        if ($undeclared === []) {
+            return;
+        }
+        $message = 'list meta key(s) ' . implode(', ', $undeclared) . ' of ' . ($request->route['id'] ?? '?') . ' are not declared with x-ork-list-meta';
+        if (Env::isDevOrTest()) {
+            throw new \LogicException('List meta contract bug: ' . $message);
+        }
+        error_log('List meta contract bug: ' . $message);
     }
 
     private function subjectOfItem(Result $result, mixed $item): Subject

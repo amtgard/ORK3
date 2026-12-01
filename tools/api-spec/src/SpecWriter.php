@@ -79,6 +79,7 @@ final class SpecWriter
         $doc->openapi = Scanner::OPENAPI_VERSION;
         self::fixSecurity($doc);
         self::synthesiseEnvelopes($doc);
+        self::applyListMeta($doc);
         self::decorateProblem($doc);
         self::appendAccessLines($doc);
         return self::order($doc);
@@ -114,6 +115,45 @@ final class SpecWriter
             $doc->components = new \stdClass();
         }
         $doc->components->schemas = $schemas;
+    }
+
+    /**
+     * A-1: an operation that declares `x-ork-list-meta` publishes its 200 schema as
+     * `allOf: [{$ref: <Name>ListEnvelope}, {meta extension}]` (OpenApi::listMetaExtension). The declaration
+     * is kept on the operation, where the linter and the route compiler read it.
+     */
+    private static function applyListMeta(\stdClass $doc): void
+    {
+        foreach ((array) ($doc->paths ?? []) as $path => $item) {
+            foreach (Scanner::METHODS as $m) {
+                $op = $item->{$m} ?? null;
+                if (!$op instanceof \stdClass || !property_exists($op, 'x-ork-list-meta')) {
+                    continue;
+                }
+                $where = strtoupper($m) . " $path";
+                $declared = $op->{'x-ork-list-meta'};
+                if (!$declared instanceof \stdClass || get_object_vars($declared) === []) {
+                    throw new BuildError("$where: x-ork-list-meta must be an object of meta key => property schema");
+                }
+                $media = null;
+                foreach ((array) ($op->responses ?? []) as $code => $response) {
+                    if (preg_match('/^2\d\d$/', (string) $code) === 1 && $response instanceof \stdClass && isset($response->content->{'application/json'})) {
+                        $media = $response->content->{'application/json'};
+                        break;
+                    }
+                }
+                $ref = $media->schema->{'$ref'} ?? null;
+                if (!is_string($ref) || preg_match('#^\#/components/schemas/([A-Za-z0-9]+)$#', $ref, $r) !== 1
+                    || preg_match(SchemaCompiler::ENVELOPE_PATTERN, $r[1], $e) !== 1 || ($e['list'] ?? '') !== 'List') {
+                    throw new BuildError("$where: x-ork-list-meta needs a 2xx JSON response that references a <Name>ListEnvelope");
+                }
+                if (!class_exists(\Ork\Api\V2\OpenApi::class)) {
+                    throw new BuildError('Ork\\Api\\V2\\OpenApi is not loadable, so list meta cannot be published');
+                }
+                $extension = json_decode(json_encode(\Ork\Api\V2\OpenApi::listMetaExtension(self::toArray($declared)), self::JSON_FLAGS), false, 512, JSON_THROW_ON_ERROR);
+                $media->schema = (object) ['allOf' => [(object) ['$ref' => $ref], $extension]];
+            }
+        }
     }
 
     /** @param array<string, true> $wanted */

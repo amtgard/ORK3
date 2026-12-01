@@ -17,6 +17,7 @@ final class ApiTestCaseBoundaryTest extends ApiTestCase
         'fxCalendarItem' => '/v2/_t/items/7',
         'fxPublic' => '/v2/_t/ping',
         'fxKeyed' => '/v2/_t/keyed',
+        'fxQueried' => '/v2/_t/queried',
     ];
 
     protected function setUp(): void
@@ -32,15 +33,17 @@ final class ApiTestCaseBoundaryTest extends ApiTestCase
         ];
         $str = ['type' => 'object', 'nullable' => false, 'properties' => ['token' => ['type' => 'string', 'nullable' => false]], 'required' => ['token']];
         $int = ['type' => 'object', 'nullable' => false, 'properties' => ['item_id' => ['type' => 'integer', 'nullable' => false]], 'required' => ['item_id']];
+        $query = ['type' => 'object', 'nullable' => false, 'properties' => ['from' => ['type' => 'string', 'nullable' => false, 'maxLength' => 10]], 'required' => ['from']];
         $routes = [
             'api_version' => '2.0.0',
-            'static' => ['GET /v2/_t/ping' => 2, 'GET /v2/_t/keyed' => 3],
+            'static' => ['GET /v2/_t/ping' => 2, 'GET /v2/_t/keyed' => 3, 'GET /v2/_t/queried' => 4],
             'dynamic' => ['GET' => [['#^/v2/_t/by-token/([^/]+)$#', ['token'], 0], ['#^/v2/_t/items/(\d+)$#', ['item_id'], 1]]],
             'ops' => [
                 0 => $op('fxLinkToken', ['policy' => ['name' => 'link_token', 'token' => 'path.token'], 'params' => $str]),
                 1 => $op('fxCalendarItem', ['policy' => ['name' => 'calendar_item.view', 'item' => 'path.item_id'], 'params' => $int]),
                 2 => $op('fxPublic'),
                 3 => $op('fxKeyed', ['scope' => 'players:read', 'policy' => ['name' => 'key'], 'person_level' => false]),
+                4 => $op('fxQueried', ['scope' => 'players:read', 'policy' => ['name' => 'authenticated'], 'query' => $query]),
             ],
         ];
         $schemas = ['FxThing' => ['type' => 'object', 'nullable' => false, 'required' => ['id'], 'additionalProperties' => false, 'properties' => [
@@ -75,5 +78,13 @@ final class ApiTestCaseBoundaryTest extends ApiTestCase
     {
         $this->assertBoundary('fxKeyed', []);
         $this->assertProblem($this->call('GET', self::PATHS['fxKeyed']), 401, 'key_required');
+    }
+
+    /** A-3: a valid query is merged into every case, so a route with a required query parameter can use the helper. */
+    public function testRequiredQueryParameterIsMergedIntoEveryCase(): void
+    {
+        $actorless = ['key' => ['key_type' => 'secret', 'scopes' => ['players:read']]];
+        $this->assertProblem($this->call('GET', self::PATHS['fxQueried'], $actorless), 422, 'validation_failed'); // why the helper needs it
+        $this->assertBoundary('fxQueried', [], null, ['from' => '2026-01-01']);
     }
 }

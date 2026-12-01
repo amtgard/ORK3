@@ -549,6 +549,83 @@ final class LinterTest extends TestCase
         }
     }
 
+    /** A-2: a policy that decides for itself needs no 401/403 declared (the route cannot produce them). */
+    public function testSelfDecidingPoliciesNeedNoAuthResponses(): void
+    {
+        foreach ([['name' => 'calendar_item.view', 'item' => 'path.player_id'], ['name' => 'link_token', 'token' => 'path.player_id']] as $policy) {
+            $doc = self::baseline();
+            $get = &$doc['paths']['/v2/things/{player_id}']['get'];
+            $get['x-ork-policy'] = $policy;
+            $get['security'] = [[], ['orkKey' => []]];
+            unset($get['x-ork-cache'], $get['x-ork-replaces']);
+            $this->assertNotContains('RS-02', self::rules($doc), json_encode($policy) . "\n" . Linter::format(Linter::lint($doc, self::handlers())));
+        }
+        // a combinator of self-deciding leaves still decides for itself; one that includes an actor policy does not
+        $doc = self::baseline();
+        $post = &$doc['paths']['/v2/things/{player_id}/notes']['post'];
+        unset($post['responses']['401'], $post['responses']['403']);
+        $this->assertContains('RS-02', self::rules($doc), 'an any(self, admin) route still needs 401 and 403');
+    }
+
+    /** A-1: a document whose getThing is a list with declared extra meta, as the build publishes it. */
+    private static function withListMeta(array $declared): array
+    {
+        $doc = self::baseline();
+        $get = &$doc['paths']['/v2/things/{player_id}']['get'];
+        $get['x-ork-list-meta'] = $declared;
+        $get['responses']['200']['content']['application/json']['schema'] = ['allOf' => [
+            ['$ref' => '#/components/schemas/ThingListEnvelope'],
+            ['type' => 'object', 'properties' => ['meta' => ['type' => 'object', 'properties' => $declared]]],
+        ]];
+        return $doc;
+    }
+
+    /** @return array<string, array{0: array}> */
+    public static function badListMeta(): array
+    {
+        $ok = ['type' => 'boolean', 'description' => 'True when the list was cut.', 'example' => true];
+        return [
+            'reserved key' => [['count' => $ok]],
+            'camelCase key' => [['noPrefs' => $ok]],
+            'no type' => [['truncated' => ['description' => $ok['description'], 'example' => true]]],
+            'unknown type' => [['truncated' => ['type' => 'bool'] + $ok]],
+            'no description' => [['truncated' => ['type' => 'boolean', 'example' => true]]],
+            'no example' => [['truncated' => ['type' => 'boolean', 'description' => $ok['description']]]],
+            'null example on a non-null type' => [['truncated' => ['example' => null] + $ok]],
+            'a list, not an object' => [[$ok]],
+        ];
+    }
+
+    public function testDeclaredListMetaPasses(): void
+    {
+        $declared = [
+            'truncated' => ['type' => 'boolean', 'description' => 'True when the list was cut.', 'example' => true],
+            'unread' => ['type' => ['integer', 'null'], 'description' => 'Unread items for the caller.', 'example' => null],
+        ];
+        $this->assertSame('', Linter::format(Linter::lint(self::withListMeta($declared), self::handlers())));
+    }
+
+    #[DataProvider('badListMeta')]
+    public function testBadListMetaIsRejected(array $declared): void
+    {
+        $doc = self::withListMeta($declared);
+        $this->assertContains('RS-01', self::rules($doc), Linter::format(Linter::lint($doc, self::handlers())));
+    }
+
+    public function testListMetaAndItsPublishedShapeMustAgree(): void
+    {
+        $declared = ['truncated' => ['type' => 'boolean', 'description' => 'True when the list was cut.', 'example' => true]];
+        $doc = self::withListMeta($declared);
+        unset($doc['paths']['/v2/things/{player_id}']['get']['x-ork-list-meta']);
+        $this->assertContains('RS-01', self::rules($doc), 'a hand-written allOf');
+        $doc = self::withListMeta($declared);
+        $doc['paths']['/v2/things/{player_id}']['get']['responses']['200']['content']['application/json']['schema'] = ['$ref' => '#/components/schemas/ThingListEnvelope'];
+        $this->assertContains('RS-01', self::rules($doc), 'a declaration the response does not carry');
+        $doc = self::withListMeta($declared);
+        $doc['paths']['/v2/things/{player_id}']['get']['responses']['200']['content']['application/json']['schema']['allOf'][0]['$ref'] = '#/components/schemas/ThingEnvelope';
+        $this->assertContains('RS-01', self::rules($doc), 'extra meta on a single-resource envelope');
+    }
+
     public function testHandlerRules(): void
     {
         $h = self::handlers();
