@@ -37,10 +37,10 @@ final class ParksTest extends ApiTestCase
             'kingdom_id' => $this->kingdom, 'name' => "Dragon{$this->tag}", 'abbreviation' => 'DR', 'active' => 'Active', 'parktitle_id' => 2,
             'url' => 'https://dragon.example.org', 'address' => '12 Oak Street', 'city' => 'Springfield', 'province' => 'IL', 'postal_code' => '62701',
             'map_url' => 'https://maps.example.org/d', 'location' => $loc, 'directions' => "Use the north gate.\nPark by the shed.", 'description' => 'A weekly chapter.',
-            'has_heraldry' => 0,
+            'has_heraldry' => 0, 'latitude' => 39.5, 'longitude' => -89.25,
         ]);
-        $this->parkB = $this->fx->insert('park', ['kingdom_id' => $this->otherKingdom, 'name' => "Dragon100%{$this->tag}", 'abbreviation' => 'DB', 'active' => 'Active']);
-        $this->retired = $this->fx->insert('park', ['kingdom_id' => $this->kingdom, 'name' => "Retired{$this->tag}", 'abbreviation' => 'RT', 'active' => 'Retired']);
+        $this->parkB = $this->fx->insert('park', ['kingdom_id' => $this->otherKingdom, 'name' => "Dragon100%{$this->tag}", 'abbreviation' => 'DB', 'active' => 'Active', 'latitude' => 10.0, 'longitude' => 10.0]);
+        $this->retired = $this->fx->insert('park', ['kingdom_id' => $this->kingdom, 'name' => "Retired{$this->tag}", 'abbreviation' => 'RT', 'active' => 'Retired', 'latitude' => 39.5, 'longitude' => -89.25]);
         $this->emptyPark = $this->fx->insert('park', ['kingdom_id' => $this->kingdom, 'name' => "Empty{$this->tag}", 'abbreviation' => 'EM', 'active' => 'Active']);
 
         $day = ['park_id' => $this->park, 'recurrence' => 'weekly', 'week_of_month' => 0, 'week_day' => 'Saturday', 'month_day' => 0, 'time' => '13:30:00',
@@ -48,8 +48,12 @@ final class ParksTest extends ApiTestCase
         $this->parkDayWeekly = $this->fx->insert('parkday', $day);
         $this->parkDayAlt = $this->fx->insert('parkday', [
             'recurrence' => 'week-of-month', 'week_of_month' => 2, 'week_day' => 'Sunday', 'time' => '10:00:00', 'purpose' => 'arts-day', 'description' => 'Arts',
-            'alternate_location' => 1, 'address' => '500 Elm', 'city' => 'Springfield', 'location' => json_encode(['location' => ['lat' => 39.75, 'lng' => -89.5]]),
+            'alternate_location' => 1, 'address' => '500 Elm', 'city' => 'Springfield', 'latitude' => 39.75, 'longitude' => -89.5, 'location' => json_encode(['location' => ['lat' => 39.75, 'lng' => -89.5]]),
         ] + $day);
+
+        $farDay = ['recurrence' => 'weekly', 'week_day' => 'Saturday', 'time' => '09:00:00', 'purpose' => 'park-day', 'description' => 'far'] + $day;
+        $this->fx->insert('parkday', ['park_id' => $this->parkB] + $farDay);
+        $this->fx->insert('parkday', ['park_id' => $this->retired] + $farDay);
 
         $plain = ['has_heraldry' => 0, 'has_image' => 0, 'is_legend' => 0, 'legend_year' => 0, 'waivered' => 0, 'suspended_at' => null, 'suspension' => ''];
         $home = ['kingdom_id' => $this->kingdom, 'park_id' => $this->park];
@@ -96,6 +100,8 @@ final class ParksTest extends ApiTestCase
         $this->assertBoundary('getPark', ['park_id' => $this->park]);
         $this->assertBoundary('listParkDays', ['park_id' => $this->park]);
         $this->assertBoundary('listParkOfficers', ['park_id' => $this->park]);
+        $this->assertBoundary('listParksNearby', []);
+        $this->assertBoundary('listMapParks', []);
     }
 
     // ---- GET /parks ------------------------------------------------------------------------------------------
@@ -317,5 +323,128 @@ final class ParksTest extends ApiTestCase
     {
         $r = $this->get("/v2/parks/{$this->park}/officers");
         $this->assertSame(304, $this->get("/v2/parks/{$this->park}/officers", ['headers' => ['If-None-Match' => $this->header($r, 'ETag')]])->status);
+    }
+
+    // ---- GET /parks/nearby -----------------------------------------------------------------------------------
+
+    private function nearby(array $query, array $opts = []): \Ork\Api\Kernel\Response
+    {
+        return $this->get('/v2/parks/nearby', ['query' => $query + ['lat' => 39.5, 'lng' => -89.25, 'from' => '2026-12-05', 'to' => '2026-12-18'] ] + $opts);
+    }
+
+    /** Only the rows of this test's own parks (the shared sandbox may hold others). */
+    private function mine(array $rows): array
+    {
+        return array_values(array_filter($rows, fn (array $r): bool => in_array($r['park_id'], [$this->park, $this->parkB, $this->retired], true)));
+    }
+
+    public function testNearbyExpandsRecurrenceOntoDates(): void
+    {
+        $rows = $this->mine($this->ok($this->nearby(['distance_km' => 100]), 'ParkNearbyDay'));
+        // Saturdays 2026-12-05 and 12-12 (weekly) and the second Sunday, 12-13 (week of month).
+        $this->assertSame(['2026-12-05', '2026-12-12', '2026-12-13'], array_column($rows, 'date'));
+        $this->assertSame([$this->parkDayWeekly, $this->parkDayWeekly, $this->parkDayAlt], array_column($rows, 'park_day_id'));
+        $this->assertSame($this->park, $rows[0]['park_id']);
+        $this->assertSame("Dragon{$this->tag}", $rows[0]['park_name']);
+        $this->assertSame("Kd{$this->tag}", $rows[0]['kingdom_name']);
+        $this->assertSame('13:30', $rows[0]['time']);
+        $this->assertSame('park_day', $rows[0]['purpose']);
+        $this->assertEqualsWithDelta(0.0, $rows[0]['distance_km'], 0.0001);
+        $this->assertSame('week_of_month', $rows[2]['recurrence']);
+        $this->assertSame('arts_day', $rows[2]['purpose']);
+        $this->assertGreaterThan(30.0, $rows[2]['distance_km'], 'the alternate location is its own point');
+        $this->assertLessThan(45.0, $rows[2]['distance_km']);
+    }
+
+    public function testNearbyRadiusExcludesFarDaysRetiredAndOtherParks(): void
+    {
+        $rows = $this->mine($this->ok($this->nearby(['distance_km' => 5]), 'ParkNearbyDay'));
+        $this->assertSame([$this->parkDayWeekly, $this->parkDayWeekly], array_column($rows, 'park_day_id'));
+        $this->assertNotContains($this->parkB, array_column($rows, 'park_id'), 'a park far away is not near');
+        $this->assertNotContains($this->retired, array_column($rows, 'park_id'), 'a retired park is not listed');
+    }
+
+    public function testNearbyDateRangeIsInclusive(): void
+    {
+        $rows = $this->mine($this->ok($this->nearby(['from' => '2026-12-12', 'to' => '2026-12-12', 'distance_km' => 5]), 'ParkNearbyDay'));
+        $this->assertSame(['2026-12-12'], array_column($rows, 'date'));
+    }
+
+    public function testNearbyLimitKeepsTheSoonest(): void
+    {
+        $rows = $this->ok($this->nearby(['distance_km' => 5, 'limit' => 1]), 'ParkNearbyDay');
+        $this->assertCount(1, $rows);
+    }
+
+    public function testNearbyIsNotShadowedByTheParkIdRoute(): void
+    {
+        $this->assertSame(200, $this->nearby([])->status);
+    }
+
+    public function testNearbyValidation(): void
+    {
+        $bad = [
+            ['lat' => 91], ['lat' => -91], ['lng' => 181], ['lng' => -181], ['distance_km' => 501], ['distance_km' => 0], ['limit' => 101], ['limit' => 0],
+            ['lat' => '1;DROP TABLE ork_park'], ['from' => 'tomorrow'], ['from' => '2026-12-05', 'to' => '2026-12-04'], ['from' => '2026-12-01', 'to' => '2027-01-02'],
+        ];
+        foreach ($bad as $query) {
+            $this->assertProblem($this->nearby($query), 422, 'validation_failed');
+        }
+        $this->assertProblem($this->get('/v2/parks/nearby', ['query' => ['lng' => 1]]), 422, 'validation_failed');
+        $this->assertProblem($this->get('/v2/parks/nearby', ['query' => ['lat' => 1]]), 422, 'validation_failed');
+        $this->assertSame(200, $this->nearby(['from' => '2026-12-01', 'to' => '2027-01-01'])->status, 'exactly 31 days apart is allowed');
+    }
+
+    public function testNearbyCachedAndRevalidates(): void
+    {
+        $a = $this->nearby(['distance_km' => 100]);
+        $b = $this->nearby(['distance_km' => 100]);
+        $this->assertSame((string) $a->body, (string) $b->body, 'the 5-minute result cache serves the same answer');
+        $this->assertSame('public, max-age=300', $this->header($a, 'Cache-Control'));
+        $this->assertSame(304, $this->nearby(['distance_km' => 100], ['headers' => ['If-None-Match' => $this->header($a, 'ETag')]])->status);
+    }
+
+    public function testNearbyRoundsCoordinatesForTheCacheKey(): void
+    {
+        $a = $this->nearby(['lat' => 39.5001, 'lng' => -89.2499, 'distance_km' => 5]);
+        $b = $this->nearby(['lat' => 39.5, 'lng' => -89.25, 'distance_km' => 5]);
+        $this->assertSame($this->json($a)['data'], $this->json($b)['data']);
+    }
+
+    // ---- GET /map/parks --------------------------------------------------------------------------------------
+
+    public function testMapParksListsActiveParks(): void
+    {
+        $rows = $this->ok($this->get('/v2/map/parks', ['query' => ['kingdom_id' => $this->kingdom]]), 'ParkMapLocation');
+        $byId = array_column($rows, null, 'park_id');
+        $this->assertArrayHasKey($this->park, $byId);
+        $this->assertArrayNotHasKey($this->retired, $byId, 'a retired park is not on the map');
+        $this->assertArrayNotHasKey($this->parkB, $byId, 'the kingdom filter applies');
+        $p = $byId[$this->park];
+        $this->assertSame("Dragon{$this->tag}", $p['name']);
+        $this->assertSame($this->kingdom, $p['kingdom_id']);
+        $this->assertSame("Kd{$this->tag}", $p['kingdom_name']);
+        $this->assertSame('Springfield', $p['city']);
+        $this->assertSame(39.5, $p['latitude']);
+        $this->assertSame(-89.25, $p['longitude']);
+        $this->assertNull($p['parent_kingdom_id']);
+        $empty = $byId[$this->emptyPark];
+        $this->assertNull($empty['latitude']);
+        $this->assertNull($empty['city']);
+    }
+
+    public function testMapParksWithoutFilterAndWithoutKey(): void
+    {
+        $r = $this->call('GET', '/v2/map/parks');
+        $rows = $this->ok($r, 'ParkMapLocation');
+        $ids = array_column($rows, 'park_id');
+        $this->assertContains($this->park, $ids);
+        $this->assertContains($this->parkB, $ids);
+        $this->assertSame('public, max-age=300', $this->header($r, 'Cache-Control'));
+    }
+
+    public function testMapParksRejectsBadKingdom(): void
+    {
+        $this->assertProblem($this->get('/v2/map/parks', ['query' => ['kingdom_id' => 0]]), 422, 'validation_failed');
     }
 }
