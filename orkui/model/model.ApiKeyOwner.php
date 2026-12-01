@@ -47,7 +47,7 @@ class Model_ApiKeyOwner extends Model
     ];
 
     /**
-     * The viewer's pending and active acting keys, ready for the page: no key material,
+     * The viewer's pending, active and suspended acting keys, ready for the page: no key material,
      * scopes in plain words, the lapse date of a pending request.
      *
      * @return array<int,array>
@@ -118,15 +118,15 @@ class Model_ApiKeyOwner extends Model
         return $this->redact($r);
     }
 
-    /** Revokes an active acting key the viewer owns. */
+    /** Revokes an active or admin-suspended acting key the viewer owns (consent can always be withdrawn). */
     public function revoke(int $key_id, int $owner_id): array
     {
         $row = $this->owned_row($key_id, $owner_id);
         if ($row === null) {
             return $this->not_found();
         }
-        if ($row['status'] !== 'active') {
-            return ['ok' => false, 'error' => 'conflict', 'detail' => 'Only an active key can be revoked.'];
+        if (!in_array($row['status'], ['active', 'suspended'], true)) {
+            return ['ok' => false, 'error' => 'conflict', 'detail' => 'Only an active or suspended key can be revoked.'];
         }
         $r = $this->keys()->set_status($key_id, 'revoked', 'revoked by owner', $owner_id);
         if (!empty($r['ok'])) {

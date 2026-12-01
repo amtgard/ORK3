@@ -224,6 +224,17 @@ final class ApiKeyOwnerControllerTest extends TestCase
         $this->assertSame([1, 'conflict'], $this->pair($this->call("decline/$id")));
     }
 
+    public function testOwnerSeesAndRevokesASuspendedKey(): void
+    {
+        $id = $this->acting(['status' => 'suspended', 'secret_hash' => str_repeat('a', 64)]);
+        $list = $this->call('list', 'GET');
+        $this->assertContains($id, array_column($list['keys'], 'id'), 'a suspended key stays on the owner page');
+        $this->assertSame('suspended', $list['keys'][array_search($id, array_column($list['keys'], 'id'), true)]['status']);
+        $r = $this->call("revoke/$id");
+        $this->assertSame(0, $r['status'], json_encode($r));
+        $this->assertSame('revoked', $this->row($id)['status']);
+    }
+
     public function testRevokeWritesAuditAsOwnerAndNeedsNoPassword(): void
     {
         $id = $this->acting(['status' => 'active', 'secret_hash' => str_repeat('a', 64)]);

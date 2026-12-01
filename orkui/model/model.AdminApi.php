@@ -161,16 +161,7 @@ class Model_AdminApi extends Model
     public function request(array $spec, int $actor_id): array
     {
         $spec['acts_as_owner'] = true;
-        $r = $this->keys()->request_owner_key($spec, $actor_id);
-        if (!empty($r['ok'])) {
-            $rec = $r['record'];
-            $this->notify(
-                (int)$rec['owner_mundane_id'],
-                'api_key_request',
-                'An ORK admin has asked you to confirm an API key that acts as you: "' . $rec['name'] . '". Review and confirm or decline it.',
-                $this->link()
-            );
-        }
+        $r = $this->keys()->request_owner_key($spec, $actor_id);   // ApiKey notifies the owner (F-30 G-03)
         unset($r['key']);
         return $this->redact($r);
     }
@@ -183,15 +174,13 @@ class Model_AdminApi extends Model
     public function rotate(int $id, int $grace_days, int $actor_id): array
     {
         $r = $this->keys()->rotate_key($id, $grace_days, $actor_id);
-        if (!empty($r['ok'])) {
+        // An acting key's owner is notified by ApiKey (F-30 G-03); an ordinary key's here.
+        if (!empty($r['ok']) && empty($r['record']['acts_as_owner'])) {
             $rec = $r['record'];
-            $acting = !empty($rec['acts_as_owner']);
             $this->notify(
                 (int)$rec['owner_mundane_id'],
                 'api_key_rotated',
-                $acting
-                    ? 'An ORK admin has asked you to confirm a replacement for your API key "' . $rec['name'] . '".'
-                    : 'An ORK admin rotated your API key "' . $rec['name'] . '". The old key keeps working for ' . $grace_days . ' day(s).',
+                'An ORK admin rotated your API key "' . $rec['name'] . '". The old key keeps working for ' . $grace_days . ' day(s).',
                 $this->link()
             );
         }
@@ -201,7 +190,7 @@ class Model_AdminApi extends Model
     public function set_status(int $id, string $status, string $reason, int $actor_id): array
     {
         $r = $this->keys()->set_status($id, $status, $reason, $actor_id);
-        if (!empty($r['ok']) && $status === 'revoked') {
+        if (!empty($r['ok']) && $status === 'revoked' && empty($r['record']['acts_as_owner'])) {   // acting keys: ApiKey notifies
             $rec = $r['record'];
             $this->notify(
                 (int)$rec['owner_mundane_id'],

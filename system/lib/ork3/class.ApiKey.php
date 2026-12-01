@@ -338,6 +338,7 @@ class ApiKey extends Ork3
             }
         }
         $this->write_audit('key.owner_confirmed', $id, $owner_id, $this->to_record($row), $record, $extra);
+        $this->notices()->notify_owner_('activated', $record);
         return ['ok' => true, 'key' => $key, 'record' => $record];
     }
 
@@ -386,14 +387,16 @@ class ApiKey extends Ork3
             );
             if ($changed === 1) {
                 $n++;
-                $this->write_audit('key.request_expired', $id, 0, $this->to_record($row), $this->find_by_id($id));
+                $after = $this->find_by_id($id);
+                $this->write_audit('key.request_expired', $id, 0, $this->to_record($row), $after);
+                $this->notices()->notify_owner_('expired', $after ?? $this->to_record($row));
             }
         }
         return $n;
     }
 
     /**
-     * Pending and active acting keys of a player, without key material, each with
+     * Pending, active and suspended acting keys of a player (a suspended key stays visible so the owner can withdraw consent), without key material, each with
      * created_by and created_by_persona (the requesting admin) and the computed state.
      */
     public function list_owner_keys(int $owner_id): array
@@ -401,7 +404,7 @@ class ApiKey extends Ork3
         $rows = $this->rows(
             'SELECT ' . $this->prefixed_columns('k') . ', m.persona AS requester_persona FROM ' . DB_PREFIX . 'api_key k '
             . 'LEFT JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = k.created_by '
-            . 'WHERE k.owner_mundane_id = :o AND k.acts_as_owner = 1 AND k.status IN (\'pending\', \'active\') '
+            . 'WHERE k.owner_mundane_id = :o AND k.acts_as_owner = 1 AND k.status IN (\'pending\', \'active\', \'suspended\') '
             . 'ORDER BY k.api_key_id ASC',
             ['o' => $owner_id]
         );
@@ -525,6 +528,11 @@ class ApiKey extends Ork3
             $extra['revoked_by_role'] = $actor_id === (int)$row['owner_mundane_id'] ? 'owner' : 'admin';
         }
         $this->write_audit($event, $id, $actor_id, $before, $after, $extra);
+        $this->notices()->notify_owner_(
+            $status === 'revoked' ? 'revoked' : ($status === 'suspended' ? 'suspended' : 'resumed'),
+            $after ?? $before,
+            ['actor_id' => $actor_id]
+        );
         return ['ok' => true, 'record' => $after];
     }
 
@@ -571,6 +579,7 @@ class ApiKey extends Ork3
             $r = $this->create_request($spec, $actor_id, $id, $grace_days);
             if ($r['ok']) {
                 $this->write_audit('key.rotated', $id, $actor_id, $old, $r['record'], ['successor_id' => $r['record']['api_key_id'], 'grace_days' => $grace_days]);
+                $this->notices()->notify_owner_('rotated', $r['record']);
             }
             return $r;
         }
@@ -627,6 +636,9 @@ class ApiKey extends Ork3
             return $made;
         }
         $this->write_audit('key.requested', $made['record']['api_key_id'], $actor_id, null, $made['record']);
+        if ($rotated_from <= 0) {
+            $this->notices()->notify_owner_('requested', $made['record']);
+        }
         return ['ok' => true, 'record' => $made['record']];
     }
 
@@ -993,6 +1005,11 @@ class ApiKey extends Ork3
             'target' => 'api_key:' . $key_id,
             'detail' => $detail,
         ]);
+    }
+
+    private function notices(): ApiKeyNotices
+    {
+        return new ApiKeyNotices();
     }
 
     private function facts(): ApiFacts
