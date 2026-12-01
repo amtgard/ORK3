@@ -176,3 +176,5 @@ Within a wave, an arrow means "start after": W-11 and W-12 start when W-10 is me
 6. Upload routes: size, MIME sniffing, no URL fetch.
 7. No handler performs multi-step domain orchestration; such sequences live in an `ApiData*` method.
 8. New migrations classified; drift check clean.
+
+> **Carried from Phase 2 (R-17 ruling, 2026-12-01):** W-19 adds `GET /surveys/{id}/responses/mine` (respondent's own sent answers, for edit prefill); the definition GET never reads the edit-key column (P2-25).

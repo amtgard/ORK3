@@ -237,3 +237,5 @@ DataTables and Flatpickr on such a page, include `orkui/template/revised-fronten
 other house pages use. UI work stays in `orkui/template/revised-frontend/` (never add entry points under
 `template/default/`), `.tpl` files are plain PHP, dark mode through `html[data-theme="dark"]` with the `--ork-*`
 tokens, no native `confirm`/`alert`/`prompt`.
+
+**File names:** `.gitignore` ignores `*config.php` (case-insensitive on macOS), so never name a schema or class file ending in `Config.php` — git silently refuses it. Use `…Configuration`, `…Settings` or `…Switch`.

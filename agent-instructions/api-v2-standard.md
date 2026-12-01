@@ -121,3 +121,5 @@ The reference implementation is the Players family (`orkservice/Api/src/V2/Resou
 - Tooling installs: `composer install --ignore-platform-req=ext-redis` (the lockfile needs PHP 8.4; the runtime is 8.1) and `npm ci --ignore-scripts` (the `postinstall` rewrites vendored FullCalendar files).
 - Tests never log in as or reuse the sessions of a real account; use `ApiSessionFixture` and `ApiKeyFixture`.
 - UI (key pages, explorer): `orkui/template/revised-frontend/` only, plain-PHP `.tpl`, dark mode via `html[data-theme="dark"]` with the `--ork-*` tokens, no native `confirm`/`alert`/`prompt`, `data-tip` tooltips, DataTables for tables.
+
+**File names:** `.gitignore` ignores `*config.php` (case-insensitive on macOS), so never name a schema or class file ending in `Config.php` — git silently refuses it. Use `…Configuration`, `…Settings` or `…Switch`.

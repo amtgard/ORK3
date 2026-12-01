@@ -452,7 +452,7 @@ Paths as proposed in inventory section 07, with these fixed rules: every `{surve
 | Respondent | GET `/surveys/{id}/definition` (pure read), POST `/surveys/{id}/starts` (records the start marker), GET `/surveys/{id}/eligibility`, PUT `/surveys/{id}/draft`, POST `/surveys/{id}/responses` (Idempotency required), PUT `/surveys/{id}/responses/mine` | surveys:respond | authenticated |
 | Results | GET `/surveys/{id}/results`, GET `/surveys/{id}/results/kingdoms` | surveys:read | survey.results |
 | Rows and export | GET `/surveys/{id}/responses` (pg, audited), GET `/surveys/{id}/export.csv` (`?format=raw\|analysis\|codebook`, audited) | surveys:read | survey.manage |
-| Credit | GET/PUT/DELETE `/surveys/{id}/credit`, POST `/surveys/{id}/credit/reconciliations` | surveys:write | domain (`SurveyCredit` checks the grantor) |
+| Credit | GET/PUT/DELETE `/surveys/{id}/credit`, POST `/surveys/{id}/credit/reconciliations` | surveys:write (GET: surveys:read, orchestrator ruling) | domain (`SurveyCredit` checks the grantor) |
 
 ## 17. Qualification tests — tasks R-18, W-20, W-21
 
