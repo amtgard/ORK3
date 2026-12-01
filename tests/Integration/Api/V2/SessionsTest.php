@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Ork\Api\Kernel\Response;
+use Ork\Api\RateLimit\Limiter;
 
 /**
  * F-24.2: login, rotate and logout through the real kernel. Run in a clean worktree: the main checkout may carry
@@ -235,6 +236,9 @@ final class SessionsTest extends ApiTestCase
 
     public function testAddressRefusalIsIndependentOfTheUsername(): void
     {
+        // Frozen clock: the per-minute bucket is a fixed window, so a real minute rollover mid-test split the counts (F-30 N-5).
+        $t = 1_900_000_020;
+        $this->kernelOverrides['limiter'] = new Limiter($this->store, null, fn () => $t);
         $ip = '203.0.113.' . random_int(1, 250);
         for ($i = 0; $i < 10; $i++) {
             $this->login(['username' => 'spray' . $i . bin2hex(random_bytes(2)), 'password' => 'x'], ['ip' => $ip]);
