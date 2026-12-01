@@ -269,4 +269,25 @@ final class OpenApi
             ],
         ];
     }
+
+    /**
+     * A-1: the extra-meta member a list operation adds to its `<Name>ListEnvelope` (`x-ork-list-meta`). The build
+     * publishes the operation's 200 schema as `allOf: [{$ref: <Name>ListEnvelope}, <this>]`, so `meta` is the base
+     * paging meta plus the declared keys. $declared is `key => property schema` (type, description, example).
+     * `Present` refuses, in DEV and TEST, a list response whose meta carries a key that is neither base nor declared.
+     */
+    public static function listMetaExtension(array $declared): array
+    {
+        return [
+            'type' => 'object',
+            'description' => 'Adds this operation\'s own `meta` keys to the list envelope.',
+            'properties' => [
+                'meta' => [
+                    'type' => 'object',
+                    'description' => 'Paging metadata plus the keys this operation documents.',
+                    'properties' => $declared,
+                ],
+            ],
+        ];
+    }
 }

@@ -175,7 +175,7 @@ final class CompilerTest extends TestCase
         $this->assertSame('note', $delete['policy']['player']['fact']);
 
         $list = self::op('listFixturePlayers');
-        $this->assertSame(['schema' => 'FixturePlayer', 'collection' => true], $list['response']);
+        $this->assertSame(['schema' => 'FixturePlayer', 'collection' => true, 'meta' => ['truncated']], $list['response']);
         $this->assertSame(5, $list['cost']);
         $this->assertSame(['q'], $list['query']['required']);
         $this->assertSame(['limit', 'q', 'ids'], array_keys($list['query']['properties']));
@@ -559,6 +559,35 @@ final class CompilerTest extends TestCase
         $this->assertArrayNotHasKey('FixtureParkEnvelope', $schemas);
         foreach (array_keys(self::schemas()) as $name) {
             $this->assertFalse(SchemaCompiler::isEnvelope($name), $name);
+        }
+    }
+
+    /** A-1: declared extra meta is merged into the list envelope of that operation only. */
+    public function testListMetaIsPublishedAndCompiled(): void
+    {
+        $spec = self::spec();
+        $schema = $spec['paths']['/v2/fixture-players']['get']['responses']['200']['content']['application/json']['schema'];
+        $this->assertSame('#/components/schemas/FixturePlayerListEnvelope', $schema['allOf'][0]['$ref']);
+        $truncated = $schema['allOf'][1]['properties']['meta']['properties']['truncated'];
+        $this->assertSame(['type' => 'boolean', 'description' => 'True when the list was cut at the cap.', 'example' => false], $truncated);
+        // the shared envelope component is untouched, and an operation without the declaration keeps its bare $ref
+        $this->assertSame(['count', 'next_cursor'], (function (array $p): array { ksort($p); return array_keys($p); })($spec['components']['schemas']['FixturePlayerListEnvelope']['properties']['meta']['properties']));
+        $this->assertSame(['$ref' => '#/components/schemas/FixturePlayerEnvelope'], $spec['paths']['/v2/fixture-players/{player_id}']['get']['responses']['200']['content']['application/json']['schema']);
+        $this->assertArrayNotHasKey('meta', self::op('getFixturePlayer')['response']);
+    }
+
+    public function testListMetaNeedsAListEnvelopeResponse(): void
+    {
+        $doc = json_decode(json_encode([
+            'openapi' => '3.0.0', 'info' => ['title' => 't', 'version' => '2.0.0'],
+            'paths' => ['/v2/x' => ['get' => ['x-ork-list-meta' => ['truncated' => ['type' => 'boolean']], 'responses' => ['200' => ['description' => 'ok', 'content' => ['application/json' => ['schema' => ['$ref' => '#/components/schemas/XEnvelope']]]]]]]],
+            'components' => ['schemas' => ['X' => ['type' => 'object', 'properties' => ['a' => ['type' => 'string']]]]],
+        ]), false);
+        try {
+            (new SpecWriter())->compose($doc);
+            $this->fail('x-ork-list-meta on a single-resource response must fail the build');
+        } catch (BuildError $e) {
+            $this->assertStringContainsString('needs a 2xx JSON response that references a <Name>ListEnvelope', $e->getMessage());
         }
     }
 
