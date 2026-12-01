@@ -247,7 +247,7 @@ class ApiDataSearch extends Ork3
             . ' JOIN ' . DB_PREFIX . 'event_calendardetail cd ON cd.event_id = e.event_id'
             . ' LEFT JOIN ' . DB_PREFIX . 'kingdom k ON k.kingdom_id = e.kingdom_id'
             . ' LEFT JOIN ' . DB_PREFIX . 'park p ON p.park_id = e.park_id'
-            . " WHERE COALESCE(e.status, 'published') = 'published' AND " . $this->fold('e.name') . ' LIKE :t1'
+            . ' WHERE ' . \ApiDataEvents::PUBLISHED . ' AND ' . $this->fold('e.name') . ' LIKE :t1'
             . ' AND cd.event_start < DATE_ADD(:d1, INTERVAL 1 DAY) AND cd.event_end >= :d2'
             . ' ORDER BY cd.event_start, e.event_id, cd.event_calendardetail_id LIMIT ' . (int)$limit,
             'location_matches.events'

@@ -33,7 +33,7 @@ class ApiDataWeather extends Ork3
             'SELECT cd.event_calendardetail_id'
             . ' FROM ' . DB_PREFIX . 'event e'
             . ' JOIN ' . DB_PREFIX . 'event_calendardetail cd ON cd.event_id = e.event_id'
-            . " WHERE COALESCE(e.status, 'published') = 'published'"
+            . ' WHERE ' . \ApiDataEvents::PUBLISHED
             . ' AND DATE(cd.event_start) <= :cutoff'
             . ' AND DATE(COALESCE(cd.event_end, cd.event_start)) >= :today'
         );

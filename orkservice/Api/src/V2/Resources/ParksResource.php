@@ -12,6 +12,7 @@ use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
+use Ork\Api\V2\Support\OfficerRoles;
 
 /**
  * Parks family, read side (catalog section 5): search, one park, its recurring days and its officers.
@@ -23,8 +24,6 @@ final class ParksResource
     /** Hard cap on `GET /parks` (the route has no cursor; the query caps it). */
     private const SEARCH_MAX = 100;
     private const SEARCH_DEFAULT = 25;
-
-    private const ROLES = ['Monarch' => 'monarch', 'Regent' => 'regent', 'Prime Minister' => 'prime_minister', 'Champion' => 'champion', 'GMR' => 'gmr'];
 
     #[OA\Get(
         path: '/v2/parks',
@@ -177,7 +176,7 @@ final class ParksResource
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
         x: [
-            'ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 300, 'ork-person-level' => true, 'ork-replaces' => ['Park/GetOfficers'],
+            'ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 300, 'ork-replaces' => ['Park/GetOfficers'],
             'ork-actor-adds' => 'the officers\' real given names and surnames when the caller holds officer authority over them',
         ]
     )]
@@ -190,15 +189,13 @@ final class ParksResource
         // exists. The token lets the domain blank the real names for a caller without authority; the Presenter
         // applies the officer tier again per person.
         $raw = $ctx->domain(\Park::class)->GetOfficers(['ParkId' => $parkId, 'Token' => $ctx->token()]);
-        $officers = [];
-        if ((int) ($raw['Status']['Status'] ?? 1) === 0) {
-            $officers = (array) ($raw['Officers'] ?? []);
-        } elseif ((int) ($raw['Status']['Status'] ?? 1) !== 4) {
-            DomainResult::nested($raw)->orThrow();
+        $officers = (array) ($raw['Officers'] ?? []);
+        if ($officers !== [] || (int) ($raw['Status']['Status'] ?? 1) !== 4) {
+            $officers = (array) (DomainResult::nested($raw)->orThrow()->payload()['Officers'] ?? []);
         }
         $items = [];
         foreach ($officers as $o) {
-            $role = self::ROLES[(string) ($o['OfficerRole'] ?? '')] ?? null;
+            $role = OfficerRoles::map($o['OfficerRole'] ?? null);
             if ($role === null || (int) ($o['MundaneId'] ?? 0) <= 0) {
                 continue;
             }
@@ -211,8 +208,9 @@ final class ParksResource
             ];
         }
 
-        // Each officer is a person: the officer-tier names are decided against that player's own home park.
-        return Result::collection($items, 'Officer', null, static fn (array $item): Subject => Subject::player($item['player_id']));
+        // The officer tier of the real names is edit authority over the park (its own officers and its kingdom's), so
+        // the Subject is the park, as the kingdom list uses the kingdom (ruling J-2).
+        return Result::collection($items, 'Officer', null, static fn (): Subject => Subject::park($parkId), ['count' => count($items)]);
     }
 
     // ---- helpers -----------------------------------------------------------------------------------------------

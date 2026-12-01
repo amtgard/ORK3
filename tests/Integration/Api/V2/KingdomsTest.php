@@ -329,7 +329,7 @@ final class KingdomsTest extends ApiTestCase
         foreach (['Rowena', 'Rch', 'Minnie', 'Ster', 'monarch@example.org', 'monarch-login', 'email', 'username'] as $secret) {
             $this->assertStringNotContainsString($secret, (string) $r->body);
         }
-        $this->assertStringContainsString('no-store', $this->header($r, 'Cache-Control'));
+        $this->assertSame('public, max-age=300', $this->header($r, 'Cache-Control'));
     }
 
     public function testStrangersAndOtherKingdomOfficersSeeNoNames(): void
