@@ -107,6 +107,102 @@ class ApiDataReports extends Ork3
         return $rows;
     }
 
+    /**
+     * One keyset page of the Player Awards report (replaces Report::PlayerAwards, which is unbounded and builds its
+     * SQL from the request). Award records of active players (and Legends) that are knighthoods, masterhoods,
+     * ladder awards at or above $ladder_min, or titles, as chosen in $include (keys knights, masters, ladder,
+     * titles), of one kingdom (and its counted principalities) or one park (the park wins), not revoked.
+     * Ordered by award record id, $after being the last id of the previous page; fetches $limit + 1 rows.
+     * A title is the kingdom's own flag (ka.is_title, authoritative since 2026-06-03), or the alias award's.
+     *
+     * @param array{knights:bool,masters:bool,ladder:bool,titles:bool} $include
+     * @return array{items:list<array<string,mixed>>,next:?array{id:int}}
+     */
+    public function player_awards_page(int $kingdom_id, int $park_id, array $include, int $ladder_min, int $limit, ?int $after): array
+    {
+        $limit = max(1, min(200, $limit));
+        $or = ['0 = 1'];
+        // Resolved before any parameter is bound: the Kingdom lookup runs its own query on the shared connection and clears it.
+        $list = $park_id <= 0 && $kingdom_id > 0 ? $this->family_id_list($kingdom_id) : '';
+        $this->db->Clear();
+        if (!empty($include['knights'])) {
+            $or[] = "COALESCE(alias.peerage, a.peerage) = 'Knight'";
+        }
+        if (!empty($include['masters'])) {
+            $or[] = "COALESCE(alias.peerage, a.peerage) = 'Master'";
+        }
+        if (!empty($include['ladder'])) {
+            $this->db->lmin = $ladder_min;
+            $or[] = '(COALESCE(alias.is_ladder, ' . $this->ladder_sql() . ') = 1 AND ma.rank >= :lmin)';
+        }
+        if (!empty($include['titles'])) {
+            $or[] = 'COALESCE(alias.is_title, ka.is_title) = 1';
+        }
+        $where = ['(' . implode(' OR ', $or) . ')', '(m.active = 1 OR m.is_legend = 1)', '(ma.revoked = 0 OR ma.revoked IS NULL)'];
+        if ($park_id > 0) {
+            $this->db->pid = $park_id;
+            $where[] = 'm.park_id = :pid';
+        } elseif ($kingdom_id > 0) {
+            $where[] = 'm.kingdom_id IN (' . $list . ')';
+        }
+        if ($after !== null) {
+            $this->db->aft = $after;
+            $where[] = 'ma.awards_id > :aft';
+        }
+        // sql-gate: ok - $list is a comma list of integers built by intval(); the ladder fragment is Award::sqlEffectiveIsLadder(), literals and intval ids only
+        $sql = 'SELECT ma.awards_id, ma.date, ma.rank, m.mundane_id, m.persona, m.suspended, m.is_legend,'
+            . ' p.park_id, p.name AS park_name, k.kingdom_id, k.name AS kingdom_name,'
+            . ' COALESCE(alias.peerage, a.peerage) AS peerage,'
+            . " COALESCE(NULLIF(ma.custom_name, ''), ka.name, alias.name, a.name) AS award_name,"
+            . ' bwm.mundane_id AS by_whom_id, bwm.persona AS by_whom_persona'
+            . ' FROM ' . DB_PREFIX . 'awards ma'
+            . ' LEFT JOIN ' . DB_PREFIX . 'kingdomaward ka ON ka.kingdomaward_id = ma.kingdomaward_id'
+            . ' LEFT JOIN ' . DB_PREFIX . 'award a ON a.award_id = ka.award_id'
+            . ' LEFT JOIN ' . DB_PREFIX . 'award alias ON alias.award_id = ma.alias_award_id'
+            . ' JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = ma.mundane_id'
+            . ' LEFT JOIN ' . DB_PREFIX . 'mundane bwm ON bwm.mundane_id = ma.by_whom_id'
+            . ' LEFT JOIN ' . DB_PREFIX . 'park p ON p.park_id = m.park_id'
+            . ' LEFT JOIN ' . DB_PREFIX . 'kingdom k ON k.kingdom_id = m.kingdom_id'
+            . ' WHERE ' . implode(' AND ', $where)
+            . ' ORDER BY ma.awards_id LIMIT ' . (int)($limit + 1);
+        $rs = $this->db->DataSet($sql);
+        $this->assertOk($rs, 'player_awards_page');
+        $items = [];
+        while ($rs && $rs->Next()) {
+            $items[] = [
+                'awards_id' => (int)$rs->awards_id, 'date' => (string)$rs->date, 'rank' => (int)$rs->rank,
+                'player_id' => (int)$rs->mundane_id, 'persona' => (string)$rs->persona,
+                'suspended' => (int)$rs->suspended === 1, 'is_legend' => (int)$rs->is_legend === 1,
+                'park_id' => (int)$rs->park_id, 'park_name' => $rs->park_name === null ? null : (string)$rs->park_name,
+                'kingdom_id' => (int)$rs->kingdom_id, 'kingdom_name' => $rs->kingdom_name === null ? null : (string)$rs->kingdom_name,
+                'peerage' => $rs->peerage === null ? null : (string)$rs->peerage, 'award_name' => (string)$rs->award_name,
+                'entered_by_id' => (int)$rs->by_whom_id, 'entered_by' => $rs->by_whom_persona === null ? null : (string)$rs->by_whom_persona,
+            ];
+        }
+        $next = null;
+        if (count($items) > $limit) {
+            $items = array_slice($items, 0, $limit);
+            $next = ['id' => (int)$items[$limit - 1]['awards_id']];
+        }
+
+        return ['items' => $items, 'next' => $next];
+    }
+
+    /** The effective-ladder SQL fragment (Award::sqlEffectiveIsLadder: literals and intval() ids only) for aliases ka and a. */
+    private function ladder_sql(): string
+    {
+        // sql-gate: ok - Award::sqlEffectiveIsLadder() returns literals and intval() ids only
+        return Award::sqlEffectiveIsLadder('ka', 'a');
+    }
+
+    /** Comma list of the kingdom's counted family ids (the kingdom and the principalities that count), integers only. */
+    private function family_id_list(int $kingdom_id): string
+    {
+        $kids = array_values(array_unique(array_filter(array_map('intval', Ork3::$Lib->kingdom->GetStatsKingdomIds($kingdom_id)), static fn (int $i): bool => $i > 0)));
+        // sql-gate: ok - a comma list of integers built by intval() on the line above
+        return implode(',', $kids === [] ? [0] : $kids);
+    }
+
     /** A failed query never returns false (db->query() contract): read the SQLSTATE and throw. */
     private function assertOk($rs, string $what): void
     {
