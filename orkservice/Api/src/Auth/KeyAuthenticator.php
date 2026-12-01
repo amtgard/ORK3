@@ -16,10 +16,6 @@ use Ork\Api\Kernel\Request;
 final class KeyAuthenticator
 {
     public const CHALLENGE = 'X-Ork-Key';
-    /** ApiKey::to_record's stand-in for an allow-list that did not decode (never matches an address). */
-    private const DENY_ALL_RANGE = 'deny-all';
-    /** Overview 5.2: an acting key's expiry is at most this many days out (ApiKey::ACTING_MAX_DAYS). */
-    private const ACTING_MAX_DAYS = 365;
 
     /** @var callable fn(): bool */
     private $pepperOk;
@@ -142,14 +138,14 @@ final class KeyAuthenticator
             $reasons[] = 'not_secret';
         }
         $ranges = self::allowedIps($key);
-        if ($ranges === null || $ranges === [] || in_array(self::DENY_ALL_RANGE, $ranges, true)) {
+        if ($ranges === null || $ranges === [] || in_array(\ApiKey::DENY_ALL_RANGE, $ranges, true)) {
             $reasons[] = 'no_allowed_ips';
         }
         $expires = $key['expires_at'] ?? null;
         $at = is_string($expires) && trim($expires) !== '' ? strtotime($expires . ' UTC') : false;
-        if ($at === false) {
+        if ($at === false || $at <= 0) {
             $reasons[] = 'no_expiry';
-        } elseif ($at > time() + self::ACTING_MAX_DAYS * 86400) {
+        } elseif ($at > time() + \ApiKey::ACTING_MAX_DAYS * 86400) {
             $reasons[] = 'expiry_too_far';
         }
         if ($reasons === []) {

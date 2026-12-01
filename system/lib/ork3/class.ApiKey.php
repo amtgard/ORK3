@@ -23,10 +23,10 @@ class ApiKey extends Ork3
     private const BASE62 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
     private const KEY_RE = '/^ork_(pk|sk)_(live|test)_([0-9A-Za-z]{12})_([0-9A-Za-z]{32})\z/';
     // Not an address: KeyAuthenticator::ipInCidr never matches it (inet_pton fails), and validate_spec refuses it.
-    private const DENY_ALL_RANGE = 'deny-all';
+    public const DENY_ALL_RANGE = 'deny-all';
     private const TOUCH_INTERVAL = 60;
     private const PENDING_DAYS = 7;
-    private const ACTING_MAX_DAYS = 365;
+    public const ACTING_MAX_DAYS = 365;
     private const COLUMNS = 'api_key_id, key_prefix, key_type, environment, secret_hash, hash_version, name, description, '
         . 'owner_mundane_id, contact_email, scopes, acts_as_owner, allowed_origins, allowed_ips, rate_per_minute, '
         . 'quota_per_day, status, owner_confirmed_at, expires_at, rotated_from_id, rotation_grace_days, created_by, '

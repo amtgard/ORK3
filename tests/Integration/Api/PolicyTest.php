@@ -731,6 +731,7 @@ final class PolicyTest extends TestCase
             'unknown argument (a misspelt player)' => ['name' => 'key', 'player_id' => 'path.player_id'],
             'missing required argument' => ['name' => 'self'],
             'literal outside an enum' => ['name' => 'park', 'id' => $this->parkA, 'role' => 'root'],
+            'fact reference used as a parent' => ['name' => 'self', 'player' => ['fact' => 'note', 'id' => 'path.player_id', 'field' => 'player_id', 'parent' => ['fact' => 'note', 'id' => 'path.player_id', 'field' => 'player_id']]],
             'unknown name in a leaf of any' => ['any' => [['name' => 'public', 'x' => 1]]],
         ];
         foreach ($bad as $label => $policy) {
