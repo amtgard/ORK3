@@ -2174,6 +2174,43 @@ return [
             ],
         ],
     ],
+    'DuesNotice' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'state' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'expiring',
+                    'lapsed',
+                    'none',
+                ],
+                'visibility' => 'self',
+            ],
+            'days' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'self',
+            ],
+            'dues_until' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+                'visibility' => 'self',
+            ],
+            'for_life' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'self',
+            ],
+            'message' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'self',
+            ],
+        ],
+    ],
     'DuesPaidEntry' => [
         'type' => 'object',
         'nullable' => false,
@@ -4124,6 +4161,26 @@ return [
             'park_name',
         ],
     ],
+    'HeraldryInfo' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'has_heraldry' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'url' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'has_heraldry',
+            'url',
+        ],
+    ],
     'Kingdom' => [
         'type' => 'object',
         'nullable' => false,
@@ -5297,6 +5354,50 @@ return [
         'required' => [
             'player_id',
             'persona',
+        ],
+    ],
+    'Notification' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'notification_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'self',
+            ],
+            'type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'self',
+            ],
+            'message' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'self',
+            ],
+            'link' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'self',
+            ],
+            'read' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'self',
+            ],
+            'read_at' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'local-date-time',
+                'visibility' => 'self',
+            ],
+            'created_at' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'local-date-time',
+                'visibility' => 'self',
+            ],
         ],
     ],
     'OccurrenceSummary' => [
@@ -14231,6 +14332,41 @@ return [
             'unit_id',
             'name',
             'type',
+        ],
+    ],
+    'UpcomingRsvp' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'occurrence_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'self',
+            ],
+            'event_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'self',
+            ],
+            'event_name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'self',
+            ],
+            'start' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'local-date-time',
+                'visibility' => 'self',
+            ],
+            'end' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'local-date-time',
+                'visibility' => 'self',
+            ],
         ],
     ],
     'VotingEligiblePlayer' => [

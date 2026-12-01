@@ -1827,6 +1827,59 @@
                 "x-ork-cache": 300
             }
         },
+        "/v2/events/{event_id}/heraldry": {
+            "get": {
+                "tags": [
+                    "Events"
+                ],
+                "summary": "Get an event's heraldry",
+                "description": "Says whether the event has heraldry on file and, if so, the address of the image. Anyone may call it, with or without a key. An id that matches nothing is 404. A draft event answers 404 unless the caller may see it.\n\nWith a Bearer token: the heraldry of a draft event, when the caller may see that draft (its creator, managers, staff and admins)\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.",
+                "operationId": "getEventHeraldry",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The heraldry.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HeraldryInfoEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    },
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 300,
+                "x-ork-actor-adds": "the heraldry of a draft event, when the caller may see that draft (its creator, managers, staff and admins)",
+                "x-ork-replaces": [
+                    "Heraldry/GetHeraldryUrl"
+                ]
+            }
+        },
         "/v2/events/{event_id}/occurrences": {
             "get": {
                 "tags": [
@@ -3022,6 +3075,54 @@
                 ]
             }
         },
+        "/v2/kingdoms/{kingdom_id}/heraldry": {
+            "get": {
+                "tags": [
+                    "Kingdoms"
+                ],
+                "summary": "Get a kingdom's heraldry",
+                "description": "Says whether the kingdom or principality has heraldry on file and, if so, the address of the image. Anyone may call it, with or without a key. An id that matches nothing is 404.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.",
+                "operationId": "getKingdomHeraldry",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The heraldry.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HeraldryInfoEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 300,
+                "x-ork-replaces": [
+                    "Heraldry/GetHeraldryUrl"
+                ]
+            }
+        },
         "/v2/kingdoms/{kingdom_id}/officers": {
             "get": {
                 "tags": [
@@ -3712,6 +3813,205 @@
                 "x-ork-cost": 1,
                 "x-ork-replaces": [
                     "Authorization/GetAuthorizations"
+                ]
+            }
+        },
+        "/v2/me/dues-notice": {
+            "get": {
+                "tags": [
+                    "Me"
+                ],
+                "summary": "Get my dues notice",
+                "description": "Returns the dues notice the website shows the signed-in player in its banner: `expiring` in the 30 days before the furthest non-revoked dues-until date, `lapsed` in the 30 days after it, and `none` for lifetime members, players with no dues on file and dates outside that window. It reads the player's own dues only and never writes.\n\nAccess: scope `account`; policy any signed-in user; cost 1.",
+                "operationId": "getMyDuesNotice",
+                "responses": {
+                    "200": {
+                        "description": "The dues notice.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DuesNoticeEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "account",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1
+            }
+        },
+        "/v2/me/notifications": {
+            "get": {
+                "tags": [
+                    "Me"
+                ],
+                "summary": "List my notifications",
+                "description": "Returns the signed-in player's notifications that have not been dismissed, newest first, one page at a time. `meta.unread` is the number of unread notifications in total, not only on this page. Reading never marks a notification read: use `POST /v2/me/notifications/read` for that. Pages are stable: notifications arriving while a client pages through never repeat or shift a row.\n\nAccess: scope `account`; policy any signed-in user; cost 1.",
+                "operationId": "listMyNotifications",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/Limit"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Cursor"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "One page of notifications.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/NotificationListEnvelope"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "description": "Adds this operation's own `meta` keys to the list envelope.",
+                                            "properties": {
+                                                "meta": {
+                                                    "type": "object",
+                                                    "description": "Paging metadata plus the keys this operation documents.",
+                                                    "properties": {
+                                                        "unread": {
+                                                            "type": "integer",
+                                                            "description": "Unread, non-dismissed notifications in total, across all pages.",
+                                                            "example": 3
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "account",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1,
+                "x-ork-list-meta": {
+                    "unread": {
+                        "type": "integer",
+                        "description": "Unread, non-dismissed notifications in total, across all pages.",
+                        "example": 3
+                    }
+                }
+            }
+        },
+        "/v2/me/rsvps": {
+            "get": {
+                "tags": [
+                    "Me"
+                ],
+                "summary": "List my upcoming RSVPs",
+                "description": "Returns the occurrences the signed-in player has RSVPed to that have not ended yet, soonest first (at most 200; `meta.truncated` says when the list was cut). An RSVP to a draft event is listed only while the player may still see that draft (its creator, its managers and staff, admins); otherwise it is left out, as the event itself answers 404.\n\nAccess: scope `account`; policy any signed-in user; cost 1.",
+                "operationId": "listMyRsvps",
+                "responses": {
+                    "200": {
+                        "description": "The upcoming RSVPs.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/UpcomingRsvpListEnvelope"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "description": "Adds this operation's own `meta` keys to the list envelope.",
+                                            "properties": {
+                                                "meta": {
+                                                    "type": "object",
+                                                    "description": "Paging metadata plus the keys this operation documents.",
+                                                    "properties": {
+                                                        "truncated": {
+                                                            "type": "boolean",
+                                                            "description": "True when more RSVPs existed than the 200-row cap returned.",
+                                                            "example": false
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "account",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1,
+                "x-ork-list-meta": {
+                    "truncated": {
+                        "type": "boolean",
+                        "description": "True when more RSVPs existed than the 200-row cap returned.",
+                        "example": false
+                    }
+                },
+                "x-ork-replaces": [
+                    "Event/GetUpcomingRsvps"
                 ]
             }
         },
@@ -4968,6 +5268,54 @@
                 "x-ork-cost": 1
             }
         },
+        "/v2/parks/{park_id}/heraldry": {
+            "get": {
+                "tags": [
+                    "Parks"
+                ],
+                "summary": "Get a park's heraldry",
+                "description": "Says whether the park has heraldry on file and, if so, the address of the image. Anyone may call it, with or without a key. An id that matches nothing is 404.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.",
+                "operationId": "getParkHeraldry",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ParkId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The heraldry.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HeraldryInfoEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 300,
+                "x-ork-replaces": [
+                    "Heraldry/GetHeraldryUrl"
+                ]
+            }
+        },
         "/v2/parks/{park_id}/officers": {
             "get": {
                 "tags": [
@@ -6100,6 +6448,54 @@
                 "x-ork-cost": 1,
                 "x-ork-replaces": [
                     "Player/GetDuesStanding"
+                ]
+            }
+        },
+        "/v2/players/{player_id}/heraldry": {
+            "get": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "Get a player's heraldry",
+                "description": "Says whether the player has heraldry on file and, if so, the address of the image. Anyone may call it, with or without a key. An id that matches nothing is 404.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.",
+                "operationId": "getPlayerHeraldry",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The heraldry.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HeraldryInfoEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 300,
+                "x-ork-replaces": [
+                    "Heraldry/GetHeraldryUrl"
                 ]
             }
         },
@@ -11653,6 +12049,54 @@
                 ]
             }
         },
+        "/v2/units/{unit_id}/heraldry": {
+            "get": {
+                "tags": [
+                    "Units"
+                ],
+                "summary": "Get a unit's heraldry",
+                "description": "Says whether the unit (company, household or event unit) has heraldry on file and, if so, the address of the image. Anyone may call it, with or without a key. An id that matches nothing is 404.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.",
+                "operationId": "getUnitHeraldry",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/UnitId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The heraldry.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HeraldryInfoEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 300,
+                "x-ork-replaces": [
+                    "Heraldry/GetHeraldryUrl"
+                ]
+            }
+        },
         "/v2/units/{unit_id}/members": {
             "get": {
                 "tags": [
@@ -15671,6 +16115,88 @@
                     }
                 }
             },
+            "DuesNotice": {
+                "description": "Where the signed-in player stands on dues, the same classification as the website's dues banner: `expiring` in the 30 days before the dues-until date, `lapsed` in the 30 days after it, otherwise `none`.",
+                "properties": {
+                    "state": {
+                        "description": "Notice state. `none` for a lifetime member, a player with no dues on file, or dues outside the notice window.",
+                        "type": "string",
+                        "enum": [
+                            "expiring",
+                            "lapsed",
+                            "none"
+                        ],
+                        "example": "expiring",
+                        "x-ork-visibility": "self"
+                    },
+                    "days": {
+                        "description": "Days until the dues end (0 is today) when `expiring`, or days since they ended (1 is yesterday) when `lapsed`; null when `none`.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 12,
+                        "x-ork-visibility": "self"
+                    },
+                    "dues_until": {
+                        "description": "The furthest non-revoked dues-until date; null when the player has no dues on file.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-12-13",
+                        "x-ork-visibility": "self"
+                    },
+                    "for_life": {
+                        "description": "True when the player holds a non-revoked lifetime dues record.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "self"
+                    },
+                    "message": {
+                        "description": "The sentence the website shows; null when `none`.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Your dues expire in 12 days (Dec 13).",
+                        "x-ork-visibility": "self"
+                    }
+                },
+                "type": "object"
+            },
+            "DuesNoticeEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `DuesNotice`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/DuesNotice"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
             "DuesPaidEntry": {
                 "description": "A player whose dues are paid up in the org: who, where the dues were paid, and until when.",
                 "required": [
@@ -18299,6 +18825,62 @@
                     }
                 }
             },
+            "HeraldryInfo": {
+                "description": "The heraldry image of one player, park, kingdom, unit or event. `url` is a cache-busted address of the image file and is null when none has been uploaded.",
+                "required": [
+                    "has_heraldry",
+                    "url"
+                ],
+                "properties": {
+                    "has_heraldry": {
+                        "description": "True when an image file is on file.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    },
+                    "url": {
+                        "description": "Address of the image; null when `has_heraldry` is false. It carries a `v` cache-buster that changes on every re-upload.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "https://ork.amtgard.com/assets/heraldry/kingdom/0004.png?v=1764000000",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "HeraldryInfoEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `HeraldryInfo`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/HeraldryInfo"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
             "Kingdom": {
                 "description": "A kingdom or principality: identity, parent, description, links and the public part of its configuration. Everything is what the kingdom page shows a logged-out visitor.",
                 "required": [
@@ -19804,6 +20386,130 @@
                                 "type": "string",
                                 "description": "Path of this response from the server root.",
                                 "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "Notification": {
+                "description": "An in-app notice for the signed-in player, such as a recommendation granted. Always the caller's own.",
+                "properties": {
+                    "notification_id": {
+                        "description": "Notification id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 881,
+                        "x-ork-visibility": "self"
+                    },
+                    "type": {
+                        "description": "Kind of notice, a short machine label.",
+                        "type": "string",
+                        "example": "recommendation_granted",
+                        "x-ork-visibility": "self"
+                    },
+                    "message": {
+                        "description": "The text shown to the player.",
+                        "type": "string",
+                        "example": "Your recommendation for Bob the Bold was granted.",
+                        "x-ork-visibility": "self"
+                    },
+                    "link": {
+                        "description": "Website path the notice points to; null when it has none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "/orkui/index.php?Route=Player/profile/12",
+                        "x-ork-visibility": "self"
+                    },
+                    "read": {
+                        "description": "True once the notice has been marked read.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "self"
+                    },
+                    "read_at": {
+                        "description": "When it was marked read, wall-clock; null while unread.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2026-11-25T08:30:00",
+                        "x-ork-visibility": "self"
+                    },
+                    "created_at": {
+                        "description": "When the notice was created, wall-clock.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2026-11-24T19:05:00",
+                        "x-ork-visibility": "self"
+                    }
+                },
+                "type": "object"
+            },
+            "NotificationListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `Notification`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `Notification` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/Notification"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
                             }
                         }
                     }
@@ -32663,6 +33369,116 @@
                         "description": "The `UnitSummary` items of this page.",
                         "items": {
                             "$ref": "#/components/schemas/UnitSummary"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "UpcomingRsvp": {
+                "description": "An occurrence the signed-in player has RSVPed to that has not ended yet.",
+                "properties": {
+                    "occurrence_id": {
+                        "description": "Occurrence id (one dated instance of the event).",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 5521,
+                        "x-ork-visibility": "self"
+                    },
+                    "event_id": {
+                        "description": "Event id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 310,
+                        "x-ork-visibility": "self"
+                    },
+                    "event_name": {
+                        "description": "Event name.",
+                        "type": "string",
+                        "example": "Spring War",
+                        "x-ork-visibility": "self"
+                    },
+                    "start": {
+                        "description": "Start, wall-clock; null when not stored.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2026-12-12T10:00:00",
+                        "x-ork-visibility": "self"
+                    },
+                    "end": {
+                        "description": "End, wall-clock; null when not stored.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2026-12-12T18:00:00",
+                        "x-ork-visibility": "self"
+                    }
+                },
+                "type": "object"
+            },
+            "UpcomingRsvpListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `UpcomingRsvp`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `UpcomingRsvp` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/UpcomingRsvp"
                         }
                     },
                     "meta": {

@@ -101,6 +101,16 @@
     "Event/GetRsvpList": [
         "listEventOccurrenceRsvps"
     ],
+    "Event/GetUpcomingRsvps": [
+        "listMyRsvps"
+    ],
+    "Heraldry/GetHeraldryUrl": [
+        "getEventHeraldry",
+        "getKingdomHeraldry",
+        "getParkHeraldry",
+        "getPlayerHeraldry",
+        "getUnitHeraldry"
+    ],
     "Kingdom/GetAwardList": [
         "listKingdomAwards"
     ],
