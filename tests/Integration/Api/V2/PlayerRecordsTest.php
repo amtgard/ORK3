@@ -277,4 +277,115 @@ final class PlayerRecordsTest extends ApiTestCase
         $this->assertSame(200, $r->status, (string) $r->body);
         $this->assertSame(404, $this->get('/v2/players/2147000000/awards/reconciliation', $this->officer)->status);
     }
+    // ---- dispatch 2: ladder progress, officer roles, beltline, voting eligibility, authorizations -----------------
+
+    public function testBoundaryCasesDispatch2(): void
+    {
+        foreach (['listPlayerLadderProgress', 'getPlayerVotingEligibility', 'listPlayerOfficerRoles', 'getPlayerBeltline', 'listPlayerAuthorizations'] as $op) {
+            $this->assertBoundary($op, ['player_id' => $this->target]);
+        }
+    }
+
+    public function testLadderProgress(): void
+    {
+        $r = $this->get("/v2/players/{$this->target}/ladder-progress");
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'PlayerLadderProgress');
+        $this->assertNoCanary($r);
+        $row = $this->json($r)['data'][0];
+        $this->assertSame(4, $row['rank']);
+        $this->assertSame(10, $row['max_rank']);
+        $this->assertEqualsCanonicalizing($this->awards, $row['awards_ids']);
+        $this->assertSame(404, $this->get('/v2/players/2147000000/ladder-progress')->status);
+        $this->assertSame(200, $this->get("/v2/players/{$this->legend}/ladder-progress")->status);
+    }
+
+    public function testVotingEligibilityIsBadgeBooleansOnly(): void
+    {
+        $r = $this->get("/v2/players/{$this->target}/voting-eligibility");
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'PlayerVotingEligibility');
+        $d = $this->json($r)['data'];
+        $this->assertFalse($d['supported'], 'the fixture kingdom has no voting rules');
+        $this->assertFalse($d['eligible']);
+        $this->assertSame($this->kingdom, $d['kingdom_id']);
+        foreach (['dues', 'waiver', 'att', 'DuesPaid', 'Waivered', 'DuesUntil'] as $leak) {
+            $this->assertStringNotContainsString($leak, (string) $r->body);
+        }
+        $this->assertNoCanary($r);
+        // a kingdom with rules: the answer is computed, still booleans only
+        $supported = VotingRules::supportedKingdomIds()[0];
+        $r = $this->get("/v2/players/{$this->target}/voting-eligibility", null, ['query' => ['kingdom_id' => $supported]]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $d = $this->json($r)['data'];
+        $this->assertTrue($d['supported']);
+        $this->assertFalse($d['eligible']);
+        $this->assertSame(422, $this->get("/v2/players/{$this->target}/voting-eligibility", null, ['query' => ['kingdom_id' => 'abc']])->status);
+        $this->assertSame(404, $this->get('/v2/players/2147000000/voting-eligibility')->status);
+        // a retired player is never eligible
+        $this->fx->updatePlayer($this->target, ['active' => 0]);
+        $this->assertFalse($this->json($this->get("/v2/players/{$this->target}/voting-eligibility", null, ['query' => ['kingdom_id' => $supported]]))['data']['eligible']);
+    }
+
+    public function testOfficerRolesPerTier(): void
+    {
+        $this->fx->insert('officer', ['kingdom_id' => $this->kingdom, 'park_id' => $this->park, 'mundane_id' => $this->target, 'role' => 'Monarch', 'system' => 0, 'authorization_id' => 0]);
+        $path = "/v2/players/{$this->target}/officer-roles";
+        $this->assertSame(403, $this->get($path, $this->stranger)->status);
+        $this->assertSame(403, $this->get($path, $this->farOfficer)->status);
+        foreach ([$this->target, $this->officer, $this->admin] as $actor) {
+            $r = $this->get($path, $actor);
+            $this->assertSame(200, $r->status, "actor $actor: " . $r->body);
+            $this->assertMatchesSchema($r, 'PlayerOfficerRole');
+            $this->assertNoCanary($r);
+            $this->assertSame('Monarch', $this->json($r)['data'][0]['role']);
+        }
+        $this->assertSame(404, $this->get('/v2/players/2147000000/officer-roles', $this->officer)->status);
+    }
+
+    public function testBeltlinePerTierAndViewerIsTheActor(): void
+    {
+        $squire = (int) $this->pdo->query("SELECT award_id FROM " . DB_PREFIX . "award WHERE peerage = 'Squire' LIMIT 1")->fetchColumn();
+        $ka = $this->fx->insert('kingdomaward', ['kingdom_id' => $this->kingdom, 'award_id' => $squire, 'name' => "Squire{$this->tag}"]);
+        $this->fx->insert('awards', ['mundane_id' => $this->target, 'kingdomaward_id' => $ka, 'award_id' => $squire, 'rank' => 0, 'date' => '2025-04-01', 'given_by_id' => $this->officer, 'by_whom_id' => $this->officer, 'at_park_id' => 0, 'at_kingdom_id' => 0, 'at_event_id' => 0, 'custom_name' => '', 'note' => '', 'entered_at' => '2025-04-01 10:00:00']);
+        $path = "/v2/players/{$this->target}/beltline";
+        $this->assertSame(403, $this->get($path, $this->stranger)->status);
+        $this->assertSame(403, $this->get($path, $this->farOfficer)->status);
+        foreach ([$this->target, $this->officer, $this->admin] as $actor) {
+            $r = $this->get($path, $actor);
+            $this->assertSame(200, $r->status, "actor $actor: " . $r->body);
+            $this->assertMatchesSchema($r, 'PlayerBeltline');
+            $this->assertNoCanary($r);
+            $d = $this->json($r)['data'];
+            $this->assertSame($this->officer, $d['peers'][0]['player_id']);
+            $this->assertSame('squire', $d['peers'][0]['peerage']);
+        }
+        // the officer's own associates list shows the target, and a client cannot pick the viewer
+        $r = $this->get("/v2/players/{$this->officer}/beltline", $this->officer, ['query' => ['ViewerMundaneId' => $this->target]]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame($this->target, $this->json($r)['data']['associates'][0]['player_id']);
+        $this->assertSame(404, $this->get('/v2/players/2147000000/beltline', $this->officer)->status);
+    }
+
+    public function testAuthorizationsPerTierAndLeakCanary(): void
+    {
+        $path = "/v2/players/{$this->officer}/authorizations";
+        $this->assertSame(403, $this->get($path, $this->stranger)->status);
+        $this->assertSame(403, $this->get($path, $this->farOfficer)->status);
+        foreach ([$this->officer, $this->admin] as $actor) {
+            $r = $this->get($path, $actor);
+            $this->assertSame(200, $r->status, "actor $actor: " . $r->body);
+            $this->assertMatchesSchema($r, 'AuthorizationGrant');
+            $this->assertNoCanary($r);
+            $row = $this->json($r)['data'][0];
+            $this->assertSame('park', $row['scope_type']);
+            $this->assertSame($this->park, $row['scope_id']);
+            $this->assertSame('edit', $row['role']);
+            $this->assertSame("PRKpark{$this->tag}", $row['scope_name']);
+        }
+        // the admin's own grant is global
+        $r = $this->get("/v2/players/{$this->admin}/authorizations", $this->admin);
+        $this->assertSame('ork', $this->json($r)['data'][0]['scope_type']);
+        $this->assertSame(404, $this->get('/v2/players/2147000000/authorizations', $this->officer)->status);
+    }
 }

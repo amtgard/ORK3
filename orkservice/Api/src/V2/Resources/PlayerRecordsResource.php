@@ -179,6 +179,103 @@ final class PlayerRecordsResource
         return Result::collection($items, 'PlayerMilestone', null, static fn (): Subject => Subject::player($playerId), ['count' => count($items)]);
     }
 
+    #[OA\Get(
+        path: '/v2/players/{player_id}/ladder-progress',
+        operationId: 'listPlayerLadderProgress',
+        summary: 'List a player\'s ladder progress',
+        description: 'Returns the player\'s progress on each ladder award they hold or have mastered: the rank reached, the ladder\'s maximum, '
+            . 'whether they hold the Master award, and the ids of their award records that count. The rank is flagged approximate when it is inferred from '
+            . 'the number of awards rather than a recorded rank. Any application key may call it.',
+        tags: ['Players'],
+        security: [['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
+        responses: [
+            new OA\Response(response: 200, description: 'The ladders.', content: new OA\JsonContent(ref: '#/components/schemas/PlayerLadderProgressListEnvelope')),
+            new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
+            new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
+            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
+            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+        ],
+        x: [
+            'ork-scope' => 'players:read',
+            'ork-policy' => ['name' => 'key', 'player' => 'path.player_id'],
+            'ork-cost' => 1,
+            'ork-person-level' => true,
+            'ork-replaces' => ['Player/GetLadderProgress'],
+        ]
+    )]
+    public function listLadderProgress(Request $request, Context $ctx): Result
+    {
+        $playerId = $request->params['player_id'];
+        // FLAT: the tiles are the result's Detail (P2-41).
+        $rows = DomainResult::flat($ctx->domain(\Player::class)->GetLadderProgress(['MundaneId' => $playerId]))->orThrow()->detail();
+        $items = [];
+        foreach (is_array($rows) ? $rows : [] as $t) {
+            $items[] = [
+                'award_id' => (int) $t['AwardId'],
+                'name' => (string) $t['Name'],
+                'short_name' => (string) $t['Short'],
+                'rank' => (int) $t['Rank'],
+                'max_rank' => (int) $t['MaxRank'],
+                'has_master' => (bool) $t['HasMaster'],
+                'approximate' => (bool) $t['Approx'],
+                'awards_ids' => array_values(array_map('intval', (array) ($t['AwardsIds'] ?? []))),
+            ];
+        }
+        return Result::collection($items, 'PlayerLadderProgress', null, static fn (): Subject => Subject::player($playerId), ['count' => count($items)]);
+    }
+
+    #[OA\Get(
+        path: '/v2/players/{player_id}/voting-eligibility',
+        operationId: 'getPlayerVotingEligibility',
+        summary: 'Get a player\'s voting-eligibility badge',
+        description: 'Returns the booleans the public profile\'s voting badge shows: whether the kingdom has voting rules, whether the player is eligible under '
+            . 'them, and the province, active-knight and active-member flags. It never shows attendance counts, dues or waiver status. `kingdom_id` checks '
+            . 'the player against another kingdom\'s rules; by default their home kingdom is used. A retired player is never eligible. Any application key may call it.',
+        tags: ['Players'],
+        security: [['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
+        parameters: [
+            new OA\Parameter(ref: '#/components/parameters/PlayerId'),
+            new OA\Parameter(name: 'kingdom_id', in: 'query', required: false, description: 'Check the player against this kingdom\'s rules instead of their home kingdom.', schema: new OA\Schema(type: 'integer', minimum: 1, maximum: 4294967295, example: 3)),
+        ],
+        responses: [
+            new OA\Response(response: 200, description: 'The badge.', content: new OA\JsonContent(ref: '#/components/schemas/PlayerVotingEligibilityEnvelope')),
+            new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
+            new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
+            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
+            new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
+            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+        ],
+        x: [
+            'ork-scope' => 'players:read',
+            'ork-policy' => ['name' => 'key', 'player' => 'path.player_id'],
+            'ork-cost' => 1,
+            'ork-person-level' => false, // badge booleans only, the same the logged-out profile shows
+            'ork-replaces' => ['Report/GetVotingEligibleForPlayer'],
+        ]
+    )]
+    public function getVotingEligibility(Request $request, Context $ctx): Result
+    {
+        $playerId = $request->params['player_id'];
+        $report = $ctx->domain(\Report::class);
+        // RAW: a bare array; deliberately ungated on the website (the badge is on the public profile), empty for inactive players.
+        $r = $report->GetVotingEligibleForPlayer(['MundaneId' => $playerId, 'KingdomId' => (int) ($request->input['query']['kingdom_id'] ?? 0)]);
+        $kingdomId = (int) ($r['KingdomId'] ?? 0);
+        $supported = $kingdomId > 0 && in_array($kingdomId, array_map('intval', (array) ($report->GetVotingRules(['KingdomId' => 0])['SupportedKingdomIds'] ?? [])), true);
+        $p = $supported ? (array) (($r['Players'] ?? [])[0] ?? []) : [];
+        $member = $p['ActiveMember'] ?? null;
+        return Result::ok([
+            'kingdom_id' => $kingdomId > 0 ? $kingdomId : null,
+            'supported' => $supported,
+            'eligible' => !empty($p['VotingEligible']),
+            'province_mode' => $supported && !empty($r['ProvinceMode']),
+            'province_eligible' => !empty($p['ProvinceEligible']),
+            'active_knight' => !empty($p['ActiveKnight']),
+            'active_member' => $member === null ? null : (bool) $member,
+            'exclude_online' => $supported && !empty($r['ExcludeOnline']),
+        ], 'PlayerVotingEligibility', Subject::player($playerId));
+    }
+
     // ---- mapping ----------------------------------------------------------------------------------------------
 
     private static function mapAward(array $r): array

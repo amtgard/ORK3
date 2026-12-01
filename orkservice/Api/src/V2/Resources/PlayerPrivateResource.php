@@ -123,6 +123,118 @@ final class PlayerPrivateResource
         ], 'PlayerAwardReconciliation', Subject::player($playerId));
     }
 
+    #[OA\Get(
+        path: '/v2/players/{player_id}/officer-roles',
+        operationId: 'listPlayerOfficerRoles',
+        summary: 'List the offices a player holds',
+        description: 'Returns the park and kingdom offices the player currently holds, with the name of the park or kingdom, in the order the profile page shows '
+            . 'them. Only the player themself, officers with edit authority over their home park or kingdom, and ORK admins may call it.',
+        tags: ['Players'],
+        security: [['orkKey' => [], 'bearer' => []]],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
+        responses: [
+            new OA\Response(response: 200, description: 'The offices.', content: new OA\JsonContent(ref: '#/components/schemas/PlayerOfficerRoleListEnvelope')),
+            new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
+            new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
+            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
+            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+        ],
+        x: ['ork-scope' => 'players:sensitive', 'ork-policy' => self::SELF_OR_OFFICER, 'ork-cost' => 1, 'ork-replaces' => ['Player/GetOfficerRoles']]
+    )]
+    public function listOfficerRoles(Request $request, Context $ctx): Result
+    {
+        $playerId = $request->params['player_id'];
+        // The domain gates on the Token itself: a refusal is a FLAT status array, success a bare list.
+        $r = $ctx->domain(\Player::class)->GetOfficerRoles(['MundaneId' => $playerId, 'Token' => $ctx->token()]);
+        if (isset($r['Status'])) {
+            DomainResult::flat($r)->orThrow();
+            $r = [];
+        }
+        $items = array_map(static fn (array $o): array => [
+            'role' => (string) $o['role'],
+            'entity_type' => (string) $o['entity_type'],
+            'entity_name' => self::text($o['entity_name'] ?? null),
+        ], array_values((array) $r));
+        return Result::collection($items, 'PlayerOfficerRole', null, static fn (): Subject => Subject::player($playerId), ['count' => count($items)]);
+    }
+
+    #[OA\Get(
+        path: '/v2/players/{player_id}/beltline',
+        operationId: 'getPlayerBeltline',
+        summary: 'Get a player\'s beltline',
+        description: 'Returns who the player is a squire, page or person-at-arms to (peers), whom they have taken as such (associates) and the titles and peerages they hold. '
+            . 'Only the player themself, officers with edit authority over their home park or kingdom, and ORK admins may call it; the website shows everyone else nothing.',
+        tags: ['Players'],
+        security: [['orkKey' => [], 'bearer' => []]],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
+        responses: [
+            new OA\Response(response: 200, description: 'The beltline.', content: new OA\JsonContent(ref: '#/components/schemas/PlayerBeltlineEnvelope')),
+            new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
+            new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
+            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
+            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+        ],
+        x: ['ork-scope' => 'players:sensitive', 'ork-policy' => self::SELF_OR_OFFICER, 'ork-cost' => 1, 'ork-replaces' => ['Player/GetBeltlineForPlayer']]
+    )]
+    public function getBeltline(Request $request, Context $ctx): Result
+    {
+        $playerId = $request->params['player_id'];
+        // ViewerMundaneId is the actor, never a request value (P2-10): the domain would otherwise trust a client-supplied viewer.
+        $r = $ctx->domain(\Player::class)->GetBeltlineForPlayer(['MundaneId' => $playerId, 'ViewerMundaneId' => $ctx->actorId(), 'Token' => $ctx->token()]);
+        if (isset($r['Status'])) {
+            DomainResult::flat($r)->orThrow();
+            $r = [];
+        }
+        $link = static fn (array $l, string $idKey): array => [
+            'player_id' => (int) $l[$idKey],
+            'persona' => (string) $l['Persona'],
+            'title_name' => (string) $l['TitleName'],
+            'peerage' => self::slug($l['Peerage'] ?? null),
+            'date' => self::text($l['Date'] ?? null),
+        ];
+        return Result::ok([
+            'peers' => array_map(static fn (array $l): array => $link($l, 'PeerId'), array_values((array) ($r['Peers'] ?? []))),
+            'associates' => array_map(static fn (array $l): array => $link($l, 'RecipientId'), array_values((array) ($r['Associates'] ?? []))),
+            'titles' => array_map(static fn (array $t): array => [
+                'title_name' => (string) $t['TitleName'],
+                'officer_role' => self::slug($t['OfficerRole'] ?? null),
+                'peerage' => self::slug($t['Peerage'] ?? null),
+                'is_title' => (int) ($t['IsTitle'] ?? 0) === 1,
+            ], array_values((array) ($r['Titles'] ?? []))),
+        ], 'PlayerBeltline', Subject::player($playerId));
+    }
+
+    #[OA\Get(
+        path: '/v2/players/{player_id}/authorizations',
+        operationId: 'listPlayerAuthorizations',
+        summary: 'List the grants a player holds',
+        description: 'Lists the officer and staff grants the player holds, each with the name of the park, kingdom, event or unit it applies to (at most 500). '
+            . 'Only the player themself, officers with edit authority over their home park or kingdom, and ORK admins may call it.',
+        tags: ['Players'],
+        security: [['orkKey' => [], 'bearer' => []]],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
+        responses: [
+            new OA\Response(response: 200, description: 'The grants.', content: new OA\JsonContent(ref: '#/components/schemas/AuthorizationGrantListEnvelope')),
+            new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
+            new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
+            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
+            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+        ],
+        x: ['ork-scope' => 'players:sensitive', 'ork-policy' => self::SELF_OR_OFFICER, 'ork-cost' => 1, 'ork-replaces' => ['Authorization/GetAuthorizations']]
+    )]
+    public function listAuthorizations(Request $request, Context $ctx): Result
+    {
+        $playerId = $request->params['player_id'];
+        $items = $ctx->domain(\ApiDataPlayerRecords::class)->authorization_list($playerId);
+        return Result::collection($items, 'AuthorizationGrant', null, static fn (): Subject => Subject::player($playerId), ['count' => count($items)]);
+    }
+
+    private static function slug(mixed $v): string
+    {
+        $s = str_replace('-', '_', strtolower(trim((string) $v)));
+        return in_array($s, ['none', 'knight', 'squire', 'man_at_arms', 'page', 'lords_page', 'master', 'paragon', 'apprentice', 'kingdom_level_award', 'kingdom', 'park', 'principality', 'bod', 'other_officer'], true) ? $s : 'none';
+    }
+
     private static function text(mixed $v): ?string
     {
         if ($v === null) {
