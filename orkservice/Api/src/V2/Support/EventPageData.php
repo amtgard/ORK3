@@ -44,4 +44,14 @@ final class EventPageData
         return is_array($r) && is_numeric($r['Status'] ?? null) ? (int) $r['Status'] : 1;
     }
 
+
+    /**
+     * A domain result that is FLAT on error (InvalidParameter, BadToken, NoAuthorization: `['Status' => int, ...]`) and
+     * NESTED on success (`['Status' => Success(), ...]`), told apart by `is_array($r['Status'])` (P2-30): the success
+     * branch through DomainResult::nested, the error branch through DomainResult::flat.
+     */
+    public static function mixed(mixed $r): DomainResult
+    {
+        return is_array($r) && is_array($r['Status'] ?? null) ? DomainResult::nested($r) : DomainResult::flat($r);
+    }
 }
