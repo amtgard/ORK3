@@ -118,6 +118,26 @@ final class PlayerRecordsTest extends ApiTestCase
 
     // ---- awards ----------------------------------------------------------------------------------------------
 
+    public function testAwardsHideTheNameAndIdOfADraftEvent(): void
+    {
+        $rose = (int) $this->pdo->query("SELECT award_id FROM " . DB_PREFIX . "award WHERE name = 'Order of the Rose' LIMIT 1")->fetchColumn();
+        $mk = fn (string $name, string $status): int => $this->fx->insert('event', ['kingdom_id' => $this->kingdom, 'park_id' => $this->park, 'mundane_id' => $this->officer, 'unit_id' => 0, 'name' => $name, 'status' => $status]);
+        $draft = $mk("DraftEvt{$this->tag}", 'draft');
+        $pub = $mk("PubEvt{$this->tag}", 'published');
+        $atDraft = $this->award($this->target, $rose, '2026-03-01', 5, '', null, null, ['at_event_id' => $draft]);
+        $atPub = $this->award($this->target, $rose, '2026-03-02', 6, '', null, null, ['at_event_id' => $pub]);
+        foreach ([null, $this->officer, $this->admin] as $actor) {
+            $r = $this->get("/v2/players/{$this->target}/awards", $actor);
+            $this->assertSame(200, $r->status, (string) $r->body);
+            $this->assertStringNotContainsString("DraftEvt{$this->tag}", (string) $r->body, 'a draft event name never appears on a list');
+            $rows = array_column($this->json($r)['data'], null, 'player_award_id');
+            $this->assertNull($rows[$atDraft]['event_name']);
+            $this->assertNull($rows[$atDraft]['event_id']);
+            $this->assertSame("PubEvt{$this->tag}", $rows[$atPub]['event_name']);
+            $this->assertSame($pub, $rows[$atPub]['event_id']);
+        }
+    }
+
     public function testAwardsAnonymousKeyPageOne(): void
     {
         $r = $this->get("/v2/players/{$this->target}/awards");
