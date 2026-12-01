@@ -10408,8 +10408,11 @@
                         "x-ork-visibility": "public"
                     },
                     "start": {
-                        "description": "Start, wall-clock at the event.",
-                        "type": "string",
+                        "description": "Start, wall-clock at the event; null when none is recorded.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
                         "format": "local-date-time",
                         "example": "2026-12-12T10:00:00",
                         "x-ork-visibility": "public"

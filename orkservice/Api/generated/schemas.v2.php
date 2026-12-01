@@ -3613,7 +3613,7 @@ return [
             ],
             'start' => [
                 'type' => 'string',
-                'nullable' => false,
+                'nullable' => true,
                 'format' => 'local-date-time',
                 'visibility' => 'public',
             ],
