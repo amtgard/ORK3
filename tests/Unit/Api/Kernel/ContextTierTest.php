@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Api\Kernel;
 
 use Ork\Api\Auth\Principal;
+use Ork\Api\Auth\PrincipalFactory;
 use Ork\Api\Kernel\Context;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Subject;
@@ -50,5 +51,28 @@ final class ContextTierTest extends TestCase
     {
         $tiers = $this->context(['admin:read'])->tierFor(Subject::player(99));
         $this->assertSame([Tier::PUBLIC, Tier::AUTHENTICATED, Tier::SELF, Tier::OFFICER, Tier::ADMIN], $tiers);
+    }
+
+    private function chain(array $key): array
+    {
+        $req = new Request('GET', '/x', [], [], '', [], '203.0.113.1', 'rid');
+        $p = PrincipalFactory::withActor(PrincipalFactory::forKey($key, true), 7, 'session', 't');
+        return (new Context($req, $p))->tierFor(Subject::player(99));
+    }
+
+    public function testPublishableKeyHeldByAnAdminNeverReachesAdminTier(): void
+    {
+        $tiers = $this->chain(['api_key_id' => 1, 'key_type' => 'publishable', 'scopes' => ['players:read', 'admin:read']]);
+        $this->assertNotContains(Tier::ADMIN, $tiers);
+        $this->assertContains(Tier::OFFICER, $tiers);
+    }
+
+    public function testActingKeyOfAnAdminOwnerHoldsAdminOnlyWithAdminRead(): void
+    {
+        $with = $this->chain(['api_key_id' => 2, 'key_type' => 'secret', 'acts_as_owner' => 1, 'scopes' => ['players:read', 'admin:read']]);
+        $this->assertContains(Tier::ADMIN, $with);
+        $without = $this->chain(['api_key_id' => 2, 'key_type' => 'secret', 'acts_as_owner' => 1, 'scopes' => ['players:read']]);
+        $this->assertNotContains(Tier::ADMIN, $without);
+        $this->assertContains(Tier::OFFICER, $without);
     }
 }

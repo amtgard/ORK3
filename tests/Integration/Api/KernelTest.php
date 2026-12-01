@@ -84,6 +84,9 @@ final class KernelTest extends ApiTestCase
                 $this->inSession = (int) $st->fetchColumn();
                 throw new RuntimeException('boom');
             },
+            'conflict' => function (): never {
+                throw new \Ork\Api\Kernel\Problem(409, 'conflict', 'Conflict', 'already exists');
+            },
             'old' => fn () => Result::ok(['id' => 1, 'name' => 'old', 'internal' => 'x'], 'FxThing'),
             'nothing' => fn () => Result::noContent(),
         ];
@@ -147,6 +150,7 @@ final class KernelTest extends ApiTestCase
                 'scope' => 'players:write', 'policy' => ['name' => 'admin'], 'body_types' => ['application/json'],
                 'body' => ['type' => 'object', 'nullable' => false, 'properties' => ['name' => ['type' => 'string', 'nullable' => false]], 'required' => ['name'], 'additionalProperties' => false],
             ]),
+            20 => $this->op('fxCreateConflict', 'conflict', ['scope' => 'players:write', 'policy' => ['name' => 'key'], 'body_types' => ['application/json']]),
             14 => $this->op('fxCreateIdem', 'create', [
                 'scope' => 'players:write', 'policy' => ['name' => 'key'], 'body_types' => ['application/json'], 'idempotency' => 'optional',
                 'body' => ['type' => 'object', 'nullable' => false, 'properties' => ['name' => ['type' => 'string', 'nullable' => false]], 'required' => ['name'], 'additionalProperties' => false],
@@ -156,7 +160,7 @@ final class KernelTest extends ApiTestCase
             'api_version' => '2.0.0',
             'static' => [
                 'GET /v2/_t/ping' => 0, 'GET /v2/_t/keyed' => 1, 'GET /v2/_t/sensitive' => 2, 'GET /v2/_t/boom' => 3,
-                'POST /v2/_t/things' => 4, 'GET /v2/_t/unflagged' => 15, 'GET /v2/_t/old-nolink' => 16, 'POST /v2/_t/things-boom' => 17, 'GET /v2/_t/mixed' => 18, 'POST /v2/_t/things-idem' => 14, 'POST /v2/_t/things-admin' => 19, 'GET /v2/_t/players' => 7, 'GET /v2/_t/echo' => 8, 'GET /v2/_t/session' => 9,
+                'POST /v2/_t/things' => 4, 'GET /v2/_t/unflagged' => 15, 'GET /v2/_t/old-nolink' => 16, 'POST /v2/_t/things-boom' => 17, 'GET /v2/_t/mixed' => 18, 'POST /v2/_t/things-idem' => 14, 'POST /v2/_t/things-admin' => 19, 'POST /v2/_t/things-conflict' => 20, 'GET /v2/_t/players' => 7, 'GET /v2/_t/echo' => 8, 'GET /v2/_t/session' => 9,
                 'GET /v2/_t/session-boom' => 10, 'GET /v2/_t/old' => 11, 'GET /v2/_t/nothing' => 12, 'GET /v2/_t/plain' => 13,
             ],
             'dynamic' => ['GET' => [
@@ -433,6 +437,12 @@ final class KernelTest extends ApiTestCase
         $rows = $this->auditRows($this->lastRequest->requestId);
         $this->assertCount(1, $rows, 'a policy 403 is audited');
         $this->assertSame([403, 'request.write'], [(int) $rows[0]['status'], $rows[0]['event']]);
+
+        $conflict = $this->call('POST', '/v2/_t/things-conflict', ['key' => $seed['key'], 'body' => []]);
+        $this->assertProblem($conflict, 409, 'conflict');
+        $rows = $this->auditRows($this->lastRequest->requestId);
+        $this->assertCount(1, $rows, 'a handler 4xx after policy writes exactly one row');
+        $this->assertSame([409, 'request.write', 'fxCreateConflict'], [(int) $rows[0]['status'], $rows[0]['event'], $rows[0]['operation']]);
 
         $get = $this->call('GET', '/v2/_t/boom', ['key' => $seed['key']]);
         $this->assertSame([], $this->auditRows($this->lastRequest->requestId), 'a failed non-sensitive read writes nothing');
