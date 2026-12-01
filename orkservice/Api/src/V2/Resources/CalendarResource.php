@@ -32,7 +32,7 @@ final class CalendarResource
         path: '/v2/calendar',
         operationId: 'listCalendar',
         summary: 'List calendar entries in a date range',
-        description: 'Returns published event occurrences and publicly visible calendar items that start between `from` and `to` '
+        description: 'Returns published event occurrences and publicly visible calendar items whose start date falls between `from` and `to` (events match on their start date; calendar items match when they overlap the range) '
             . '(both days included), soonest first, optionally for one kingdom (and its counted principalities) or one park. Draft events, '
             . 'officer-only items and locals-only items are never listed here; use the kingdom or park calendar to see the ones you may. '
             . 'Recurring park days are not listed. The range is at most 366 days, and at most 2000 entries are returned: '
@@ -127,7 +127,7 @@ final class CalendarResource
         summary: 'List a kingdom\'s calendar',
         description: 'Returns the kingdom\'s calendar between `from` and `to` (both days included): event occurrences of the kingdom and its counted '
             . 'principalities, calendar items, and recurring park days, soonest first, as the website calendar shows them. Titles of park entries '
-            . 'carry the park abbreviation. Officer-only and locals-only items are shown only to callers who may see them. The range is at most 366 days. '
+            . 'carry the park abbreviation. Officer-only and locals-only items are shown only to callers who may see them. A draft event is shown only to its creator (ORK admins see all drafts); managers and staff do not see it here. The range is at most 366 days. '
             . 'Any application key may call it; send a session token as well to see what that player may see.',
         tags: ['Calendar'],
         security: [[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
@@ -147,7 +147,7 @@ final class CalendarResource
             'ork-policy' => ['name' => 'public'],
             'ork-cost' => 1,
             'ork-person-level' => false,
-            'ork-actor-adds' => 'draft events the caller created or manages, and officer-only and locals-only calendar items the caller may see',
+            'ork-actor-adds' => 'draft events the caller created (ORK admins see all drafts), and officer-only and locals-only calendar items the caller may see',
             'ork-replaces' => ['KingdomProfile/GetKingdomCalendarFeed'],
         ]
     )]
@@ -169,7 +169,7 @@ final class CalendarResource
         summary: 'List a park\'s calendar',
         description: 'Returns the park\'s calendar between `from` and `to` (both days included): its event occurrences, calendar items and recurring park '
             . 'days, soonest first. There is no separate park feed: this is the park\'s kingdom calendar filtered to the entries of this park. '
-            . 'Officer-only and locals-only items are shown only to callers who may see them. The range is at most 366 days. '
+            . 'Officer-only and locals-only items are shown only to callers who may see them. A draft event is shown only to its creator (ORK admins see all drafts); managers and staff do not see it here. The range is at most 366 days. '
             . 'Any application key may call it; send a session token as well to see what that player may see.',
         tags: ['Calendar'],
         security: [[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
@@ -189,7 +189,7 @@ final class CalendarResource
             'ork-policy' => ['name' => 'public'],
             'ork-cost' => 1,
             'ork-person-level' => false,
-            'ork-actor-adds' => 'draft events the caller created or manages, and officer-only and locals-only calendar items the caller may see',
+            'ork-actor-adds' => 'draft events the caller created (ORK admins see all drafts), and officer-only and locals-only calendar items the caller may see',
         ]
     )]
     public function listPark(Request $request, Context $ctx): Result

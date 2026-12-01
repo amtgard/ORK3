@@ -79,7 +79,7 @@ final class CalendarTest extends ApiTestCase
         [$this->eventF] = $event($this->farKingdom, 0, "CALevF$tag", 3);
         [$this->draft, $this->draftDetail] = $event($this->kingdom, 0, "CALdraft$tag", 4, 'draft', $this->creator);
         $this->fx->insert('event_schedule', ['event_calendardetail_id' => $this->draftDetail, 'title' => 'Draft schedule', 'start_time' => $day(4), 'end_time' => $day(4, '11:00:00')]);
-        $this->fx->insert('event_staff', ['event_calendardetail_id' => $this->draftDetail, 'mundane_id' => $this->officer, 'role_name' => 'Draft staff']);
+        $this->fx->insert('event_staff', ['event_calendardetail_id' => $this->draftDetail, 'mundane_id' => $this->officer, 'role_name' => 'Draft staff', 'can_manage' => 1, 'can_attendance' => 1, 'can_schedule' => 1]);
 
         $item = fn (int $kingdom, int $park, string $name, int $n, int $officerOnly, int $locals) => $this->fx->insert('calendar_item', [
             'kingdom_id' => $kingdom, 'park_id' => $park, 'name' => $name, 'description' => 'About it', 'all_day' => 0, 'is_officer_only' => $officerOnly,
@@ -282,6 +282,20 @@ final class CalendarTest extends ApiTestCase
         $this->assertFalse($this->has($this->entries($path, ['key' => self::KEY, 'actor' => $this->local]), 'event', 'event_id', $this->draft));
     }
 
+    public function testDraftIsNotShownToAStaffManagerWhoIsNotTheCreator(): void
+    {
+        // $officer is a staff row with every capability on the kingdom-level draft; a second draft sits at park P with $local as manager.
+        $parkDraft = $this->fx->insert('event', ['kingdom_id' => $this->kingdom, 'park_id' => $this->park, 'mundane_id' => $this->creator, 'unit_id' => 0, 'name' => 'CALparkdraft', 'status' => 'draft']);
+        $detail = $this->fx->insert('event_calendardetail', ['event_id' => $parkDraft, 'event_start' => (new DateTimeImmutable('+4 days'))->format('Y-m-d') . ' 10:00:00', 'event_end' => (new DateTimeImmutable('+4 days'))->format('Y-m-d') . ' 18:00:00', 'description' => '', 'url' => '']);
+        $this->fx->insert('event_staff', ['event_calendardetail_id' => $detail, 'mundane_id' => $this->local, 'role_name' => 'Mgr', 'can_manage' => 1, 'can_attendance' => 1, 'can_schedule' => 1]);
+        $kingdom = $this->entries('/v2/kingdoms/' . $this->kingdom . '/calendar', ['key' => self::KEY, 'actor' => $this->officer]);
+        $this->assertFalse($this->has($kingdom, 'event', 'event_id', $this->draft), 'a staff manager is not the creator');
+        $this->assertFalse($this->has($kingdom, 'event', 'event_id', $parkDraft));
+        $park = $this->entries('/v2/parks/' . $this->park . '/calendar', ['key' => self::KEY, 'actor' => $this->local]);
+        $this->assertFalse($this->has($park, 'event', 'event_id', $parkDraft), 'a staff manager is not the creator');
+        $this->assertTrue($this->has($this->entries('/v2/parks/' . $this->park . '/calendar', ['key' => self::KEY, 'actor' => $this->creator]), 'event', 'event_id', $parkDraft));
+    }
+
     public function testKingdomCalendarRestrictedItemsFollowTheViewer(): void
     {
         $path = '/v2/kingdoms/' . $this->kingdom . '/calendar';
@@ -394,6 +408,16 @@ final class CalendarTest extends ApiTestCase
         $unfolded = str_replace("\r\n ", '', $folded);
         $this->assertStringContainsString('SUMMARY:' . str_replace([';', ','], ['\\;', '\\,'], $long), $unfolded);
         $this->assertStringContainsString("\r\n ", $folded);
+    }
+
+    public function testIcsEscapesNewlineAndSemicolonInTheSummaryAndLeavesTheUrlAlone(): void
+    {
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'event SET name = ? WHERE event_id = ?')->execute(["Line one;\nLine two, end", $this->eventK]);
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'event_calendardetail SET url = ? WHERE event_id = ?')->execute(["https://example.org/a,b;c?x=1\r\nEVIL:1", $this->eventK]);
+        $body = $this->body($this->ics());
+        $this->assertStringContainsString('SUMMARY:Line one\\;\\nLine two\\, end', $body);
+        $this->assertStringContainsString("URL:https://example.org/a,b;c?x=1EVIL:1\r\n", $body, 'a URI is not escaped, and CR and LF are stripped');
+        $this->assertStringNotContainsString("\r\nEVIL:1", $body);
     }
 
     public function testIcsTimesAreWallClockAndHaveAStableStamp(): void

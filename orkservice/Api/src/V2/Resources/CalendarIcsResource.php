@@ -91,7 +91,7 @@ final class CalendarIcsResource
             }
             $url = trim((string) preg_replace('/[\r\n]/', '', (string) ($r['url'] ?? '')));
             if ($url !== '') {
-                $lines[] = self::fold('URL:' . self::escape($url));
+                $lines[] = self::fold('URL:' . $url); // a URI value, not TEXT: no backslash escaping
             }
             $lines[] = 'END:VEVENT';
         }
