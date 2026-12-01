@@ -29,6 +29,9 @@
     "Award/GetAwardOptionGroups": [
         "listKingdomAwardOptions"
     ],
+    "Calendar/Next": [
+        "listCalendar"
+    ],
     "Kingdom/GetAwardList": [
         "listKingdomAwards"
     ],
@@ -52,6 +55,12 @@
     ],
     "Kingdom/GetPrincipalities": [
         "listKingdomPrincipalities"
+    ],
+    "KingdomProfile/ExportKingdomEventsIcs": [
+        "getKingdomEventsIcs"
+    ],
+    "KingdomProfile/GetKingdomCalendarFeed": [
+        "listKingdomCalendar"
     ],
     "Map/GetParkLocations": [
         "listMapParks"

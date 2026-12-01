@@ -6,31 +6,32 @@
 return [
     'api_version' => '2.0.0',
     'static' => [
-        'DELETE /v2/me/sessions' => 17,
-        'DELETE /v2/me/sessions/current' => 18,
+        'DELETE /v2/me/sessions' => 21,
+        'DELETE /v2/me/sessions/current' => 22,
         'GET /v2' => 0,
         'GET /v2/awards' => 1,
-        'GET /v2/kingdoms' => 2,
-        'GET /v2/map/parks' => 12,
-        'GET /v2/me' => 13,
-        'GET /v2/me/authorizations' => 15,
-        'GET /v2/me/sessions' => 16,
-        'GET /v2/openapi.json' => 20,
-        'GET /v2/parks' => 21,
-        'GET /v2/parks/nearby' => 22,
-        'GET /v2/ping' => 26,
-        'GET /v2/reference/attendance-classes' => 34,
-        'GET /v2/reference/class-levels' => 35,
-        'GET /v2/reference/pride-flags' => 36,
-        'GET /v2/reference/pronouns' => 37,
-        'GET /v2/reference/schedule-categories' => 38,
-        'GET /v2/reference/survey-question-types' => 39,
-        'GET /v2/reference/voting-rules' => 40,
-        'GET /v2/units' => 42,
-        'GET /v2/units/activity' => 43,
-        'POST /v2/me/authorization-checks' => 14,
-        'POST /v2/me/sessions/current/rotate' => 19,
-        'POST /v2/sessions' => 41,
+        'GET /v2/calendar' => 2,
+        'GET /v2/kingdoms' => 4,
+        'GET /v2/map/parks' => 16,
+        'GET /v2/me' => 17,
+        'GET /v2/me/authorizations' => 19,
+        'GET /v2/me/sessions' => 20,
+        'GET /v2/openapi.json' => 24,
+        'GET /v2/parks' => 25,
+        'GET /v2/parks/nearby' => 26,
+        'GET /v2/ping' => 31,
+        'GET /v2/reference/attendance-classes' => 39,
+        'GET /v2/reference/class-levels' => 40,
+        'GET /v2/reference/pride-flags' => 41,
+        'GET /v2/reference/pronouns' => 42,
+        'GET /v2/reference/schedule-categories' => 43,
+        'GET /v2/reference/survey-question-types' => 44,
+        'GET /v2/reference/voting-rules' => 45,
+        'GET /v2/units' => 47,
+        'GET /v2/units/activity' => 48,
+        'POST /v2/me/authorization-checks' => 18,
+        'POST /v2/me/sessions/current/rotate' => 23,
+        'POST /v2/sessions' => 46,
     ],
     'dynamic' => [
         'DELETE' => [
@@ -39,7 +40,7 @@ return [
                 [
                     'player_id',
                 ],
-                31,
+                36,
             ],
             [
                 '#^/v2/players/(\\d+)/notes/(\\d+)$#D',
@@ -47,128 +48,156 @@ return [
                     'player_id',
                     'note_id',
                 ],
-                32,
+                37,
             ],
         ],
         'GET' => [
             [
-                '#^/v2/kingdoms/(\\d+)$#D',
+                '#^/v2/calendar\\-items/(\\d+)$#D',
                 [
-                    'kingdom_id',
+                    'calendar_item_id',
                 ],
                 3,
             ],
             [
-                '#^/v2/parks/(\\d+)$#D',
-                [
-                    'park_id',
-                ],
-                23,
-            ],
-            [
-                '#^/v2/players/(\\d+)$#D',
-                [
-                    'player_id',
-                ],
-                27,
-            ],
-            [
-                '#^/v2/units/(\\d+)$#D',
-                [
-                    'unit_id',
-                ],
-                44,
-            ],
-            [
-                '#^/v2/kingdoms/(\\d+)/award\\-options$#D',
-                [
-                    'kingdom_id',
-                ],
-                4,
-            ],
-            [
-                '#^/v2/kingdoms/(\\d+)/awards$#D',
+                '#^/v2/kingdoms/(\\d+)$#D',
                 [
                     'kingdom_id',
                 ],
                 5,
             ],
             [
-                '#^/v2/kingdoms/(\\d+)/configuration$#D',
+                '#^/v2/parks/(\\d+)$#D',
+                [
+                    'park_id',
+                ],
+                27,
+            ],
+            [
+                '#^/v2/players/(\\d+)$#D',
+                [
+                    'player_id',
+                ],
+                32,
+            ],
+            [
+                '#^/v2/units/(\\d+)$#D',
+                [
+                    'unit_id',
+                ],
+                49,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/award\\-options$#D',
                 [
                     'kingdom_id',
                 ],
                 6,
             ],
             [
-                '#^/v2/kingdoms/(\\d+)/officers$#D',
+                '#^/v2/kingdoms/(\\d+)/awards$#D',
                 [
                     'kingdom_id',
                 ],
                 7,
             ],
             [
-                '#^/v2/kingdoms/(\\d+)/park\\-titles$#D',
+                '#^/v2/kingdoms/(\\d+)/calendar$#D',
                 [
                     'kingdom_id',
                 ],
                 8,
             ],
             [
-                '#^/v2/kingdoms/(\\d+)/parks$#D',
+                '#^/v2/kingdoms/(\\d+)/configuration$#D',
                 [
                     'kingdom_id',
                 ],
                 9,
             ],
             [
-                '#^/v2/kingdoms/(\\d+)/principalities$#D',
+                '#^/v2/kingdoms/(\\d+)/events\\.ics$#D',
                 [
                     'kingdom_id',
                 ],
                 10,
             ],
             [
-                '#^/v2/kingdoms/(\\d+)/voting\\-rules$#D',
+                '#^/v2/kingdoms/(\\d+)/officers$#D',
                 [
                     'kingdom_id',
                 ],
                 11,
             ],
             [
+                '#^/v2/kingdoms/(\\d+)/park\\-titles$#D',
+                [
+                    'kingdom_id',
+                ],
+                12,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/parks$#D',
+                [
+                    'kingdom_id',
+                ],
+                13,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/principalities$#D',
+                [
+                    'kingdom_id',
+                ],
+                14,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/voting\\-rules$#D',
+                [
+                    'kingdom_id',
+                ],
+                15,
+            ],
+            [
+                '#^/v2/parks/(\\d+)/calendar$#D',
+                [
+                    'park_id',
+                ],
+                28,
+            ],
+            [
                 '#^/v2/parks/(\\d+)/days$#D',
                 [
                     'park_id',
                 ],
-                24,
+                29,
             ],
             [
                 '#^/v2/parks/(\\d+)/officers$#D',
                 [
                     'park_id',
                 ],
-                25,
+                30,
             ],
             [
                 '#^/v2/players/(\\d+)/attendance$#D',
                 [
                     'player_id',
                 ],
-                28,
+                33,
             ],
             [
                 '#^/v2/players/(\\d+)/notes$#D',
                 [
                     'player_id',
                 ],
-                29,
+                34,
             ],
             [
                 '#^/v2/units/(\\d+)/members$#D',
                 [
                     'unit_id',
                 ],
-                45,
+                50,
             ],
         ],
         'PATCH' => [
@@ -178,7 +207,7 @@ return [
                     'player_id',
                     'note_id',
                 ],
-                33,
+                38,
             ],
         ],
         'POST' => [
@@ -187,7 +216,7 @@ return [
                 [
                     'player_id',
                 ],
-                30,
+                35,
             ],
         ],
     ],
@@ -270,6 +299,125 @@ return [
             'replaces' => [
                 'Award/GetAwardList',
             ],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => false,
+        ],
+        [
+            'id' => 'listCalendar',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\CalendarResource',
+                'list',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => 300,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'from' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'pattern' => '^[0-9]{4}-[0-9]{2}-[0-9]{2}$',
+                        'maxLength' => 10,
+                    ],
+                    'to' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'pattern' => '^[0-9]{4}-[0-9]{2}-[0-9]{2}$',
+                        'maxLength' => 10,
+                    ],
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'from',
+                    'to',
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'CalendarEntry',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Calendar/Next',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => false,
+        ],
+        [
+            'id' => 'getCalendarItem',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\CalendarResource',
+                'getItem',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'calendar_item.view',
+                'item' => 'path.calendar_item_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'calendar_item_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'calendar_item_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'CalendarItem',
+                'collection' => false,
+            ],
+            'replaces' => [],
             'deprecated' => false,
             'sunset' => null,
             'person_level' => false,
@@ -479,6 +627,74 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'listKingdomCalendar',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\CalendarResource',
+                'listKingdom',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'from' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'pattern' => '^[0-9]{4}-[0-9]{2}-[0-9]{2}$',
+                        'maxLength' => 10,
+                    ],
+                    'to' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'pattern' => '^[0-9]{4}-[0-9]{2}-[0-9]{2}$',
+                        'maxLength' => 10,
+                    ],
+                ],
+                'required' => [
+                    'from',
+                    'to',
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'CalendarEntry',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'KingdomProfile/GetKingdomCalendarFeed',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => false,
+        ],
+        [
             'id' => 'listKingdomConfiguration',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\KingdomsResource',
@@ -525,6 +741,54 @@ return [
             'replaces' => [],
             'deprecated' => false,
             'sunset' => null,
+        ],
+        [
+            'id' => 'getKingdomEventsIcs',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\CalendarIcsResource',
+                'ics',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => 900,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'stream' => 'text/calendar',
+            ],
+            'replaces' => [
+                'KingdomProfile/ExportKingdomEventsIcs',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => false,
         ],
         [
             'id' => 'listKingdomOfficers',
@@ -1347,6 +1611,72 @@ return [
                 'Park/GetParkShortInfo',
                 'Park/GetParkDetails',
             ],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => false,
+        ],
+        [
+            'id' => 'listParkCalendar',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\CalendarResource',
+                'listPark',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'from' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'pattern' => '^[0-9]{4}-[0-9]{2}-[0-9]{2}$',
+                        'maxLength' => 10,
+                    ],
+                    'to' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'pattern' => '^[0-9]{4}-[0-9]{2}-[0-9]{2}$',
+                        'maxLength' => 10,
+                    ],
+                ],
+                'required' => [
+                    'from',
+                    'to',
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'CalendarEntry',
+                'collection' => true,
+            ],
+            'replaces' => [],
             'deprecated' => false,
             'sunset' => null,
             'person_level' => false,

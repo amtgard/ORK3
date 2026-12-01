@@ -237,6 +237,161 @@
                 ]
             }
         },
+        "/v2/calendar": {
+            "get": {
+                "tags": [
+                    "Calendar"
+                ],
+                "summary": "List calendar entries in a date range",
+                "description": "Returns published event occurrences and publicly visible calendar items whose start date falls between `from` and `to` (events match on their start date; calendar items match when they overlap the range) (both days included), soonest first, optionally for one kingdom (and its counted principalities) or one park. Draft events, officer-only items and locals-only items are never listed here; use the kingdom or park calendar to see the ones you may. Recurring park days are not listed. The range is at most 366 days, and at most 2000 entries are returned: `meta.truncated` is true when more existed. Any application key may call it.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.",
+                "operationId": "listCalendar",
+                "parameters": [
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "First day, inclusive.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                            "example": "2026-12-01"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Last day, inclusive; at most 366 days after `from`.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                            "example": "2026-12-31"
+                        }
+                    },
+                    {
+                        "name": "kingdom_id",
+                        "in": "query",
+                        "description": "Only entries of this kingdom (and its counted principalities).",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 12
+                        }
+                    },
+                    {
+                        "name": "park_id",
+                        "in": "query",
+                        "description": "Only entries of this park.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 12
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The entries.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CalendarEntryListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 300,
+                "x-ork-person-level": false,
+                "x-ork-replaces": [
+                    "Calendar/Next"
+                ]
+            }
+        },
+        "/v2/calendar-items/{calendar_item_id}": {
+            "get": {
+                "tags": [
+                    "Calendar"
+                ],
+                "summary": "Get a calendar item",
+                "description": "Returns one calendar item. An officer-only or locals-only item is answered 404 to a caller who may not see it, exactly as for a missing one. Any application key may call it; the flags that make an item restricted are shown to officers only.\n\nWith a Bearer token: officer-only and locals-only items the caller may see, and their restriction flags when the caller is an officer\n\nAccess: no scope (public); policy a viewer allowed to see the calendar item (item `path.calendar_item_id`); cost 1.",
+                "operationId": "getCalendarItem",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CalendarItemId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The item.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CalendarItemEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    },
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "calendar_item.view",
+                    "item": "path.calendar_item_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-person-level": false,
+                "x-ork-actor-adds": "officer-only and locals-only items the caller may see, and their restriction flags when the caller is an officer"
+            }
+        },
         "/v2/kingdoms": {
             "get": {
                 "tags": [
@@ -474,6 +629,88 @@
                 ]
             }
         },
+        "/v2/kingdoms/{kingdom_id}/calendar": {
+            "get": {
+                "tags": [
+                    "Calendar"
+                ],
+                "summary": "List a kingdom's calendar",
+                "description": "Returns the kingdom's calendar between `from` and `to` (both days included): event occurrences of the kingdom and its counted principalities, calendar items, and recurring park days, soonest first, as the website calendar shows them. Titles of park entries carry the park abbreviation. Officer-only and locals-only items are shown only to callers who may see them. A draft event is shown only to its creator (ORK admins see all drafts); managers and staff do not see it here. The range is at most 366 days. Any application key may call it; send a session token as well to see what that player may see.\n\nWith a Bearer token: draft events the caller created (ORK admins see all drafts), and officer-only and locals-only calendar items the caller may see\n\nAccess: no scope (public); policy public, no credentials needed; cost 1.",
+                "operationId": "listKingdomCalendar",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "First day, inclusive.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                            "example": "2026-12-01"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Last day, inclusive; at most 366 days after `from`.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                            "example": "2026-12-31"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The entries.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CalendarEntryListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    },
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-person-level": false,
+                "x-ork-actor-adds": "draft events the caller created (ORK admins see all drafts), and officer-only and locals-only calendar items the caller may see",
+                "x-ork-replaces": [
+                    "KingdomProfile/GetKingdomCalendarFeed"
+                ]
+            }
+        },
         "/v2/kingdoms/{kingdom_id}/configuration": {
             "get": {
                 "tags": [
@@ -524,6 +761,56 @@
                     "role": "edit"
                 },
                 "x-ork-cost": 1
+            }
+        },
+        "/v2/kingdoms/{kingdom_id}/events.ics": {
+            "get": {
+                "tags": [
+                    "Calendar"
+                ],
+                "summary": "Get a kingdom's events as an ICS feed",
+                "description": "Returns an iCalendar (RFC 5545) feed of the kingdom's published events, and those of its counted principalities, that start from today to twelve months ahead, soonest first: title, start and end (wall-clock, no zone), description, location and link. Draft events are never listed. The answer carries an `ETag` (send it back as `If-None-Match` for a 304) that changes when an event is added, edited or removed, and is cached for fifteen minutes. Any application key may call it.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 900 s without a login.",
+                "operationId": "getKingdomEventsIcs",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The iCalendar feed.",
+                        "content": {
+                            "text/calendar": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 900,
+                "x-ork-stream": true,
+                "x-ork-person-level": false,
+                "x-ork-replaces": [
+                    "KingdomProfile/ExportKingdomEventsIcs"
+                ]
             }
         },
         "/v2/kingdoms/{kingdom_id}/officers": {
@@ -1485,6 +1772,85 @@
                     "Park/GetParkShortInfo",
                     "Park/GetParkDetails"
                 ]
+            }
+        },
+        "/v2/parks/{park_id}/calendar": {
+            "get": {
+                "tags": [
+                    "Calendar"
+                ],
+                "summary": "List a park's calendar",
+                "description": "Returns the park's calendar between `from` and `to` (both days included): its event occurrences, calendar items and recurring park days, soonest first. There is no separate park feed: this is the park's kingdom calendar filtered to the entries of this park. Officer-only and locals-only items are shown only to callers who may see them. A draft event is shown only to its creator (ORK admins see all drafts); managers and staff do not see it here. The range is at most 366 days. Any application key may call it; send a session token as well to see what that player may see.\n\nWith a Bearer token: draft events the caller created (ORK admins see all drafts), and officer-only and locals-only calendar items the caller may see\n\nAccess: no scope (public); policy public, no credentials needed; cost 1.",
+                "operationId": "listParkCalendar",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ParkId"
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "First day, inclusive.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                            "example": "2026-12-01"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Last day, inclusive; at most 366 days after `from`.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                            "example": "2026-12-31"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The entries.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CalendarEntryListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    },
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-person-level": false,
+                "x-ork-actor-adds": "draft events the caller created (ORK admins see all drafts), and officer-only and locals-only calendar items the caller may see"
             }
         },
         "/v2/parks/{park_id}/days": {
@@ -3377,6 +3743,329 @@
                     }
                 },
                 "type": "object"
+            },
+            "CalendarEntry": {
+                "description": "One entry of a calendar listing: an event occurrence, a calendar item or a recurring park day. Times are wall-clock at the place, with no zone.",
+                "required": [
+                    "kind",
+                    "title",
+                    "start",
+                    "end",
+                    "all_day",
+                    "event_id",
+                    "occurrence_id",
+                    "calendar_item_id",
+                    "kingdom_id",
+                    "park_id",
+                    "color",
+                    "is_draft"
+                ],
+                "properties": {
+                    "kind": {
+                        "description": "What the entry is: an event occurrence, a calendar item, or a recurring park day.",
+                        "type": "string",
+                        "enum": [
+                            "event",
+                            "calendar_item",
+                            "park_day"
+                        ],
+                        "example": "event",
+                        "x-ork-visibility": "public"
+                    },
+                    "title": {
+                        "description": "Title. On the kingdom and park calendars a park entry is prefixed with the park abbreviation, as on the website.",
+                        "type": "string",
+                        "example": "Midwinter Melee",
+                        "x-ork-visibility": "public"
+                    },
+                    "start": {
+                        "description": "Start, wall-clock.",
+                        "type": "string",
+                        "format": "local-date-time",
+                        "example": "2026-12-12T10:00:00",
+                        "x-ork-visibility": "public"
+                    },
+                    "end": {
+                        "description": "End, wall-clock; null when none is set (always null for a park day).",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2026-12-12T18:00:00",
+                        "x-ork-visibility": "public"
+                    },
+                    "all_day": {
+                        "description": "True for an all-day calendar item and for a park day with no start time.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "event_id": {
+                        "description": "Event id; null unless kind is `event`.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 88,
+                        "x-ork-visibility": "public"
+                    },
+                    "occurrence_id": {
+                        "description": "Occurrence (event_calendardetail) id; null unless kind is `event`.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 412,
+                        "x-ork-visibility": "public"
+                    },
+                    "calendar_item_id": {
+                        "description": "Calendar item id; null unless kind is `calendar_item`.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 17,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "Owning or hosting kingdom id; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Owning or hosting park id; null for a kingdom-level entry.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "color": {
+                        "description": "Hex colour of a calendar item (`#rrggbb`); null for other kinds.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "#64748b",
+                        "x-ork-visibility": "public"
+                    },
+                    "is_draft": {
+                        "description": "True for a draft event. Only the kingdom and park calendars can show a draft, and only to its creator, a manager or an admin; always false elsewhere.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "CalendarEntryListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `CalendarEntry`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `CalendarEntry` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/CalendarEntry"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "CalendarItem": {
+                "description": "A calendar item: a lightweight, non-event entry on a kingdom or park calendar. Times are wall-clock, with no zone.",
+                "required": [
+                    "calendar_item_id",
+                    "kingdom_id",
+                    "park_id",
+                    "name",
+                    "description",
+                    "all_day",
+                    "start",
+                    "end",
+                    "color"
+                ],
+                "properties": {
+                    "calendar_item_id": {
+                        "description": "Calendar item id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 17,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "Owning kingdom id (a park item carries its park's kingdom); null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Owning park id; null for a kingdom item.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "name": {
+                        "description": "Item name.",
+                        "type": "string",
+                        "example": "Kingdom Quest",
+                        "x-ork-visibility": "public"
+                    },
+                    "description": {
+                        "description": "Description; null when empty.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Sign-ups close a week before.",
+                        "x-ork-visibility": "public"
+                    },
+                    "all_day": {
+                        "description": "True for an all-day item.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "start": {
+                        "description": "Start, wall-clock; null when not stored.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2026-12-12T10:00:00",
+                        "x-ork-visibility": "public"
+                    },
+                    "end": {
+                        "description": "End, wall-clock; null when not stored.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2026-12-12T18:00:00",
+                        "x-ork-visibility": "public"
+                    },
+                    "color": {
+                        "description": "Hex colour, `#rrggbb`.",
+                        "type": "string",
+                        "example": "#64748b",
+                        "x-ork-visibility": "public"
+                    },
+                    "is_officer_only": {
+                        "description": "Whether the item is shown only to officers of its park or kingdom.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "officer"
+                    },
+                    "is_locals_only": {
+                        "description": "Whether the item is shown only to members of its park or kingdom.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "officer"
+                    }
+                },
+                "type": "object"
+            },
+            "CalendarItemEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `CalendarItem`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/CalendarItem"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
             },
             "ClassLevel": {
                 "description": "One class level and the credits a player needs to reach it.",
