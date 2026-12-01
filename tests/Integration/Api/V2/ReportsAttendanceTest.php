@@ -209,4 +209,169 @@ final class ReportsAttendanceTest extends ApiTestCase
         }
         $this->assertSame(200, $this->get("/v2/reports/kingdoms/{$this->kingdom}/park-averages", ['weeks' => 3])->status);
     }
+
+    // ---- R-12.2 ---------------------------------------------------------------------------------------------------
+
+    /** @return array{pub:int,draft:int,occPub:int,occDraft:int} */
+    private function events(): array
+    {
+        $ev = fn (string $name, string $status): int => $this->fx->insert('event', [
+            'kingdom_id' => $this->kingdom, 'park_id' => $this->park, 'unit_id' => 0, 'mundane_id' => $this->p['alice'], 'name' => "RA{$this->tag} $name", 'status' => $status,
+        ]);
+        $pub = $ev('Melee', 'published');
+        $draft = $ev('Secret', 'draft');
+        $start = date('Y-m-d 09:00:00', strtotime('-10 days'));
+        $end = date('Y-m-d 17:00:00', strtotime('-10 days'));
+        $occPub = $this->fx->insert('event_calendardetail', ['event_id' => $pub, 'event_start' => $start, 'event_end' => $end, 'current' => 1, 'price' => 12.5, 'city' => 'Springfield', 'province' => 'IL']);
+        $occDraft = $this->fx->insert('event_calendardetail', ['event_id' => $draft, 'event_start' => $start, 'event_end' => $end, 'current' => 1]);
+        $a = $this->signIn('alice', $this->park, 10);
+        $b = $this->signIn('bob', $this->park, 10);
+        $c = $this->signIn('bob', $this->park, 9);
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'attendance SET event_id = ?, event_calendardetail_id = ? WHERE attendance_id IN (?, ?)')->execute([$pub, $occPub, $a, $b]);
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'attendance SET event_id = ?, event_calendardetail_id = ? WHERE attendance_id = ?')->execute([$draft, $occDraft, $c]);
+        $this->fx->insert('event_rsvp', ['event_calendardetail_id' => $occPub, 'mundane_id' => $this->p['alice']]);
+        return ['pub' => $pub, 'draft' => $draft, 'occPub' => $occPub, 'occDraft' => $occDraft];
+    }
+
+    private function window(int $days = 60): array
+    {
+        return ['from' => date('Y-m-d', strtotime("-$days days")), 'to' => date('Y-m-d')];
+    }
+
+    public function testBoundary122(): void
+    {
+        $w = $this->window();
+        $this->assertBoundary('getReportDistinctPlayerStats', [], null, $w);
+        $this->assertBoundary('listReportMonthlyChart', [], null, $w);
+        $this->assertBoundary('listReportAttendanceSummary', [], null, $w + ['kingdom_id' => $this->kingdom]);
+        $this->assertBoundary('listReportEventAttendance', [], null, ['kingdom_id' => $this->kingdom]);
+    }
+
+    public function testDistinctPlayerStats(): void
+    {
+        $r = $this->get('/v2/reports/distinct-player-stats', $this->window() + ['kingdom_id' => $this->kingdom]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $d = $this->json($r)['data'];
+        $this->assertSame(2, $d['total_players']);
+        $this->assertSame(1, $d['total_players_online']);
+        $this->assertSame(2, $d['total_players_in_person']);
+        $this->assertSame(1, $this->json($this->get('/v2/reports/distinct-player-stats', $this->window() + ['park_id' => $this->park2]))['data']['total_players']);
+        // a window before the sign-ins
+        $none = $this->get('/v2/reports/distinct-player-stats', ['from' => date('Y-m-d', strtotime('-300 days')), 'to' => date('Y-m-d', strtotime('-200 days')), 'kingdom_id' => $this->kingdom]);
+        $this->assertSame(0, $this->json($none)['data']['total_players']);
+    }
+
+    public function testRangeAndScopeValidation(): void
+    {
+        $w = $this->window();
+        foreach ([
+            ['/v2/reports/distinct-player-stats', ['to' => $w['to']]],
+            ['/v2/reports/distinct-player-stats', ['from' => $w['to'], 'to' => $w['from']]],
+            ['/v2/reports/monthly-chart', ['from' => '2020-01-01', 'to' => '2026-01-01']],
+            ['/v2/reports/distinct-player-stats', $w + ['kingdom_id' => $this->kingdom, 'park_id' => $this->park]],
+            ['/v2/reports/attendance-summary', $w],
+            ['/v2/reports/event-attendance', []],
+            ['/v2/reports/event-attendance', ['kingdom_id' => $this->kingdom, 'park_id' => $this->park]],
+        ] as [$path, $q]) {
+            $r = $this->get($path, $q);
+            $this->assertProblem($r, 422, 'validation_failed');
+            $this->assertNotEmpty($this->json($r)['errors'][0]['field'] ?? null, $path);
+        }
+        $this->assertSame(404, $this->get('/v2/reports/distinct-player-stats', $w + ['kingdom_id' => 4294967290])->status);
+        $this->assertSame(404, $this->get('/v2/reports/monthly-chart', $w + ['park_id' => 4294967290])->status);
+    }
+
+    public function testMonthlyChart(): void
+    {
+        $r = $this->get('/v2/reports/monthly-chart', $this->window(120) + ['kingdom_id' => $this->kingdom]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $rows = $this->json($r)['data'];
+        $this->assertNotEmpty($rows);
+        $this->assertSame(2, max(array_column($rows, 'total')));
+        $keys = array_map(static fn (array $m): int => $m['year'] * 100 + $m['month'], $rows);
+        $sorted = $keys;
+        sort($sorted);
+        $this->assertSame($sorted, $keys, 'oldest month first');
+    }
+
+    public function testAttendanceSummaryByDateAndWeek(): void
+    {
+        $ev = $this->events();
+        $w = $this->window(30);
+        $r = $this->get('/v2/reports/attendance-summary', $w + ['park_id' => $this->park]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $rows = $this->json($r)['data'];
+        $this->assertNotEmpty($rows);
+        $eventRows = array_values(array_filter($rows, static fn (array $x): bool => $x['event_id'] !== null));
+        $this->assertCount(1, $eventRows, 'the published event shows once; the draft one never');
+        $this->assertSame($ev['pub'], $eventRows[0]['event_id']);
+        $this->assertSame($ev['occPub'], $eventRows[0]['occurrence_id']);
+        $this->assertSame(2, $eventRows[0]['attendees']);
+        $this->assertStringNotContainsString("Secret", (string) $r->body);
+        $dates = array_column($rows, 'date');
+        $desc = $dates;
+        rsort($desc);
+        $this->assertSame($desc, $dates, 'newest first');
+
+        $weekly = $this->get('/v2/reports/attendance-summary', $w + ['kingdom_id' => $this->kingdom, 'by' => 'week']);
+        $this->assertSame(200, $weekly->status, (string) $weekly->body);
+        foreach ($this->json($weekly)['data'] as $row) {
+            $this->assertNull($row['event_id']);
+        }
+        $this->assertSame(422, $this->get('/v2/reports/attendance-summary', $w + ['kingdom_id' => $this->kingdom, 'by' => 'month'])->status);
+    }
+
+    public function testAttendanceSummaryEventScopeAndDraft404(): void
+    {
+        $ev = $this->events();
+        $w = $this->window(30);
+        $this->assertSame(404, $this->get('/v2/reports/attendance-summary', $w + ['event_id' => $ev['draft']])->status);
+        $this->assertSame(404, $this->get('/v2/reports/distinct-player-stats', $w + ['event_id' => $ev['draft']])->status);
+        $r = $this->get('/v2/reports/attendance-summary', $w + ['event_id' => $ev['pub']]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame(2, $this->json($r)['data'][0]['attendees']);
+        $d = $this->get('/v2/reports/distinct-player-stats', $w + ['event_id' => $ev['pub']]);
+        $this->assertSame(2, $this->json($d)['data']['total_players']);
+    }
+
+    public function testEmptySummaryIsEmptyAndLeaksNothing(): void
+    {
+        // No sign-in in the window: the domain method answers a failure status holding the SQL and the request.
+        $r = $this->get('/v2/reports/attendance-summary', ['from' => date('Y-m-d', strtotime('-300 days')), 'to' => date('Y-m-d', strtotime('-250 days')), 'kingdom_id' => $this->kingdom], null, self::READ_KEY);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame([], $this->json($r)['data']);
+        $this->assertStringNotContainsStringIgnoringCase('select', (string) $r->body);
+        $this->assertStringNotContainsString('ork_', (string) $r->body);
+        $this->assertStringNotContainsString('Bearer', (string) $r->body);
+    }
+
+    public function testEventAttendanceListsPublishedOnly(): void
+    {
+        $ev = $this->events();
+        $r = $this->get('/v2/reports/event-attendance', ['kingdom_id' => $this->kingdom]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $rows = $this->json($r)['data'];
+        $this->assertCount(1, $rows, (string) $r->body);
+        $this->assertSame($ev['pub'], $rows[0]['event_id']);
+        $this->assertSame($ev['occPub'], $rows[0]['occurrence_id']);
+        $this->assertSame(2, $rows[0]['attendance_count']);
+        $this->assertSame(1, $rows[0]['rsvp_count']);
+        $this->assertSame($this->park, $rows[0]['park_id']);
+        $this->assertSame(12.5, $rows[0]['price']);
+        $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2}T09:00:00$/', $rows[0]['start']);
+        $this->assertStringNotContainsString("RA{$this->tag} Secret", (string) $r->body);
+        $byPark = $this->json($this->get('/v2/reports/event-attendance', ['park_id' => $this->park]))['data'];
+        $this->assertCount(1, $byPark);
+        $this->assertSame([], $this->json($this->get('/v2/reports/event-attendance', ['park_id' => $this->park2]))['data']);
+        $this->assertSame(404, $this->get('/v2/reports/event-attendance', ['kingdom_id' => 4294967290])->status);
+    }
+
+    public function testReadPurity(): void
+    {
+        $before = $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'attendance WHERE kingdom_id = ' . $this->kingdom)->fetchColumn();
+        $this->get('/v2/reports/attendance-summary', $this->window() + ['kingdom_id' => $this->kingdom]);
+        $this->get('/v2/reports/monthly-chart', $this->window() + ['kingdom_id' => $this->kingdom]);
+        $after = $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'attendance WHERE kingdom_id = ' . $this->kingdom)->fetchColumn();
+        $this->assertSame($before, $after);
+    }
 }
