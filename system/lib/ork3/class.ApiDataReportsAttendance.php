@@ -30,9 +30,9 @@ class ApiDataReportsAttendance extends Ork3
      */
     public function event_attendance(int $kingdom_id, int $park_id): array
     {
-        $this->db->Clear();
+        $p = [];
         $by_kingdom = $kingdom_id > 0;
-        $this->db->scope_id = $by_kingdom ? $kingdom_id : $park_id;
+        $p['scope_id'] = $by_kingdom ? $kingdom_id : $park_id;
         $sql = 'SELECT e.event_id, e.name AS event_name, e.has_heraldry, p.park_id, p.name AS park_name, p.abbreviation AS park_abbr,'
             . ' cd.event_calendardetail_id, cd.event_start, cd.event_end, cd.price, cd.city, cd.province,'
             . ' (SELECT COUNT(*) FROM ' . DB_PREFIX . 'attendance a WHERE a.event_calendardetail_id = cd.event_calendardetail_id) AS attendance_count,'
@@ -42,7 +42,7 @@ class ApiDataReportsAttendance extends Ork3
             . ' JOIN ' . DB_PREFIX . 'event_calendardetail cd ON cd.event_id = e.event_id'
             . ' WHERE ' . \ApiDataEvents::PUBLISHED . ($by_kingdom ? ' AND e.kingdom_id = :scope_id' : ' AND e.park_id = :scope_id')
             . ' ORDER BY cd.event_start DESC, cd.event_calendardetail_id DESC LIMIT ' . (int)self::EVENT_ROWS;
-        return $this->rows($sql, 'event_attendance');
+        return $this->rows($sql, 'event_attendance', $p);
     }
 
     /**
@@ -57,19 +57,26 @@ class ApiDataReportsAttendance extends Ork3
         if ($ids === []) {
             return [];
         }
-        $this->db->Clear();
+        $p = [];
         $marks = [];
         foreach ($ids as $i => $id) {
-            $this->db->{'i' . $i} = $id;
+            $p['i' . $i] = $id;
             $marks[] = ':i' . (int)$i;
         }
         $sql = 'SELECT e.event_id FROM ' . DB_PREFIX . 'event e WHERE e.event_id IN (' . implode(',', $marks) . ') AND NOT (' . \ApiDataEvents::PUBLISHED . ')';
-        return array_map(static fn (array $r): int => (int)$r['event_id'], $this->rows($sql, 'draft_event_ids'));
+        return array_map(static fn (array $r): int => (int)$r['event_id'], $this->rows($sql, 'draft_event_ids', $p));
     }
 
-    /** @return list<array<string,mixed>> */
-    private function rows(string $sql, string $what): array
+    /**
+     * @param array<string,mixed> $params named binds
+     * @return list<array<string,mixed>>
+     */
+    private function rows(string $sql, string $what, array $params): array
     {
+        $this->db->Clear();
+        foreach ($params as $name => $value) {
+            $this->db->{(string)$name} = $value;
+        }
         $rs = $this->db->DataSet($sql);
         $err = is_object($rs) && isset($rs->__ERROR[0]) ? $rs->__ERROR[0] : null;
         if (is_array($err) && ($err[1] ?? '00000') !== '00000') {
