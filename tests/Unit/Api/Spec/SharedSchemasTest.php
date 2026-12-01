@@ -103,4 +103,12 @@ final class SharedSchemasTest extends TestCase
     {
         $this->assertSame(['monarch', 'regent', 'prime_minister', 'champion', 'gmr'], self::$schemas['Officer']['properties']['role']['enum']);
     }
+
+    public function testUnitTypeEnumIsNullable(): void
+    {
+        $t = self::$schemas['UnitSummary']['properties']['type'];
+        $this->assertSame(['company', 'household', 'event'], $t['enum']);
+        $this->assertTrue($t['nullable']);
+        $this->assertNotContains('type', self::$schemas['UnitSummary']['required']);
+    }
 }

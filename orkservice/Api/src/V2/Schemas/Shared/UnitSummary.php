@@ -14,7 +14,7 @@ use OpenApi\Attributes as OA;
     properties: [
         new OA\Property(property: 'unit_id', type: 'integer', format: 'int64', description: 'Unit id.', example: 21, x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'name', type: 'string', description: 'Unit name.', example: 'The Silver Hand', x: ['ork-visibility' => 'public']),
-        new OA\Property(property: 'type', type: 'string', enum: ['company', 'household'], description: 'Kind of unit.', example: 'company', x: ['ork-visibility' => 'public']),
+        new OA\Property(property: 'type', type: ['string', 'null'], enum: ['company', 'household', 'event'], description: 'Kind of unit; null when the stored type is empty.', example: 'company', x: ['ork-visibility' => 'public']),
     ]
 )]
 final class UnitSummary
