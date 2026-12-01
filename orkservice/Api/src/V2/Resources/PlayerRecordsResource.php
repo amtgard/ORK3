@@ -225,7 +225,7 @@ final class PlayerRecordsResource
                 'max_rank' => (int) $t['MaxRank'],
                 'has_master' => (bool) $t['HasMaster'],
                 'approximate' => (bool) $t['Approx'],
-                'awards_ids' => array_values(array_map('intval', (array) ($t['AwardsIds'] ?? []))),
+                'player_award_ids' => array_values(array_map('intval', (array) ($t['AwardsIds'] ?? []))),
             ];
         }
         return Result::collection($items, 'PlayerLadderProgress', null, static fn (): Subject => Subject::player($playerId), ['count' => count($items)]);
@@ -298,7 +298,7 @@ final class PlayerRecordsResource
         $rank = (int) ($r['rank'] ?? 0);
         $title = (int) ($r['title_class'] ?? 0);
         return [
-            'awards_id' => (int) $r['awards_id'],
+            'player_award_id' => (int) $r['awards_id'],
             'award_id' => self::id($r['award_id'] ?? null),
             'kingdom_award_id' => self::id($r['kingdomaward_id'] ?? null),
             'name' => (string) ($r['display_name'] ?? ''),

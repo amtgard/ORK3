@@ -153,8 +153,8 @@ final class ReportsDirectoryTest extends ApiTestCase
         $this->assertNotEmpty($j1['meta']['next_cursor']);
         $second = $this->json($this->get('/v2/reports/player-awards', $q + ['limit' => 1, 'cursor' => $j1['meta']['next_cursor']]));
         $this->assertCount(1, $second['data']);
-        $this->assertNotSame($j1['data'][0]['awards_id'], $second['data'][0]['awards_id']);
-        $this->assertGreaterThan($j1['data'][0]['awards_id'], $second['data'][0]['awards_id']);
+        $this->assertNotSame($j1['data'][0]['player_award_id'], $second['data'][0]['player_award_id']);
+        $this->assertGreaterThan($j1['data'][0]['player_award_id'], $second['data'][0]['player_award_id']);
         $this->assertNull($second['meta']['next_cursor'] ?? null);
 
         $bad = $this->get('/v2/reports/player-awards', $q + ['limit' => 1, 'cursor' => 'x!' . $j1['meta']['next_cursor']]);

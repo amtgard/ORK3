@@ -10,9 +10,9 @@ use OpenApi\Attributes as OA;
 #[OA\Schema(
     schema: 'ReportPlayerAward',
     description: 'One award record in the Player Awards report: a knighthood, masterhood, ladder award or title held by an active player.',
-    required: ['awards_id', 'player_id', 'persona', 'park_id', 'park_name', 'kingdom_id', 'kingdom_name', 'award_name', 'peerage', 'rank', 'date', 'suspended', 'is_legend'],
+    required: ['player_award_id', 'player_id', 'persona', 'park_id', 'park_name', 'kingdom_id', 'kingdom_name', 'award_name', 'peerage', 'rank', 'date', 'suspended', 'is_legend'],
     properties: [
-        new OA\Property(property: 'awards_id', type: 'integer', format: 'int64', description: 'Id of the award record; the report is ordered by it.', example: 4411, x: ['ork-visibility' => 'public']),
+        new OA\Property(property: 'player_award_id', type: 'integer', format: 'int64', description: 'Id of the award record; the report is ordered by it.', example: 4411, x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'player_id', type: 'integer', format: 'int64', description: 'Player id.', example: 12, x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'persona', type: 'string', description: 'Persona.', example: 'Bob the Bold', x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'park_id', type: ['integer', 'null'], format: 'int64', description: 'Home park id. Null when none.', example: 7, x: ['ork-visibility' => 'public']),
