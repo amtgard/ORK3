@@ -291,4 +291,154 @@ final class QualTestsTest extends ApiTestCase
         $this->pdo->exec('UPDATE ' . DB_PREFIX . 'qual_config SET share_questions = 0 WHERE kingdom_id = ' . $this->k);
         $this->assertProblem($this->as($this->mgr, $this->base() . '/library'), 403, 'forbidden'); // not opted in
     }
+
+    // ---- R-18.2: sets, export.txt, preview, question reports ---------------------------------------------------
+
+    private function streamBody(\Ork\Api\Kernel\Response $r): string
+    {
+        $this->assertNotNull($r->emit, 'a stream response');
+        ob_start();
+        ($r->emit)();
+        return (string) ob_get_clean();
+    }
+
+    public function testBoundaryCasesDispatchTwo(): void
+    {
+        $kt = ['kingdom_id' => $this->k, 'type' => 'reeve'];
+        $this->assertBoundary('listKingdomQualTestSets', $kt);
+        $this->assertBoundary('getQualSetExportTxt', ['qual_set_id' => $this->live]);
+        $this->assertBoundary('getKingdomQualTestPreview', $kt);
+        $this->assertBoundary('listQualQuestionReports', ['qual_question_id' => $this->q1]);
+    }
+
+    public function testSetsListTheVersionsPublishedFirst(): void
+    {
+        $r = $this->as($this->mgr, $this->base() . '/sets');
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'QualSet');
+        $body = $this->json($r);
+        $this->assertSame([$this->live, $this->draft], array_column($body['data'], 'qual_set_id'));
+        $this->assertSame(2, $body['meta']['count']);
+        [$live, $draft] = $body['data'];
+        $this->assertSame('published', $live['status']);
+        $this->assertSame("Live {$this->tag}", $live['name']);
+        $this->assertSame('RV1', $live['rules_version']);
+        $this->assertSame(2, $live['member_count']);
+        $this->assertSame(2, $live['total_count']);
+        $this->assertSame('2026-04-03T10:00:00', $live['published_at']);
+        $this->assertSame('draft', $draft['status']);
+        $this->assertSame(1, $draft['member_count']); // q2 is archived: not reachable by a draw
+        $this->assertSame(2, $draft['total_count']);  // but the version still contained it
+        $this->assertNull($draft['published_at']);
+        $this->assertSame('2026-04-02T10:00:00', $draft['created_at']);
+        $this->assertSame([], $this->json($this->as($this->mgr, $this->base($this->k, 'corpora') . '/sets'))['data']);
+        $this->assertProblem($this->as($this->stranger, $this->base() . '/sets'), 403, 'forbidden');
+        $this->assertProblem($this->as($this->mgr2, $this->base() . '/sets'), 403, 'forbidden');
+    }
+
+    public function testExportTxtIsTheSetInTheImportFormatWithoutArchivedQuestions(): void
+    {
+        $t = $this->tag;
+        $r = $this->as($this->mgr, '/v2/qual-sets/' . $this->live . '/export.txt');
+        $this->assertSame(200, $r->status);
+        $this->assertStringStartsWith('text/plain', $this->header($r, 'Content-Type'));
+        $this->assertStringContainsString('attachment; filename="', $this->header($r, 'Content-Disposition'));
+        $this->assertStringContainsString('.txt"', $this->header($r, 'Content-Disposition'));
+        $lines = explode("\n", $this->streamBody($r));
+        $expected = [
+            "Q1 text $t", "*Q1KEY $t", "Q1WRONGA $t", "Q1WRONGB $t", '',
+            '[multi]', "Q3 text $t", "*Q3KEYA $t", "*Q3KEYB $t", "Q3WRONG $t", '',
+        ];
+        $this->assertSame($expected, $lines);
+        // the draft holds an archived question: it is skipped, as the website skips it
+        $draft = $this->streamBody($this->as($this->editor, '/v2/qual-sets/' . $this->draft . '/export.txt'));
+        $this->assertStringContainsString("Q1 text $t", $draft);
+        $this->assertStringNotContainsString("Q2 text $t", $draft);
+        $this->assertStringNotContainsString('Q2KEY', $draft);
+    }
+
+    public function testExportTxtIsThe404ForAnyoneButTheSetsKingdomManagers(): void
+    {
+        // the set's kingdom comes from the row, never the request: another kingdom's manager cannot read this bank
+        foreach ([$this->mgr2, $this->stranger, $this->taker] as $actor) {
+            $this->assertProblem($this->as($actor, '/v2/qual-sets/' . $this->live . '/export.txt'), 404, 'not_found');
+        }
+        $this->assertProblem($this->as($this->mgr, '/v2/qual-sets/' . $this->k2live . '/export.txt'), 404, 'not_found');
+        $this->assertProblem($this->as($this->mgr, '/v2/qual-sets/2147000000/export.txt'), 404, 'not_found');
+        $this->assertProblem($this->call('GET', '/v2/qual-sets/' . $this->live . '/export.txt', ['key' => ['key_type' => 'secret', 'scopes' => ['qualtests:manage']]]), 401, 'actor_required');
+    }
+
+    public function testPreviewDrawsTheWorkingVersionWithItsKey(): void
+    {
+        $t = $this->tag;
+        // default: the draft when one is open (question_count 2, but the draft has one active question)
+        $short = $this->as($this->mgr, $this->base() . '/preview');
+        $this->assertProblem($short, 409, 'conflict');
+        $this->assertStringContainsString('Add 1 more', (string) $this->json($short)['detail']);
+        // the live version has the two active questions the test draws
+        $r = $this->as($this->mgr, $this->base() . '/preview', ['qual_set_id' => $this->live]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'QualTestPreview');
+        $d = $this->json($r)['data'];
+        $this->assertSame($this->live, $d['qual_set_id']);
+        $this->assertSame("Live $t", $d['set_name']);
+        $this->assertSame('published', $d['set_status']);
+        $this->assertSame('RV1', $d['rules_version']);
+        $this->assertSame(80, $d['pass_percent']);
+        $this->assertSame(2, $d['question_count']);
+        $this->assertEqualsCanonicalizing([$this->q1, $this->q3], array_column($d['questions'], 'qual_question_id'));
+        $q1 = $d['questions'][array_search($this->q1, array_column($d['questions'], 'qual_question_id'), true)];
+        $this->assertSame($this->k, $q1['kingdom_id']);
+        $this->assertSame('reeve', $q1['test_type']);
+        $this->assertSame('active', $q1['status']);
+        $key = array_column($q1['answers'], 'is_correct', 'answer_text');
+        ksort($key);
+        $this->assertSame(["Q1KEY $t" => true, "Q1WRONGA $t" => false, "Q1WRONGB $t" => false], $key); // answer order is random
+        // a version of another kingdom or the other test type is 404, never drawn
+        $this->assertProblem($this->as($this->mgr, $this->base() . '/preview', ['qual_set_id' => $this->k2live]), 404, 'not_found');
+        $this->assertProblem($this->as($this->mgr, $this->base($this->k, 'corpora') . '/preview', ['qual_set_id' => $this->live]), 404, 'not_found');
+        $this->assertProblem($this->as($this->mgr, $this->base($this->k, 'corpora') . '/preview'), 404, 'not_found'); // no version at all
+        $this->assertSame(422, $this->as($this->mgr, $this->base() . '/preview', ['qual_set_id' => 0])->status);
+        $this->assertProblem($this->as($this->stranger, $this->base() . '/preview', ['qual_set_id' => $this->live]), 403, 'forbidden');
+        $this->assertProblem($this->as($this->mgr2, $this->base() . '/preview', ['qual_set_id' => $this->live]), 403, 'forbidden');
+    }
+
+    public function testPreviewIsAPureRead(): void
+    {
+        $count = fn (): array => [
+            (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'qual_attempt WHERE kingdom_id = ' . $this->k)->fetchColumn(),
+            (int) $this->pdo->query('SELECT COALESCE(SUM(times_answered), 0) FROM ' . DB_PREFIX . 'qual_question_stat WHERE qual_question_id IN (' . $this->q1 . ',' . $this->q3 . ')')->fetchColumn(),
+        ];
+        $before = $count();
+        $this->assertSame(200, $this->as($this->mgr, $this->base() . '/preview', ['qual_set_id' => $this->live])->status);
+        $this->assertSame($before, $count());
+    }
+
+    public function testQuestionReportsListWhoReportedAndTheCounts(): void
+    {
+        $r = $this->as($this->mgr, '/v2/qual-questions/' . $this->q1 . '/reports');
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'QualQuestionReports');
+        $d = $this->json($r)['data'];
+        $this->assertSame(['total' => 1, 'wording' => 1, 'correct' => 0, 'outdated' => 0, 'other' => 0], $d['counts']);
+        $this->assertCount(1, $d['reporters']);
+        $this->assertSame($this->taker, $d['reporters'][0]['player_id']);
+        $this->assertSame("Taker{$this->tag}", $d['reporters'][0]['persona']);
+        $this->assertSame('wording', $d['reporters'][0]['reason']);
+        $this->assertSame("REPORTNOTE{$this->tag}", $d['reporters'][0]['comment']);
+        $this->assertSame('2026-05-01T10:00:00', $d['reporters'][0]['created_at']);
+        // the reporter's real name and email stay out of it
+        foreach (["TGiven{$this->tag}", "TSur{$this->tag}", "taker{$this->tag}@"] as $canary) {
+            $this->assertStringNotContainsString($canary, (string) $r->body);
+        }
+        // a question with no reports: zero counts, no reporters
+        $none = $this->json($this->as($this->mgr, '/v2/qual-questions/' . $this->q3 . '/reports'))['data'];
+        $this->assertSame(0, $none['counts']['total']);
+        $this->assertSame([], $none['reporters']);
+        // not for a stranger, another kingdom's manager, or the reporter: 404, the row is not revealed
+        foreach ([$this->stranger, $this->mgr2, $this->taker] as $actor) {
+            $this->assertProblem($this->as($actor, '/v2/qual-questions/' . $this->q1 . '/reports'), 404, 'not_found');
+        }
+        $this->assertProblem($this->as($this->mgr, '/v2/qual-questions/2147000000/reports'), 404, 'not_found');
+    }
 }
