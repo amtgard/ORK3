@@ -392,6 +392,140 @@
                 "x-ork-actor-adds": "officer-only and locals-only items the caller may see, and their restriction flags when the caller is an officer"
             }
         },
+        "/v2/era-phoenice/dates/{date}": {
+            "get": {
+                "tags": [
+                    "Era Phoenice"
+                ],
+                "summary": "Get a date in Era Phoenice",
+                "description": "Returns the given calendar date written in Era Phoenice and Era Imperium, the holiday that falls on it if any, and the nearest holidays before and after. The answer for a date never changes. Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 86400 s without a login.",
+                "operationId": "getEraPhoeniceDate",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/Date"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The date in the in-world calendars.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EraPhoeniceDateEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 86400,
+                "x-ork-person-level": false,
+                "x-ork-replaces": [
+                    "EraPhoenice/GetDate"
+                ]
+            }
+        },
+        "/v2/era-phoenice/holidays": {
+            "get": {
+                "tags": [
+                    "Era Phoenice"
+                ],
+                "summary": "List the Amtgard holidays",
+                "description": "Returns the canonical list of Amtgard holidays in calendar order. Each is anchored to a civil month and day, so it falls on the same Gregorian date every year. Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 86400 s without a login.",
+                "operationId": "listEraPhoeniceHolidays",
+                "responses": {
+                    "200": {
+                        "description": "The holidays.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EraPhoeniceHolidayListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 86400,
+                "x-ork-person-level": false,
+                "x-ork-replaces": [
+                    "EraPhoenice/GetHolidays"
+                ]
+            }
+        },
+        "/v2/era-phoenice/today": {
+            "get": {
+                "tags": [
+                    "Era Phoenice"
+                ],
+                "summary": "Get today in Era Phoenice",
+                "description": "Returns today's date written in Era Phoenice and Era Imperium, the holiday that falls today if any, and the nearest holidays before and after. \"Today\" is the ORK server's calendar day (US Central). Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.",
+                "operationId": "getEraPhoeniceToday",
+                "responses": {
+                    "200": {
+                        "description": "Today in the in-world calendars.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EraPhoeniceDateEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 300,
+                "x-ork-person-level": false,
+                "x-ork-replaces": [
+                    "EraPhoenice/GetToday"
+                ]
+            }
+        },
         "/v2/kingdoms": {
             "get": {
                 "tags": [
@@ -1067,6 +1201,88 @@
                 "x-ork-cost": 1,
                 "x-ork-cache": 3600,
                 "x-ork-person-level": false
+            }
+        },
+        "/v2/live/recent": {
+            "get": {
+                "tags": [
+                    "Live"
+                ],
+                "summary": "List the most recent sign-ins",
+                "description": "Returns up to 50 of the latest sign-ins of the last 24 hours, newest first, for a live ticker: when, where, whether it was the player's first ever and whether they signed in themself or online. The player is never named. The name of an event that is not published (a draft) is null. Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 10 s without a login.",
+                "operationId": "listLiveRecent",
+                "responses": {
+                    "200": {
+                        "description": "The recent sign-ins.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/LiveSigninListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 10,
+                "x-ork-person-level": false,
+                "x-ork-replaces": [
+                    "Live/GetRecent"
+                ]
+            }
+        },
+        "/v2/live/stats": {
+            "get": {
+                "tags": [
+                    "Live"
+                ],
+                "summary": "Get live attendance counts",
+                "description": "Returns sign-in counts for the last 24 hours, the last 3 hours and the last 30 minutes, per park and per event, with the park or event place and each park's current weather from the ORK weather cache. No player is named. The name of an event that is not published (a draft) is null. Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 30 s without a login.",
+                "operationId": "getLiveStats",
+                "responses": {
+                    "200": {
+                        "description": "The live counts.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/LiveStatsEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 30,
+                "x-ork-person-level": false,
+                "x-ork-replaces": [
+                    "Live/GetStats"
+                ]
             }
         },
         "/v2/map/parks": {
@@ -1954,6 +2170,142 @@
                     "Park/GetOfficers"
                 ],
                 "x-ork-actor-adds": "the officers' real given names and surnames when the caller holds officer authority over them"
+            }
+        },
+        "/v2/parks/{park_id}/weather": {
+            "get": {
+                "tags": [
+                    "Weather"
+                ],
+                "summary": "Get the cached weather forecast of a park",
+                "description": "Returns the forecast for one day at the park, and the safety badges of that forecast, from the ORK weather cache that a scheduled job refreshes. It never asks a weather service, so the forecast can be a little old, and is null when the cache has none for that park and day (no row yet, a park with no recent sign-ins, or a day outside the cached week). The date defaults to today. Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.",
+                "operationId": "getParkWeather",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ParkId"
+                    },
+                    {
+                        "name": "date",
+                        "in": "query",
+                        "description": "The day; defaults to today.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-12-05"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The park forecast.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WeatherParkEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 300,
+                "x-ork-person-level": false,
+                "x-ork-replaces": [
+                    "Weather/GetForecastForPark"
+                ]
+            }
+        },
+        "/v2/parks/{park_id}/weather/archive": {
+            "get": {
+                "tags": [
+                    "Weather"
+                ],
+                "summary": "Get the observed weather at a park on a past date",
+                "description": "Returns the weather that was observed on a past day at the park's coordinates (rounded to two decimals). Archive data is published about five days late and starts in 1940, so a nearer or older date is rejected. An answer already held in the ORK cache is free; an uncached one asks an outside weather service, which counts against a per-player daily allowance and a site-wide daily allowance (429 or 503 when spent). Needs a key with the attendance:read scope and a session token.\n\nAccess: scope `attendance:read`; policy any signed-in user; cost 5.",
+                "operationId": "getParkWeatherArchive",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ParkId"
+                    },
+                    {
+                        "name": "date",
+                        "in": "query",
+                        "description": "The past day (YYYY-MM-DD), at least six days ago and not before 1940.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-11-02"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The observed weather.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WeatherArchiveEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "attendance:read",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 5,
+                "x-ork-person-level": false,
+                "x-ork-replaces": [
+                    "Weather/GetArchiveForPark"
+                ]
             }
         },
         "/v2/ping": {
@@ -3069,6 +3421,380 @@
                 "x-ork-person-level": false,
                 "x-ork-actor-adds": "the banned flag of each member the caller is an officer over"
             }
+        },
+        "/v2/weather/archive": {
+            "get": {
+                "tags": [
+                    "Weather"
+                ],
+                "summary": "Get the observed weather at coordinates on a past date",
+                "description": "Returns the weather observed on a past day at a place, given as latitude and longitude (rounded to two decimals, about a kilometre, so nearby requests share one cached answer). Archive data is published about five days late and starts in 1940, so a nearer or older date is rejected. An answer already held in the ORK cache is free; an uncached one asks an outside weather service, which counts against a per-player daily allowance and a site-wide daily allowance (429 or 503 when spent). Needs a key with the attendance:read scope and a session token.\n\nAccess: scope `attendance:read`; policy any signed-in user; cost 25.",
+                "operationId": "getWeatherArchive",
+                "parameters": [
+                    {
+                        "name": "lat",
+                        "in": "query",
+                        "description": "Latitude in degrees.",
+                        "required": true,
+                        "schema": {
+                            "type": "number",
+                            "maximum": 90,
+                            "minimum": -90,
+                            "example": 44.97
+                        }
+                    },
+                    {
+                        "name": "lng",
+                        "in": "query",
+                        "description": "Longitude in degrees.",
+                        "required": true,
+                        "schema": {
+                            "type": "number",
+                            "maximum": 180,
+                            "minimum": -180,
+                            "example": -93.26
+                        }
+                    },
+                    {
+                        "name": "date",
+                        "in": "query",
+                        "description": "The past day (YYYY-MM-DD), at least six days ago and not before 1940.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-11-02"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The observed weather.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WeatherArchiveEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "attendance:read",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 25,
+                "x-ork-person-level": false,
+                "x-ork-replaces": [
+                    "Weather/GetArchiveForCoords"
+                ]
+            }
+        },
+        "/v2/weather/freshness": {
+            "get": {
+                "tags": [
+                    "Weather"
+                ],
+                "summary": "Get how fresh the cached forecasts are",
+                "description": "Returns the sentence the website shows under its weather page header, such as \"Forecasts updated within the last hour.\", worked out from the median age of the cached park forecasts. The phrase is null when the cache holds no forecasts. Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.",
+                "operationId": "getWeatherFreshness",
+                "responses": {
+                    "200": {
+                        "description": "The freshness phrase.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WeatherFreshnessEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 300,
+                "x-ork-person-level": false,
+                "x-ork-replaces": [
+                    "Weather/GetFreshnessPhrase"
+                ]
+            }
+        },
+        "/v2/weather/play": {
+            "get": {
+                "tags": [
+                    "Weather"
+                ],
+                "summary": "List the parks playing on a day with their forecast",
+                "description": "Returns every active park with an in-person park day on the date, each with its park days, the forecast for that day from the cache and its safety badges, worst weather first. A park whose forecast is missing says why in `forecast_status`. It reads only the forecast cache and never contacts a weather service. The date defaults to today. Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.",
+                "operationId": "listWeatherPlay",
+                "parameters": [
+                    {
+                        "name": "date",
+                        "in": "query",
+                        "description": "The day to list; defaults to today.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-12-05"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The parks playing that day.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WeatherPlayParkListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 300,
+                "x-ork-person-level": false,
+                "x-ork-replaces": [
+                    "Weather/GetPlayForDate"
+                ]
+            }
+        },
+        "/v2/weather/severities": {
+            "get": {
+                "tags": [
+                    "Weather"
+                ],
+                "summary": "List the weather severity of several dates",
+                "description": "Returns, for each date asked (at most 31), the worst safety badge among the parks playing in person that day: `none` when no park plays, `ok` when parks play and none carries a badge, else `caution` or `warning`. The website uses it for the warning dots on its date strip. Dates are answered in the order given, repeats once. It reads only the forecast cache. Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.",
+                "operationId": "listWeatherSeverities",
+                "parameters": [
+                    {
+                        "name": "dates",
+                        "in": "query",
+                        "description": "Comma-separated dates (YYYY-MM-DD), at most 31.",
+                        "required": true,
+                        "style": "form",
+                        "explode": false,
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string",
+                                "format": "date",
+                                "maxLength": 10,
+                                "example": "2026-12-05"
+                            },
+                            "maxItems": 31,
+                            "minItems": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "One severity per date.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WeatherSeverityListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 300,
+                "x-ork-person-level": false,
+                "x-ork-replaces": [
+                    "Weather/GetStripSeverities"
+                ]
+            }
+        },
+        "/v2/weather/summary": {
+            "get": {
+                "tags": [
+                    "Weather"
+                ],
+                "summary": "Get the weather rundown for a day",
+                "description": "Returns the weather rundown the website shows at the top of its weather page: for the parks with an in-person park day on the date, how many carry each warning badge (extreme heat, frostbite risk, thunderstorms, severe wind, very high UV), the worst-hit park, and how many events in the next seven days are on or near a warning. It reads only the forecast cache and never contacts a weather service. The date defaults to today. Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.",
+                "operationId": "getWeatherSummary",
+                "parameters": [
+                    {
+                        "name": "date",
+                        "in": "query",
+                        "description": "The day to summarise; defaults to today.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-12-05"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The rundown.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WeatherSummaryEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 300,
+                "x-ork-person-level": false,
+                "x-ork-replaces": [
+                    "Weather/GetDailySummary"
+                ]
+            }
+        },
+        "/v2/weather/upcoming-events": {
+            "get": {
+                "tags": [
+                    "Weather"
+                ],
+                "summary": "List upcoming events with their forecast",
+                "description": "Returns the published events under way or starting in the next few days (seven by default), each with the forecast for its start day and the safety badges of that forecast, ordered by start. Draft events are never listed. A forecast is null when the cache has none for that place and day. It reads only the forecast cache and never contacts a weather service. Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.",
+                "operationId": "listWeatherUpcomingEvents",
+                "parameters": [
+                    {
+                        "name": "days",
+                        "in": "query",
+                        "description": "How many days ahead to look.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 7,
+                            "maximum": 14,
+                            "minimum": 1,
+                            "example": 7
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The upcoming events.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WeatherUpcomingEventListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 300,
+                "x-ork-person-level": false,
+                "x-ork-replaces": [
+                    "Weather/GetUpcomingEventsWithForecast"
+                ]
+            }
         }
     },
     "components": {
@@ -4153,6 +4879,253 @@
                     }
                 }
             },
+            "EraPhoeniceDate": {
+                "description": "A calendar date written in Era Phoenice and Era Imperium, with the holiday on it and the nearest ones either side.",
+                "required": [
+                    "date",
+                    "ep",
+                    "imperium",
+                    "holiday",
+                    "last_holiday",
+                    "next_holiday"
+                ],
+                "properties": {
+                    "date": {
+                        "description": "The calendar date.",
+                        "type": "string",
+                        "format": "date",
+                        "example": "2026-12-01",
+                        "x-ork-visibility": "public"
+                    },
+                    "ep": {
+                        "$ref": "#/components/schemas/EraPhoeniceReckoning",
+                        "description": "The date in Era Phoenice (year 1 began on 12 February 1983).",
+                        "x-ork-visibility": "public"
+                    },
+                    "imperium": {
+                        "$ref": "#/components/schemas/EraPhoeniceReckoning",
+                        "description": "The date in Era Imperium (year 1 began on 12 February 2016).",
+                        "x-ork-visibility": "public"
+                    },
+                    "holiday": {
+                        "description": "Name of the holiday that falls on the date; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Name Day",
+                        "x-ork-visibility": "public"
+                    },
+                    "last_holiday": {
+                        "description": "The latest holiday before the date; null when the holiday list is empty.",
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/EraPhoeniceHolidayDate"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "x-ork-visibility": "public"
+                    },
+                    "next_holiday": {
+                        "description": "The first holiday after the date; null when the holiday list is empty.",
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/EraPhoeniceHolidayDate"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "EraPhoeniceDateEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `EraPhoeniceDate`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/EraPhoeniceDate"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "EraPhoeniceHoliday": {
+                "description": "One fixed-date Amtgard holiday.",
+                "required": [
+                    "month_day",
+                    "name"
+                ],
+                "properties": {
+                    "month_day": {
+                        "description": "Gregorian month and day as MM-DD. Holidays are anchored to civil dates.",
+                        "type": "string",
+                        "example": "12-01",
+                        "x-ork-visibility": "public"
+                    },
+                    "name": {
+                        "description": "Holiday name.",
+                        "type": "string",
+                        "example": "Name Day",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "EraPhoeniceHolidayDate": {
+                "description": "The nearest holiday before or after a date.",
+                "required": [
+                    "name",
+                    "date",
+                    "civil"
+                ],
+                "properties": {
+                    "name": {
+                        "description": "Holiday name.",
+                        "type": "string",
+                        "example": "Name Day",
+                        "x-ork-visibility": "public"
+                    },
+                    "date": {
+                        "description": "The holiday's date.",
+                        "type": "string",
+                        "format": "date",
+                        "example": "2026-12-01",
+                        "x-ork-visibility": "public"
+                    },
+                    "civil": {
+                        "description": "The date in prose.",
+                        "type": "string",
+                        "example": "December 1st",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "EraPhoeniceHolidayListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `EraPhoeniceHoliday`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `EraPhoeniceHoliday` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/EraPhoeniceHoliday"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "EraPhoeniceReckoning": {
+                "description": "A date in one of the in-world year counts of Amtgard: the year, the month and the day of the month.",
+                "required": [
+                    "year",
+                    "month",
+                    "day",
+                    "formatted"
+                ],
+                "properties": {
+                    "year": {
+                        "description": "Year in that reckoning; the year turns on 12 February.",
+                        "type": "integer",
+                        "example": 44,
+                        "x-ork-visibility": "public"
+                    },
+                    "month": {
+                        "description": "Month name: Marching, Sowing, Harvest or Winter (90 days each), or Festivus for the 5 or 6 days before the next 12 February.",
+                        "type": "string",
+                        "example": "Sowing",
+                        "x-ork-visibility": "public"
+                    },
+                    "day": {
+                        "description": "Day of the month, from 1.",
+                        "type": "integer",
+                        "example": 24,
+                        "x-ork-visibility": "public"
+                    },
+                    "formatted": {
+                        "description": "The date as the website writes it.",
+                        "type": "string",
+                        "example": "E.P. 44, 24th of Sowing",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
             "EventSummary": {
                 "description": "An event as another item embeds or lists it. Draft events are never listed here (they carry no flag).",
                 "required": [
@@ -5052,6 +6025,546 @@
                         }
                     }
                 }
+            },
+            "LiveParkWeather": {
+                "description": "Current weather of a park as the live view shows it, from the ORK weather cache (degrees Fahrenheit, miles per hour).",
+                "required": [
+                    "temp_f",
+                    "code",
+                    "is_day",
+                    "wind_mph",
+                    "hi_f",
+                    "lo_f",
+                    "precip_pct"
+                ],
+                "properties": {
+                    "temp_f": {
+                        "description": "Current temperature.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 61.4,
+                        "x-ork-visibility": "public"
+                    },
+                    "code": {
+                        "description": "WMO weather code.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "is_day": {
+                        "description": "True in daylight.",
+                        "type": [
+                            "boolean",
+                            "null"
+                        ],
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    },
+                    "wind_mph": {
+                        "description": "Current wind speed.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 8.2,
+                        "x-ork-visibility": "public"
+                    },
+                    "hi_f": {
+                        "description": "Today's forecast high.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 70.0,
+                        "x-ork-visibility": "public"
+                    },
+                    "lo_f": {
+                        "description": "Today's forecast low.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 49.5,
+                        "x-ork-visibility": "public"
+                    },
+                    "precip_pct": {
+                        "description": "Today's chance of precipitation, percent.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 20,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "LiveSignin": {
+                "description": "One recent sign-in for the live ticker. The player is never named.",
+                "required": [
+                    "entered_at",
+                    "park_id",
+                    "park_name",
+                    "park_title",
+                    "event_id",
+                    "occurrence_id",
+                    "event_name",
+                    "first_ever",
+                    "self_service",
+                    "online"
+                ],
+                "properties": {
+                    "entered_at": {
+                        "description": "When the sign-in was entered.",
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-01T20:04:11Z",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Park of the sign-in; null for an event sign-in.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Park name; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_title": {
+                        "description": "Park title (Barony, Shire and so on); null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Barony",
+                        "x-ork-visibility": "public"
+                    },
+                    "event_id": {
+                        "description": "Event of the sign-in; null for a park sign-in.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "occurrence_id": {
+                        "description": "Event occurrence of the sign-in; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "event_name": {
+                        "description": "Event name; null for a park sign-in, and for an event that is not published (a draft).",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "first_ever": {
+                        "description": "True when this is the player's first sign-in ever.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "self_service": {
+                        "description": "True when the player signed themself in through a sign-in link or self-registration.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    },
+                    "online": {
+                        "description": "True for an online sign-in.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "LiveSigninListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `LiveSignin`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `LiveSignin` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/LiveSignin"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "LiveStats": {
+                "description": "The live attendance picture for the last 24 hours: sign-in counts per park and per event at three windows. No player is named.",
+                "required": [
+                    "now",
+                    "active_3h",
+                    "parks",
+                    "events"
+                ],
+                "properties": {
+                    "now": {
+                        "description": "Server wall-clock time of the figures (the ORK server time zone, US Central).",
+                        "type": "string",
+                        "format": "local-date-time",
+                        "example": "2026-12-01T14:05:00",
+                        "x-ork-visibility": "public"
+                    },
+                    "active_3h": {
+                        "description": "Total sign-ins in the last 3 hours.",
+                        "type": "integer",
+                        "example": 57,
+                        "x-ork-visibility": "public"
+                    },
+                    "parks": {
+                        "description": "Parks with sign-ins in the last 24 hours.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/LiveStatsPark"
+                        },
+                        "maxItems": 1000,
+                        "x-ork-visibility": "public"
+                    },
+                    "events": {
+                        "description": "Events with sign-ins in the last 24 hours.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/LiveStatsEvent"
+                        },
+                        "maxItems": 1000,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "LiveStatsEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `LiveStats`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/LiveStats"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "LiveStatsEvent": {
+                "description": "An event with sign-ins in the last 24 hours, with counts for three windows.",
+                "required": [
+                    "event_id",
+                    "occurrence_id",
+                    "name",
+                    "kingdom_name",
+                    "lat",
+                    "lng",
+                    "coord_source",
+                    "day",
+                    "h3",
+                    "m30"
+                ],
+                "properties": {
+                    "event_id": {
+                        "description": "Event id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 88,
+                        "x-ork-visibility": "public"
+                    },
+                    "occurrence_id": {
+                        "description": "Event occurrence (dated instance) the sign-ins were for; null when unknown.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 301,
+                        "x-ork-visibility": "public"
+                    },
+                    "name": {
+                        "description": "Event name; null when the event is not published (a draft) or no longer exists.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Midwinter Melee",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Hosting kingdom name; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    },
+                    "lat": {
+                        "description": "Venue latitude; null when unknown.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 44.97,
+                        "x-ork-visibility": "public"
+                    },
+                    "lng": {
+                        "description": "Venue longitude; null when unknown.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": -93.26,
+                        "x-ork-visibility": "public"
+                    },
+                    "coord_source": {
+                        "description": "Where the coordinates come from: the event's own venue, the park it is held at, or nowhere.",
+                        "type": "string",
+                        "enum": [
+                            "own",
+                            "at_park",
+                            "none"
+                        ],
+                        "example": "own",
+                        "x-ork-visibility": "public"
+                    },
+                    "day": {
+                        "description": "Sign-ins in the last 24 hours.",
+                        "type": "integer",
+                        "example": 40,
+                        "x-ork-visibility": "public"
+                    },
+                    "h3": {
+                        "description": "Sign-ins in the last 3 hours.",
+                        "type": "integer",
+                        "example": 14,
+                        "x-ork-visibility": "public"
+                    },
+                    "m30": {
+                        "description": "Sign-ins in the last 30 minutes.",
+                        "type": "integer",
+                        "example": 2,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "LiveStatsPark": {
+                "description": "A park with sign-ins in the last 24 hours, with counts for three windows.",
+                "required": [
+                    "park_id",
+                    "name",
+                    "kingdom_name",
+                    "city",
+                    "province",
+                    "title",
+                    "tier",
+                    "lat",
+                    "lng",
+                    "day",
+                    "h3",
+                    "m30",
+                    "weather"
+                ],
+                "properties": {
+                    "park_id": {
+                        "description": "Park id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "name": {
+                        "description": "Park name.",
+                        "type": "string",
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Kingdom name; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    },
+                    "city": {
+                        "description": "City; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Minneapolis",
+                        "x-ork-visibility": "public"
+                    },
+                    "province": {
+                        "description": "State or province; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "MN",
+                        "x-ork-visibility": "public"
+                    },
+                    "title": {
+                        "description": "Park title (Barony, Shire and so on); null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Barony",
+                        "x-ork-visibility": "public"
+                    },
+                    "tier": {
+                        "description": "Class of the park title, for ordering.",
+                        "type": "integer",
+                        "example": 2,
+                        "x-ork-visibility": "public"
+                    },
+                    "lat": {
+                        "description": "Latitude; null when unknown.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 44.97,
+                        "x-ork-visibility": "public"
+                    },
+                    "lng": {
+                        "description": "Longitude; null when unknown.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": -93.26,
+                        "x-ork-visibility": "public"
+                    },
+                    "day": {
+                        "description": "Sign-ins in the last 24 hours.",
+                        "type": "integer",
+                        "example": 23,
+                        "x-ork-visibility": "public"
+                    },
+                    "h3": {
+                        "description": "Sign-ins in the last 3 hours.",
+                        "type": "integer",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "m30": {
+                        "description": "Sign-ins in the last 30 minutes.",
+                        "type": "integer",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "weather": {
+                        "description": "Current weather; null when the cache has none for the park.",
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/LiveParkWeather"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
             },
             "Me": {
                 "description": "The signed-in player: who they are, their home park and kingdom, the session in use and what the application key may do.",
@@ -8735,6 +10248,1081 @@
                         "description": "The `VotingRuleSet` items of this page.",
                         "items": {
                             "$ref": "#/components/schemas/VotingRuleSet"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "WeatherArchive": {
+                "description": "Observed weather for one past day at a place (temperatures in degrees Fahrenheit, rain in inches, wind in miles per hour). The place is the requested coordinates rounded to two decimals.",
+                "properties": {
+                    "lat": {
+                        "description": "Latitude the answer is for: the requested value rounded to two decimals.",
+                        "type": "number",
+                        "example": 44.97,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "lng": {
+                        "description": "Longitude the answer is for: the requested value rounded to two decimals.",
+                        "type": "number",
+                        "example": -93.26,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "date": {
+                        "description": "The day.",
+                        "type": "string",
+                        "format": "date",
+                        "example": "2026-11-02",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "code": {
+                        "description": "WMO weather code for the day; null when the source has none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 61,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "hi_f": {
+                        "description": "High, degrees Fahrenheit.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 54.3,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "lo_f": {
+                        "description": "Low, degrees Fahrenheit.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 38.1,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "app_hi_f": {
+                        "description": "Apparent (feels-like) high, degrees Fahrenheit.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 51.0,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "app_lo_f": {
+                        "description": "Apparent (feels-like) low, degrees Fahrenheit.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 33.6,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "precip_inches": {
+                        "description": "Total precipitation, inches.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 0.21,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "gusts_max": {
+                        "description": "Peak wind gust, miles per hour.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 24.7,
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "WeatherArchiveEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `WeatherArchive`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/WeatherArchive"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "WeatherBadge": {
+                "description": "A safety badge derived from a forecast: a warning (dangerous anywhere) or a caution (unusual for the local week).",
+                "required": [
+                    "icon",
+                    "label",
+                    "severity"
+                ],
+                "properties": {
+                    "icon": {
+                        "description": "Emoji for the badge.",
+                        "type": "string",
+                        "example": "🔥",
+                        "x-ork-visibility": "public"
+                    },
+                    "label": {
+                        "description": "Short name, such as Extreme heat or Windy day.",
+                        "type": "string",
+                        "example": "Extreme heat",
+                        "x-ork-visibility": "public"
+                    },
+                    "severity": {
+                        "description": "warning is dangerous anywhere; caution is unusual for the local week.",
+                        "type": "string",
+                        "enum": [
+                            "warning",
+                            "caution"
+                        ],
+                        "example": "warning",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "WeatherBadgeCount": {
+                "description": "One warning badge in the day rundown, with how many parks carry it.",
+                "required": [
+                    "label",
+                    "count",
+                    "kingdoms"
+                ],
+                "properties": {
+                    "label": {
+                        "description": "Badge name.",
+                        "type": "string",
+                        "example": "Extreme heat",
+                        "x-ork-visibility": "public"
+                    },
+                    "count": {
+                        "description": "Parks playing that day that carry the badge.",
+                        "type": "integer",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdoms": {
+                        "description": "The same count split by kingdom.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/WeatherBadgeKingdom"
+                        },
+                        "maxItems": 200,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "WeatherBadgeKingdom": {
+                "description": "How many parks of one kingdom carry a badge.",
+                "required": [
+                    "kingdom_name",
+                    "count"
+                ],
+                "properties": {
+                    "kingdom_name": {
+                        "description": "Kingdom name.",
+                        "type": "string",
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    },
+                    "count": {
+                        "description": "Parks of that kingdom with the badge today.",
+                        "type": "integer",
+                        "example": 2,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "WeatherForecast": {
+                "description": "One day of forecast for a place, from the ORK weather cache (temperatures in degrees Fahrenheit, wind in miles per hour).",
+                "required": [
+                    "date",
+                    "code",
+                    "hi_f",
+                    "lo_f",
+                    "app_hi_f",
+                    "app_lo_f",
+                    "uv_max",
+                    "gusts_max",
+                    "precip_pct"
+                ],
+                "properties": {
+                    "date": {
+                        "description": "The forecast day.",
+                        "type": "string",
+                        "format": "date",
+                        "example": "2026-12-05",
+                        "x-ork-visibility": "public"
+                    },
+                    "code": {
+                        "description": "WMO weather code (0 clear, 61 rain, 95 to 99 thunderstorm); null when the cache has none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "hi_f": {
+                        "description": "Forecast high, degrees Fahrenheit.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 71.5,
+                        "x-ork-visibility": "public"
+                    },
+                    "lo_f": {
+                        "description": "Forecast low, degrees Fahrenheit.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 48.2,
+                        "x-ork-visibility": "public"
+                    },
+                    "app_hi_f": {
+                        "description": "Apparent (feels-like) high, degrees Fahrenheit.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 73.0,
+                        "x-ork-visibility": "public"
+                    },
+                    "app_lo_f": {
+                        "description": "Apparent (feels-like) low, degrees Fahrenheit.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 46.9,
+                        "x-ork-visibility": "public"
+                    },
+                    "uv_max": {
+                        "description": "Peak UV index.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 5.4,
+                        "x-ork-visibility": "public"
+                    },
+                    "gusts_max": {
+                        "description": "Peak wind gust, miles per hour.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 21.3,
+                        "x-ork-visibility": "public"
+                    },
+                    "precip_pct": {
+                        "description": "Chance of precipitation, percent.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 20,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "WeatherFreshness": {
+                "description": "How fresh the cached park forecasts are, as one sentence.",
+                "required": [
+                    "phrase"
+                ],
+                "properties": {
+                    "phrase": {
+                        "description": "A sentence such as Forecasts updated within the last hour; null when the cache holds no forecasts.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Forecasts updated within the last hour.",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "WeatherFreshnessEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `WeatherFreshness`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/WeatherFreshness"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "WeatherPark": {
+                "description": "A park forecast for one day, read from the ORK weather cache, with the safety badges of that forecast.",
+                "required": [
+                    "park_id",
+                    "date",
+                    "forecast",
+                    "badges"
+                ],
+                "properties": {
+                    "park_id": {
+                        "description": "Park id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "date": {
+                        "description": "The day asked for (today when none was given).",
+                        "type": "string",
+                        "format": "date",
+                        "example": "2026-12-05",
+                        "x-ork-visibility": "public"
+                    },
+                    "forecast": {
+                        "description": "The forecast; null when the cache has none for that park and day (no row yet, a dormant park, or a day outside the cached week).",
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/WeatherForecast"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "x-ork-visibility": "public"
+                    },
+                    "badges": {
+                        "description": "Safety badges of the forecast, empty when none.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/WeatherBadge"
+                        },
+                        "maxItems": 20,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "WeatherParkEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `WeatherPark`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/WeatherPark"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "WeatherParkSchedule": {
+                "description": "One park day of a park playing on the requested date.",
+                "required": [
+                    "parkday_id",
+                    "purpose",
+                    "time",
+                    "description"
+                ],
+                "properties": {
+                    "parkday_id": {
+                        "description": "Park day id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 55,
+                        "x-ork-visibility": "public"
+                    },
+                    "purpose": {
+                        "description": "What the park day is for: Park Day, Fighter Practice, A&S Day or Other.",
+                        "type": "string",
+                        "example": "Park Day",
+                        "x-ork-visibility": "public"
+                    },
+                    "time": {
+                        "description": "Start time as HH:MM, local to the park; null when none is set.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                        "example": "13:00",
+                        "x-ork-visibility": "public"
+                    },
+                    "description": {
+                        "description": "Free-text note on the park day; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Bring chairs.",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "WeatherPlayPark": {
+                "description": "A park playing in person on a date, with that day forecast and badges.",
+                "required": [
+                    "park_id",
+                    "park_name",
+                    "kingdom_name",
+                    "lat",
+                    "lng",
+                    "schedules",
+                    "forecast",
+                    "forecast_status",
+                    "badges"
+                ],
+                "properties": {
+                    "park_id": {
+                        "description": "Park id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Park name.",
+                        "type": "string",
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Kingdom name; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    },
+                    "lat": {
+                        "description": "Park latitude; null when the park has no usable coordinates.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 44.97,
+                        "x-ork-visibility": "public"
+                    },
+                    "lng": {
+                        "description": "Park longitude; null when the park has no usable coordinates.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": -93.26,
+                        "x-ork-visibility": "public"
+                    },
+                    "schedules": {
+                        "description": "The park days of that park on that date.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/WeatherParkSchedule"
+                        },
+                        "maxItems": 50,
+                        "x-ork-visibility": "public"
+                    },
+                    "forecast": {
+                        "description": "The forecast for the date; null when the cache has none.",
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/WeatherForecast"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "x-ork-visibility": "public"
+                    },
+                    "forecast_status": {
+                        "description": "ok when a forecast is present; otherwise why none: no coordinates, a dormant park, or the cache has no row yet.",
+                        "type": "string",
+                        "enum": [
+                            "ok",
+                            "no_coords",
+                            "dormant",
+                            "unavailable"
+                        ],
+                        "example": "ok",
+                        "x-ork-visibility": "public"
+                    },
+                    "badges": {
+                        "description": "Safety badges of the forecast, empty when none.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/WeatherBadge"
+                        },
+                        "maxItems": 20,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "WeatherPlayParkListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `WeatherPlayPark`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `WeatherPlayPark` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/WeatherPlayPark"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "WeatherSeverity": {
+                "description": "The worst badge severity among the parks playing on one date.",
+                "required": [
+                    "date",
+                    "severity"
+                ],
+                "properties": {
+                    "date": {
+                        "description": "The date.",
+                        "type": "string",
+                        "format": "date",
+                        "example": "2026-12-05",
+                        "x-ork-visibility": "public"
+                    },
+                    "severity": {
+                        "description": "none: no park plays that day; ok: parks play and none carries a badge; caution or warning: the worst badge.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "ok",
+                            "caution",
+                            "warning"
+                        ],
+                        "example": "ok",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "WeatherSeverityListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `WeatherSeverity`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `WeatherSeverity` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/WeatherSeverity"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "WeatherStandoutPark": {
+                "description": "The park with the worst weather in the day rundown.",
+                "required": [
+                    "park_id",
+                    "name",
+                    "kingdom_name",
+                    "flags",
+                    "app_hi_f"
+                ],
+                "properties": {
+                    "park_id": {
+                        "description": "Park id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "name": {
+                        "description": "Park name.",
+                        "type": "string",
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Kingdom name; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    },
+                    "flags": {
+                        "description": "Names of the warning badges the park carries.",
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "example": "Extreme heat"
+                        },
+                        "maxItems": 20,
+                        "example": [
+                            "Extreme heat"
+                        ],
+                        "x-ork-visibility": "public"
+                    },
+                    "app_hi_f": {
+                        "description": "Apparent high, degrees Fahrenheit.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 108.1,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "WeatherSummary": {
+                "description": "The weather rundown for one day: how many parks playing that day carry each warning badge, the worst-hit park and a count of upcoming events.",
+                "required": [
+                    "date",
+                    "total_parks",
+                    "badge_counts",
+                    "standout_park",
+                    "event_count",
+                    "event_concerning",
+                    "no_play_today"
+                ],
+                "properties": {
+                    "date": {
+                        "description": "The day summarised.",
+                        "type": "string",
+                        "format": "date",
+                        "example": "2026-12-05",
+                        "x-ork-visibility": "public"
+                    },
+                    "total_parks": {
+                        "description": "Active parks with an in-person park day on that date.",
+                        "type": "integer",
+                        "example": 41,
+                        "x-ork-visibility": "public"
+                    },
+                    "badge_counts": {
+                        "description": "Warning badges present that day, each with its park count; empty when none.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/WeatherBadgeCount"
+                        },
+                        "maxItems": 20,
+                        "x-ork-visibility": "public"
+                    },
+                    "standout_park": {
+                        "description": "The worst-hit park; null when no park carries a warning.",
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/WeatherStandoutPark"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "x-ork-visibility": "public"
+                    },
+                    "event_count": {
+                        "description": "Events scheduled in the next seven days. It counts every scheduled event, drafts included.",
+                        "type": "integer",
+                        "example": 6,
+                        "x-ork-visibility": "public"
+                    },
+                    "event_concerning": {
+                        "description": "Of those, events whose start day carries a warning.",
+                        "type": "integer",
+                        "example": 1,
+                        "x-ork-visibility": "public"
+                    },
+                    "no_play_today": {
+                        "description": "True when no park has an in-person park day on that date.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "WeatherSummaryEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `WeatherSummary`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/WeatherSummary"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "WeatherUpcomingEvent": {
+                "description": "A published event or occurrence in the next days, with the forecast for its start day.",
+                "required": [
+                    "event_id",
+                    "occurrence_id",
+                    "name",
+                    "park_id",
+                    "park_name",
+                    "kingdom_name",
+                    "lat",
+                    "lng",
+                    "start",
+                    "end",
+                    "forecast",
+                    "badges"
+                ],
+                "properties": {
+                    "event_id": {
+                        "description": "Event id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 88,
+                        "x-ork-visibility": "public"
+                    },
+                    "occurrence_id": {
+                        "description": "Event occurrence (dated instance) id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 301,
+                        "x-ork-visibility": "public"
+                    },
+                    "name": {
+                        "description": "Event name.",
+                        "type": "string",
+                        "example": "Midwinter Melee",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Park where the event is held, else its host park; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Host park name; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Host kingdom name; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    },
+                    "lat": {
+                        "description": "Venue latitude; null when unknown.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 44.97,
+                        "x-ork-visibility": "public"
+                    },
+                    "lng": {
+                        "description": "Venue longitude; null when unknown.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": -93.26,
+                        "x-ork-visibility": "public"
+                    },
+                    "start": {
+                        "description": "Start, wall-clock at the event.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2026-12-12T10:00:00",
+                        "x-ork-visibility": "public"
+                    },
+                    "end": {
+                        "description": "End, wall-clock at the event; null when none is set.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2026-12-12T18:00:00",
+                        "x-ork-visibility": "public"
+                    },
+                    "forecast": {
+                        "description": "Forecast for the start day (today for an event already under way); null when the cache has none.",
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/WeatherForecast"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "x-ork-visibility": "public"
+                    },
+                    "badges": {
+                        "description": "Safety badges of that forecast, empty when none.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/WeatherBadge"
+                        },
+                        "maxItems": 20,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "WeatherUpcomingEventListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `WeatherUpcomingEvent`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `WeatherUpcomingEvent` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/WeatherUpcomingEvent"
                         }
                     },
                     "meta": {

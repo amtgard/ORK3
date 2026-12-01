@@ -6,32 +6,42 @@
 return [
     'api_version' => '2.0.0',
     'static' => [
-        'DELETE /v2/me/sessions' => 21,
-        'DELETE /v2/me/sessions/current' => 22,
+        'DELETE /v2/me/sessions' => 26,
+        'DELETE /v2/me/sessions/current' => 27,
         'GET /v2' => 0,
         'GET /v2/awards' => 1,
         'GET /v2/calendar' => 2,
-        'GET /v2/kingdoms' => 4,
-        'GET /v2/map/parks' => 16,
-        'GET /v2/me' => 17,
-        'GET /v2/me/authorizations' => 19,
-        'GET /v2/me/sessions' => 20,
-        'GET /v2/openapi.json' => 24,
-        'GET /v2/parks' => 25,
-        'GET /v2/parks/nearby' => 26,
-        'GET /v2/ping' => 31,
-        'GET /v2/reference/attendance-classes' => 39,
-        'GET /v2/reference/class-levels' => 40,
-        'GET /v2/reference/pride-flags' => 41,
-        'GET /v2/reference/pronouns' => 42,
-        'GET /v2/reference/schedule-categories' => 43,
-        'GET /v2/reference/survey-question-types' => 44,
-        'GET /v2/reference/voting-rules' => 45,
-        'GET /v2/units' => 47,
-        'GET /v2/units/activity' => 48,
-        'POST /v2/me/authorization-checks' => 18,
-        'POST /v2/me/sessions/current/rotate' => 23,
-        'POST /v2/sessions' => 46,
+        'GET /v2/era-phoenice/holidays' => 5,
+        'GET /v2/era-phoenice/today' => 6,
+        'GET /v2/kingdoms' => 7,
+        'GET /v2/live/recent' => 19,
+        'GET /v2/live/stats' => 20,
+        'GET /v2/map/parks' => 21,
+        'GET /v2/me' => 22,
+        'GET /v2/me/authorizations' => 24,
+        'GET /v2/me/sessions' => 25,
+        'GET /v2/openapi.json' => 29,
+        'GET /v2/parks' => 30,
+        'GET /v2/parks/nearby' => 31,
+        'GET /v2/ping' => 38,
+        'GET /v2/reference/attendance-classes' => 46,
+        'GET /v2/reference/class-levels' => 47,
+        'GET /v2/reference/pride-flags' => 48,
+        'GET /v2/reference/pronouns' => 49,
+        'GET /v2/reference/schedule-categories' => 50,
+        'GET /v2/reference/survey-question-types' => 51,
+        'GET /v2/reference/voting-rules' => 52,
+        'GET /v2/units' => 54,
+        'GET /v2/units/activity' => 55,
+        'GET /v2/weather/archive' => 58,
+        'GET /v2/weather/freshness' => 59,
+        'GET /v2/weather/play' => 60,
+        'GET /v2/weather/severities' => 61,
+        'GET /v2/weather/summary' => 62,
+        'GET /v2/weather/upcoming-events' => 63,
+        'POST /v2/me/authorization-checks' => 23,
+        'POST /v2/me/sessions/current/rotate' => 28,
+        'POST /v2/sessions' => 53,
     ],
     'dynamic' => [
         'DELETE' => [
@@ -40,7 +50,7 @@ return [
                 [
                     'player_id',
                 ],
-                36,
+                43,
             ],
             [
                 '#^/v2/players/(\\d+)/notes/(\\d+)$#D',
@@ -48,10 +58,17 @@ return [
                     'player_id',
                     'note_id',
                 ],
-                37,
+                44,
             ],
         ],
         'GET' => [
+            [
+                '#^/v2/era\\-phoenice/dates/([^/]+)$#D',
+                [
+                    'date',
+                ],
+                4,
+            ],
             [
                 '#^/v2/calendar\\-items/(\\d+)$#D',
                 [
@@ -64,140 +81,154 @@ return [
                 [
                     'kingdom_id',
                 ],
-                5,
+                8,
             ],
             [
                 '#^/v2/parks/(\\d+)$#D',
                 [
                     'park_id',
                 ],
-                27,
+                32,
             ],
             [
                 '#^/v2/players/(\\d+)$#D',
                 [
                     'player_id',
                 ],
-                32,
+                39,
             ],
             [
                 '#^/v2/units/(\\d+)$#D',
                 [
                     'unit_id',
                 ],
-                49,
+                56,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/award\\-options$#D',
                 [
                     'kingdom_id',
                 ],
-                6,
+                9,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/awards$#D',
                 [
                     'kingdom_id',
                 ],
-                7,
+                10,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/calendar$#D',
                 [
                     'kingdom_id',
                 ],
-                8,
+                11,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/configuration$#D',
                 [
                     'kingdom_id',
                 ],
-                9,
+                12,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/events\\.ics$#D',
                 [
                     'kingdom_id',
                 ],
-                10,
+                13,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/officers$#D',
                 [
                     'kingdom_id',
                 ],
-                11,
+                14,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/park\\-titles$#D',
                 [
                     'kingdom_id',
                 ],
-                12,
+                15,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/parks$#D',
                 [
                     'kingdom_id',
                 ],
-                13,
+                16,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/principalities$#D',
                 [
                     'kingdom_id',
                 ],
-                14,
+                17,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/voting\\-rules$#D',
                 [
                     'kingdom_id',
                 ],
-                15,
+                18,
             ],
             [
                 '#^/v2/parks/(\\d+)/calendar$#D',
                 [
                     'park_id',
                 ],
-                28,
+                33,
             ],
             [
                 '#^/v2/parks/(\\d+)/days$#D',
                 [
                     'park_id',
                 ],
-                29,
+                34,
             ],
             [
                 '#^/v2/parks/(\\d+)/officers$#D',
                 [
                     'park_id',
                 ],
-                30,
+                35,
+            ],
+            [
+                '#^/v2/parks/(\\d+)/weather$#D',
+                [
+                    'park_id',
+                ],
+                36,
             ],
             [
                 '#^/v2/players/(\\d+)/attendance$#D',
                 [
                     'player_id',
                 ],
-                33,
+                40,
             ],
             [
                 '#^/v2/players/(\\d+)/notes$#D',
                 [
                     'player_id',
                 ],
-                34,
+                41,
             ],
             [
                 '#^/v2/units/(\\d+)/members$#D',
                 [
                     'unit_id',
                 ],
-                50,
+                57,
+            ],
+            [
+                '#^/v2/parks/(\\d+)/weather/archive$#D',
+                [
+                    'park_id',
+                ],
+                37,
             ],
         ],
         'PATCH' => [
@@ -207,7 +238,7 @@ return [
                     'player_id',
                     'note_id',
                 ],
-                38,
+                45,
             ],
         ],
         'POST' => [
@@ -216,7 +247,7 @@ return [
                 [
                     'player_id',
                 ],
-                35,
+                42,
             ],
         ],
     ],
@@ -418,6 +449,130 @@ return [
                 'collection' => false,
             ],
             'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => false,
+        ],
+        [
+            'id' => 'getEraPhoeniceDate',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EraResource',
+                'date',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => 86400,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'date' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'pattern' => '^[0-9]{4}-[0-9]{2}-[0-9]{2}$',
+                    ],
+                ],
+                'required' => [
+                    'date',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'EraPhoeniceDate',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'EraPhoenice/GetDate',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => false,
+        ],
+        [
+            'id' => 'listEraPhoeniceHolidays',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EraResource',
+                'holidays',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => 86400,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'EraPhoeniceHoliday',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'EraPhoenice/GetHolidays',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => false,
+        ],
+        [
+            'id' => 'getEraPhoeniceToday',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EraResource',
+                'today',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => 300,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'EraPhoeniceDate',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'EraPhoenice/GetToday',
+            ],
             'deprecated' => false,
             'sunset' => null,
             'person_level' => false,
@@ -1031,6 +1186,82 @@ return [
                 'collection' => false,
             ],
             'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => false,
+        ],
+        [
+            'id' => 'listLiveRecent',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\LiveResource',
+                'recent',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => 10,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'LiveSignin',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Live/GetRecent',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => false,
+        ],
+        [
+            'id' => 'getLiveStats',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\LiveResource',
+                'stats',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => 30,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'LiveStats',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Live/GetStats',
+            ],
             'deprecated' => false,
             'sunset' => null,
             'person_level' => false,
@@ -1778,6 +2009,121 @@ return [
             'deprecated' => false,
             'sunset' => null,
             'person_level' => true,
+        ],
+        [
+            'id' => 'getParkWeather',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\WeatherParkResource',
+                'parkWeather',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => 300,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'date' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'maxLength' => 10,
+                    ],
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'WeatherPark',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Weather/GetForecastForPark',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => false,
+        ],
+        [
+            'id' => 'getParkWeatherArchive',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\WeatherParkResource',
+                'parkArchive',
+            ],
+            'scope' => 'attendance:read',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 5,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'date' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'maxLength' => 10,
+                    ],
+                ],
+                'required' => [
+                    'date',
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'WeatherArchive',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Weather/GetArchiveForPark',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => false,
         ],
         [
             'id' => 'ping',
@@ -2815,6 +3161,296 @@ return [
                 'collection' => true,
             ],
             'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => false,
+        ],
+        [
+            'id' => 'getWeatherArchive',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\WeatherParkResource',
+                'coordinateArchive',
+            ],
+            'scope' => 'attendance:read',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 25,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'lat' => [
+                        'type' => 'number',
+                        'nullable' => false,
+                        'minimum' => -90,
+                        'maximum' => 90,
+                    ],
+                    'lng' => [
+                        'type' => 'number',
+                        'nullable' => false,
+                        'minimum' => -180,
+                        'maximum' => 180,
+                    ],
+                    'date' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'maxLength' => 10,
+                    ],
+                ],
+                'required' => [
+                    'lat',
+                    'lng',
+                    'date',
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'WeatherArchive',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Weather/GetArchiveForCoords',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => false,
+        ],
+        [
+            'id' => 'getWeatherFreshness',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\WeatherResource',
+                'freshness',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => 300,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'WeatherFreshness',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Weather/GetFreshnessPhrase',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => false,
+        ],
+        [
+            'id' => 'listWeatherPlay',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\WeatherResource',
+                'play',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => 300,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'date' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'maxLength' => 10,
+                    ],
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'WeatherPlayPark',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Weather/GetPlayForDate',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => false,
+        ],
+        [
+            'id' => 'listWeatherSeverities',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\WeatherResource',
+                'severities',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => 300,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'dates' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'minItems' => 1,
+                        'maxItems' => 31,
+                        'items' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'format' => 'date',
+                            'maxLength' => 10,
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'dates',
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'WeatherSeverity',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Weather/GetStripSeverities',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => false,
+        ],
+        [
+            'id' => 'getWeatherSummary',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\WeatherResource',
+                'summary',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => 300,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'date' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'maxLength' => 10,
+                    ],
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'WeatherSummary',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Weather/GetDailySummary',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => false,
+        ],
+        [
+            'id' => 'listWeatherUpcomingEvents',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\WeatherResource',
+                'upcomingEvents',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => 300,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'days' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 14,
+                        'default' => 7,
+                    ],
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'WeatherUpcomingEvent',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Weather/GetUpcomingEventsWithForecast',
+            ],
             'deprecated' => false,
             'sunset' => null,
             'person_level' => false,

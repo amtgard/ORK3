@@ -32,6 +32,15 @@
     "Calendar/Next": [
         "listCalendar"
     ],
+    "EraPhoenice/GetDate": [
+        "getEraPhoeniceDate"
+    ],
+    "EraPhoenice/GetHolidays": [
+        "listEraPhoeniceHolidays"
+    ],
+    "EraPhoenice/GetToday": [
+        "getEraPhoeniceToday"
+    ],
     "Kingdom/GetAwardList": [
         "listKingdomAwards"
     ],
@@ -61,6 +70,12 @@
     ],
     "KingdomProfile/GetKingdomCalendarFeed": [
         "listKingdomCalendar"
+    ],
+    "Live/GetRecent": [
+        "listLiveRecent"
+    ],
+    "Live/GetStats": [
+        "getLiveStats"
     ],
     "Map/GetParkLocations": [
         "listMapParks"
@@ -115,5 +130,29 @@
     ],
     "Unit/GetUnit": [
         "getUnit"
+    ],
+    "Weather/GetArchiveForCoords": [
+        "getWeatherArchive"
+    ],
+    "Weather/GetArchiveForPark": [
+        "getParkWeatherArchive"
+    ],
+    "Weather/GetDailySummary": [
+        "getWeatherSummary"
+    ],
+    "Weather/GetForecastForPark": [
+        "getParkWeather"
+    ],
+    "Weather/GetFreshnessPhrase": [
+        "getWeatherFreshness"
+    ],
+    "Weather/GetPlayForDate": [
+        "listWeatherPlay"
+    ],
+    "Weather/GetStripSeverities": [
+        "listWeatherSeverities"
+    ],
+    "Weather/GetUpcomingEventsWithForecast": [
+        "listWeatherUpcomingEvents"
     ]
 }

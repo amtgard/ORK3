@@ -551,6 +551,232 @@ return [
             'credits_required',
         ],
     ],
+    'EraPhoeniceDate' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'date' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date',
+                'visibility' => 'public',
+            ],
+            'ep' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'year' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'month' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'day' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'formatted' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                ],
+                'required' => [
+                    'year',
+                    'month',
+                    'day',
+                    'formatted',
+                ],
+                'visibility' => 'public',
+            ],
+            'imperium' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'year' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'month' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'day' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'formatted' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                ],
+                'required' => [
+                    'year',
+                    'month',
+                    'day',
+                    'formatted',
+                ],
+                'visibility' => 'public',
+            ],
+            'holiday' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'last_holiday' => [
+                'type' => 'object',
+                'nullable' => true,
+                'properties' => [
+                    'name' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'date' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'visibility' => 'public',
+                    ],
+                    'civil' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                ],
+                'required' => [
+                    'name',
+                    'date',
+                    'civil',
+                ],
+                'visibility' => 'public',
+            ],
+            'next_holiday' => [
+                'type' => 'object',
+                'nullable' => true,
+                'properties' => [
+                    'name' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'date' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'visibility' => 'public',
+                    ],
+                    'civil' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                ],
+                'required' => [
+                    'name',
+                    'date',
+                    'civil',
+                ],
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'date',
+            'ep',
+            'imperium',
+            'holiday',
+            'last_holiday',
+            'next_holiday',
+        ],
+    ],
+    'EraPhoeniceHoliday' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'month_day' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'month_day',
+            'name',
+        ],
+    ],
+    'EraPhoeniceHolidayDate' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'date' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date',
+                'visibility' => 'public',
+            ],
+            'civil' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'name',
+            'date',
+            'civil',
+        ],
+    ],
+    'EraPhoeniceReckoning' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'year' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'month' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'day' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'formatted' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'year',
+            'month',
+            'day',
+            'formatted',
+        ],
+    ],
     'EventSummary' => [
         'type' => 'object',
         'nullable' => false,
@@ -1125,6 +1351,579 @@ return [
             'abbreviation',
             'parent_kingdom_id',
             'active',
+        ],
+    ],
+    'LiveParkWeather' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'temp_f' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'code' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'is_day' => [
+                'type' => 'boolean',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'wind_mph' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'hi_f' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'lo_f' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'precip_pct' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'temp_f',
+            'code',
+            'is_day',
+            'wind_mph',
+            'hi_f',
+            'lo_f',
+            'precip_pct',
+        ],
+    ],
+    'LiveSignin' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'entered_at' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date-time',
+                'visibility' => 'public',
+            ],
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'park_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'park_title' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'event_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'occurrence_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'event_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'first_ever' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'self_service' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'online' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'entered_at',
+            'park_id',
+            'park_name',
+            'park_title',
+            'event_id',
+            'occurrence_id',
+            'event_name',
+            'first_ever',
+            'self_service',
+            'online',
+        ],
+    ],
+    'LiveStats' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'now' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'local-date-time',
+                'visibility' => 'public',
+            ],
+            'active_3h' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'parks' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 1000,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'park_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'public',
+                        ],
+                        'name' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'kingdom_name' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                        'city' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                        'province' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                        'title' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                        'tier' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'lat' => [
+                            'type' => 'number',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                        'lng' => [
+                            'type' => 'number',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                        'day' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'h3' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'm30' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'weather' => [
+                            'type' => 'object',
+                            'nullable' => true,
+                            'properties' => [
+                                'temp_f' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'public',
+                                ],
+                                'code' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'public',
+                                ],
+                                'is_day' => [
+                                    'type' => 'boolean',
+                                    'nullable' => true,
+                                    'visibility' => 'public',
+                                ],
+                                'wind_mph' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'public',
+                                ],
+                                'hi_f' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'public',
+                                ],
+                                'lo_f' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'public',
+                                ],
+                                'precip_pct' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'public',
+                                ],
+                            ],
+                            'required' => [
+                                'temp_f',
+                                'code',
+                                'is_day',
+                                'wind_mph',
+                                'hi_f',
+                                'lo_f',
+                                'precip_pct',
+                            ],
+                            'visibility' => 'public',
+                        ],
+                    ],
+                    'required' => [
+                        'park_id',
+                        'name',
+                        'kingdom_name',
+                        'city',
+                        'province',
+                        'title',
+                        'tier',
+                        'lat',
+                        'lng',
+                        'day',
+                        'h3',
+                        'm30',
+                        'weather',
+                    ],
+                ],
+                'visibility' => 'public',
+            ],
+            'events' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 1000,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'event_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'public',
+                        ],
+                        'occurrence_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'public',
+                        ],
+                        'name' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                        'kingdom_name' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                        'lat' => [
+                            'type' => 'number',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                        'lng' => [
+                            'type' => 'number',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                        'coord_source' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'own',
+                                'at_park',
+                                'none',
+                            ],
+                            'visibility' => 'public',
+                        ],
+                        'day' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'h3' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'm30' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                    ],
+                    'required' => [
+                        'event_id',
+                        'occurrence_id',
+                        'name',
+                        'kingdom_name',
+                        'lat',
+                        'lng',
+                        'coord_source',
+                        'day',
+                        'h3',
+                        'm30',
+                    ],
+                ],
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'now',
+            'active_3h',
+            'parks',
+            'events',
+        ],
+    ],
+    'LiveStatsEvent' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'event_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'occurrence_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'kingdom_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'lat' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'lng' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'coord_source' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'own',
+                    'at_park',
+                    'none',
+                ],
+                'visibility' => 'public',
+            ],
+            'day' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'h3' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'm30' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'event_id',
+            'occurrence_id',
+            'name',
+            'kingdom_name',
+            'lat',
+            'lng',
+            'coord_source',
+            'day',
+            'h3',
+            'm30',
+        ],
+    ],
+    'LiveStatsPark' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'kingdom_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'city' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'province' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'title' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'tier' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'lat' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'lng' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'day' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'h3' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'm30' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'weather' => [
+                'type' => 'object',
+                'nullable' => true,
+                'properties' => [
+                    'temp_f' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'code' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'is_day' => [
+                        'type' => 'boolean',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'wind_mph' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'hi_f' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'lo_f' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'precip_pct' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                ],
+                'required' => [
+                    'temp_f',
+                    'code',
+                    'is_day',
+                    'wind_mph',
+                    'hi_f',
+                    'lo_f',
+                    'precip_pct',
+                ],
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'park_id',
+            'name',
+            'kingdom_name',
+            'city',
+            'province',
+            'title',
+            'tier',
+            'lat',
+            'lng',
+            'day',
+            'h3',
+            'm30',
+            'weather',
         ],
     ],
     'Me' => [
@@ -3086,6 +3885,974 @@ return [
             'dues_home_park_only',
             'office_counts_as_dues',
             'require_kingdom_event',
+        ],
+    ],
+    'WeatherArchive' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'lat' => [
+                'type' => 'number',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'lng' => [
+                'type' => 'number',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'date' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date',
+                'visibility' => 'authenticated',
+            ],
+            'code' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'hi_f' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'lo_f' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'app_hi_f' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'app_lo_f' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'precip_inches' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'gusts_max' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'WeatherBadge' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'icon' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'label' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'severity' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'warning',
+                    'caution',
+                ],
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'icon',
+            'label',
+            'severity',
+        ],
+    ],
+    'WeatherBadgeCount' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'label' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'count' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'kingdoms' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 200,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'kingdom_name' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'count' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                    ],
+                    'required' => [
+                        'kingdom_name',
+                        'count',
+                    ],
+                ],
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'label',
+            'count',
+            'kingdoms',
+        ],
+    ],
+    'WeatherBadgeKingdom' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'kingdom_name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'count' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'kingdom_name',
+            'count',
+        ],
+    ],
+    'WeatherForecast' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'date' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date',
+                'visibility' => 'public',
+            ],
+            'code' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'hi_f' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'lo_f' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'app_hi_f' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'app_lo_f' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'uv_max' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'gusts_max' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'precip_pct' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'date',
+            'code',
+            'hi_f',
+            'lo_f',
+            'app_hi_f',
+            'app_lo_f',
+            'uv_max',
+            'gusts_max',
+            'precip_pct',
+        ],
+    ],
+    'WeatherFreshness' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'phrase' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'phrase',
+        ],
+    ],
+    'WeatherPark' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'date' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date',
+                'visibility' => 'public',
+            ],
+            'forecast' => [
+                'type' => 'object',
+                'nullable' => true,
+                'properties' => [
+                    'date' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'visibility' => 'public',
+                    ],
+                    'code' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'hi_f' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'lo_f' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'app_hi_f' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'app_lo_f' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'uv_max' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'gusts_max' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'precip_pct' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                ],
+                'required' => [
+                    'date',
+                    'code',
+                    'hi_f',
+                    'lo_f',
+                    'app_hi_f',
+                    'app_lo_f',
+                    'uv_max',
+                    'gusts_max',
+                    'precip_pct',
+                ],
+                'visibility' => 'public',
+            ],
+            'badges' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 20,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'icon' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'label' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'severity' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'warning',
+                                'caution',
+                            ],
+                            'visibility' => 'public',
+                        ],
+                    ],
+                    'required' => [
+                        'icon',
+                        'label',
+                        'severity',
+                    ],
+                ],
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'park_id',
+            'date',
+            'forecast',
+            'badges',
+        ],
+    ],
+    'WeatherParkSchedule' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'parkday_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'purpose' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'time' => [
+                'type' => 'string',
+                'nullable' => true,
+                'pattern' => '^([01][0-9]|2[0-3]):[0-5][0-9]$',
+                'visibility' => 'public',
+            ],
+            'description' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'parkday_id',
+            'purpose',
+            'time',
+            'description',
+        ],
+    ],
+    'WeatherPlayPark' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'park_name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'kingdom_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'lat' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'lng' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'schedules' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 50,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'parkday_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'public',
+                        ],
+                        'purpose' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'time' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'pattern' => '^([01][0-9]|2[0-3]):[0-5][0-9]$',
+                            'visibility' => 'public',
+                        ],
+                        'description' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                    ],
+                    'required' => [
+                        'parkday_id',
+                        'purpose',
+                        'time',
+                        'description',
+                    ],
+                ],
+                'visibility' => 'public',
+            ],
+            'forecast' => [
+                'type' => 'object',
+                'nullable' => true,
+                'properties' => [
+                    'date' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'visibility' => 'public',
+                    ],
+                    'code' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'hi_f' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'lo_f' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'app_hi_f' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'app_lo_f' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'uv_max' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'gusts_max' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'precip_pct' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                ],
+                'required' => [
+                    'date',
+                    'code',
+                    'hi_f',
+                    'lo_f',
+                    'app_hi_f',
+                    'app_lo_f',
+                    'uv_max',
+                    'gusts_max',
+                    'precip_pct',
+                ],
+                'visibility' => 'public',
+            ],
+            'forecast_status' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'ok',
+                    'no_coords',
+                    'dormant',
+                    'unavailable',
+                ],
+                'visibility' => 'public',
+            ],
+            'badges' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 20,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'icon' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'label' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'severity' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'warning',
+                                'caution',
+                            ],
+                            'visibility' => 'public',
+                        ],
+                    ],
+                    'required' => [
+                        'icon',
+                        'label',
+                        'severity',
+                    ],
+                ],
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'park_id',
+            'park_name',
+            'kingdom_name',
+            'lat',
+            'lng',
+            'schedules',
+            'forecast',
+            'forecast_status',
+            'badges',
+        ],
+    ],
+    'WeatherSeverity' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'date' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date',
+                'visibility' => 'public',
+            ],
+            'severity' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'ok',
+                    'caution',
+                    'warning',
+                ],
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'date',
+            'severity',
+        ],
+    ],
+    'WeatherStandoutPark' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'kingdom_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'flags' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 20,
+                'items' => [
+                    'type' => 'string',
+                    'nullable' => false,
+                ],
+                'visibility' => 'public',
+            ],
+            'app_hi_f' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'park_id',
+            'name',
+            'kingdom_name',
+            'flags',
+            'app_hi_f',
+        ],
+    ],
+    'WeatherSummary' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'date' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date',
+                'visibility' => 'public',
+            ],
+            'total_parks' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'badge_counts' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 20,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'label' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'count' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'kingdoms' => [
+                            'type' => 'array',
+                            'nullable' => false,
+                            'maxItems' => 200,
+                            'items' => [
+                                'type' => 'object',
+                                'nullable' => false,
+                                'properties' => [
+                                    'kingdom_name' => [
+                                        'type' => 'string',
+                                        'nullable' => false,
+                                        'visibility' => 'public',
+                                    ],
+                                    'count' => [
+                                        'type' => 'integer',
+                                        'nullable' => false,
+                                        'visibility' => 'public',
+                                    ],
+                                ],
+                                'required' => [
+                                    'kingdom_name',
+                                    'count',
+                                ],
+                            ],
+                            'visibility' => 'public',
+                        ],
+                    ],
+                    'required' => [
+                        'label',
+                        'count',
+                        'kingdoms',
+                    ],
+                ],
+                'visibility' => 'public',
+            ],
+            'standout_park' => [
+                'type' => 'object',
+                'nullable' => true,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'public',
+                    ],
+                    'name' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'kingdom_name' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'flags' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 20,
+                        'items' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                        ],
+                        'visibility' => 'public',
+                    ],
+                    'app_hi_f' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                    'name',
+                    'kingdom_name',
+                    'flags',
+                    'app_hi_f',
+                ],
+                'visibility' => 'public',
+            ],
+            'event_count' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'event_concerning' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'no_play_today' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'date',
+            'total_parks',
+            'badge_counts',
+            'standout_park',
+            'event_count',
+            'event_concerning',
+            'no_play_today',
+        ],
+    ],
+    'WeatherUpcomingEvent' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'event_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'occurrence_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'park_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'kingdom_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'lat' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'lng' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'start' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'local-date-time',
+                'visibility' => 'public',
+            ],
+            'end' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'local-date-time',
+                'visibility' => 'public',
+            ],
+            'forecast' => [
+                'type' => 'object',
+                'nullable' => true,
+                'properties' => [
+                    'date' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'visibility' => 'public',
+                    ],
+                    'code' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'hi_f' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'lo_f' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'app_hi_f' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'app_lo_f' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'uv_max' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'gusts_max' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'precip_pct' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                ],
+                'required' => [
+                    'date',
+                    'code',
+                    'hi_f',
+                    'lo_f',
+                    'app_hi_f',
+                    'app_lo_f',
+                    'uv_max',
+                    'gusts_max',
+                    'precip_pct',
+                ],
+                'visibility' => 'public',
+            ],
+            'badges' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 20,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'icon' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'label' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'severity' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'warning',
+                                'caution',
+                            ],
+                            'visibility' => 'public',
+                        ],
+                    ],
+                    'required' => [
+                        'icon',
+                        'label',
+                        'severity',
+                    ],
+                ],
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'event_id',
+            'occurrence_id',
+            'name',
+            'park_id',
+            'park_name',
+            'kingdom_name',
+            'lat',
+            'lng',
+            'start',
+            'end',
+            'forecast',
+            'badges',
         ],
     ],
 ];
