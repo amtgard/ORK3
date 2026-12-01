@@ -338,7 +338,24 @@ final class AuthenticatorsTest extends TestCase
             return $r;
         };
         $this->assertSame(200, $mw->handle($req('public', PrincipalFactory::anonymous()), $ok)->status);
-        $this->assertSame(200, $mw->handle($req(null, null), $ok)->status);
+        // G-16: only an explicit 'public' is public; a route without a scope fails closed (LogicException -> 500).
+        foreach ([null, ''] as $missing) {
+            try {
+                $mw->handle($req($missing, PrincipalFactory::anonymous()), $ok);
+                $this->fail('a missing scope must not pass');
+            } catch (LogicException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+        $r = $this->req();
+        $r->route = ['scope' => ['players:read']];
+        $r->principal = $this->keyOnly();
+        try {
+            $mw->handle($r, $ok);
+            $this->fail('a non-string scope must not pass');
+        } catch (LogicException) {
+            $this->addToAssertionCount(1);
+        }
         $this->assertSame(200, $mw->handle($req('players:read', $this->keyOnly()), $ok)->status);
         $e = $this->problem(fn () => $mw->handle($req('players:write', $this->keyOnly()), $ok));
         $this->assertSame([403, 'insufficient_scope'], [$e->status, $e->errorCode]);
