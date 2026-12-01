@@ -26,8 +26,8 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'days_attended', type: 'integer', description: 'Sign-ins in the window.', example: 14, x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'daily_credits', type: 'number', description: 'Daily credits, each month capped at the monthly credit cap.', example: 12, x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'rop_limited_credits', type: 'number', description: 'Credits counting one per day, each month capped.', example: 11, x: ['ork-visibility' => 'public']),
-        new OA\Property(property: 'dues_paid', type: 'boolean', description: 'True when the player has current dues in their home kingdom. Officer of the player, or admin.', example: true, x: ['ork-visibility' => 'officer']),
-        new OA\Property(property: 'waivered', type: 'boolean', description: 'True when the player has a waiver on file. Officer of the player, or admin.', example: true, x: ['ork-visibility' => 'officer']),
+        new OA\Property(property: 'dues_paid', type: 'boolean', description: 'True when the player has current dues in their home kingdom. The player themselves, or an officer of the player.', example: true, x: ['ork-visibility' => 'player.self_or_officer']),
+        new OA\Property(property: 'waivered', type: 'boolean', description: 'True when the player has a waiver on file. The player themselves, or an officer of the player.', example: true, x: ['ork-visibility' => 'player.self_or_officer']),
     ]
 )]
 final class ReportActivePlayer

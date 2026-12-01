@@ -10,6 +10,7 @@ use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\ReportsAttendanceSupport as Rep;
+use Ork\Api\V2\Support\ReportSupport as RS;
 
 /**
  * Attendance reports, part 3 (catalog section 13, R-12.3): the reports that can name players. park-attendance and
@@ -28,7 +29,7 @@ final class ReportsAttendancePlayersResource
 
     #[OA\Get(
         path: '/v2/reports/park-attendance',
-        operationId: 'getReportParkAttendance',
+        operationId: 'getReportsParkAttendance',
         summary: 'Park attendance by period',
         description: 'Without `park_id` (the all-parks form) returns, for the kingdom and its active parks, sign-ins, distinct players and members, and how many home-park members signed in 2, 3 or 4 or more times, '
             . 'per period (`weekly`, `monthly` by default, `quarterly` or `annually`), plus kingdom-wide distinct counts; it names no player and anyone may call it. With `park_id` (the single-park form) returns one row per player and period, '
@@ -63,13 +64,13 @@ final class ReportsAttendancePlayersResource
     public function getParkAttendance(Request $request, Context $ctx): Result
     {
         $q = $request->input['query'];
-        $parkId = Rep::id($q, 'park_id');
+        $parkId = RS::queryId($q, 'park_id');
         if ($parkId > 0) {
             // The form that names players needs a signed-in caller (U-P2-1). Before the cache is read.
             $ctx->authorize(['name' => 'authenticated']);
         }
-        [$from, $to] = Rep::range($q, true);
-        $kingdomId = Rep::id($q, 'kingdom_id');
+        [$from, $to] = RS::range($q, true);
+        $kingdomId = RS::queryId($q, 'kingdom_id');
         if ($parkId > 0) {
             $scope = $ctx->domain(\ApiFacts::class)->park_scope($parkId);
             if ($scope === null) {
@@ -77,24 +78,24 @@ final class ReportsAttendancePlayersResource
             }
             $kingdomId = (int) $scope['kingdom_id'];
         } elseif ($kingdomId < 1) {
-            throw Rep::invalid('query.kingdom_id', 'required', 'Give `kingdom_id` (all-parks form) or `park_id` (single-park form).');
+            throw RS::invalid('kingdom_id', 'Give `kingdom_id` (all-parks form) or `park_id` (single-park form).', 'one_of');
         } else {
             Rep::requireKingdom($ctx, $kingdomId);
         }
         $period = self::PERIODS[(string) ($q['period'] ?? 'monthly')] ?? 'Monthly';
         $local = (bool) ($q['local_players_only'] ?? false);
         $min = max(0, min(1000, (int) ($q['min_sign_ins'] ?? 0)));
-        $type = Rep::type($q);
+        $type = RS::type($q);
 
         $params = ['kingdom_id' => $kingdomId, 'park_id' => $parkId, 'from' => $from, 'to' => $to, 'period' => $period, 'local' => $local, 'min' => $parkId > 0 ? $min : 0, 'type' => $type];
-        $data = Rep::run($ctx, $params, self::SHORT_TTL, function () use ($ctx, $params): array {
+        $data = RS::runObject($ctx, $params, self::SHORT_TTL, function () use ($ctx, $params): array {
             $base = [
                 'KingdomId' => $params['kingdom_id'], 'StartDate' => $params['from'], 'EndDate' => $params['to'], 'Period' => $params['period'],
                 'LocalPlayersOnly' => $params['local'] ? 1 : 0, 'AttendanceType' => $params['type'],
             ];
             $out = ['kingdom_id' => $params['kingdom_id'], 'park_id' => null, 'unique_players' => null, 'unique_members' => null, 'parks' => [], 'players' => []];
             if ($params['park_id'] > 0) {
-                $p = Rep::payload($ctx->domain(\Report::class)->ParkAttendanceSinglePark($base + ['ParkId' => $params['park_id'], 'MinimumSignIns' => $params['min']]));
+                $p = RS::payload($ctx->domain(\Report::class)->ParkAttendanceSinglePark($base + ['ParkId' => $params['park_id'], 'MinimumSignIns' => $params['min']]));
                 $rows = (array) ($p['Attendance'] ?? []);
                 self::capRows($rows);
                 $out['park_id'] = $params['park_id'];
@@ -108,12 +109,12 @@ final class ReportsAttendancePlayersResource
                         'period' => (string) $r['PeriodLabel'],
                         'sign_in_count' => (int) $r['SignInCount'],
                         'waivered' => (int) $r['Waivered'] === 1,
-                        'dues_paid' => $r['DuesPaid'] === null || $r['DuesPaid'] === '' ? null : (string) (Rep::date($r['DuesPaid']) ?? $r['DuesPaid']),
+                        'dues_paid' => $r['DuesPaid'] === null || $r['DuesPaid'] === '' ? null : (string) (RS::date($r['DuesPaid']) ?? $r['DuesPaid']),
                     ];
                 }
-                return $out;
+                return $out['players'] === [] ? RS::uncached($out) : $out;
             }
-            $p = Rep::payload($ctx->domain(\Report::class)->ParkAttendanceAllParks($base));
+            $p = RS::payload($ctx->domain(\Report::class)->ParkAttendanceAllParks($base));
             $rows = (array) ($p['Attendance'] ?? []);
             self::capRows($rows);
             foreach ($rows as $r) {
@@ -129,7 +130,7 @@ final class ReportsAttendancePlayersResource
             }
             $out['unique_players'] = (int) ($p['Summary']['UniquePlayers'] ?? 0);
             $out['unique_members'] = (int) ($p['Summary']['UniqueMembers'] ?? 0);
-            return $out;
+            return $out['parks'] === [] ? RS::uncached($out) : $out;
         });
 
         // Officer-tier fields (waiver, dues) are read as an officer of the park the report is about.
@@ -138,7 +139,7 @@ final class ReportsAttendancePlayersResource
 
     #[OA\Get(
         path: '/v2/reports/new-player-attendance',
-        operationId: 'getReportNewPlayerAttendance',
+        operationId: 'getReportsNewPlayerAttendance',
         summary: 'New players and how many return',
         description: 'Returns, for each active park of a kingdom (`kingdom_id`) or for one park (`park_id`), the players whose first ever sign-in falls between `from` and `to` (at most 366 days), how many of them came back, and their visits; '
             . 'with neither id, one row per active kingdom. With `include_player_details=true` it also lists the new players by persona with their first and last sign-in; that form needs a signed-in caller (401 without one) '
@@ -174,12 +175,12 @@ final class ReportsAttendancePlayersResource
         if ($details) {
             $ctx->authorize(['name' => 'authenticated']);
         }
-        [$from, $to] = Rep::range($q, true);
-        $kingdomId = Rep::id($q, 'kingdom_id');
-        $parkId = Rep::id($q, 'park_id');
-        Rep::atMostOne(['kingdom_id' => $kingdomId, 'park_id' => $parkId]);
+        [$from, $to] = RS::range($q, true);
+        $kingdomId = RS::queryId($q, 'kingdom_id');
+        $parkId = RS::queryId($q, 'park_id');
+        RS::atMostOne(['kingdom_id' => $kingdomId, 'park_id' => $parkId]);
         if ($details && $kingdomId < 1 && $parkId < 1) {
-            throw Rep::invalid('query.include_player_details', 'scope', 'Listing the new players needs a `kingdom_id` or `park_id`.');
+            throw RS::invalid('include_player_details', 'Listing the new players needs a `kingdom_id` or `park_id`.', 'scope');
         }
         if ($kingdomId > 0) {
             Rep::requireKingdom($ctx, $kingdomId);
@@ -187,20 +188,20 @@ final class ReportsAttendancePlayersResource
         if ($parkId > 0) {
             Rep::requirePark($ctx, $parkId);
         }
-        $type = Rep::type($q);
+        $type = RS::type($q);
 
         $params = ['kingdom_id' => $kingdomId, 'park_id' => $parkId, 'from' => $from, 'to' => $to, 'details' => $details, 'type' => $type];
-        $data = Rep::run($ctx, $params, self::SHORT_TTL, function () use ($ctx, $params): array {
+        $data = RS::runObject($ctx, $params, self::SHORT_TTL, function () use ($ctx, $params): array {
             $out = ['summary' => [], 'players' => []];
             $report = $ctx->domain(\Report::class);
             if ($params['kingdom_id'] < 1 && $params['park_id'] < 1) {
-                $p = Rep::payload($report->GetNewPlayerAttendanceByKingdom(['StartDate' => $params['from'], 'EndDate' => $params['to'], 'AttendanceType' => $params['type']]));
+                $p = RS::payload($report->GetNewPlayerAttendanceByKingdom(['StartDate' => $params['from'], 'EndDate' => $params['to'], 'AttendanceType' => $params['type']]));
                 foreach ((array) ($p['Summary'] ?? []) as $r) {
                     $out['summary'][] = self::summaryRow($r, null, (int) $r['KingdomId'], (string) $r['KingdomName']);
                 }
-                return $out;
+                return $out['summary'] === [] ? RS::uncached($out) : $out;
             }
-            $p = Rep::payload($report->GetNewPlayerAttendance([
+            $p = RS::payload($report->GetNewPlayerAttendance([
                 'KingdomId' => $params['kingdom_id'], 'ParkId' => $params['park_id'], 'StartDate' => $params['from'], 'EndDate' => $params['to'],
                 'IncludePlayerDetails' => $params['details'] ? 1 : 0, 'AttendanceType' => $params['type'],
             ]));
@@ -213,11 +214,11 @@ final class ReportsAttendancePlayersResource
                 $out['players'][] = [
                     'player_id' => (int) $r['MundaneId'], 'persona' => (string) $r['Persona'],
                     'park_id' => (int) $r['ParkId'], 'park_name' => (string) $r['ParkName'],
-                    'first_sign_in' => Rep::date($r['FirstSignInDate']), 'visits_in_period' => (int) $r['VisitsInPeriod'],
-                    'last_sign_in' => Rep::date($r['LastSignInDate']),
+                    'first_sign_in' => RS::date($r['FirstSignInDate']), 'visits_in_period' => (int) $r['VisitsInPeriod'],
+                    'last_sign_in' => RS::date($r['LastSignInDate']),
                 ];
             }
-            return $out;
+            return $out['summary'] === [] ? RS::uncached($out) : $out;
         });
 
         return Result::ok($data, 'ReportNewPlayerAttendance', Subject::none());
@@ -225,10 +226,10 @@ final class ReportsAttendancePlayersResource
 
     #[OA\Get(
         path: '/v2/reports/active-players',
-        operationId: 'listReportActivePlayers',
+        operationId: 'listReportsActivePlayers',
         summary: 'Active players of a kingdom or park',
         description: 'Returns the players of a kingdom (`kingdom_id`, with its principalities) or a park (`park_id`) who meet the attendance minimums over a window (the last `months` months, 6 by default, or the last `weeks` weeks), '
-            . 'by kingdom, park and persona, with their weeks, days and credits. Whether each player has current dues and a waiver is shown only to an officer over that player (and an admin with the admin:read scope). '
+            . 'by kingdom, park and persona, with their weeks, days and credits. Whether each player has current dues and a waiver is shown only to the player themselves or an officer over that player (and an admin with the admin:read scope). '
             . 'Suspended players and Legends are left out. This report is members-only: it needs a signed-in caller. At most 5000 players are answered; a wider answer is a 422. The answer is kept on the server for 10 minutes.',
         tags: ['Reports'],
         security: [['orkKey' => [], 'bearer' => []]],
@@ -256,11 +257,11 @@ final class ReportsAttendancePlayersResource
     public function listActivePlayers(Request $request, Context $ctx): Result
     {
         $q = $request->input['query'];
-        $kingdomId = Rep::id($q, 'kingdom_id');
-        $parkId = Rep::id($q, 'park_id');
-        Rep::exactlyOne(['kingdom_id' => $kingdomId, 'park_id' => $parkId]);
+        $kingdomId = RS::queryId($q, 'kingdom_id');
+        $parkId = RS::queryId($q, 'park_id');
+        RS::exactlyOne(['kingdom_id' => $kingdomId, 'park_id' => $parkId]);
         if (isset($q['months'], $q['weeks'])) {
-            throw Rep::invalid('query.weeks', 'conflict', 'Give only one of `months` and `weeks`.');
+            throw RS::invalid('weeks', 'Give only one of `months` and `weeks`.', 'conflict');
         }
         $kingdomId > 0 ? Rep::requireKingdom($ctx, $kingdomId) : Rep::requirePark($ctx, $parkId);
         $params = [
@@ -273,8 +274,8 @@ final class ReportsAttendancePlayersResource
             'cap' => max(1, min(31, (int) ($q['monthly_credit_cap'] ?? 6))),
         ];
         // The domain call takes no viewer; dues and waiver are tier-filtered by the Presenter on each player.
-        $rows = Rep::run($ctx, $params, self::TTL, function () use ($ctx, $params): array {
-            $p = Rep::payload($ctx->domain(\Report::class)->GetActivePlayers([
+        $rows = RS::runObject($ctx, $params, self::TTL, function () use ($ctx, $params): array {
+            $p = RS::payload($ctx->domain(\Report::class)->GetActivePlayers([
                 'KingdomId' => $params['kingdom_id'], 'ParkId' => $params['park_id'],
                 'PerMonths' => $params['months'] > 0 ? $params['months'] : '', 'PerWeeks' => $params['weeks'] > 0 ? $params['weeks'] : '',
                 'MinimumWeeklyAttendance' => $params['min_weeks'], 'MinimumDailyAttendance' => $params['min_days'],
@@ -306,7 +307,7 @@ final class ReportsAttendancePlayersResource
                     'waivered' => (int) ($r['Waivered'] ?? 0) === 1,
                 ];
             }
-            return $out;
+            return $out === [] ? RS::uncached([]) : $out;
         });
 
         return Result::collection($rows, 'ReportActivePlayer', null, static fn (array $row): Subject => Subject::player((int) $row['player_id']), ['count' => count($rows)]);
@@ -327,7 +328,7 @@ final class ReportsAttendancePlayersResource
     private static function capRows(array $rows): void
     {
         if (count($rows) > self::MAX_ROWS) {
-            throw Rep::invalid('query.from', 'too_many_rows', 'That window and scope give more than ' . self::MAX_ROWS . ' rows; narrow the window or the scope.');
+            throw RS::invalid('from', 'That window and scope give more than ' . self::MAX_ROWS . ' rows; narrow the window or the scope.', 'too_many_rows');
         }
     }
 }

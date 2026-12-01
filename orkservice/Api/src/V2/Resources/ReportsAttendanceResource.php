@@ -11,6 +11,7 @@ use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\Kernel\Tier;
 use Ork\Api\V2\Support\ReportsAttendanceSupport as Rep;
+use Ork\Api\V2\Support\ReportSupport as RS;
 
 /**
  * Attendance reports, part 1 (catalog section 13, R-12.1): kingdom and park aggregates. None names a player. Every
@@ -23,7 +24,7 @@ final class ReportsAttendanceResource
 
     #[OA\Get(
         path: '/v2/reports/active-kingdoms',
-        operationId: 'listReportActiveKingdoms',
+        operationId: 'listReportsActiveKingdoms',
         summary: 'Active kingdoms with attendance figures',
         description: 'Returns every active kingdom and principality with its park count and attendance over rolling windows: player-weeks in the last 26 weeks, '
             . 'player-months and the average distinct players per month in the last 12 months, and the parks with attendance in the last 4 weeks. '
@@ -43,9 +44,9 @@ final class ReportsAttendanceResource
     )]
     public function listActiveKingdoms(Request $request, Context $ctx): Result
     {
-        $type = Rep::type($request->input['query']);
-        $rows = Rep::run($ctx, ['type' => $type], self::TTL, function () use ($ctx, $type): array {
-            $p = Rep::payload($ctx->domain(\Report::class)->GetActiveKingdomsSummary([
+        $type = RS::type($request->input['query']);
+        $rows = RS::runObject($ctx, ['type' => $type], self::TTL, function () use ($ctx, $type): array {
+            $p = RS::payload($ctx->domain(\Report::class)->GetActiveKingdomsSummary([
                 'AttendanceType' => $type, 'KingdomAverageWeeks' => 26, 'ParkAttendanceWithin' => 4, 'ReportFromDate' => '',
             ]));
             $out = [];
@@ -63,7 +64,7 @@ final class ReportsAttendanceResource
                     'participation' => (int) $k['Participation'],
                 ];
             }
-            return $out;
+            return $out === [] ? RS::uncached([]) : $out;
         });
 
         return Result::collection($rows, 'ReportActiveKingdom', null, null, ['count' => count($rows)]);
@@ -71,7 +72,7 @@ final class ReportsAttendanceResource
 
     #[OA\Get(
         path: '/v2/reports/top-parks',
-        operationId: 'listReportTopParks',
+        operationId: 'listReportsTopParks',
         summary: 'Top parks by attendance',
         description: 'Returns the active parks of active kingdoms ranked by player-weeks of attendance in a window (a player counts once per week), highest first. '
             . '`from` and `to` give the window (at most 366 days; the default is the last 365 days), `limit` the number of parks (default 25). '
@@ -95,11 +96,11 @@ final class ReportsAttendanceResource
     public function listTopParks(Request $request, Context $ctx): Result
     {
         $q = $request->input['query'];
-        [$from, $to] = Rep::range($q, false);
+        [$from, $to] = RS::range($q, false);
         $limit = max(1, min(100, (int) ($q['limit'] ?? 25)));
-        $type = Rep::type($q);
-        $rows = Rep::run($ctx, ['from' => $from, 'to' => $to, 'limit' => $limit, 'type' => $type], self::TTL, function () use ($ctx, $from, $to, $limit, $type): array {
-            $p = Rep::payload($ctx->domain(\Report::class)->GetTopParksByAttendance([
+        $type = RS::type($q);
+        $rows = RS::runObject($ctx, ['from' => $from, 'to' => $to, 'limit' => $limit, 'type' => $type], self::TTL, function () use ($ctx, $from, $to, $limit, $type): array {
+            $p = RS::payload($ctx->domain(\Report::class)->GetTopParksByAttendance([
                 'StartDate' => $from, 'EndDate' => $to, 'Limit' => $limit, 'AttendanceType' => $type, 'NativePopulace' => 0, 'Waivered' => 0,
             ]));
             $out = [];
@@ -114,7 +115,7 @@ final class ReportsAttendanceResource
                     'has_heraldry' => (int) $r['HasHeraldry'] === 1,
                 ];
             }
-            return $out;
+            return $out === [] ? RS::uncached([]) : $out;
         });
 
         return Result::collection($rows, 'ReportTopPark', null, null, ['count' => count($rows)]);
@@ -122,7 +123,7 @@ final class ReportsAttendanceResource
 
     #[OA\Get(
         path: '/v2/reports/kingdoms/{kingdom_id}/park-averages',
-        operationId: 'listReportKingdomParkAverages',
+        operationId: 'listReportsKingdomParkAverages',
         summary: 'Weekly attendance of a kingdom\'s parks',
         description: 'Returns each active park of the kingdom with its player-weeks of attendance over the last `weeks` weeks (default 26), by park name. '
             . 'The list shows the kingdom\'s own parks only; principalities have their own. The answer names no player and is kept on the server for 10 minutes. Anyone may call it, with or without a key.',
@@ -148,9 +149,9 @@ final class ReportsAttendanceResource
         Rep::requireKingdom($ctx, $kingdomId);
         $q = $request->input['query'];
         $weeks = max(1, min(104, (int) ($q['weeks'] ?? 26)));
-        $type = Rep::type($q);
-        $rows = Rep::run($ctx, ['kingdom_id' => $kingdomId, 'weeks' => $weeks, 'type' => $type], self::TTL, function () use ($ctx, $kingdomId, $weeks, $type): array {
-            $p = Rep::payload($ctx->domain(\Report::class)->GetKingdomParkAverages([
+        $type = RS::type($q);
+        $rows = RS::runObject($ctx, ['kingdom_id' => $kingdomId, 'weeks' => $weeks, 'type' => $type], self::TTL, function () use ($ctx, $kingdomId, $weeks, $type): array {
+            $p = RS::payload($ctx->domain(\Report::class)->GetKingdomParkAverages([
                 'KingdomId' => $kingdomId, 'AverageWeeks' => $weeks, 'AverageMonths' => '', 'ReportFromDate' => '',
                 'AttendanceType' => $type, 'NativePopulace' => 0, 'Waivered' => 0,
             ]));
@@ -164,7 +165,7 @@ final class ReportsAttendanceResource
                     'has_heraldry' => (int) $r['HasHeraldry'] === 1,
                 ];
             }
-            return $out;
+            return $out === [] ? RS::uncached([]) : $out;
         });
 
         return Result::collection($rows, 'ReportParkAverage', null, null, ['count' => count($rows)]);
@@ -172,7 +173,7 @@ final class ReportsAttendanceResource
 
     #[OA\Get(
         path: '/v2/reports/kingdoms/{kingdom_id}/park-monthly-averages',
-        operationId: 'listReportKingdomParkMonthlyAverages',
+        operationId: 'listReportsKingdomParkMonthlyAverages',
         summary: 'Monthly attendance averages of a kingdom\'s parks',
         description: 'Returns, for each park of the kingdom with attendance in the last year, the average number of distinct players per month, '
             . 'counted over the months the park had attendance. The answer names no player and is kept on the server for 10 minutes. Anyone may call it, with or without a key.',
@@ -195,14 +196,14 @@ final class ReportsAttendanceResource
     {
         $kingdomId = (int) $request->params['kingdom_id'];
         Rep::requireKingdom($ctx, $kingdomId);
-        $type = Rep::type($request->input['query']);
-        $rows = Rep::run($ctx, ['kingdom_id' => $kingdomId, 'type' => $type], self::TTL, function () use ($ctx, $kingdomId, $type): array {
-            $p = Rep::payload($ctx->domain(\Report::class)->GetKingdomParkMonthlyAverages(['KingdomId' => $kingdomId, 'AttendanceType' => $type]));
+        $type = RS::type($request->input['query']);
+        $rows = RS::runObject($ctx, ['kingdom_id' => $kingdomId, 'type' => $type], self::TTL, function () use ($ctx, $kingdomId, $type): array {
+            $p = RS::payload($ctx->domain(\Report::class)->GetKingdomParkMonthlyAverages(['KingdomId' => $kingdomId, 'AttendanceType' => $type]));
             $out = [];
             foreach ((array) ($p['KingdomParkMonthlySummary'] ?? []) as $r) {
                 $out[] = ['park_id' => (int) $r['ParkId'], 'monthly_average' => (float) $r['MonthlyAvg']];
             }
-            return $out;
+            return $out === [] ? RS::uncached([]) : $out;
         });
 
         return Result::collection($rows, 'ReportParkMonthlyAverage', null, null, ['count' => count($rows)]);
@@ -210,7 +211,7 @@ final class ReportsAttendanceResource
 
     #[OA\Get(
         path: '/v2/reports/kingdoms/{kingdom_id}/extended-park-averages',
-        operationId: 'getReportKingdomExtendedParkAverages',
+        operationId: 'getReportsKingdomExtendedParkAverages',
         summary: 'Extended park averages of a kingdom',
         description: 'Returns, for every park of the kingdom (and its principalities) with figures, weekly attendance over 6 months, the monthly average and the distinct '
             . 'players and home-park members over 12 months, plus the kingdom-wide totals. An ORK admin (with the admin:read scope) also gets the figures for the period before. '
@@ -238,10 +239,10 @@ final class ReportsAttendanceResource
     {
         $kingdomId = (int) $request->params['kingdom_id'];
         Rep::requireKingdom($ctx, $kingdomId);
-        $type = Rep::type($request->input['query']);
+        $type = RS::type($request->input['query']);
         // The domain's IsAdmin comes from the caller's own tier, never the request (G-17); it is part of the cache key.
         $isAdmin = in_array(Tier::ADMIN, $ctx->tierFor(Subject::none()), true);
-        $data = Rep::run($ctx, ['kingdom_id' => $kingdomId, 'type' => $type, 'admin' => $isAdmin], 1200, function () use ($ctx, $kingdomId, $type, $isAdmin): array {
+        $data = RS::runObject($ctx, ['kingdom_id' => $kingdomId, 'type' => $type, 'admin' => $isAdmin], 1200, function () use ($ctx, $kingdomId, $type, $isAdmin): array {
             $r = (array) $ctx->domain(\Report::class)->GetKingdomExtendedParkAverages(['KingdomId' => $kingdomId, 'IsAdmin' => $isAdmin, 'AttendanceType' => $type]);
             $k = (array) ($r['_kingdom'] ?? []);
             unset($r['_kingdom']);
@@ -261,13 +262,15 @@ final class ReportsAttendanceResource
                 }
                 $parks[] = $row;
             }
-            return [
+            $data = [
                 'kingdom_id' => $kingdomId,
                 'attendance' => (int) ($k['att'] ?? 0),
                 'monthly_average' => (float) ($k['mo'] ?? 0),
                 'weeks' => (int) ($k['wk_count'] ?? 0),
                 'parks' => $parks,
             ];
+
+            return $parks === [] ? RS::uncached($data) : $data;
         });
 
         return Result::ok($data, 'ReportKingdomExtendedAverages', Subject::none());
