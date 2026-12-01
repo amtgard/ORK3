@@ -187,4 +187,21 @@ final class ReportsAwardsTest extends ApiTestCase
         $this->assertSame(422, $this->get('/v2/reports/heraldry', ['type' => 'kingdom', 'park_id' => $this->park], false, self::PUB)->status);
         $this->assertSame(422, $this->get('/v2/reports/heraldry', ['type' => 'bogus'], false, self::PUB)->status);
     }
+
+    public function testAnAmbiguousEmptyLegacyResultIsNotCachedButRealRowsAre(): void
+    {
+        $k = $this->fx->insert('kingdom', ['name' => "RW{$this->tag} Empty", 'abbreviation' => 'RE', 'parent_kingdom_id' => 0, 'active' => 'Active']);
+        $q = ['kingdom_id' => $k];
+        $this->assertSame([], $this->rows('/v2/reports/class-masters', $q), 'empty, and the legacy status cannot tell no rows from a failed query');
+        // A player appears after that first answer. Had the empty answer been cached for 600 s, this call would still be empty.
+        $paragon = (int) $this->pdo->query("SELECT award_id FROM " . DB_PREFIX . "award WHERE peerage = 'Paragon' ORDER BY award_id LIMIT 1")->fetchColumn();
+        $pl = $this->fx->player(['persona' => "RW{$this->tag} Late", 'kingdom_id' => $k, 'park_id' => 0, 'active' => 1, 'suspended' => 0, 'is_legend' => 0]);
+        $ka = $this->fx->insert('kingdomaward', ['kingdom_id' => $k, 'award_id' => $paragon, 'name' => "RW{$this->tag} Late Paragon"]);
+        $this->fx->insert('awards', ['kingdomaward_id' => $ka, 'award_id' => $paragon, 'mundane_id' => $pl, 'kingdom_id' => $k, 'rank' => 0, 'date' => '2024-01-01', 'revoked' => 0]);
+        $this->assertSame([$pl], $this->ids($this->rows('/v2/reports/class-masters', $q)));
+        // Real rows are cached: a second player added now is not seen until the entry expires.
+        $pl2 = $this->fx->player(['persona' => "RW{$this->tag} Later", 'kingdom_id' => $k, 'park_id' => 0, 'active' => 1, 'suspended' => 0, 'is_legend' => 0]);
+        $this->fx->insert('awards', ['kingdomaward_id' => $ka, 'award_id' => $paragon, 'mundane_id' => $pl2, 'kingdom_id' => $k, 'rank' => 0, 'date' => '2024-01-02', 'revoked' => 0]);
+        $this->assertSame([$pl], $this->ids($this->rows('/v2/reports/class-masters', $q)), 'a non-empty answer is served from the cache');
+    }
 }

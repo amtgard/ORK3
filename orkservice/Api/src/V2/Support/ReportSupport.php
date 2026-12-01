@@ -56,30 +56,51 @@ final class ReportSupport
      */
     public static function run(Context $ctx, array $params, int $ttl, callable $fetch): array
     {
-        return $ctx->cached($params, $ttl, static function () use ($ctx, $fetch): array {
-            $rows = $ctx->semaphore()->guard('report', Limits::REPORT_CONCURRENCY, $fetch);
-            $truncated = count($rows) > self::MAX_ROWS;
+        try {
+            return $ctx->cached($params, $ttl, static function () use ($ctx, $fetch): array {
+                $rows = $ctx->semaphore()->guard('report', Limits::REPORT_CONCURRENCY, $fetch);
+                $truncated = count($rows) > self::MAX_ROWS;
 
-            return ['rows' => array_values($truncated ? array_slice($rows, 0, self::MAX_ROWS) : $rows), 'truncated' => $truncated];
-        });
+                return ['rows' => array_values($truncated ? array_slice($rows, 0, self::MAX_ROWS) : $rows), 'truncated' => $truncated];
+            });
+        } catch (NotCacheable) {
+            return ['rows' => [], 'truncated' => false];
+        }
     }
 
     /** Same as run() for a report whose answer is one object. @param callable():array<string,mixed> $fetch @return array<string,mixed> */
     public static function runObject(Context $ctx, array $params, int $ttl, callable $fetch): array
     {
-        return $ctx->cached($params, $ttl, static fn (): array => (array) $ctx->semaphore()->guard('report', Limits::REPORT_CONCURRENCY, $fetch));
+        try {
+            return $ctx->cached($params, $ttl, static fn (): array => (array) $ctx->semaphore()->guard('report', Limits::REPORT_CONCURRENCY, $fetch));
+        } catch (NotCacheable $e) {
+            return $e->value;
+        }
     }
 
     /**
      * The rows of a legacy `['Status' => ..., '<Key>' => [...]]` report. The legacy methods answer an invalid-parameter
      * status for an empty result (and for a failed query, which they cannot tell apart), so a missing key is an empty
-     * list here, never an error and never the legacy text (P2-21).
+     * list here, never an error and never the legacy text (P2-21). That empty answer is ambiguous, so it is returned
+     * but never cached: this throws NotCacheable, which run() turns into an empty, uncached page.
+     *
+     * @throws NotCacheable when the key is missing
      *
      * @return array<int,array<string,mixed>>
      */
     public static function legacyRows(mixed $result, string $key): array
     {
-        return is_array($result) && is_array($result[$key] ?? null) ? array_values($result[$key]) : [];
+        if (is_array($result) && is_array($result[$key] ?? null) && $result[$key] !== []) {
+            return array_values($result[$key]);
+        }
+
+        throw new NotCacheable([]);
+    }
+
+    /** Answer with $value but do not store it (an ambiguous legacy empty). @param array<mixed> $value @throws NotCacheable */
+    public static function uncached(array $value): never
+    {
+        throw new NotCacheable($value);
     }
 
     /** Ids the legacy code stores as 0 or null map to null. */

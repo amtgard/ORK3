@@ -185,4 +185,16 @@ final class ReportsDirectoryTest extends ApiTestCase
         $this->assertSame("RD{$this->tag} Viewer", $rows[0]['given_by']);
         $this->assertSame($rows, $this->rows('/v2/reports/custom-awards', ['kingdom_id' => $this->kingdom]), 'cached equals computed');
     }
+
+    public function testAdminWithAdminReadPassesTheGlobalLadderFloor(): void
+    {
+        $admin = $this->fx->player(['persona' => "RD{$this->tag} Admin", 'kingdom_id' => 0, 'park_id' => 0, 'active' => 1, 'suspended' => 0, 'is_legend' => 0, 'penalty_box' => 0, 'restricted' => 0]);
+        $this->fx->insert('authorization', ['mundane_id' => $admin, 'park_id' => 0, 'kingdom_id' => 0, 'event_id' => 0, 'unit_id' => 0, 'role' => 'admin']);
+        $q = ['ladder_minimum' => 3, 'limit' => 1];
+        $withScope = ['key_type' => 'secret', 'scopes' => ['reports:read', 'admin:read']];
+        $ok = $this->call('GET', '/v2/reports/player-awards', ['key' => $withScope, 'actor' => $admin, 'query' => $q]);
+        $this->assertSame(200, $ok->status, (string) $ok->body);
+        $capped = $this->call('GET', '/v2/reports/player-awards', ['key' => self::KEY, 'actor' => $admin, 'query' => $q]);
+        $this->assertSame(422, $capped->status, 'an admin on a key without admin:read is capped (G-17)');
+    }
 }

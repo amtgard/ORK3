@@ -52,6 +52,10 @@ final class ReportsSpecialResource
         $res = RS::runObject($ctx, ['kingdom_id' => $k], self::TTL, function () use ($ctx, $k): array {
             $r = (array) $ctx->domain(\Report::class)->BeltlineData(['KingdomId' => $k]);
             $links = is_array($r['Relationships'] ?? null) ? array_values($r['Relationships']) : [];
+            if ($links === [] && (array) ($r['Knights'] ?? []) === []) {
+                // Empty on every list means a failed query as likely as an empty order: answer it, never cache it.
+                RS::uncached(['kingdom_id' => $k, 'relationships' => [], 'knights' => [], 'knight_types' => [], 'truncated' => false]);
+            }
             $truncated = count($links) > self::MAX_RELATIONSHIPS;
             $types = [];
             foreach ((array) ($r['KnightTypes'] ?? []) as $pid => $list) {
@@ -179,6 +183,9 @@ final class ReportsSpecialResource
             foreach ((array) ($r['Parks'] ?? []) as $id => $p) {
                 $order[] = (int) $id;
                 $parks[] = ['park_id' => (int) $id, 'name' => (string) $p['Name'], 'city' => RS::text($p['City'] ?? null), 'province' => RS::text($p['Province'] ?? null)];
+            }
+            if ($parks === []) {
+                RS::uncached(['kingdom_id' => $k, 'parks' => [], 'miles' => []]); // no parks and a failed query look the same
             }
             $matrix = (array) ($r['Matrix'] ?? []);
             $miles = [];

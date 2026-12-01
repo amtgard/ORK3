@@ -36,38 +36,38 @@ class ApiDataReports extends Ork3
         }
         switch ($type) {
             case 'player':
-                $cols = 'm.mundane_id AS id, m.persona AS name, m.has_heraldry AS has_heraldry';
-                $from = DB_PREFIX . 'mundane m';
-                $extra = 'm.suspended = 0';
-                $order = 'm.persona, m.mundane_id';
+                $cols = 'e.mundane_id AS id, e.persona AS name, e.has_heraldry AS has_heraldry';
+                $from = DB_PREFIX . 'mundane e';
+                $extra = 'e.suspended = 0';
+                $order = 'e.persona, e.mundane_id';
                 $kind = 'Player';
                 break;
             case 'park':
-                $cols = 'm.park_id AS id, m.name AS name, m.has_heraldry AS has_heraldry';
-                $from = DB_PREFIX . 'park m';
-                $extra = "m.active <> 'Retired'";
-                $order = 'm.name, m.park_id';
+                $cols = 'e.park_id AS id, e.name AS name, e.has_heraldry AS has_heraldry';
+                $from = DB_PREFIX . 'park e';
+                $extra = "e.active <> 'Retired'";
+                $order = 'e.name, e.park_id';
                 $kind = 'Park';
                 break;
             case 'kingdom':
-                $cols = 'm.kingdom_id AS id, m.name AS name, m.has_heraldry AS has_heraldry';
-                $from = DB_PREFIX . 'kingdom m';
+                $cols = 'e.kingdom_id AS id, e.name AS name, e.has_heraldry AS has_heraldry';
+                $from = DB_PREFIX . 'kingdom e';
                 $extra = '1 = 1';
-                $order = 'm.name, m.kingdom_id';
+                $order = 'e.name, e.kingdom_id';
                 $kind = 'Kingdom';
                 break;
             case 'unit':
-                $cols = 'm.unit_id AS id, m.name AS name, m.has_heraldry AS has_heraldry';
-                $from = DB_PREFIX . 'unit m';
+                $cols = 'e.unit_id AS id, e.name AS name, e.has_heraldry AS has_heraldry';
+                $from = DB_PREFIX . 'unit e';
                 $extra = '1 = 1';
-                $order = 'm.name, m.unit_id';
+                $order = 'e.name, e.unit_id';
                 $kind = 'Unit';
                 break;
             default:
-                $cols = 'm.event_id AS id, m.name AS name, m.has_heraldry AS has_heraldry';
-                $from = DB_PREFIX . 'event m';
-                $extra = "COALESCE(m.status, 'published') = 'published'";
-                $order = 'm.name, m.event_id';
+                $cols = 'e.event_id AS id, e.name AS name, e.has_heraldry AS has_heraldry';
+                $from = DB_PREFIX . 'event e';
+                $extra = ApiDataEvents::PUBLISHED;
+                $order = 'e.name, e.event_id';
                 $kind = 'Event';
                 break;
         }
@@ -76,17 +76,17 @@ class ApiDataReports extends Ork3
         $where = [$extra];
         $this->db->Clear();
         if ($show === 'with') {
-            $where[] = 'm.has_heraldry = 1';
+            $where[] = 'e.has_heraldry = 1';
         } elseif ($show === 'missing') {
-            $where[] = 'm.has_heraldry = 0';
+            $where[] = 'e.has_heraldry = 0';
         }
         if ($kingdom_id > 0 && in_array('kingdom_id', $scopes, true)) {
             $this->db->kid = $kingdom_id;
-            $where[] = 'm.kingdom_id = :kid';
+            $where[] = 'e.kingdom_id = :kid';
         }
         if ($park_id > 0 && in_array('park_id', $scopes, true)) {
             $this->db->pid = $park_id;
-            $where[] = 'm.park_id = :pid';
+            $where[] = 'e.park_id = :pid';
         }
         $rs = $this->db->DataSet(
             'SELECT ' . $cols . ' FROM ' . $from . ' WHERE ' . implode(' AND ', $where)
@@ -222,7 +222,7 @@ class ApiDataReports extends Ork3
         $rs = $this->db->DataSet(
             'SELECT t.tournament_id, t.name, t.description, t.url, t.date_time, t.kingdom_id, k.name AS kingdom_name,'
             . ' t.park_id, pk.name AS park_name, t.event_calendardetail_id AS occurrence_id,'
-            . " CASE WHEN COALESCE(e.status, 'published') = 'published' THEN e.name ELSE NULL END AS event_name"
+            . ' CASE WHEN ' . ApiDataEvents::PUBLISHED . ' THEN e.name ELSE NULL END AS event_name'
             . ' FROM ' . DB_PREFIX . 'tournament t'
             . ' LEFT JOIN ' . DB_PREFIX . 'event_calendardetail d ON d.event_calendardetail_id = t.event_calendardetail_id'
             . ' LEFT JOIN ' . DB_PREFIX . 'event e ON e.event_id = d.event_id'

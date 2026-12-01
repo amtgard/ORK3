@@ -50,10 +50,9 @@ final class ReportsDirectoryResource
     public function closestParks(Request $request, Context $ctx): Result
     {
         $id = (int) $request->input['query']['park_id'];
-        $res = $ctx->cached(['park_id' => $id], self::TTL, fn (): array => (array) $ctx->semaphore()->guard('report', Limits::REPORT_CONCURRENCY, function () use ($ctx, $id): array {
+        $res = RS::runObject($ctx, ['park_id' => $id], self::TTL, function () use ($ctx, $id): array {
             $r = $ctx->domain(\Report::class)->GetClosestParks(['ParkId' => $id]);
-
-            return [
+            $out = [
                 'origin' => is_array($r) && isset($r['OriginPark']) ? (string) $r['OriginPark'] : null,
                 'rows' => array_map(static fn (array $p): array => [
                     'park_id' => (int) $p['ParkId'],
@@ -65,7 +64,9 @@ final class ReportsDirectoryResource
                     'miles' => (float) ($p['Miles'] ?? 0),
                 ], is_array($r) && is_array($r['Parks'] ?? null) ? array_values($r['Parks']) : []),
             ];
-        }));
+            // No origin means an unknown park or a failed query, which the legacy method cannot tell apart: answer 404 but never cache it.
+            return $out['origin'] === null ? RS::uncached($out) : $out;
+        });
         if ($res['origin'] === null) {
             throw new Problem(404, ErrorCodes::NOT_FOUND, 'Park not found');
         }
@@ -117,6 +118,11 @@ final class ReportsDirectoryResource
                 'Name' => '', 'OrderBy' => 'u.name',
             ]);
 
+            $units = is_array($r) && is_array($r['Units'] ?? null) ? array_values($r['Units']) : [];
+            if ($units === []) {
+                RS::uncached([]); // an empty roster list and a failed query look the same: never cached
+            }
+
             return array_map(static fn (array $u): array => [
                 'unit_id' => (int) $u['UnitId'],
                 'type' => strtolower((string) $u['Type']),
@@ -127,7 +133,7 @@ final class ReportsDirectoryResource
                 'member_count' => (int) ($u['MemberCount'] ?? 0),
                 'total_member_count' => (int) ($u['TotalMemberCount'] ?? 0),
                 'leader_names' => RS::text($u['LeaderNames'] ?? null),
-            ], is_array($r) && is_array($r['Units'] ?? null) ? array_values($r['Units']) : []);
+            ], $units);
         });
 
         return Result::collection($res['rows'], 'ReportUnitSummary', null, static fn (): Subject => Subject::none(), ['count' => count($res['rows'])]);
