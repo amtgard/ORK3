@@ -367,7 +367,7 @@ Viewer is always the Principal. `RecommendationVisibility` filters every list an
 | POST `…/lines/{line_id}/skip` | courts:write | court.manage | `If-Match` required |
 | POST `…/lines/{line_id}/pass-to-local` | courts:write | court.manage | |
 | POST/DELETE `…/lines/{line_id}/artisans[/{artisan_id}]` | courts:write | court.manage | |
-| GET/POST/PATCH/DELETE `/courts/{court_id}/notes[/{note_id}]` | courts:write | court.manage | |
+| GET/POST/PATCH/DELETE `/courts/{court_id}/notes[/{note_id}]` | courts:write (GET: courts:read, orchestrator ruling — `GET /courts/{id}` already returns notes under read) | court.manage | |
 | POST `/courts/{court_id}/staging/bulk` | courts:write | court.manage | |
 | POST `/courts/{court_id}/prepopulations` | courts:write | court.manage | |
 | POST `/courts/{court_id}/finalize` | courts:write | court.manage | Idempotency required. 200 with per-line `ok`, `noop`, `duplicate` or `error` and `completed`. Orchestration in the domain (`ApiDataCourts::finalize_court`) |
