@@ -41,14 +41,6 @@
             "description": "Player profiles, classes, attendance summaries and officer notes. Real names and emails follow the website rules. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         },
         {
-            "name": "Player awards",
-            "description": "Awards and titles held by a player, and award grants. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
-        },
-        {
-            "name": "Player records",
-            "description": "Player records kept by officers: milestones, dues, waivers and authorizations. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
-        },
-        {
             "name": "Kingdoms",
             "description": "Kingdoms and principalities: details, officers, parks, players, awards and configuration. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         },
@@ -21388,6 +21380,7 @@
                     "kingdom_id",
                     "active",
                     "suspended",
+                    "suspended_until",
                     "is_legend",
                     "legend_year",
                     "pronouns",
@@ -21572,14 +21565,14 @@
                         "x-ork-visibility": "player.self_or_officer"
                     },
                     "suspended_until": {
-                        "description": "End of the current suspension; null when none or indefinite. Self, officer or admin only.",
+                        "description": "End of the current suspension; null when none or indefinite. Public (the website shows it to everyone; rule J-5).",
                         "type": [
                             "string",
                             "null"
                         ],
                         "format": "date",
                         "example": null,
-                        "x-ork-visibility": "player.self_or_officer"
+                        "x-ork-visibility": "public"
                     },
                     "suspension_reason": {
                         "description": "Reason recorded for the suspension; null when none. Self, officer or admin only.",

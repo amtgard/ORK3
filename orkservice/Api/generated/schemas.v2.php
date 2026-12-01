@@ -6175,7 +6175,7 @@ return [
                 'type' => 'string',
                 'nullable' => true,
                 'format' => 'date',
-                'visibility' => 'player.self_or_officer',
+                'visibility' => 'public',
             ],
             'suspension_reason' => [
                 'type' => 'string',
@@ -6190,6 +6190,7 @@ return [
             'kingdom_id',
             'active',
             'suspended',
+            'suspended_until',
             'is_legend',
             'legend_year',
             'pronouns',
