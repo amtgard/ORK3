@@ -73,14 +73,14 @@ final class SurveyResultsMapping
         $type = (string) $q['type'];
         $x = $q['crosstab'] ?? null;
         return [
-            'question_id' => (int) $q['question_id'],
+            'survey_question_id' => (int) $q['question_id'],
             'type' => $type,
             'prompt' => (string) $q['prompt'],
             'n' => self::int($q['n'] ?? null),
             'reached' => self::int($q['reached'] ?? null),
             'agg' => self::aggregate($type, (array) ($q['agg'] ?? [])),
             'crosstab' => is_array($x) ? [
-                'question_id' => (int) $x['question_id'],
+                'survey_question_id' => (int) $x['question_id'],
                 'prompt' => (string) $x['prompt'],
                 'groups' => array_map(static fn (array $g): array => [
                     'option_id' => (int) $g['option_id'],
@@ -174,7 +174,7 @@ final class SurveyResultsMapping
         $full = (string) $r['consent'] === 'full';
         $answers = [];
         foreach ((array) ($r['answers'] ?? []) as $qid => $text) {
-            $answers[] = ['question_id' => (int) $qid, 'answer' => (string) $text];
+            $answers[] = ['survey_question_id' => (int) $qid, 'answer' => (string) $text];
         }
         return [
             'ordinal' => (int) $r['response_id'],

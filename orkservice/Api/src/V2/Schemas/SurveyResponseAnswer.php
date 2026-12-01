@@ -15,7 +15,7 @@ use OpenApi\Attributes as OA;
     schema: 'SurveyResponseAnswer',
     description: 'One answer of a response, as display text.',
     properties: [
-        new OA\Property(property: 'question_id', type: 'integer', format: 'int64', description: 'Question id.', example: 301, x: ['ork-visibility' => 'authenticated']),
+        new OA\Property(property: 'survey_question_id', type: 'integer', format: 'int64', description: 'Question id.', example: 301, x: ['ork-visibility' => 'authenticated']),
         new OA\Property(property: 'answer', type: 'string', description: 'The answer as display text.', example: 'Very well', x: ['ork-visibility' => 'authenticated']),
     ]
 )]

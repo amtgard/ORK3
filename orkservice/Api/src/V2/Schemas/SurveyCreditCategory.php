@@ -14,7 +14,7 @@ use OpenApi\Attributes as OA;
     schema: 'SurveyCreditCategory',
     description: 'The bonus-credit category a survey grants in.',
     properties: [
-        new OA\Property(property: 'category_id', type: 'integer', format: 'int64', description: 'Bonus-credit category id.', example: 61, x: ['ork-visibility' => 'authenticated']),
+        new OA\Property(property: 'bonus_credit_category_id', type: 'integer', format: 'int64', description: 'Bonus-credit category id.', example: 61, x: ['ork-visibility' => 'authenticated']),
         new OA\Property(property: 'name', type: 'string', description: 'Category name.', example: 'Survey Bonus - Kingdom Feedback 2026', x: ['ork-visibility' => 'authenticated']),
         new OA\Property(property: 'scope_type', type: 'string', description: 'Scope of the category.', example: 'kingdom', x: ['ork-visibility' => 'authenticated']),
         new OA\Property(property: 'scope_name', type: 'string', description: 'Name of that scope.', example: 'Crystal Groves', x: ['ork-visibility' => 'authenticated']),

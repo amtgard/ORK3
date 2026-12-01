@@ -15,7 +15,7 @@ use OpenApi\Attributes as OA;
     schema: 'SurveyQuestion',
     description: 'One survey question with its settings and options.',
     properties: [
-        new OA\Property(property: 'question_id', type: 'integer', format: 'int64', description: 'Question id.', example: 301, x: ['ork-visibility' => 'authenticated']),
+        new OA\Property(property: 'survey_question_id', type: 'integer', format: 'int64', description: 'Question id.', example: 301, x: ['ork-visibility' => 'authenticated']),
         new OA\Property(property: 'type', type: 'string', description: 'Question type (`/reference/survey-question-types`). `section` and `image` record no answer.', example: 'single', enum: ['single', 'multi', 'dropdown', 'yesno', 'rating', 'nps', 'matrix', 'ranking', 'pairwise', 'short_text', 'paragraph', 'number', 'date', 'section', 'image'], x: ['ork-visibility' => 'authenticated']),
         new OA\Property(property: 'prompt', type: 'string', description: 'The question text.', example: 'How was your year?', x: ['ork-visibility' => 'authenticated']),
         new OA\Property(property: 'help_md', type: ['string', 'null'], description: 'Help text (Markdown); null when none.', example: null, x: ['ork-visibility' => 'authenticated']),

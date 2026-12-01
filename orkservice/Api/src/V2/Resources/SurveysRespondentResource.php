@@ -364,7 +364,7 @@ final class SurveysRespondentResource
             'survey_status' => (string) $c['survey_status'],
             'gate_enabled' => !empty($c['gate_enabled']),
             'category' => is_array($cat) ? [
-                'category_id' => (int) $cat['category_id'],
+                'bonus_credit_category_id' => (int) $cat['category_id'],
                 'name' => (string) $cat['name'],
                 'scope_type' => (string) $cat['scope_type'],
                 'scope_name' => (string) $cat['scope_name'],

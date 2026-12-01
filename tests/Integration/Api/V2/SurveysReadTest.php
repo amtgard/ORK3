@@ -147,7 +147,7 @@ final class SurveysReadTest extends ApiTestCase
         $this->assertSame('Intro *text*', $d['pages'][0]['description_md']);
         $this->assertSame('<p>Intro <em>text</em></p>', $d['pages'][0]['description_html']);
         [$rating, $single] = $d['pages'][0]['questions'];
-        $this->assertSame([$this->rating, 'rating', true], [$rating['question_id'], $rating['type'], $rating['required']]);
+        $this->assertSame([$this->rating, 'rating', true], [$rating['survey_question_id'], $rating['type'], $rating['required']]);
         $this->assertSame([1, 7, 'Bad', 'Great', 'number'], [$rating['settings']['scale_min'], $rating['settings']['scale_max'], $rating['settings']['min_label'], $rating['settings']['max_label'], $rating['settings']['icon']]);
         $this->assertNull($rating['settings']['randomize']);
         $this->assertSame(['Yes', 'Other'], array_column($single['options'], 'label'));
