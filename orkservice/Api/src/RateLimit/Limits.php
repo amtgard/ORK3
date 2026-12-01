@@ -33,6 +33,11 @@ final class Limits
     public const EXPLORER_CONCURRENCY = 4;
     public const SEMAPHORE_LEASE = 30;
 
+    /** Per-actor daily caps (cost units via Limiter::hitDay); tunable defaults, P2-01d. */
+    public const EXPLORER_PER_ACTOR_DAY = 300; // population and awards explorers, query and export share it
+    public const DISTANCE_MATRIX_PER_ACTOR_DAY = 50;
+    public const WEATHER_ARCHIVE_PER_ACTOR_DAY = 50;
+
     public const MINUTE_TTL = 120;
     public const DAY_TTL = 172800;
     public const QUOTA_CACHE_TTL = 60;

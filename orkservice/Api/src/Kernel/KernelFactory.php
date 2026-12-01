@@ -31,13 +31,14 @@ use Ork\Api\Policy\PolicyRegistry;
 use Ork\Api\RateLimit\ArrayStore;
 use Ork\Api\RateLimit\Limiter;
 use Ork\Api\RateLimit\MemcachedStore;
+use Ork\Api\RateLimit\Semaphore;
 use Ork\Api\RateLimit\Store;
 
 /**
  * The only place that wires dependencies and assembles the middleware onion of plan 3.10.
  *
  * Overrides (tests): routes, schemas, store (rate-limit Store), handlerFactory, usage, audit, idempotency,
- * endActor (callable), limiter (Limiter), engine (PolicyEngine), keyAuthenticator, bearerAuthenticator.
+ * endActor (callable), limiter (Limiter), logger (callable fn(string): void), engine (PolicyEngine), keyAuthenticator, bearerAuthenticator.
  */
 final class KernelFactory
 {
@@ -82,9 +83,16 @@ final class KernelFactory
     /** @return Middleware[] outer to inner */
     public static function middleware(array $routes, array $schemas, array $o = []): array
     {
+        $store = $o['store'] ?? self::defaultStore();
+        // The limiter, semaphore and result cache log through one logger (override 'logger'; default error_log).
+        $logger = $o['logger'] ?? static function (string $line): void {
+            error_log($line);
+        };
         $limiter = $o['limiter'] ?? new Limiter(
-            $o['store'] ?? self::defaultStore(),
-            static fn (int $keyId): int => (new \ApiUsage())->calls_today($keyId)
+            $store,
+            static fn (int $keyId): int => (new \ApiUsage())->calls_today($keyId),
+            null,
+            $logger
         );
         Context::useLimiter($limiter);
         $personLevel = new PersonLevel();
@@ -94,6 +102,8 @@ final class KernelFactory
             return !$actor && $personLevel->isPersonLevel($r->route) ? max($cost, 5) : $cost;
         };
         $engine = $o['engine'] ?? new PolicyEngine(new PolicyRegistry());
+        // R-00.2 (P2-01): the semaphore and result cache share the limiter's Store; handlers reach them through Context.
+        Context::useShared(new Semaphore($store, \Closure::fromCallable($logger)), new ResultCache($store, \Closure::fromCallable($logger)), $engine);
 
         return [
             new RequestId(),

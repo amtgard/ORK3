@@ -401,11 +401,25 @@ final class Linter
             }
         }
         $isPublic = $top === 'public';
-        if ($hasEmpty && $security !== [[], ['orkKey' => []]]) {
-            $this->add('OP-04', $where, "an empty requirement is only allowed as exactly [[], ['orkKey' => []]]");
+        // P2-05: calendar_item.view decides for itself (it answers a key-less caller), like link_token.
+        $viewDecides = $top === 'calendar_item.view';
+        $two = [[], ['orkKey' => []]];
+        $three = [[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]];
+        if ($hasEmpty && $security !== $two && $security !== $three) {
+            $this->add('OP-04', $where, "an empty requirement is only allowed as exactly [[], ['orkKey' => []]] or [[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]]");
         }
-        if ($hasEmpty && !$isPublic) {
-            $this->add('OP-04', $where, 'an empty security requirement is allowed only with policy public');
+        if ($hasEmpty && !$isPublic && !$viewDecides) {
+            $this->add('OP-04', $where, 'an empty security requirement is allowed only with policy public or calendar_item.view');
+        }
+        // M1: the three-element form declares what an actor adds in x-ork-actor-adds (the build appends it to the
+        // description); the annotation exists only with that form.
+        $adds = $op['x-ork-actor-adds'] ?? null;
+        if ($security === $three) {
+            if (!is_string($adds) || trim($adds) === '' || strlen($adds) > 300) {
+                $this->add('OP-04', $where, 'the three-element security form needs x-ork-actor-adds: a non-empty text (at most 300 characters) saying what a Bearer adds');
+            }
+        } elseif (array_key_exists('x-ork-actor-adds', $op)) {
+            $this->add('OP-04', $where, 'x-ork-actor-adds is only for the three-element security form');
         }
 
         if (!is_string($scope) || ($scope !== 'public' && !in_array($scope, Scopes::ALL, true))) {
@@ -414,25 +428,31 @@ final class Linter
 
         // OP-07. `public` scope is also held by link_token routes (OP-10), so the equivalence is: policy public
         // <=> security has the empty requirement, and scope public <=> policy public or link_token.
-        if ($isPublic !== $hasEmpty) {
+        if ($isPublic !== $hasEmpty && !$viewDecides) {
             $this->add('OP-07', $where, 'policy public and the empty security requirement go together');
+        }
+        if ($viewDecides && $scope === 'public' && !$hasEmpty) {
+            $this->add('OP-07', $where, 'scope public on calendar_item.view needs the empty security requirement (a key-less caller is accepted)');
+        }
+        if ($viewDecides && $hasEmpty && $scope !== 'public') {
+            $this->add('OP-07', $where, 'the empty security requirement on calendar_item.view needs scope public (a key-less caller must pass the scope check)');
         }
         if ($isPublic && $scope !== 'public') {
             $this->add('OP-07', $where, 'policy public requires scope public');
         }
-        if ($scope === 'public' && $top !== 'public' && $top !== 'link_token') {
-            $this->add('OP-07', $where, 'scope public requires policy public (or link_token on a write)');
+        if ($scope === 'public' && $top !== 'public' && $top !== 'link_token' && !$viewDecides) {
+            $this->add('OP-07', $where, 'scope public requires policy public, link_token or calendar_item.view');
         }
         if ($isPublic === false && in_array('public', $leaves, true)) {
             $this->add('OP-07', $where, 'policy public cannot be combined inside any/all');
         }
-        $needsBearer = array_diff($leaves, ['public', 'key', 'link_token']) !== [];
+        $needsBearer = array_diff($leaves, ['public', 'key', 'link_token', 'calendar_item.view']) !== [];
         $hasBearer = false;
         foreach ($security as $req) {
             $hasBearer = $hasBearer || (is_array($req) && array_key_exists('bearer', $req));
         }
         if ($needsBearer && !$hasBearer) {
-            $this->add('OP-07', $where, 'policies other than public, key and link_token require the bearer security requirement');
+            $this->add('OP-07', $where, 'policies other than public, key, link_token and calendar_item.view require the bearer security requirement');
         }
 
         $cost = $op['x-ork-cost'] ?? null;

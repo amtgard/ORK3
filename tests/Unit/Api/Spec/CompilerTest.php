@@ -704,6 +704,17 @@ final class CompilerTest extends TestCase
         $this->assertStringContainsString('cached 300 s without a login (private cache only)', SpecWriter::accessLine(['x-ork-scope' => 'public', 'x-ork-policy' => ['name' => 'key'], 'x-ork-cache' => 300], 'get'));
     }
 
+    public function testActorAddsTextIsAppendedToTheDescriptionBeforeTheAccessLine(): void
+    {
+        $doc = (object) ['paths' => (object) ['/v2/x' => (object) ['get' => (object) [
+            'description' => 'Lists things.', 'x-ork-actor-adds' => 'draft things the caller manages',
+            'x-ork-scope' => 'public', 'x-ork-policy' => ['name' => 'public'], 'x-ork-cost' => 1,
+        ]]]];
+        $m = new \ReflectionMethod(SpecWriter::class, 'appendAccessLines');
+        $m->invoke(null, $doc);
+        $this->assertStringStartsWith("Lists things.\n\nWith a Bearer token: draft things the caller manages\n\nAccess: ", $doc->paths->{'/v2/x'}->get->description);
+    }
+
     public function testEveryPolicyNameHasWording(): void
     {
         foreach (PolicyRegistry::NAMES as $name) {
