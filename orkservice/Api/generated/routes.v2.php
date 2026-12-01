@@ -501,6 +501,9 @@ return [
             'response' => [
                 'schema' => 'CalendarEntry',
                 'collection' => true,
+                'meta' => [
+                    'truncated',
+                ],
             ],
             'replaces' => [
                 'Calendar/Next',
@@ -1161,6 +1164,10 @@ return [
             'response' => [
                 'schema' => 'EventDietarySummary',
                 'collection' => true,
+                'meta' => [
+                    'anonymous',
+                    'no_preferences',
+                ],
             ],
             'replaces' => [],
             'deprecated' => false,

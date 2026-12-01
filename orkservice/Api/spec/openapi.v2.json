@@ -305,7 +305,28 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/CalendarEntryListEnvelope"
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/CalendarEntryListEnvelope"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "description": "Adds this operation's own `meta` keys to the list envelope.",
+                                            "properties": {
+                                                "meta": {
+                                                    "type": "object",
+                                                    "description": "Paging metadata plus the keys this operation documents.",
+                                                    "properties": {
+                                                        "truncated": {
+                                                            "type": "boolean",
+                                                            "description": "True when more entries existed than the 2000-entry cap returned.",
+                                                            "example": false
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
                                 }
                             }
                         }
@@ -332,7 +353,14 @@
                 "x-ork-person-level": false,
                 "x-ork-replaces": [
                     "Calendar/Next"
-                ]
+                ],
+                "x-ork-list-meta": {
+                    "truncated": {
+                        "type": "boolean",
+                        "description": "True when more entries existed than the 2000-entry cap returned.",
+                        "example": false
+                    }
+                }
             }
         },
         "/v2/calendar-items/{calendar_item_id}": {
@@ -358,12 +386,6 @@
                                 }
                             }
                         }
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/Problem401"
-                    },
-                    "403": {
-                        "$ref": "#/components/responses/Problem403"
                     },
                     "404": {
                         "$ref": "#/components/responses/Problem404"
@@ -1095,7 +1117,105 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/EventDietarySummaryListEnvelope"
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/EventDietarySummaryListEnvelope"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "description": "Adds this operation's own `meta` keys to the list envelope.",
+                                            "properties": {
+                                                "meta": {
+                                                    "type": "object",
+                                                    "description": "Paging metadata plus the keys this operation documents.",
+                                                    "properties": {
+                                                        "anonymous": {
+                                                            "type": "object",
+                                                            "description": "Counts for attendees who recorded preferences but asked to stay anonymous; they are never listed by name.",
+                                                            "example": {
+                                                                "count": 2,
+                                                                "no_restrictions": 0,
+                                                                "diets": {
+                                                                    "Vegetarian": 1
+                                                                },
+                                                                "restrictions": {
+                                                                    "Gluten": 0
+                                                                },
+                                                                "allergens": {
+                                                                    "Peanuts": {
+                                                                        "mild": 0,
+                                                                        "severe": 1
+                                                                    }
+                                                                }
+                                                            },
+                                                            "properties": {
+                                                                "count": {
+                                                                    "type": "integer",
+                                                                    "description": "Number of anonymous attendees with recorded preferences.",
+                                                                    "example": 2
+                                                                },
+                                                                "no_restrictions": {
+                                                                    "type": "integer",
+                                                                    "description": "How many of them marked that they have no restrictions.",
+                                                                    "example": 0
+                                                                },
+                                                                "diets": {
+                                                                    "type": "object",
+                                                                    "description": "Per diet name, how many anonymous attendees follow it.",
+                                                                    "example": {
+                                                                        "Vegetarian": 1
+                                                                    },
+                                                                    "additionalProperties": {
+                                                                        "type": "integer"
+                                                                    }
+                                                                },
+                                                                "restrictions": {
+                                                                    "type": "object",
+                                                                    "description": "Per food avoided, how many anonymous attendees avoid it.",
+                                                                    "example": {
+                                                                        "Gluten": 0
+                                                                    },
+                                                                    "additionalProperties": {
+                                                                        "type": "integer"
+                                                                    }
+                                                                },
+                                                                "allergens": {
+                                                                    "type": "object",
+                                                                    "description": "Per allergen name, the anonymous attendees with a mild and a severe allergy.",
+                                                                    "example": {
+                                                                        "Peanuts": {
+                                                                            "mild": 0,
+                                                                            "severe": 1
+                                                                        }
+                                                                    },
+                                                                    "additionalProperties": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "mild": {
+                                                                                "type": "integer",
+                                                                                "description": "Attendees with a mild allergy.",
+                                                                                "example": 0
+                                                                            },
+                                                                            "severe": {
+                                                                                "type": "integer",
+                                                                                "description": "Attendees with a severe allergy.",
+                                                                                "example": 1
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        },
+                                                        "no_preferences": {
+                                                            "type": "integer",
+                                                            "description": "Attendees who recorded no dietary preferences at all.",
+                                                            "example": 3
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
                                 }
                             }
                         }
@@ -1126,7 +1246,91 @@
                     "occurrence": "path.occurrence_id",
                     "cap": "feast"
                 },
-                "x-ork-cost": 1
+                "x-ork-cost": 1,
+                "x-ork-list-meta": {
+                    "anonymous": {
+                        "type": "object",
+                        "description": "Counts for attendees who recorded preferences but asked to stay anonymous; they are never listed by name.",
+                        "example": {
+                            "count": 2,
+                            "no_restrictions": 0,
+                            "diets": {
+                                "Vegetarian": 1
+                            },
+                            "restrictions": {
+                                "Gluten": 0
+                            },
+                            "allergens": {
+                                "Peanuts": {
+                                    "mild": 0,
+                                    "severe": 1
+                                }
+                            }
+                        },
+                        "properties": {
+                            "count": {
+                                "type": "integer",
+                                "description": "Number of anonymous attendees with recorded preferences.",
+                                "example": 2
+                            },
+                            "no_restrictions": {
+                                "type": "integer",
+                                "description": "How many of them marked that they have no restrictions.",
+                                "example": 0
+                            },
+                            "diets": {
+                                "type": "object",
+                                "description": "Per diet name, how many anonymous attendees follow it.",
+                                "example": {
+                                    "Vegetarian": 1
+                                },
+                                "additionalProperties": {
+                                    "type": "integer"
+                                }
+                            },
+                            "restrictions": {
+                                "type": "object",
+                                "description": "Per food avoided, how many anonymous attendees avoid it.",
+                                "example": {
+                                    "Gluten": 0
+                                },
+                                "additionalProperties": {
+                                    "type": "integer"
+                                }
+                            },
+                            "allergens": {
+                                "type": "object",
+                                "description": "Per allergen name, the anonymous attendees with a mild and a severe allergy.",
+                                "example": {
+                                    "Peanuts": {
+                                        "mild": 0,
+                                        "severe": 1
+                                    }
+                                },
+                                "additionalProperties": {
+                                    "type": "object",
+                                    "properties": {
+                                        "mild": {
+                                            "type": "integer",
+                                            "description": "Attendees with a mild allergy.",
+                                            "example": 0
+                                        },
+                                        "severe": {
+                                            "type": "integer",
+                                            "description": "Attendees with a severe allergy.",
+                                            "example": 1
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "no_preferences": {
+                        "type": "integer",
+                        "description": "Attendees who recorded no dietary preferences at all.",
+                        "example": 3
+                    }
+                }
             }
         },
         "/v2/events/{event_id}/occurrences/{occurrence_id}/rsvps": {
@@ -1598,7 +1802,7 @@
         "/v2/kingdoms/{kingdom_id}/calendar": {
             "get": {
                 "tags": [
-                    "Calendar"
+                    "Kingdoms"
                 ],
                 "summary": "List a kingdom's calendar",
                 "description": "Returns the kingdom's calendar between `from` and `to` (both days included): event occurrences of the kingdom and its counted principalities, calendar items, and recurring park days, soonest first, as the website calendar shows them. Titles of park entries carry the park abbreviation. Officer-only and locals-only items are shown only to callers who may see them. A draft event is shown only to its creator (ORK admins see all drafts); managers and staff do not see it here. The range is at most 366 days. Any application key may call it; send a session token as well to see what that player may see.\n\nWith a Bearer token: draft events the caller created (ORK admins see all drafts), and officer-only and locals-only calendar items the caller may see\n\nAccess: no scope (public); policy public, no credentials needed; cost 1.",
@@ -1874,7 +2078,7 @@
         "/v2/kingdoms/{kingdom_id}/events.ics": {
             "get": {
                 "tags": [
-                    "Calendar"
+                    "Kingdoms"
                 ],
                 "summary": "Get a kingdom's events as an ICS feed",
                 "description": "Returns an iCalendar (RFC 5545) feed of the kingdom's published events, and those of its counted principalities, that start from today to twelve months ahead, soonest first: title, start and end (wall-clock, no zone), description, location and link. Draft events are never listed. The answer carries an `ETag` (send it back as `If-None-Match` for a 304) that changes when an event is added, edited or removed, and is cached for fifteen minutes. Any application key may call it.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 900 s without a login.",
@@ -3094,7 +3298,7 @@
         "/v2/parks/{park_id}/calendar": {
             "get": {
                 "tags": [
-                    "Calendar"
+                    "Parks"
                 ],
                 "summary": "List a park's calendar",
                 "description": "Returns the park's calendar between `from` and `to` (both days included): its event occurrences, calendar items and recurring park days, soonest first. There is no separate park feed: this is the park's kingdom calendar filtered to the entries of this park. Officer-only and locals-only items are shown only to callers who may see them. A draft event is shown only to its creator (ORK admins see all drafts); managers and staff do not see it here. The range is at most 366 days. Any application key may call it; send a session token as well to see what that player may see.\n\nWith a Bearer token: draft events the caller created (ORK admins see all drafts), and officer-only and locals-only calendar items the caller may see\n\nAccess: no scope (public); policy public, no credentials needed; cost 1.",
@@ -6132,7 +6336,7 @@
                         "x-ork-visibility": "public"
                     },
                     "is_draft": {
-                        "description": "True for a draft event. Only the kingdom and park calendars can show a draft, and only to its creator, a manager or an admin; always false elsewhere.",
+                        "description": "True for a draft event. Only the kingdom and park calendars can show a draft, and only to the drafts the caller created (ORK admins see all drafts); always false elsewhere.",
                         "type": "boolean",
                         "example": false,
                         "x-ork-visibility": "public"
