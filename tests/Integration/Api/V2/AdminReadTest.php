@@ -62,6 +62,18 @@ final class AdminReadTest extends ApiTestCase
         $this->assertBoundary('getAdminApiUsageV1', []);
         $this->assertBoundary('listAdminAppVersions', []);
         $this->assertBoundary('listAdminApiAudit', []);
+    }
+
+    public function testBoundaryOfTheSecondGroup(): void
+    {
+        $this->assertBoundary('listAdminAuditLog', []);
+        $this->assertBoundary('listAdminAuditLogMethods', []);
+        $this->assertBoundary('getAdminDashboardStats', []);
+        $this->assertBoundary('getAdminReleaseUtilization', []);
+    }
+
+    public function testBoundaryOfTheKeyRoute(): void
+    {
         $key = $this->seedKey(['scopes' => ['players:read']]);
         $this->assertBoundary('getAdminApiUsageKey', ['key_prefix' => $key['row']['key_prefix']]);
     }
@@ -70,7 +82,7 @@ final class AdminReadTest extends ApiTestCase
     {
         $key = $this->seedKey(['scopes' => ['players:read']]);
         $prefix = (string) $key['row']['key_prefix'];
-        foreach (['/v2/admin/api-usage', '/v2/admin/api-usage/v1', '/v2/admin/app-versions', '/v2/admin/api-audit', "/v2/admin/api-usage/keys/$prefix"] as $path) {
+        foreach (['/v2/admin/api-usage', '/v2/admin/api-usage/v1', '/v2/admin/app-versions', '/v2/admin/api-audit', '/v2/admin/audit-log', '/v2/admin/audit-log/methods', '/v2/admin/dashboard-stats', '/v2/admin/release-utilization', "/v2/admin/api-usage/keys/$prefix"] as $path) {
             $this->assertProblem($this->get($path, [], false), 403, 'forbidden');
             // an admin on a key that lacks admin:read never reaches the policy (G-17)
             $r = $this->call('GET', $path, ['key' => ['key_type' => 'secret', 'scopes' => ['players:read']], 'actor' => $this->admin]);
@@ -263,5 +275,134 @@ final class AdminReadTest extends ApiTestCase
         } else {
             $g->bust($c . '.' . $m, $g->key(['community-app-versions']));
         }
+    }
+
+    private function danger(string $method, string $at, int $by, int $entityId, string $params, string $entity = 'Player'): int
+    {
+        return $this->fx->insert('danger_audit', ['method_call' => $method, 'parameters' => $params, 'prior_state' => '{"active":1,"PasswordSalt":"zz"}', 'post_state' => '{"active":0}', 'entity' => $entity, 'entity_id' => $entityId, 'by_whom_id' => $by, 'modified_at' => $at]);
+    }
+
+    public function testAuditLogPagesByPositionFiltersAndRedacts(): void
+    {
+        $m = "R21Test/{$this->tag}";
+        $a = $this->danger($m, '2001-03-05 10:00:00', $this->admin, 501, '{"mundane_id":501,"Token":"live-session-token","nested":{"password":"hunter2"}}');
+        $b = $this->danger($m, '2001-03-06 10:00:00', $this->admin, 502, '{}', 'Park');
+        $c = $this->danger($m, '2001-03-07 10:00:00', $this->stranger, 501, '');
+        $window = ['from' => '2001-03-01', 'to' => '2001-03-31', 'method' => $m];
+
+        $r = $this->get('/v2/admin/audit-log', $window + ['limit' => 2]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'AdminAuditLogEntry');
+        $p1 = $this->json($r);
+        $this->assertSame([$c, $b], array_column($p1['data'], 'danger_audit_id'));
+        $this->assertSame("AR{$this->tag} Stranger", $p1['data'][0]['by_persona']);
+        $this->assertSame('2001-03-07T10:00:00', $p1['data'][0]['modified_at']);
+        $this->assertNull($p1['data'][0]['parameters'], 'an empty text is null');
+        $this->assertNotNull($p1['meta']['next_cursor']);
+
+        $r2 = $this->get('/v2/admin/audit-log', $window + ['limit' => 2, 'cursor' => $p1['meta']['next_cursor']]);
+        $p2 = $this->json($r2);
+        $this->assertSame([$a], array_column($p2['data'], 'danger_audit_id'));
+        $this->assertNull($p2['meta']['next_cursor']);
+        $params = json_decode((string) $p2['data'][0]['parameters'], true);
+        $this->assertSame('[redacted]', $params['Token']);
+        $this->assertSame('[redacted]', $params['nested']['password']);
+        $this->assertSame(501, $params['mundane_id']);
+        $this->assertSame('[redacted]', json_decode((string) $p2['data'][0]['prior_state'], true)['PasswordSalt']);
+        foreach (['live-session-token', 'hunter2'] as $secret) {
+            $this->assertStringNotContainsString($secret, (string) $r2->body);
+        }
+
+        // the cursor belongs to its filters and its page size
+        $this->assertProblem($this->get('/v2/admin/audit-log', $window + ['limit' => 1, 'cursor' => $p1['meta']['next_cursor']]), 400, 'invalid_cursor');
+        $this->assertProblem($this->get('/v2/admin/audit-log', ['method' => 'other'] + $window + ['limit' => 2, 'cursor' => $p1['meta']['next_cursor']]), 400, 'invalid_cursor');
+        $this->assertProblem($this->get('/v2/admin/audit-log', $window + ['limit' => 2, 'cursor' => $p1['meta']['next_cursor'] . 'x']), 400, 'invalid_cursor');
+
+        $byPlayer = $this->json($this->get('/v2/admin/audit-log', $window + ['by_player_id' => $this->stranger]))['data'];
+        $this->assertSame([$c], array_column($byPlayer, 'danger_audit_id'));
+        $byEntity = $this->json($this->get('/v2/admin/audit-log', $window + ['entity_id' => 501, 'entity_type' => 'player']))['data'];
+        $this->assertSame([$c, $a], array_column($byEntity, 'danger_audit_id'));
+        $wrongType = $this->json($this->get('/v2/admin/audit-log', $window + ['entity_id' => 502, 'entity_type' => 'player']))['data'];
+        $this->assertSame([], $wrongType);
+        $this->assertSame([], $this->json($this->get('/v2/admin/audit-log', ['method' => "Nope/{$this->tag}"] + $window))['data'], 'an unknown method matches nothing');
+        $this->assertSame([$b], array_column($this->json($this->get('/v2/admin/audit-log', ['from' => '2001-03-06', 'to' => '2001-03-06', 'method' => $m]))['data'], 'danger_audit_id'));
+    }
+
+    public function testAuditLogDefaultsToTheLastSevenDaysAndValidates(): void
+    {
+        $m = "R21Now/{$this->tag}";
+        $id = $this->danger($m, date('Y-m-d H:i:s'), $this->admin, 7, '{}');
+        $this->danger("{$m}.old", '2001-03-05 10:00:00', $this->admin, 7, '{}');
+        $this->assertSame([$id], array_column($this->json($this->get('/v2/admin/audit-log', ['method' => $m]))['data'], 'danger_audit_id'));
+        $this->assertSame([], $this->json($this->get('/v2/admin/audit-log', ['method' => "{$m}.old"]))['data'], 'outside the default window');
+        foreach ([['limit' => 201], ['limit' => 0], ['from' => '2001-03-09', 'to' => '2001-03-01'], ['from' => '2000-01-01', 'to' => '2002-01-01'], ['entity_type' => 'player'], ['entity_id' => 4, 'entity_type' => 'dragon'], ['from' => '2001-02-30']] as $q) {
+            $r = $this->get('/v2/admin/audit-log', $q);
+            $this->assertSame(422, $r->status, json_encode($q) . ' ' . $r->body);
+            $this->assertNotEmpty($this->json($r)['errors'] ?? []);
+        }
+    }
+
+    public function testAuditMethodsListsDistinctNamesAndPages(): void
+    {
+        $m = "R21Meth/{$this->tag}";
+        $this->danger($m, '2001-03-05 10:00:00', $this->admin, 1, '{}');
+        $this->danger($m, '2001-03-05 11:00:00', $this->admin, 2, '{}');
+        $seen = [];
+        $cursor = null;
+        for ($i = 0; $i < 60; $i++) {
+            $r = $this->get('/v2/admin/audit-log/methods', ['limit' => 200] + ($cursor === null ? [] : ['cursor' => $cursor]));
+            $this->assertSame(200, $r->status, (string) $r->body);
+            $this->assertMatchesSchema($r, 'AdminAuditMethod');
+            $body = $this->json($r);
+            $this->assertLessThanOrEqual(200, count($body['data']));
+            array_push($seen, ...array_column($body['data'], 'method_call'));
+            $cursor = $body['meta']['next_cursor'];
+            if ($cursor === null) {
+                break;
+            }
+        }
+        $this->assertNull($cursor, 'the list ends');
+        $this->assertSame(1, count(array_keys($seen, $m, true)), 'the method is listed once');
+        $sorted = $seen;
+        sort($sorted, SORT_STRING);
+        $this->assertSame(count($seen), count(array_unique($seen)));
+        $this->assertSame(200, $this->get('/v2/admin/audit-log/methods', ['limit' => 1])->status);
+        $this->assertSame(422, $this->get('/v2/admin/audit-log/methods', ['limit' => 201])->status);
+    }
+
+    public function testDashboardStatsAreCachedAndAdminOnly(): void
+    {
+        $r = $this->get('/v2/admin/dashboard-stats');
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'AdminDashboardStats');
+        $d = $this->json($r)['data'];
+        foreach (['awards_year_to_date', 'attendance_year_to_date', 'players_last_12_months', 'recommendations_prior_year_to_date'] as $k) {
+            $this->assertIsInt($d['trend'][$k]);
+        }
+        foreach ($d['prior_weekly'] as $row) {
+            $this->assertGreaterThan(0, $row['kingdom_id']);
+        }
+        $this->assertSame($d, $this->json($this->get('/v2/admin/dashboard-stats'))['data'], 'the second call is the cached answer');
+        $this->assertProblem($this->get('/v2/admin/dashboard-stats', [], false), 403, 'forbidden');
+    }
+
+    public function testReleaseUtilizationMapsTheWholeTreeAndIsCached(): void
+    {
+        $r = $this->get('/v2/admin/release-utilization');
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'AdminReleaseUtilization');
+        $d = $this->json($r)['data'];
+        $this->assertNotEmpty($d['releases']);
+        $this->assertIsInt($d['totals']['active_players']);
+        $features = array_merge(...array_column($d['releases'], 'features'));
+        $this->assertNotEmpty($features);
+        $this->assertNotEmpty(array_merge(...array_column($features, 'kpis')));
+        $charts = array_merge(...array_column($features, 'charts'));
+        $this->assertNotEmpty($charts);
+        $this->assertContains('pie', array_column($charts, 'type'));
+        $this->assertStringNotContainsString("AR{$this->tag}", (string) $r->body, 'no player is named');
+        sleep(1);
+        $this->assertSame($d['generated_at'], $this->json($this->get('/v2/admin/release-utilization'))['data']['generated_at'], 'a second call within the hour is the cached answer');
+        $this->assertProblem($this->get('/v2/admin/release-utilization', [], false), 403, 'forbidden');
     }
 }

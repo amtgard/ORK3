@@ -118,6 +118,17 @@ final class AdminSupport
         return $pos['id'];
     }
 
+    /** The offset held in a position cursor (a list that is paged by position), or 400. @param array<string,mixed> $filters */
+    public static function cursorOffset(string $cursor, string $operationId, array $filters): int
+    {
+        $pos = Cursor::decode($cursor, $operationId, $filters);
+        if (!is_int($pos['offset'] ?? null) || array_keys($pos) !== ['offset'] || $pos['offset'] < 1) {
+            throw new Problem(400, ErrorCodes::INVALID_CURSOR, 'Invalid cursor', 'Malformed cursor.');
+        }
+
+        return $pos['offset'];
+    }
+
     /** A UTC `Y-m-d H:i:s` stamp as `Y-m-d\TH:i:s\Z`; null when empty or zero. */
     public static function utc(mixed $v): ?string
     {
