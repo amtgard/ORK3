@@ -276,7 +276,7 @@ final class PolicyTest extends TestCase
     public function testEventAndUnit(): void
     {
         $owner = $this->plainA;
-        $e = $this->fx->insert('event', ['kingdom_id' => $this->kA, 'park_id' => $this->parkA, 'unit_id' => 0, 'mundane_id' => $owner, 'name' => 'PT event', 'status' => 'live']);
+        $e = $this->fx->insert('event', ['kingdom_id' => $this->kA, 'park_id' => $this->parkA, 'unit_id' => 0, 'mundane_id' => $owner, 'name' => 'PT event', 'status' => 'published']);
         $event = ['name' => 'event', 'id' => 'path.event_id', 'role' => 'edit'];
         $this->assertSame(200, $this->http($event, $this->offA, ['event_id' => $e]));
         $this->assertSame(200, $this->http($event, $owner, ['event_id' => $e]), 'event owner');
@@ -292,7 +292,7 @@ final class PolicyTest extends TestCase
 
     public function testAttendanceScope(): void
     {
-        $e = $this->fx->insert('event', ['kingdom_id' => $this->kA, 'park_id' => $this->parkA, 'unit_id' => 0, 'mundane_id' => $this->plainA, 'name' => 'PT event', 'status' => 'live']);
+        $e = $this->fx->insert('event', ['kingdom_id' => $this->kA, 'park_id' => $this->parkA, 'unit_id' => 0, 'mundane_id' => $this->plainA, 'name' => 'PT event', 'status' => 'published']);
         $o = $this->fx->insert('event_calendardetail', ['event_id' => $e]);
         $row = $this->fx->insert('attendance', ['mundane_id' => $this->plainA, 'park_id' => $this->parkA, 'kingdom_id' => $this->kA, 'event_id' => 0, 'event_calendardetail_id' => 0]);
         $p = ['name' => 'attendance.scope', 'occurrence' => 'body.occurrence_id', 'event' => 'body.event_id', 'park' => 'body.park_id', 'kingdom' => 'body.kingdom_id'];
@@ -366,9 +366,9 @@ final class PolicyTest extends TestCase
 
     public function testEventCap(): void
     {
-        $e = $this->fx->insert('event', ['kingdom_id' => $this->kA, 'park_id' => $this->parkA, 'unit_id' => 0, 'mundane_id' => $this->offA, 'name' => 'PT event', 'status' => 'live']);
+        $e = $this->fx->insert('event', ['kingdom_id' => $this->kA, 'park_id' => $this->parkA, 'unit_id' => 0, 'mundane_id' => $this->offA, 'name' => 'PT event', 'status' => 'published']);
         $o = $this->fx->insert('event_calendardetail', ['event_id' => $e]);
-        $other = $this->fx->insert('event', ['kingdom_id' => $this->kB, 'park_id' => $this->parkB, 'unit_id' => 0, 'mundane_id' => $this->offB, 'name' => 'PT event B', 'status' => 'live']);
+        $other = $this->fx->insert('event', ['kingdom_id' => $this->kB, 'park_id' => $this->parkB, 'unit_id' => 0, 'mundane_id' => $this->offB, 'name' => 'PT event B', 'status' => 'published']);
         $cap = fn (string $c) => ['name' => 'event.cap', 'event' => 'path.event_id', 'occurrence' => 'path.occurrence_id', 'cap' => $c];
         $a = ['event_id' => $e, 'occurrence_id' => $o];
         foreach (['manage', 'attendance', 'create', 'edit'] as $c) {
@@ -390,9 +390,38 @@ final class PolicyTest extends TestCase
         $this->assertSame(403, $this->http($byOcc, $this->offB, ['occurrence_id' => $o]));
     }
 
+    /**
+     * R-05 fix round 1 (I3): a refused caller of an occurrence of a DRAFT event that they may not see gets 404, the same
+     * answer as an unknown id or an occurrence under the wrong event, so event.cap routes do not reveal drafts. A caller
+     * who may see the draft (creator, event officer, any staff flag) still gets 403 for a capability they lack.
+     */
+    public function testEventCapAnswersAHiddenDraftLikeAMissingRow(): void
+    {
+        $d = $this->fx->insert('event', ['kingdom_id' => $this->kA, 'park_id' => $this->parkA, 'unit_id' => 0, 'mundane_id' => $this->plainA, 'name' => 'PT draft', 'status' => 'draft']);
+        $o = $this->fx->insert('event_calendardetail', ['event_id' => $d]);
+        $this->fx->insert('event_staff', ['event_calendardetail_id' => $o, 'mundane_id' => $this->plainB, 'can_attendance' => 0, 'can_manage' => 0, 'can_schedule' => 1, 'can_feast' => 0]);
+        $cap = fn (string $c) => ['name' => 'event.cap', 'event' => 'path.event_id', 'occurrence' => 'path.occurrence_id', 'cap' => $c];
+        $a = ['event_id' => $d, 'occurrence_id' => $o];
+        $this->assertSame(404, $this->http($cap('manage'), $this->offB, $a), 'cross-tenant officer, hidden draft');
+        $this->assertSame(404, $this->http($cap('feast'), $this->offB, $a));
+        $this->assertSame(404, $this->http(['name' => 'event.cap', 'occurrence' => 'path.occurrence_id', 'cap' => 'manage'], $this->offB, ['occurrence_id' => $o]));
+        $this->assertSame(404, $this->http($cap('manage'), $this->offB, ['event_id' => 2147000000, 'occurrence_id' => $o]), 'wrong parent');
+        // The schedule-only staff member may see the draft: a capability they lack stays 403.
+        $this->assertSame(403, $this->http($cap('manage'), $this->plainB, $a));
+        $this->assertSame(200, $this->http($cap('schedule'), $this->plainB, $a));
+        $this->assertSame(200, $this->http($cap('manage'), $this->offA, $a), 'kingdom officer');
+        // An `any` of two refusing leaves is 404 as well.
+        $any = ['any' => [$cap('manage'), $cap('attendance')]];
+        $this->assertSame(404, $this->http($any, $this->offB, $a));
+        // A published event keeps the plain 403.
+        $p = $this->fx->insert('event', ['kingdom_id' => $this->kA, 'park_id' => $this->parkA, 'unit_id' => 0, 'mundane_id' => $this->plainA, 'name' => 'PT pub', 'status' => 'published']);
+        $po = $this->fx->insert('event_calendardetail', ['event_id' => $p]);
+        $this->assertSame(403, $this->http($cap('manage'), $this->offB, ['event_id' => $p, 'occurrence_id' => $po]));
+    }
+
     public function testAttendanceScopeAllowsAttendanceStaff(): void
     {
-        $e = $this->fx->insert('event', ['kingdom_id' => $this->kA, 'park_id' => $this->parkA, 'unit_id' => 0, 'mundane_id' => $this->offA, 'name' => 'PT event', 'status' => 'live']);
+        $e = $this->fx->insert('event', ['kingdom_id' => $this->kA, 'park_id' => $this->parkA, 'unit_id' => 0, 'mundane_id' => $this->offA, 'name' => 'PT event', 'status' => 'published']);
         $o = $this->fx->insert('event_calendardetail', ['event_id' => $e]);
         $this->fx->insert('event_staff', ['event_calendardetail_id' => $o, 'mundane_id' => $this->plainA, 'can_attendance' => 1, 'can_manage' => 0, 'can_schedule' => 0, 'can_feast' => 0]);
         $p = ['name' => 'attendance.scope', 'occurrence' => 'body.occurrence_id'];
