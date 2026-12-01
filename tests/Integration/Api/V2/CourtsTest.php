@@ -33,6 +33,9 @@ final class CourtsTest extends ApiTestCase
     private int $line3;       // backed by a Monarchy Only recommendation
     private int $note1;
     private int $rec;
+    private int $doneLine;
+    private int $hiddenCiteLine;
+    private int $revokedLine;
 
     protected function setUp(): void
     {
@@ -50,7 +53,7 @@ final class CourtsTest extends ApiTestCase
         $this->parkOfficer = $this->fx->player($home + $plain);
         $this->farOfficer = $this->fx->player(['kingdom_id' => $this->farKingdom, 'park_id' => 0] + $plain);
         $this->stranger = $this->fx->player(['kingdom_id' => 0, 'park_id' => 0] + $plain);
-        $this->recipient = $this->fx->player(['persona' => "Recip$t"] + $home + $plain);
+        $this->recipient = $this->fx->player(['persona' => "Recip$t", 'given_name' => "Given$t", 'surname' => "Sur$t", 'email' => "mail$t@example.org"] + $home + $plain);
         $this->recorder = $this->fx->player(['persona' => "Scribe$t"] + $home + $plain);
         $auth = ['event_id' => 0, 'unit_id' => 0, 'role' => 'edit'];
         $this->fx->insert('authorization', ['mundane_id' => $this->officer, 'kingdom_id' => $this->kingdom, 'park_id' => 0] + $auth);
@@ -81,7 +84,13 @@ final class CourtsTest extends ApiTestCase
         $this->fx->insert('court_award_artisan', ['court_award_id' => $this->line1, 'mundane_id' => $this->recorder, 'contribution' => 'Calligraphy']);
         $this->note1 = $this->fx->insert('court_note', ['court_id' => $this->kcourt, 'title' => 'Opening', 'details' => 'Welcome', 'sort_order' => 0, 'row_version' => 1]);
         $line($this->stalledCourt, 1, ['status' => 'staged']);
-        $line($this->doneCourt, 1, ['status' => 'given', 'public_comment' => 'Done well']);
+        $this->doneLine = $line($this->doneCourt, 1, ['status' => 'given', 'public_comment' => 'Done well']);
+        $this->fx->insert('court_award_artisan', ['court_award_id' => $this->doneLine, 'mundane_id' => $this->recorder, 'contribution' => 'Binding']);
+        // A given line whose citation IS a hidden recommendation's reason: the report withholds it.
+        $this->hiddenCiteLine = $line($this->doneCourt, 2, ['status' => 'given', 'recommendations_id' => $this->rec, 'public_comment' => "SECRETREASON$t"]);
+        // A given line whose ledger award was revoked: the report leaves it out.
+        $revoked = $this->fx->insert('awards', ['revoked' => 1, 'mundane_id' => $this->recipient]);
+        $this->revokedLine = $line($this->doneCourt, 3, ['status' => 'given', 'award_id' => $revoked]);
     }
 
     protected function tearDown(): void
@@ -313,5 +322,151 @@ final class CourtsTest extends ApiTestCase
     {
         $this->assertSame(403, $this->as($this->stranger, '/v2/courts/' . $this->kcourt . '/state')->status);
         $this->assertSame(404, $this->as($this->officer, '/v2/courts/2147000000/state')->status);
+    }
+
+    // ---- GET /courts/{id}/lines and /notes ------------------------------------------------------------------------
+
+    public function testLinesCarryTheirEtagInTheBody(): void
+    {
+        $r = $this->as($this->officer, '/v2/courts/' . $this->kcourt . '/lines');
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'CourtLine');
+        $body = $this->json($r);
+        $this->assertSame([$this->line1, $this->line2, $this->line3], array_column($body['data'], 'line_id'));
+        $this->assertSame(['"rv-4"', '"rv-7"', '"rv-4"'], array_column($body['data'], 'etag'));
+        $this->assertSame(3, $body['meta']['count']);
+        $this->assertSame([], $this->json($this->as($this->officer, '/v2/courts/' . $this->pcourt . '/lines'))['data']);
+    }
+
+    public function testLinesAndNotesPolicy(): void
+    {
+        foreach (['lines', 'notes'] as $sub) {
+            $path = '/v2/courts/' . $this->kcourt . '/' . $sub;
+            $this->assertSame(403, $this->as($this->stranger, $path)->status, $sub);
+            $this->assertSame(403, $this->as($this->farOfficer, $path)->status, $sub);
+            $this->assertSame(403, $this->as($this->parkOfficer, $path)->status, $sub);
+            $this->assertSame(404, $this->as($this->officer, '/v2/courts/2147000000/' . $sub)->status, $sub);
+        }
+    }
+
+    public function testLinesMaskHiddenRecommendationForTheRecipientManager(): void
+    {
+        $this->fx->insert('authorization', ['mundane_id' => $this->stranger, 'kingdom_id' => $this->kingdom, 'park_id' => 0, 'event_id' => 0, 'unit_id' => 0, 'role' => 'edit']);
+        $r = $this->as($this->stranger, '/v2/courts/' . $this->kcourt . '/lines');
+        $line = array_values(array_filter($this->json($r)['data'], fn ($l) => $l['line_id'] === $this->line3))[0];
+        $this->assertNull($line['rec_reason']);
+        $this->assertNull($line['recommendation_id']);
+        $this->assertStringNotContainsString("SECRETREASON{$this->tag}", (string) $r->body);
+    }
+
+    public function testNotes(): void
+    {
+        $r = $this->as($this->officer, '/v2/courts/' . $this->kcourt . '/notes');
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'CourtNote');
+        $d = $this->json($r)['data'];
+        $this->assertSame([$this->note1], array_column($d, 'court_note_id'));
+        $this->assertSame(['court_note_id', 'title', 'details', 'sort_order'], array_keys($d[0]));
+    }
+
+    public function testLinesAndNotesBoundary(): void
+    {
+        $this->assertBoundary('listCourtLines', ['court_id' => $this->kcourt]);
+        $this->assertBoundary('listCourtNotes', ['court_id' => $this->kcourt]);
+    }
+
+    // ---- court reports (login-only, P2-08) --------------------------------------------------------------------
+
+    private function report(?int $actor, string $path, array $query = []): \Ork\Api\Kernel\Response
+    {
+        return $this->call('GET', $path, ['query' => $query, 'key' => ['key_type' => 'secret', 'scopes' => ['courts:read']]] + ($actor !== null ? ['actor' => $actor] : []));
+    }
+
+    public function testReportBoundary(): void
+    {
+        $this->assertBoundary('listCourtReports', [], null, ['kingdom_id' => $this->kingdom]);
+        $this->assertBoundary('getCourtReport', ['court_id' => $this->doneCourt]);
+    }
+
+    public function testReportsNeedASignedInCaller(): void
+    {
+        $this->assertProblem($this->report(null, '/v2/court-reports', ['kingdom_id' => $this->kingdom]), 401, 'actor_required');
+        $this->assertProblem($this->report(null, '/v2/court-reports/' . $this->doneCourt), 401, 'actor_required');
+        // Any signed-in player may read them, as on the website (no manager role needed).
+        $this->assertSame(200, $this->report($this->stranger, '/v2/court-reports', ['kingdom_id' => $this->kingdom])->status);
+    }
+
+    public function testReportListCountsGivenHonorsAndHasNoCacheHint(): void
+    {
+        $r = $this->report($this->stranger, '/v2/court-reports', ['kingdom_id' => $this->kingdom]);
+        $this->assertMatchesSchema($r, 'CourtReport');
+        $d = $this->json($r)['data'];
+        // Only the complete court appears; the revoked line is not counted (two of its three lines are given and live).
+        $this->assertSame([$this->doneCourt], array_column($d, 'court_id'));
+        $this->assertSame(2, $d[0]['given_count']);
+        $this->assertNull($d[0]['park_id']);
+        $this->assertStringContainsString('no-store', $this->header($r, 'Cache-Control'));
+        $this->assertStringNotContainsString('public', $this->header($r, 'Cache-Control'));
+        // A window that excludes the court date lists nothing.
+        $none = $this->report($this->stranger, '/v2/court-reports', ['kingdom_id' => $this->kingdom, 'from' => date('Y-m-d', strtotime('-5 days')), 'to' => date('Y-m-d')]);
+        $this->assertSame([], $this->json($none)['data']);
+        $byPark = $this->report($this->stranger, '/v2/court-reports', ['park_id' => $this->park]);
+        $this->assertSame(200, $byPark->status, (string) $byPark->body);
+    }
+
+    public function testReportListValidation(): void
+    {
+        $k = ['kingdom_id' => $this->kingdom];
+        $this->assertSame(422, $this->report($this->stranger, '/v2/court-reports')->status);
+        $over = $this->report($this->stranger, '/v2/court-reports', $k + ['from' => '2024-01-01', 'to' => '2026-01-02']);
+        $this->assertSame(422, $over->status);
+        $this->assertContains('query.from', array_column($this->json($over)['errors'] ?? [], 'field'));
+        $this->assertSame(200, $this->report($this->stranger, '/v2/court-reports', $k + ['from' => '2025-01-01', 'to' => '2026-01-01'])->status);
+        $this->assertSame(422, $this->report($this->stranger, '/v2/court-reports', $k + ['from' => '2026-02-01', 'to' => '2026-01-01'])->status);
+        $this->assertSame(422, $this->report($this->stranger, '/v2/court-reports', $k + ['from' => '2026-13-45'])->status);
+        $this->assertSame(404, $this->report($this->stranger, '/v2/court-reports', ['kingdom_id' => 2147000000])->status);
+        $this->assertSame(404, $this->report($this->stranger, '/v2/court-reports', ['park_id' => $this->park, 'kingdom_id' => $this->farKingdom])->status);
+    }
+
+    public function testReportDetailHidesRevokedAndWithholdsHiddenCitations(): void
+    {
+        $r = $this->report($this->stranger, '/v2/court-reports/' . $this->doneCourt);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'CourtReportDetail');
+        $d = $this->json($r)['data'];
+        $this->assertSame("{$this->tag} Done", $d['name']);
+        $this->assertSame("CTK{$this->tag}", $d['kingdom_name']);
+        $by = array_column($d['awards'], null, 'line_id');
+        $this->assertSame([$this->doneLine, $this->hiddenCiteLine], array_keys($by));
+        $this->assertArrayNotHasKey($this->revokedLine, $by);
+        $this->assertSame('Done well', $by[$this->doneLine]['citation']);
+        $this->assertSame("Recip{$this->tag}", $by[$this->doneLine]['recipient_persona']);
+        $this->assertSame('Binding', $by[$this->doneLine]['artisans'][0]['contribution']);
+        $this->assertNull($by[$this->hiddenCiteLine]['citation']);
+        $this->assertStringNotContainsString("SECRETREASON{$this->tag}", (string) $r->body);
+        $this->assertStringContainsString('no-store', $this->header($r, 'Cache-Control'));
+    }
+
+    public function testReportDetailOnlyForCompleteCourts(): void
+    {
+        $this->assertSame(404, $this->report($this->stranger, '/v2/court-reports/' . $this->kcourt)->status);
+        $this->assertSame(404, $this->report($this->stranger, '/v2/court-reports/2147000000')->status);
+        $this->assertSame(404, $this->report($this->stranger, '/v2/court-reports/0')->status);
+    }
+
+    public function testReportsLeakCanary(): void
+    {
+        foreach (['/v2/court-reports/' . $this->doneCourt, '/v2/court-reports?kingdom_id=' . $this->kingdom] as $path) {
+            [$p, $qs] = array_pad(explode('?', $path, 2), 2, '');
+            parse_str($qs, $query);
+            $raw = (string) $this->report($this->stranger, $p, $query)->body;
+            foreach (["Given{$this->tag}", "Sur{$this->tag}", "mail{$this->tag}", '@example.org', 'APIFACTS-'] as $secret) {
+                $this->assertStringNotContainsString($secret, $raw, $path);
+            }
+        }
+        $raw = (string) $this->as($this->officer, '/v2/courts/' . $this->kcourt)->body;
+        foreach (["Given{$this->tag}", "Sur{$this->tag}", "mail{$this->tag}"] as $secret) {
+            $this->assertStringNotContainsString($secret, $raw);
+        }
     }
 }

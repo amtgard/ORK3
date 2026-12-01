@@ -10,6 +10,7 @@ use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
+use Ork\Api\V2\Support\CourtMapping;
 
 /**
  * Courts family, read side (catalog section 11): the court lists, one court with its agenda, the live state, the
@@ -65,15 +66,15 @@ final class CourtsReadResource
         $items = array_map(fn (array $r): array => [
             'court_id' => (int) $r['CourtId'],
             'name' => (string) $r['Name'],
-            'court_date' => self::date($r['CourtDate']),
+            'court_date' => CourtMapping::date($r['CourtDate']),
             'status' => (string) $r['Status'],
             'mode' => (string) $r['Mode'],
             'award_count' => (int) $r['AwardCount'],
             'staged_count' => (int) $r['StagedCount'],
-            'occurrence_id' => self::id($r['EventCalendarDetailId']),
-            'event_name' => self::text($r['EventName']),
-            'park_id' => self::id($r['ParkId']),
-            'park_name' => self::text($r['ParkName']),
+            'occurrence_id' => CourtMapping::id($r['EventCalendarDetailId']),
+            'event_name' => CourtMapping::text($r['EventName']),
+            'park_id' => CourtMapping::id($r['ParkId']),
+            'park_name' => CourtMapping::text($r['ParkName']),
         ], $rows);
         return Result::collection(array_slice($items, 0, self::MAX_COURTS), 'CourtSummary', null, null, ['count' => count($items)]);
     }
@@ -182,25 +183,25 @@ final class CourtsReadResource
             throw new Problem(404, \Ork\Api\Kernel\ErrorCodes::NOT_FOUND, 'Court not found');
         }
         $state = $court->getCourtState($courtId);
-        $lines = array_map(self::mapLine(...), $court->getCourtAwards($courtId, $ctx->actorId()));
-        $notes = array_map(self::mapNote(...), $court->getCourtNotes($courtId));
+        $lines = array_map(CourtMapping::mapLine(...), $court->getCourtAwards($courtId, $ctx->actorId()));
+        $notes = array_map(CourtMapping::mapNote(...), $court->getCourtNotes($courtId));
         return Result::ok([
             'court_id' => (int) $d['CourtId'],
             'kingdom_id' => (int) $d['KingdomId'],
-            'park_id' => self::id($d['ParkId']),
+            'park_id' => CourtMapping::id($d['ParkId']),
             'name' => (string) $d['Name'],
-            'court_date' => self::date($d['CourtDate']),
+            'court_date' => CourtMapping::date($d['CourtDate']),
             'held_before_today' => (bool) $d['HeldBeforeToday'],
             'status' => (string) $d['Status'],
             'mode' => (string) ($state['mode'] ?? 'run'),
-            'occurrence_id' => self::id($d['EventCalendarDetailId']),
-            'event_name' => self::text($d['EventName']),
-            'park_name' => self::text($d['ParkName']),
-            'kingdom_name' => self::text($d['KingdomName']),
-            'created_by_id' => self::id($d['CreatedBy']),
-            'recorder_id' => self::id($d['RecorderMundaneId']),
-            'recorder_persona' => self::text($d['RecorderPersona']),
-            'last_printed_at' => self::dateTime($d['LastPrintedAt']),
+            'occurrence_id' => CourtMapping::id($d['EventCalendarDetailId']),
+            'event_name' => CourtMapping::text($d['EventName']),
+            'park_name' => CourtMapping::text($d['ParkName']),
+            'kingdom_name' => CourtMapping::text($d['KingdomName']),
+            'created_by_id' => CourtMapping::id($d['CreatedBy']),
+            'recorder_id' => CourtMapping::id($d['RecorderMundaneId']),
+            'recorder_persona' => CourtMapping::text($d['RecorderPersona']),
+            'last_printed_at' => CourtMapping::dateTime($d['LastPrintedAt']),
             'last_printed_award_count' => $d['LastPrintedAwardCount'] === null ? null : (int) $d['LastPrintedAwardCount'],
             'lines' => $lines,
             'notes' => $notes,
@@ -240,8 +241,8 @@ final class CourtsReadResource
             'line_id' => (int) $a['court_award_id'],
             'status' => (string) $a['status'],
             'sort_order' => (int) $a['sort_order'],
-            'given_by_id' => self::id($a['given_by_mundane_id']),
-            'etag' => self::lineEtag($a['row_version']),
+            'given_by_id' => CourtMapping::id($a['given_by_mundane_id']),
+            'etag' => CourtMapping::lineEtag($a['row_version']),
         ], $s['awards']);
         return Result::ok([
             'version' => (string) $s['version'],
@@ -273,101 +274,13 @@ final class CourtsReadResource
         $items = array_map(static fn (array $r): array => [
             'court_id' => (int) $r['CourtId'],
             'name' => (string) $r['Name'],
-            'court_date' => self::date($r['CourtDate']),
-            'park_id' => self::id($r['ParkId']),
+            'court_date' => CourtMapping::date($r['CourtDate']),
+            'park_id' => CourtMapping::id($r['ParkId']),
             'status' => $status ?? (string) $r['Status'],
             'staged_count' => (int) ($r['StagedCount'] ?? 0),
             'days_since' => (int) $r['DaysSince'],
-            'recorder_id' => self::id($r['RecorderMundaneId']),
+            'recorder_id' => CourtMapping::id($r['RecorderMundaneId']),
         ], $rows);
         return Result::collection(array_slice($items, 0, self::MAX_COURTS), 'CourtAttention', null, null, ['count' => count($items)]);
-    }
-
-    /** One getCourtAwards row as a CourtLine. */
-    private static function mapLine(array $a): array
-    {
-        return [
-            'line_id' => (int) $a['CourtAwardId'],
-            'etag' => self::lineEtag($a['RowVersion']),
-            'recipient_id' => self::id($a['MundaneId']),
-            'recipient_persona' => self::text($a['Persona']),
-            'recipient_is_legend' => (bool) $a['IsLegend'],
-            'recipient_park_abbreviation' => self::text($a['ParkAbbrev']),
-            'kingdom_award_id' => self::id($a['KingdomAwardId']),
-            'award_id' => self::id($a['AwardId']),
-            'award_name' => self::text($a['AwardName']),
-            'is_ladder' => (bool) $a['IsLadder'],
-            'is_title' => (bool) $a['IsTitle'],
-            'peerage' => self::text($a['Peerage']),
-            'rank' => (int) $a['Rank'],
-            'recommendation_id' => self::id($a['RecommendationsId']),
-            'is_walk_on' => (bool) $a['IsWalkOn'],
-            'sort_order' => (int) $a['SortOrder'],
-            'given_by_id' => self::id($a['GivenByMundaneId']),
-            'given_by_persona' => self::text($a['GivenByPersona']),
-            'pass_to_local' => (bool) $a['PassToLocal'],
-            'notes' => self::text($a['Notes']),
-            'public_comment' => self::text($a['PublicComment']),
-            'public_comment_cleared' => (bool) $a['PublicCommentCleared'],
-            'status' => (string) $a['Status'],
-            'scroll_status' => (int) $a['ScrollStatus'],
-            'regalia_status' => (int) $a['RegaliaStatus'],
-            'scroll_maker_id' => self::id($a['ScrollMakerId']),
-            'scroll_maker_persona' => self::text($a['ScrollMakerPersona']),
-            'regalia_maker_id' => self::id($a['RegaliaMakerId']),
-            'regalia_maker_persona' => self::text($a['RegaliaMakerPersona']),
-            'rec_reason' => self::text($a['RecReason']),
-            'rec_monarchy_only' => (bool) $a['RecMonarchyOnly'],
-            'rec_by_persona' => self::text($a['RecByPersona']),
-            'artisans' => array_map(static fn (array $r): array => [
-                'artisan_id' => (int) $r['CourtAwardArtisanId'],
-                'player_id' => self::id($r['MundaneId']),
-                'persona' => self::text($r['Persona']),
-                'is_legend' => (bool) $r['IsLegend'],
-                'contribution' => (string) $r['Contribution'],
-            ], $a['Artisans']),
-        ];
-    }
-
-    /** One getCourtNotes row as a CourtNote. */
-    private static function mapNote(array $n): array
-    {
-        return [
-            'court_note_id' => (int) $n['CourtNoteId'],
-            'title' => (string) $n['Title'],
-            'details' => self::text($n['Details']),
-            'sort_order' => (int) $n['SortOrder'],
-        ];
-    }
-
-    private static function lineEtag(mixed $rowVersion): string
-    {
-        return '"rv-' . (int) $rowVersion . '"';
-    }
-
-    private static function id(mixed $v): ?int
-    {
-        return is_numeric($v) && (int) $v > 0 ? (int) $v : null;
-    }
-
-    private static function text(mixed $v): ?string
-    {
-        if ($v === null) {
-            return null;
-        }
-        $s = (string) $v;
-        return trim($s) === '' ? null : $s;
-    }
-
-    private static function date(mixed $v): ?string
-    {
-        $s = is_string($v) ? substr($v, 0, 10) : '';
-        return $s === '' || str_starts_with($s, '0000') ? null : $s;
-    }
-
-    private static function dateTime(mixed $v): ?string
-    {
-        $s = is_string($v) ? trim($v) : '';
-        return $s === '' || str_starts_with($s, '0000') ? null : str_replace(' ', 'T', substr($s, 0, 19));
     }
 }
