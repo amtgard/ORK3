@@ -29,6 +29,7 @@ final class PolicyCheck implements MiddlewareContract
             throw new \LogicException('Route has no policy');
         }
         $principal = $request->principal ?? new Principal(null, 0, 'none', null, []);
+        $request->policyReached = true;
         $this->engine->enforce($policy, $principal, $request);
         return $next($request);
     }

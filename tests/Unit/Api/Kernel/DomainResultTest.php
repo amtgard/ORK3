@@ -122,6 +122,8 @@ final class DomainResultTest extends TestCase
             'newline' => ["line1\nline2"],
             'angle' => ['<script>'],
             'dump' => ['Array ( [0] => 1 )'],
+            'sqlstate' => ['SQLSTATE[23000]: Integrity constraint'],
+            'dup' => ['Duplicate entry x for key y'],
             'hex' => ['token ' . '0123456789abcdef0123456789abcdef'],
             'from' => ['error FROM here'],
             'where' => ['Where clause'],
@@ -135,5 +137,16 @@ final class DomainResultTest extends TestCase
         $this->assertSame('The request could not be processed.', $p->detail);
         $p = $this->thrown(DomainResult::flat(['Status' => 4, 'Error' => 'x', 'Detail' => 'Selection is invalid']));
         $this->assertSame('Selection is invalid', $p->detail);
+    }
+
+    public function testNonNumericStatusIsAnInternalErrorNotSuccess(): void
+    {
+        foreach ([DomainResult::flat(['Status' => 'ok', 'Error' => 'x']), DomainResult::nested(['Status' => ['Status' => 'ok']]),
+                  DomainResult::flat(['Status' => '', 'Error' => 'x']), DomainResult::flat(['Status' => 1.5])] as $r) {
+            $this->assertFalse($r->isOk());
+            $this->assertSame(500, $this->thrown($r)->status);
+        }
+        $this->assertTrue(DomainResult::flat(['Status' => '0'])->isOk(), 'a numeric string is still a status');
+        $this->assertSame(404, $this->thrown(DomainResult::flat(['Status' => '-1']))->status);
     }
 }

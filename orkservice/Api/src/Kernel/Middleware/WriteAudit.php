@@ -10,8 +10,8 @@ use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Response;
 
 /**
- * 3.10 layer 2 (overview 6.6). `request.write`: one row per mutating request on a matched route with its final
- * status, whatever the outcome (2xx, 4xx, 5xx, an exception), so a write that partly applied and then failed
+ * 3.10 layer 2 (overview 6.6). `request.write`: one row per mutating request that reached PolicyCheck with a verified key,
+ * with its final status, whatever the outcome (2xx, 4xx, 5xx, an exception), so a write that partly applied and then failed
  * still leaves a trail. `request.read_sensitive`: after a successful read (2xx, or 304 on a revalidation) of a
  * route with scope players:sensitive or admin:read, an export or explorer route, or a person-level response
  * (subject kind player) whose presented tier set held officer or admin (Present records that on the response).
@@ -68,6 +68,11 @@ final class WriteAudit implements Middleware
         $reason = null;
         if (!$read) {
             if ($request->method === 'OPTIONS') {
+                return;
+            }
+            // G-07: pre-auth refusals (401, 429, 400 from outer layers) are counted by usage rows and
+            // auth.denied_burst; a per-request row is for requests that reached PolicyCheck with a verified key.
+            if (!$request->policyReached || $request->principal === null || !$request->principal->hasKey()) {
                 return;
             }
             $event = 'request.write';
