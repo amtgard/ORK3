@@ -125,6 +125,18 @@ final class CompilerTest extends TestCase
         ], self::op('getFixturePlayer'));
     }
 
+    /** G-21: the compiler's copied keywords are the validator's list minus the structural keys, not a second list. */
+    public function testCopiedKeywordsAreDerivedFromTheValidatorList(): void
+    {
+        $copied = new \ReflectionMethod(SchemaCompiler::class, 'copied');
+        $structural = (new \ReflectionClass(SchemaCompiler::class))->getConstant('STRUCTURAL');
+        $this->assertSame(
+            array_values(array_diff(SchemaValidator::SUPPORTED_KEYWORDS, $structural)),
+            $copied->invoke(null)
+        );
+        $this->assertSame([], array_diff(SchemaValidator::SUPPORTED_KEYWORDS, $copied->invoke(null), $structural));
+    }
+
     public function testTableLayout(): void
     {
         $r = self::routes();
@@ -156,6 +168,8 @@ final class CompilerTest extends TestCase
         $this->assertTrue($delete['if_match']);
         $this->assertTrue($delete['deprecated']);
         $this->assertSame('2027-06-01', $delete['sunset']);
+        $this->assertSame('/v2/fixture-players/{player_id}', $delete['successor']);
+        $this->assertArrayNotHasKey('successor', self::op('getFixturePlayer'));
         $this->assertSame(['schema' => null, 'collection' => false], $delete['response']);
         $this->assertSame('note', $delete['policy']['player']['fact']);
 

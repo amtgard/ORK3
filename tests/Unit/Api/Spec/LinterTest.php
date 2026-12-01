@@ -254,6 +254,20 @@ final class LinterTest extends TestCase
                 $d['paths']['/v2/things.csv']['get']['x-ork-person-level'] = 'yes';
                 return $d;
             }],
+            'OP-14 unknown argument' => ['OP-14', $op($set('x-ork-policy', ['name' => 'self', 'player' => 'path.player_id', 'plyer' => 'path.player_id']), '/v2/things/{player_id}', 'patch')],
+            'OP-14 missing required argument' => ['OP-14', $op($set('x-ork-policy', ['name' => 'self']), '/v2/things/{player_id}', 'patch')],
+            'OP-14 literal outside the enum' => ['OP-14', $op($set('x-ork-policy', ['name' => 'player.officer', 'player' => 'path.player_id', 'role' => 'bogus']), '/v2/things/{player_id}', 'patch')],
+            'OP-14 unknown argument inside any' => ['OP-14', $op($set('x-ork-policy', ['any' => [['name' => 'self', 'player' => 'path.player_id', 'plyer' => 1], ['name' => 'admin']]]), $post, 'post')],
+            'OP-14 missing argument inside all' => ['OP-14', $op($set('x-ork-policy', ['all' => [['name' => 'self'], ['name' => 'admin']]]), $post, 'post')],
+            'OP-14 enum literal inside any' => ['OP-14', $op($set('x-ork-policy', ['any' => [['name' => 'player.officer', 'player' => 'path.player_id', 'role' => 'nope'], ['name' => 'admin']]]), $post, 'post')],
+            'OP-14 unknown argument holding a fact reference' => ['OP-14', $op($set('x-ork-policy', ['name' => 'self', 'player' => 'path.player_id', 'owner' => ['fact' => 'note', 'id' => 'path.player_id', 'field' => 'player_id']]), '/v2/things/{player_id}', 'patch')],
+            'OP-15 deprecated without a successor' => ['OP-15', $op($set('deprecated', true))],
+            'OP-15 successor that is neither an operationId nor a path' => ['OP-15', $op(static function (array $o): array {
+                $o['deprecated'] = true;
+                $o['x-ork-successor'] = 'noSuchOperation';
+                return $o;
+            })],
+            'OP-15 successor without deprecated' => ['OP-15', $op($set('x-ork-successor', 'updateThing'))],
             'OP-11 verb segment' => ['OP-11', static function (array $d): array {
                 $d['paths']['/v2/things/get'] = $d['paths']['/v2/things.csv'];
                 $d['paths']['/v2/things/get']['get']['operationId'] = 'getThingsGet';
@@ -455,6 +469,20 @@ final class LinterTest extends TestCase
         foreach ($m[1] as $rule) {
             $this->assertContains($rule, $covered, "$rule has no failing fixture");
         }
+    }
+
+    public function testValidPolicyArgumentsAndSuccessorsPass(): void
+    {
+        $doc = self::baseline();
+        $doc['paths']['/v2/things/{player_id}']['patch']['x-ork-policy'] = ['any' => [
+            ['name' => 'player.officer', 'player' => 'path.player_id', 'role' => 'edit'],
+            ['name' => 'self', 'player' => ['fact' => 'note', 'id' => 'path.player_id', 'field' => 'player_id']],
+        ]];
+        $doc['paths']['/v2/things/{player_id}']['get']['deprecated'] = true;
+        $doc['paths']['/v2/things/{player_id}']['get']['x-ork-successor'] = 'updateThing';
+        $doc['paths']['/v2/things.csv']['get']['deprecated'] = true;
+        $doc['paths']['/v2/things.csv']['get']['x-ork-successor'] = '/v2/things/{player_id}';
+        $this->assertSame('', Linter::format(Linter::lint($doc, self::handlers())));
     }
 
     public function testHandlerRules(): void
