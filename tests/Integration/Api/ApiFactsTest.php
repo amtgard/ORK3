@@ -179,10 +179,13 @@ final class ApiFactsTest extends TestCase
         $line = $this->fx->insert('court_award', ['court_id' => $c, 'mundane_id' => $this->player()]);
         $note = $this->fx->insert('court_note', ['court_id' => $c]);
         $art = $this->fx->insert('court_award_artisan', ['court_award_id' => $line, 'mundane_id' => $this->player()]);
-        foreach (['line' => $line, 'note' => $note, 'artisan' => $art] as $kind => $id) {
+        foreach (['line' => $line, 'note' => $note] as $kind => $id) {
             $this->assertSame(['court_id' => $c], $this->facts->court_child_scope($kind, $id), $kind);
             $this->assertNull($this->facts->court_child_scope($kind, self::MISS), $kind);
         }
+        // W-00.2 (P3-05): an artisan also names its line, so /courts/{c}/lines/{l}/artisans/{a} can prove a belongs to l.
+        $this->assertSame(['court_id' => $c, 'line_id' => $line], $this->facts->court_child_scope('artisan', $art));
+        $this->assertNull($this->facts->court_child_scope('artisan', self::MISS));
         $this->expectException(InvalidArgumentException::class);
         $this->facts->court_child_scope('bogus', 1);
     }
@@ -275,8 +278,13 @@ final class ApiFactsTest extends TestCase
                 ['scope_type' => 'ork', 'scope_id' => 0, 'kingdom_id' => 0],
             ],
             'notification' => [$this->fx->insert('notification', ['mundane_id' => $p]), ['player_id' => $p]],
+            // W-00.2 (P3-05): a kingdom's bonus-credit granter row.
+            'bonus_granter' => [
+                $this->fx->insert('bonus_credit_granter', ['kingdom_id' => $this->kingdom, 'mundane_id' => $p, 'category_id' => 0, 'added_by' => $author, 'added_at' => '2026-12-01 00:00:00']),
+                ['kingdom_id' => $this->kingdom, 'player_id' => $p],
+            ],
         ];
-        $this->assertCount(14, $cases);
+        $this->assertCount(15, $cases);
         foreach ($cases as $kind => [$id, $expected]) {
             $this->assertSame($expected, $this->facts->child_scope($kind, $id), $kind);
             $this->assertNull($this->facts->child_scope($kind, self::MISS), $kind . ' miss');

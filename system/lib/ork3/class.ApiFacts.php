@@ -161,18 +161,23 @@ class ApiFacts extends Ork3
         return $r === null ? null : ['kingdom_id' => (int)$r['kingdom_id'], 'park_id' => (int)$r['park_id'], 'status' => (string)$r['status']];
     }
 
-    /** kind: line|note|artisan -> court_id */
+    /** kind: line|note|artisan -> court_id; an artisan also carries line_id, its court line (W-00.2, P3-05). */
     public function court_child_scope(string $kind, int $id): ?array
     {
         $sql = match ($kind) {
             'line' => 'SELECT court_id FROM ' . DB_PREFIX . 'court_award WHERE court_award_id = :id',
             'note' => 'SELECT court_id FROM ' . DB_PREFIX . 'court_note WHERE court_note_id = :id',
-            'artisan' => 'SELECT a.court_id FROM ' . DB_PREFIX . 'court_award_artisan x JOIN ' . DB_PREFIX
+            'artisan' => 'SELECT a.court_id, x.court_award_id FROM ' . DB_PREFIX . 'court_award_artisan x JOIN ' . DB_PREFIX
                 . 'court_award a ON a.court_award_id = x.court_award_id WHERE x.court_award_artisan_id = :id',
             default => throw new \InvalidArgumentException('Unknown court child kind: ' . $kind),
         };
         $r = $this->fetch($sql, ['id' => $id]);
-        return $r === null ? null : ['court_id' => (int)$r['court_id']];
+        if ($r === null) {
+            return null;
+        }
+        return $kind === 'artisan'
+            ? ['court_id' => (int)$r['court_id'], 'line_id' => (int)$r['court_award_id']]
+            : ['court_id' => (int)$r['court_id']];
     }
 
     /** kingdom_id and park_id are the recipient's home scope. */
@@ -246,7 +251,8 @@ class ApiFacts extends Ork3
      * unit_member (unit_id) | grant (scope type + id) | schedule_item (event_id, occurrence_id) |
      * event_staff (event_id, occurrence_id) | rec_second (rec_id, author_id) | attendance_link (scope type + id, event_id) |
      * survey_page | survey_question | survey_image (survey_id) | kingdom_award (kingdom_id) |
-     * bonus_category (scope type + id) | notification (player_id). Unknown kind throws InvalidArgumentException.
+     * bonus_category (scope type + id) | notification (player_id) | bonus_granter (kingdom_id, player_id; W-00.2,
+     * P3-05). Unknown kind throws InvalidArgumentException.
      */
     public function child_scope(string $kind, int $id): ?array
     {
@@ -268,6 +274,7 @@ class ApiFacts extends Ork3
             'kingdom_award' => "SELECT kingdom_id FROM {$p}kingdomaward WHERE kingdomaward_id = :id",
             'bonus_category' => "SELECT scope_type, scope_id FROM {$p}bonus_credit_category WHERE category_id = :id",
             'notification' => "SELECT mundane_id FROM {$p}notification WHERE notification_id = :id",
+            'bonus_granter' => "SELECT kingdom_id, mundane_id FROM {$p}bonus_credit_granter WHERE granter_id = :id",
             default => throw new \InvalidArgumentException('Unknown child kind: ' . $kind),
         };
         $r = $this->fetch($sql, ['id' => $id]);
@@ -293,12 +300,115 @@ class ApiFacts extends Ork3
                 return $this->typedScope($r, ['event_id' => 'event', 'park_id' => 'park', 'kingdom_id' => 'kingdom']);
             case 'kingdom_award':
                 return ['kingdom_id' => (int)$r['kingdom_id']];
+            case 'bonus_granter':
+                return ['kingdom_id' => (int)$r['kingdom_id'], 'player_id' => (int)$r['mundane_id']];
             case 'bonus_category':
                 return ['scope_type' => (string)$r['scope_type'], 'scope_id' => (int)$r['scope_id'],
                     'kingdom_id' => $r['scope_type'] === 'kingdom' ? (int)$r['scope_id'] : 0];
             default:
                 return ['survey_id' => (int)$r['survey_id']];
         }
+    }
+
+    /**
+     * Authorization::HasAuthority WITHOUT its global-admin short-circuit (Phase 3 W-00.2, ruling P3-22, user decision
+     * U-P3-2): whether $player_id holds $role over the scope through a grant of their own, so a write whose only
+     * authority is the global-admin grant can be told apart. It mirrors HasAuthority step by step and is tested
+     * against it for every caller who is not a global admin (ApiFactsScopedAuthorityTest):
+     *
+     *   - type is exactly Park, Kingdom, Event or Unit (case-sensitive, like HasAuthority); anything else, an id or
+     *     actor below 1, an unknown or penalty-boxed player is false;
+     *   - a row of the player on that scope column with role create or admin answers every role, a row with edit
+     *     answers edit only (a SCOPED admin row is a real grant; only the all-zero-scope admin row is excluded);
+     *   - otherwise the cascade: a park climbs to its kingdom; a kingdom to its parent kingdom (a principality),
+     *     guarded by a visited set and a depth of 10; an event to its kingdom, its park, or its owner
+     *     (ork_event.mundane_id); a unit has no parent.
+     *
+     * Never memoised: a grant this request wrote is seen by its read-back. Every query is bound.
+     */
+    public function scoped_authority(int $player_id, string $type, int $id, string $role): bool
+    {
+        if ($player_id <= 0) {
+            return false;
+        }
+        $m = $this->freshRow('SELECT penalty_box FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = :mid', ['mid' => $player_id]);
+        if ($m === null || (int)$m['penalty_box'] === 1) {
+            return false;
+        }
+        return $this->grantAuthority($player_id, $type, $id, $role, []);
+    }
+
+    /** @param list<int> $visited kingdom ids already walked (HasAuthority's guard against a parent cycle) */
+    private function grantAuthority(int $actor, string $type, int $id, string $role, array $visited): bool
+    {
+        if ($id <= 0 || !in_array($type, ['Park', 'Kingdom', 'Event', 'Unit'], true)) {
+            return false;
+        }
+        $sql = match ($type) {
+            'Park' => 'SELECT role FROM ' . DB_PREFIX . 'authorization WHERE mundane_id = :mid AND park_id = :sid',
+            'Kingdom' => 'SELECT role FROM ' . DB_PREFIX . 'authorization WHERE mundane_id = :mid AND kingdom_id = :sid',
+            'Event' => 'SELECT role FROM ' . DB_PREFIX . 'authorization WHERE mundane_id = :mid AND event_id = :sid',
+            default => 'SELECT role FROM ' . DB_PREFIX . 'authorization WHERE mundane_id = :mid AND unit_id = :sid',
+        };
+        $sufficient = false;
+        foreach ($this->freshRows($sql, ['mid' => $actor, 'sid' => $id]) as $grant) {
+            $held = (string)$grant['role'];
+            if ($held === 'create' || $held === 'admin') {
+                return true;
+            }
+            if ($held === 'edit' && $role === 'edit') {
+                $sufficient = true;
+            }
+        }
+        if ($sufficient) {
+            return true;
+        }
+        switch ($type) {
+            case 'Park':
+                $park = $this->freshRow('SELECT kingdom_id FROM ' . DB_PREFIX . 'park WHERE park_id = :id', ['id' => $id]);
+                return $park !== null && $this->grantAuthority($actor, 'Kingdom', (int)$park['kingdom_id'], $role, []);
+            case 'Event':
+                $event = $this->freshRow('SELECT kingdom_id, park_id, mundane_id FROM ' . DB_PREFIX . 'event WHERE event_id = :id', ['id' => $id]);
+                return $event !== null && (
+                    $this->grantAuthority($actor, 'Kingdom', (int)$event['kingdom_id'], $role, [])
+                    || $this->grantAuthority($actor, 'Park', (int)$event['park_id'], $role, [])
+                    || (int)$event['mundane_id'] === $actor
+                );
+            case 'Kingdom':
+                $visited[] = $id;
+                $kingdom = $this->freshRow('SELECT parent_kingdom_id FROM ' . DB_PREFIX . 'kingdom WHERE kingdom_id = :id', ['id' => $id]);
+                $parent = $kingdom === null ? 0 : (int)$kingdom['parent_kingdom_id'];
+                return $parent > 0 && !in_array($parent, $visited, true) && count($visited) < 10
+                    && $this->grantAuthority($actor, 'Kingdom', $parent, $role, $visited);
+            default:
+                return false;
+        }
+    }
+
+    /** One bound query, first row or null; NOT memoised (authority must see this request's own writes). */
+    private function freshRow(string $sql, array $params): ?array
+    {
+        $rows = $this->freshRows($sql, $params);
+        return $rows[0] ?? null;
+    }
+
+    /** @return list<array<string,mixed>> every row of one bound query, not memoised; a failed query throws */
+    private function freshRows(string $sql, array $params): array
+    {
+        $this->db->Clear();
+        foreach ($params as $name => $value) {
+            $this->db->$name = $value;
+        }
+        $rs = $this->db->DataSet($sql);
+        $err = is_object($rs) && isset($rs->__ERROR[0]) ? $rs->__ERROR[0] : null;
+        if (is_array($err) && ($err[1] ?? '00000') !== '00000') {
+            throw new \RuntimeException('ApiFacts query failed: SQLSTATE ' . $err[1]);
+        }
+        $rows = [];
+        while ($rs && $rs->Next()) {
+            $rows[] = $rs->CurrentFieldSet();
+        }
+        return $rows;
     }
 
     /** Most specific non-zero column wins. */

@@ -29,6 +29,13 @@ use Ork\Api\Kernel\Request;
  *    included) read and checked against their parents; a missing row or a mismatch is 404,
  *    even under `any` with an allowing sibling (BOLA defence: nothing is allowed before the
  *    parents are verified). A refused caller never causes a child-row lookup.
+ *
+ * Admin-only authority on writes (W-00.2, P3-22, U-P3-2): before step 1, PolicySupport::beginRequest
+ * masks the global-admin grant for a write whose key lacks `admin:write`, for the policies and for every
+ * domain check of the request (see PolicySupport). When the masked tree refuses (403 or 404) and the same
+ * tree with the grant visible would allow, the parent-bound facts are still verified (404 for a child
+ * under the wrong parent), then the answer is 403 `insufficient_scope`: the admin is told why, and an
+ * existence answer is no secret from someone who may read every row.
  */
 final class PolicyEngine
 {
@@ -51,6 +58,7 @@ final class PolicyEngine
     /** Throws Problem. */
     public function enforce(array $routePolicy, Principal $p, Request $r): void
     {
+        PolicySupport::beginRequest($p, $r);
         $tree = $this->prepare($routePolicy, $p);
         if (!self::canAllow($tree)) {
             // No branch could allow this caller: answer before any fact is resolved.
@@ -66,6 +74,20 @@ final class PolicyEngine
             return;
         }
         $decision = $this->evaluate($plan, $p, $r);
+        if (!$decision->isAllowed() && $decision->outcome !== 'unauthenticated' && PolicySupport::adminMasked()
+            && PolicySupport::unmasked(fn (): Decision => $this->evaluate($plan, $p, $r))->isAllowed()) {
+            // Refused only because the global-admin grant is masked on this write (U-P3-2).
+            try {
+                foreach ($deferred as $f) {
+                    $this->fact($f, $r);
+                }
+            } catch (FactMiss $e) {
+                $this->refuse(Decision::notFound(), $p, $r);
+                return;
+            }
+            $this->refuse(Decision::deny(ErrorCodes::INSUFFICIENT_SCOPE), $p, $r);
+            return;
+        }
         if (!$decision->isAllowed()) {
             // A parentless fact was read: its row exists, which a 403 would reveal (a missing row is 404).
             $this->refuse($readFact && $decision->outcome === 'deny' ? Decision::notFound() : $decision, $p, $r);
@@ -357,6 +379,7 @@ final class PolicyEngine
         if (in_array($kind, [
             'milestone', 'park_day', 'unit_member', 'grant', 'schedule_item', 'event_staff', 'rec_second', 'attendance_link',
             'survey_page', 'survey_question', 'survey_image', 'kingdom_award', 'bonus_category', 'notification',
+            'bonus_granter',
         ], true)) {
             return $facts->child_scope($kind, $id);
         }
@@ -375,7 +398,10 @@ final class PolicyEngine
             'not_found' => 404,
             default => 403,
         };
-        throw new Problem($status, $code, ErrorCodes::TITLES[$code] ?? $code);
+        $detail = $code === ErrorCodes::INSUFFICIENT_SCOPE
+            ? 'On a write, authority that rests only on the global-admin grant needs a secret key with the admin:write scope.'
+            : null;
+        throw new Problem($status, $code, ErrorCodes::TITLES[$code] ?? $code, $detail);
     }
 
     /** @internal the `authz.denied_burst` audit fields; the path is redacted (capability tokens never reach the log). */

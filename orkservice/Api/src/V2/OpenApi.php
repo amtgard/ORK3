@@ -32,7 +32,6 @@ use OpenApi\Attributes as OA;
 #[OA\Tag(name: 'Reference', description: 'Reference data that changes rarely: award definitions, classes, park titles and similar lists.' . OpenApi::TOLERANCE)]
 #[OA\Tag(name: 'Sessions', description: 'Sign in and sign out. A session token is sent as `Authorization: Bearer <token>`, never in a URL.' . OpenApi::TOLERANCE)]
 #[OA\Tag(name: 'Me', description: 'The signed-in player: profile, notifications and the sessions of the current account.' . OpenApi::TOLERANCE)]
-#[OA\Tag(name: 'Account', description: 'Account-level operations of the signed-in player, such as credentials and username checks.' . OpenApi::TOLERANCE)]
 #[OA\Tag(name: 'Players', description: 'Player profiles, classes, attendance summaries and officer notes. Real names and emails follow the website rules.' . OpenApi::TOLERANCE)]
 #[OA\Tag(name: 'Kingdoms', description: 'Kingdoms and principalities: details, officers, parks, players, awards and configuration.' . OpenApi::TOLERANCE)]
 #[OA\Tag(name: 'Parks', description: 'Parks: details, officers, park days, players and the park map.' . OpenApi::TOLERANCE)]
@@ -42,7 +41,6 @@ use OpenApi\Attributes as OA;
 #[OA\Tag(name: 'Attendance', description: 'Sign-ins at parks and events, and attendance links.' . OpenApi::TOLERANCE)]
 #[OA\Tag(name: 'Recommendations', description: 'Award recommendations, seconds and moderation.' . OpenApi::TOLERANCE)]
 #[OA\Tag(name: 'Courts', description: 'Court planning: courts, lines, notes, artisans and finalization. Court lines use If-Match.' . OpenApi::TOLERANCE)]
-#[OA\Tag(name: 'Media', description: 'Heraldry, banners and images. Uploads are multipart and re-encoded on the server.' . OpenApi::TOLERANCE)]
 #[OA\Tag(name: 'Reports', description: 'Read-only reports over attendance, awards, dues and activity.' . OpenApi::TOLERANCE)]
 #[OA\Tag(name: 'Recap', description: 'The stored weekly recap and its trend series.' . OpenApi::TOLERANCE)]
 // J-6 exception to "tag = path root": the explorer routes (/reports/population/*, /reports/awards/* explorer queries and
@@ -56,6 +54,21 @@ use OpenApi\Attributes as OA;
 #[OA\Tag(name: 'Qualification tests', description: 'Reeve and Corpora qualification tests: questions, sets and attempts.' . OpenApi::TOLERANCE)]
 #[OA\Tag(name: 'Bonus credits', description: 'Bonus credit categories and grants.' . OpenApi::TOLERANCE)]
 #[OA\Tag(name: 'IdP', description: 'Integration with the Amtgard identity provider. Secret keys only.' . OpenApi::TOLERANCE)]
+#[OA\Tag(name: 'Usernames', description: 'Whether a username is free to register. Rate limited per address and per signed-in player.' . OpenApi::TOLERANCE)]
+#[OA\Tag(name: 'Self-registration links', description: 'Capability links a park hands out so new players can register themselves. Possession of the link is the authorization; it never signs anyone in.' . OpenApi::TOLERANCE)]
+#[OA\Tag(name: 'Geocode', description: 'Address lookup for park and event forms, cached and capped per player per day.' . OpenApi::TOLERANCE)]
+// Tag = path root (J-4), with the rules for the roots Phase 3 adds (W-00.2, P3-07, CO-6). Family tasks follow these and
+// never edit this file:
+//   /attendance, /attendance-links                                              -> Attendance
+//   /survey-pages, /survey-questions, /survey-images, /survey-markdown-previews -> Surveys
+//   /bonus-credits                                                              -> Bonus credits
+//   /qual-open-attempts                                                         -> Qualification tests
+//   /awards (reads and writes)                                                  -> Reference
+//   /usernames                                                                  -> Usernames
+//   /self-registration-links                                                    -> Self-registration links
+//   /geocode                                                                    -> Geocode
+//   media writes under an entity (/players/{player_id}/heraldry, /parks/{park_id}/banner, ...) take the entity's tag;
+//   POST /parks/{park_id}/self-registration-links is Parks. The `Media` and `Account` tags are gone.
 #[OA\Tag(name: 'Admin', description: 'ORK administration for global admins: usage, audit and global settings.' . OpenApi::TOLERANCE)]
 #[OA\SecurityScheme(
     securityScheme: 'orkKey',
@@ -106,6 +119,7 @@ use OpenApi\Attributes as OA;
 #[OA\Parameter(parameter: 'QualQuestionId', name: 'qual_question_id', in: 'path', required: true, description: 'Qualification test question id.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 12))]
 #[OA\Parameter(parameter: 'QualSetId', name: 'qual_set_id', in: 'path', required: true, description: 'Qualification test question set id.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 12))]
 #[OA\Parameter(parameter: 'QualAttemptId', name: 'qual_attempt_id', in: 'path', required: true, description: 'Qualification test attempt id.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 12))]
+#[OA\Parameter(parameter: 'QualOpenAttemptId', name: 'qual_open_attempt_id', in: 'path', required: true, description: 'Id of a qualification test the player has started and not yet submitted (an open attempt). A submitted attempt has a `qual_attempt_id` instead.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 12))]
 #[OA\Parameter(parameter: 'BonusCreditCategoryId', name: 'bonus_credit_category_id', in: 'path', required: true, description: 'Bonus credit category id.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 12))]
 #[OA\Parameter(parameter: 'BonusCreditId', name: 'bonus_credit_id', in: 'path', required: true, description: 'Bonus credit id.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 12))]
 #[OA\Parameter(parameter: 'LinkToken', name: 'link_token', in: 'path', required: true, description: 'Capability token of a self-registration or attendance link. Possession is the authorization; it is not a credential and never identifies a player.', schema: new OA\Schema(type: 'string', minLength: 8, maxLength: 128, pattern: '^[A-Za-z0-9_-]{8,128}$', example: 'k3J9x0QmZr7Tq2Lw'))]
@@ -125,6 +139,7 @@ use OpenApi\Attributes as OA;
 #[OA\Parameter(parameter: 'Cursor', name: 'cursor', in: 'query', required: false, description: 'Opaque cursor from `meta.next_cursor` of the previous page. Bound to the operation and its filters; reusing it elsewhere is `400 invalid_cursor`.', schema: new OA\Schema(type: 'string', maxLength: 1024, example: 'eyJwIjpbMTJdfQ.c2ln'))]
 #[OA\Parameter(parameter: 'IdempotencyKey', name: 'Idempotency-Key', in: 'header', required: true, description: 'Client-chosen unique key for this write (a UUID is ideal). A retry with the same key and body replays the stored response with `Idempotent-Replayed: true`; a different body is `422 idempotency_key_reuse`.', schema: new OA\Schema(type: 'string', minLength: 8, maxLength: 128, example: '6f1c2a5e-4b7d-4c1e-9a3f-2d8e7b6c5a41'))]
 #[OA\Parameter(parameter: 'IfMatch', name: 'If-Match', in: 'header', required: true, description: 'The resource\'s current `etag` (from its body or `ETag` header). Missing is `428`, stale is `412`.', schema: new OA\Schema(type: 'string', maxLength: 255, example: '"rv-42"'))]
+#[OA\Parameter(parameter: 'Confirm', name: 'confirm', in: 'query', required: true, description: 'Must be `true`: this operation changes or removes many records at once. Anything else is `422`.', schema: new OA\Schema(type: 'boolean', example: true))]
 #[OA\Parameter(parameter: 'IfNoneMatch', name: 'If-None-Match', in: 'header', required: false, description: 'An `ETag` from an earlier response; the server answers `304 Not Modified` when it still matches.', schema: new OA\Schema(type: 'string', maxLength: 255, example: 'W/"5d41402abc4b2a76"'))]
 // Shared problem responses (RFC 9457 application/problem+json).
 #[OA\Response(response: 'Problem400', description: 'Malformed request (`bad_request`, `credentials_in_query`, `invalid_cursor`, ...).', content: new OA\MediaType(mediaType: 'application/problem+json', schema: new OA\Schema(ref: OpenApi::SCHEMA . 'Problem')))]

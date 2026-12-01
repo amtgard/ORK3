@@ -381,10 +381,21 @@ final class PlayersTest extends ApiTestCase
         }
         $this->assertSame(1, $this->noteCount($this->target), 'no refused request changed anything');
 
-        // the home-park officer, then the admin (the note is re-seeded after the deletes)
-        foreach ([$this->officer, $this->admin] as $actor) {
+        // W-00.2 (U-P3-2): the admin holds no grant over the target, so their writes need a key with admin:write.
+        foreach ($routes as [$method, $path, $body, $ok]) {
+            $r = $this->call($method, $path, ($body !== null ? ['body' => $body] : []) + ['key' => self::KEY, 'actor' => $this->admin]);
+            if ($method === 'GET') {
+                $this->assertSame(200, $r->status, 'reads are unchanged');
+            } else {
+                $this->assertProblem($r, 403, 'insufficient_scope');
+            }
+        }
+        $this->assertSame(1, $this->noteCount($this->target), 'no refused admin write changed anything');
+
+        // the home-park officer, then the admin with admin:write (the note is re-seeded after the deletes)
+        foreach ([[$this->officer, self::KEY], [$this->admin, $this->adminWriteKey()]] as [$actor, $key]) {
             foreach ($routes as [$method, $path, $body, $ok]) {
-                $r = $this->call($method, $path, ($body !== null ? ['body' => $body] : []) + ['key' => self::KEY, 'actor' => $actor]);
+                $r = $this->call($method, $path, ($body !== null ? ['body' => $body] : []) + ['key' => $key, 'actor' => $actor]);
                 $this->assertSame($ok, $r->status, "$method $path as $actor: " . $r->body);
             }
             $this->note = $this->fx->insert('mundane_note', ['mundane_id' => $this->target, 'note' => 'again', 'description' => '', 'given_by' => '', 'date' => '2026-09-02', 'date_complete' => '0000-00-00']);
@@ -500,6 +511,13 @@ final class PlayersTest extends ApiTestCase
         $this->assertProblem($this->call('POST', $this->notesPath(), ['key' => self::KEY, 'actor' => $this->officer, 'body' => self::NOTE]), 403, 'forbidden');
         $this->assertProblem($this->call('DELETE', $this->notesPath($this->note), ['key' => self::KEY, 'actor' => $this->officer]), 403, 'forbidden');
         $this->assertSame(1, $this->noteCount($this->target));
-        $this->assertSame(201, $this->call('POST', $this->notesPath(), ['key' => self::KEY, 'actor' => $this->admin, 'body' => self::NOTE])->status);
+        $this->assertProblem($this->call('POST', $this->notesPath(), ['key' => self::KEY, 'actor' => $this->admin, 'body' => self::NOTE]), 403, 'insufficient_scope');
+        $this->assertSame(201, $this->call('POST', $this->notesPath(), ['key' => $this->adminWriteKey(), 'actor' => $this->admin, 'body' => self::NOTE])->status);
+    }
+
+    /** A secret key owned by the admin with admin:write (W-00.2, U-P3-2: an admin's write without a scoped grant needs it). */
+    private function adminWriteKey(): array
+    {
+        return ['key_type' => 'secret', 'scopes' => ['players:read', 'attendance:read', 'players:sensitive', 'admin:write'], 'owner_mundane_id' => $this->admin];
     }
 }
