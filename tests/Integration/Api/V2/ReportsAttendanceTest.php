@@ -374,4 +374,188 @@ final class ReportsAttendanceTest extends ApiTestCase
         $after = $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'attendance WHERE kingdom_id = ' . $this->kingdom)->fetchColumn();
         $this->assertSame($before, $after);
     }
+
+    // ---- R-12.3 ---------------------------------------------------------------------------------------------------
+
+    /** A park officer (edit) of $this->park, plus dues and a waiver for alice, who is the player the reports show. */
+    private function officerAndDues(): void
+    {
+        $this->p['officer'] = $this->fx->player(['persona' => "RA{$this->tag} Officer", 'kingdom_id' => $this->kingdom, 'park_id' => $this->park, 'is_legend' => 0, 'penalty_box' => 0, 'restricted' => 0, 'suspended' => 0, 'active' => 1]);
+        $this->fx->insert('authorization', ['mundane_id' => $this->p['officer'], 'park_id' => $this->park, 'kingdom_id' => 0, 'event_id' => 0, 'unit_id' => 0, 'role' => 'edit']);
+        $this->fx->updatePlayer($this->p['alice'], ['waivered' => 1]);
+        $this->fx->insert('dues', ['mundane_id' => $this->p['alice'], 'kingdom_id' => $this->kingdom, 'park_id' => $this->park, 'dues_from' => date('Y-m-d', strtotime('-100 days')), 'dues_until' => date('Y-m-d', strtotime('+100 days')), 'dues_for_life' => 0, 'revoked' => 0]);
+    }
+
+    private function parkAttendance(array $extra, ?string $viewer = null, array $key = self::KEY): \Ork\Api\Kernel\Response
+    {
+        return $this->get('/v2/reports/park-attendance', $this->window() + $extra, $viewer, $key);
+    }
+
+    public function testBoundary123(): void
+    {
+        $w = $this->window();
+        $this->assertBoundary('getReportParkAttendance', [], null, $w + ['kingdom_id' => $this->kingdom]);
+        $this->assertBoundary('getReportNewPlayerAttendance', [], null, $w + ['kingdom_id' => $this->kingdom]);
+        $this->assertBoundary('listReportActivePlayers', [], null, ['kingdom_id' => $this->kingdom]);
+    }
+
+    public function testParkAttendanceAllParksIsKeylessAndNamesNoOne(): void
+    {
+        $r = $this->parkAttendance(['kingdom_id' => $this->kingdom, 'period' => 'annually']);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $d = $this->json($r)['data'];
+        $this->assertSame(2, $d['unique_players']);
+        $this->assertSame([], $d['players']);
+        $this->assertNotContains(0, array_column($d['parks'], 'park_id'), 'no empty trailing row');
+        $byPark = array_column($d['parks'], null, 'park_id');
+        $this->assertSame(4, $byPark[$this->park]['total_sign_ins']);
+        $this->assertSame(2, $byPark[$this->park]['unique_players']);
+        $this->assertSame(1, $byPark[$this->park2]['total_sign_ins']);
+        $this->assertSame(date('Y'), $byPark[$this->park]['period']);
+        $this->assertStringNotContainsString("RA{$this->tag} Alice", (string) $r->body);
+        $this->assertSame(200, $this->parkAttendance(['kingdom_id' => $this->kingdom], null, self::KEY)->status);
+        $this->assertSame(200, $this->get('/v2/reports/park-attendance', $this->window() + ['kingdom_id' => $this->kingdom], null, [], false)->status);
+        $this->assertStringContainsString('public', $this->header($r, 'Cache-Control'));
+    }
+
+    public function testParkAttendanceNeedsAKingdomOrAPark(): void
+    {
+        $this->assertProblem($this->parkAttendance([]), 422, 'validation_failed');
+        $this->assertSame(404, $this->parkAttendance(['kingdom_id' => 4294967290])->status);
+        $this->assertSame(422, $this->parkAttendance(['kingdom_id' => $this->kingdom, 'period' => 'daily'])->status);
+    }
+
+    public function testSinglePark401WithoutActorAndNeverFromCache(): void
+    {
+        $this->officerAndDues();
+        $q = ['park_id' => $this->park, 'period' => 'annually'];
+        $this->assertProblem($this->parkAttendance($q), 401, 'actor_required');
+        $this->assertProblem($this->parkAttendance($q, null, self::READ_KEY), 401, 'actor_required');
+        $warm = $this->parkAttendance($q, 'stranger');
+        $this->assertSame(200, $warm->status, (string) $warm->body);
+        // the answer is now in the server cache: an anonymous caller must still be refused, not served it
+        $this->assertProblem($this->parkAttendance($q), 401, 'actor_required');
+        $this->assertSame('private, no-store', $this->header($warm, 'Cache-Control'));
+        $this->assertProblem($this->parkAttendance(['park_id' => 4294967290], 'stranger'), 404, 'not_found');
+    }
+
+    public function testSingleParkTiersAndLeakCanary(): void
+    {
+        $this->officerAndDues();
+        $q = ['park_id' => $this->park, 'period' => 'annually'];
+        $stranger = $this->parkAttendance($q, 'stranger');
+        $this->assertSame(200, $stranger->status, (string) $stranger->body);
+        $d = $this->json($stranger)['data'];
+        $this->assertSame($this->park, $d['park_id']);
+        $this->assertSame([], $d['parks']);
+        $byPlayer = array_column($d['players'], null, 'player_id');
+        $this->assertSame(3, $byPlayer[$this->p['alice']]['sign_in_count']);
+        $this->assertArrayNotHasKey('waivered', $byPlayer[$this->p['alice']]);
+        $this->assertArrayNotHasKey('dues_paid', $byPlayer[$this->p['alice']]);
+        foreach (['alice', 'bob'] as $who) {
+            foreach (["ra$who{$this->tag}", "ra$who.{$this->tag}@example.org"] as $secret) {
+                $this->assertStringNotContainsString($secret, (string) $stranger->body);
+            }
+        }
+        foreach (["Alis{$this->tag}", "Quill{$this->tag}"] as $secret) {
+            $this->assertStringNotContainsString($secret, (string) $stranger->body);
+        }
+
+        $officer = $this->json($this->parkAttendance($q, 'officer'))['data'];
+        $row = array_column($officer['players'], null, 'player_id')[$this->p['alice']];
+        $this->assertTrue($row['waivered']);
+        $this->assertSame(date('Y-m-d', strtotime('+100 days')), $row['dues_paid']);
+        $bob = array_column($officer['players'], null, 'player_id')[$this->p['bob']];
+        $this->assertFalse($bob['waivered']);
+        $this->assertNull($bob['dues_paid']);
+        // an officer of another park sees neither
+        $far = $this->fx->player(['persona' => "RA{$this->tag} Far", 'kingdom_id' => $this->otherKingdom, 'park_id' => 0, 'is_legend' => 0, 'penalty_box' => 0, 'restricted' => 0, 'suspended' => 0, 'active' => 1]);
+        $this->p['far'] = $far;
+        $this->fx->insert('authorization', ['mundane_id' => $far, 'park_id' => 0, 'kingdom_id' => $this->otherKingdom, 'event_id' => 0, 'unit_id' => 0, 'role' => 'edit']);
+        $farRow = array_column($this->json($this->parkAttendance($q, 'far'))['data']['players'], null, 'player_id')[$this->p['alice']];
+        $this->assertArrayNotHasKey('waivered', $farRow);
+        // min_sign_ins and local_players_only
+        $min = $this->json($this->parkAttendance($q + ['min_sign_ins' => 3], 'stranger'))['data']['players'];
+        $this->assertSame([$this->p['alice']], array_column($min, 'player_id'));
+    }
+
+    public function testNewPlayerAttendanceSummaryIsKeyless(): void
+    {
+        $q = ['from' => date('Y-m-d', strtotime('-30 days')), 'to' => date('Y-m-d')];
+        $r = $this->get('/v2/reports/new-player-attendance', $q + ['kingdom_id' => $this->kingdom]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $d = $this->json($r)['data'];
+        $this->assertSame([], $d['players']);
+        $byPark = array_column($d['summary'], null, 'park_id');
+        $this->assertSame(2, $byPark[$this->park]['new_players']);
+        $this->assertSame(0, $byPark[$this->park2]['new_players']);
+        $this->assertNull($byPark[$this->park]['kingdom_id']);
+        $this->assertStringNotContainsString("RA{$this->tag} Alice", (string) $r->body);
+        $one = $this->json($this->get('/v2/reports/new-player-attendance', $q + ['park_id' => $this->park]))['data']['summary'];
+        $this->assertSame([$this->park], array_column($one, 'park_id'));
+        // no scope: one row per active kingdom
+        $all = $this->json($this->get('/v2/reports/new-player-attendance', $q))['data']['summary'];
+        $mine = array_column($all, null, 'kingdom_id')[$this->kingdom];
+        $this->assertSame(2, $mine['new_players']);
+        $this->assertNull($mine['park_id']);
+    }
+
+    public function testNewPlayerDetailsNeedAnActor(): void
+    {
+        $q = ['from' => date('Y-m-d', strtotime('-30 days')), 'to' => date('Y-m-d'), 'kingdom_id' => $this->kingdom, 'include_player_details' => 'true'];
+        $this->assertProblem($this->get('/v2/reports/new-player-attendance', $q), 401, 'actor_required');
+        $r = $this->get('/v2/reports/new-player-attendance', $q, 'stranger');
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $players = array_column($this->json($r)['data']['players'], null, 'player_id');
+        $this->assertSame(3, $players[$this->p['alice']]['visits_in_period']);
+        $this->assertSame($this->park, $players[$this->p['alice']]['park_id']);
+        $this->assertSame(date('Y-m-d', strtotime('-28 days')), $players[$this->p['alice']]['first_sign_in']);
+        $this->assertStringNotContainsString("Quill{$this->tag}", (string) $r->body);
+        $this->assertStringNotContainsString("ralice{$this->tag}", (string) $r->body);
+        // not from the cache for an anonymous caller after it was warmed
+        $this->assertProblem($this->get('/v2/reports/new-player-attendance', $q), 401, 'actor_required');
+        // details without a scope
+        unset($q['kingdom_id']);
+        $this->assertProblem($this->get('/v2/reports/new-player-attendance', $q, 'stranger'), 422, 'validation_failed');
+        $this->assertProblem($this->get('/v2/reports/new-player-attendance', $q + ['kingdom_id' => $this->kingdom, 'park_id' => $this->park], 'stranger'), 422, 'validation_failed');
+    }
+
+    public function testActivePlayersNeedsAnActorAndTiersDuesAndWaiver(): void
+    {
+        $this->officerAndDues();
+        $q = ['kingdom_id' => $this->kingdom, 'minimum_days' => 1, 'minimum_credits' => 1];
+        $this->assertProblem($this->get('/v2/reports/active-players', $q, null, self::KEY, false), 401, 'key_required');
+        $this->assertProblem($this->get('/v2/reports/active-players', $q, null, self::READ_KEY), 401, 'actor_required');
+        $r = $this->get('/v2/reports/active-players', $q, 'stranger', self::READ_KEY);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $rows = array_column($this->json($r)['data'], null, 'player_id');
+        $this->assertSame(3, $rows[$this->p['alice']]['days_attended']);
+        $this->assertSame($this->park, $rows[$this->p['alice']]['park_id']);
+        $this->assertArrayNotHasKey('dues_paid', $rows[$this->p['alice']]);
+        $this->assertArrayNotHasKey('waivered', $rows[$this->p['alice']]);
+        $this->assertStringNotContainsString("Quill{$this->tag}", (string) $r->body);
+        $this->assertStringNotContainsString("ralice.{$this->tag}@example.org", (string) $r->body);
+        // a key without reports:read is refused
+        $this->assertProblem($this->get('/v2/reports/active-players', $q, 'officer', self::KEY), 403, 'insufficient_scope');
+
+        $officer = array_column($this->json($this->get('/v2/reports/active-players', $q, 'officer', self::READ_KEY))['data'], null, 'player_id');
+        $this->assertTrue($officer[$this->p['alice']]['dues_paid']);
+        $this->assertTrue($officer[$this->p['alice']]['waivered']);
+        $this->assertFalse($officer[$this->p['bob']]['dues_paid']);
+        // the officer answer is not served to the stranger afterwards
+        $again = array_column($this->json($this->get('/v2/reports/active-players', $q, 'stranger', self::READ_KEY))['data'], null, 'player_id');
+        $this->assertArrayNotHasKey('dues_paid', $again[$this->p['alice']]);
+        // park scope and minimums
+        $byPark = $this->json($this->get('/v2/reports/active-players', ['park_id' => $this->park, 'minimum_days' => 3, 'minimum_credits' => 1], 'stranger', self::READ_KEY))['data'];
+        $this->assertSame([$this->p['alice']], array_column($byPark, 'player_id'));
+    }
+
+    public function testActivePlayersValidation(): void
+    {
+        foreach ([[], ['kingdom_id' => $this->kingdom, 'park_id' => $this->park], ['kingdom_id' => $this->kingdom, 'months' => 3, 'weeks' => 5]] as $q) {
+            $this->assertProblem($this->get('/v2/reports/active-players', $q, 'stranger', self::READ_KEY), 422, 'validation_failed');
+        }
+        $this->assertSame(404, $this->get('/v2/reports/active-players', ['kingdom_id' => 4294967290], 'stranger', self::READ_KEY)->status);
+        $this->assertSame(422, $this->get('/v2/reports/active-players', ['kingdom_id' => $this->kingdom, 'months' => 99], 'stranger', self::READ_KEY)->status);
+    }
 }
