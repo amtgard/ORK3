@@ -361,8 +361,11 @@ final class PlayersTest extends ApiTestCase
             // the scope check runs before the policy: an officer with a key lacking the scope is still refused
             $this->assertProblem($this->call($method, $path, $o + ['key' => $noScope, 'actor' => $this->officer]), 403, 'insufficient_scope');
             $this->assertProblem($this->call($method, $path, $o + ['key' => self::KEY]), 401, 'actor_required');
+            // A route that names a note resolves its player from the note (a fact reference): a refused caller gets
+            // 404, the same as for a note under the wrong player, so the status is no ownership oracle (F-30 G-05).
+            [$status, $code] = str_contains($path, '/notes/') ? [404, 'not_found'] : [403, 'forbidden'];
             foreach ([$this->stranger, $this->target, $this->farOfficer] as $actor) {
-                $this->assertProblem($this->call($method, $path, $o + ['key' => self::KEY, 'actor' => $actor]), 403, 'forbidden');
+                $this->assertProblem($this->call($method, $path, $o + ['key' => self::KEY, 'actor' => $actor]), $status, $code);
             }
             $unknown = str_replace("/players/{$this->target}/", '/players/2147000000/', $path);
             $this->assertProblem($this->call($method, $unknown, $o + ['key' => self::KEY, 'actor' => $this->admin]), 404, 'not_found');
