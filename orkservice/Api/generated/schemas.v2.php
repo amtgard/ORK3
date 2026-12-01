@@ -1594,6 +1594,196 @@ return [
             'option_roles',
         ],
     ],
+    'Unit' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'unit_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'type' => [
+                'type' => 'string',
+                'nullable' => true,
+                'enum' => [
+                    'company',
+                    'household',
+                    'event',
+                ],
+                'visibility' => 'public',
+            ],
+            'active' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'description' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'history' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'url' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'heraldry_url' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'unit_id',
+            'name',
+            'type',
+            'active',
+            'description',
+            'history',
+            'url',
+            'heraldry_url',
+        ],
+    ],
+    'UnitActivity' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'unit_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'active_member_count' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'unit_id',
+            'active_member_count',
+        ],
+    ],
+    'UnitMember' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'member_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'role' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'captain',
+                    'lord',
+                    'member',
+                    'owner',
+                    'organizer',
+                ],
+                'visibility' => 'public',
+            ],
+            'title' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'player' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'public',
+                    ],
+                    'persona' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'visibility' => 'public',
+                    ],
+                    'park_name' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'visibility' => 'public',
+                    ],
+                    'kingdom_name' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'active' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'suspended' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'is_legend' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'banned' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'visibility' => 'officer',
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                    'persona',
+                    'park_id',
+                    'park_name',
+                    'kingdom_id',
+                    'kingdom_name',
+                    'active',
+                    'suspended',
+                    'is_legend',
+                ],
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'member_id',
+            'role',
+            'title',
+            'player',
+        ],
+    ],
     'UnitSummary' => [
         'type' => 'object',
         'nullable' => false,

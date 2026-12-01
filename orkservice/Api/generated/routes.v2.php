@@ -22,6 +22,8 @@ return [
         'GET /v2/reference/schedule-categories' => 23,
         'GET /v2/reference/survey-question-types' => 24,
         'GET /v2/reference/voting-rules' => 25,
+        'GET /v2/units' => 27,
+        'GET /v2/units/activity' => 28,
         'POST /v2/me/authorization-checks' => 4,
         'POST /v2/me/sessions/current/rotate' => 9,
         'POST /v2/sessions' => 26,
@@ -53,6 +55,13 @@ return [
                 12,
             ],
             [
+                '#^/v2/units/(\\d+)$#D',
+                [
+                    'unit_id',
+                ],
+                29,
+            ],
+            [
                 '#^/v2/kingdoms/(\\d+)/voting\\-rules$#D',
                 [
                     'kingdom_id',
@@ -72,6 +81,13 @@ return [
                     'player_id',
                 ],
                 14,
+            ],
+            [
+                '#^/v2/units/(\\d+)/members$#D',
+                [
+                    'unit_id',
+                ],
+                30,
             ],
         ],
         'PATCH' => [
@@ -1377,6 +1393,226 @@ return [
             'replaces' => [
                 'Authorization/Authorize',
             ],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => false,
+        ],
+        [
+            'id' => 'listUnits',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\UnitsResource',
+                'list',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => 300,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'q' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'minLength' => 1,
+                        'maxLength' => 100,
+                    ],
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'limit' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 200,
+                        'default' => 50,
+                    ],
+                    'cursor' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 1024,
+                    ],
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'UnitSummary',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Search/Unit',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => false,
+        ],
+        [
+            'id' => 'listUnitsActivity',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\UnitsResource',
+                'activity',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => 300,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'ids' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'minItems' => 1,
+                        'maxItems' => 25,
+                        'items' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'minimum' => 1,
+                            'maximum' => 4294967295,
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'ids',
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'UnitActivity',
+                'collection' => true,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => false,
+        ],
+        [
+            'id' => 'getUnit',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\UnitsResource',
+                'get',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => 300,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'unit_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'Unit',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Unit/GetUnit',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => false,
+        ],
+        [
+            'id' => 'listUnitMembers',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\UnitsResource',
+                'listMembers',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => 300,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'unit_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'UnitMember',
+                'collection' => true,
+            ],
+            'replaces' => [],
             'deprecated' => false,
             'sunset' => null,
             'person_level' => false,

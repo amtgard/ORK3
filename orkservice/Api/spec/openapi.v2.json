@@ -1507,6 +1507,265 @@
                     "Authorization/Authorize"
                 ]
             }
+        },
+        "/v2/units": {
+            "get": {
+                "tags": [
+                    "Units"
+                ],
+                "summary": "List and search units",
+                "description": "Returns active units ordered by name, one page at a time: id, name, type. Filter by a name fragment (`q`), and by `kingdom_id` or `park_id`, which keep the units that have at least one active member whose home kingdom (principalities included where the kingdom counts them in its statistics) or home park matches. Retired units are not listed; fetch one by id to see it. Pages are stable while units are added. Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.",
+                "operationId": "listUnits",
+                "parameters": [
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "description": "Part of the unit name.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 100,
+                            "minLength": 1,
+                            "example": "silver"
+                        }
+                    },
+                    {
+                        "name": "kingdom_id",
+                        "in": "query",
+                        "description": "Keep units with an active member living in this kingdom.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 3
+                        }
+                    },
+                    {
+                        "name": "park_id",
+                        "in": "query",
+                        "description": "Keep units with an active member living in this park.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 7
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/Limit"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Cursor"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "One page of units.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UnitSummaryListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 300,
+                "x-ork-person-level": false,
+                "x-ork-replaces": [
+                    "Search/Unit"
+                ]
+            }
+        },
+        "/v2/units/activity": {
+            "get": {
+                "tags": [
+                    "Units"
+                ],
+                "summary": "Get recent activity of several units",
+                "description": "Returns, for up to 25 units named in `ids`, how many distinct members signed in during the last twelve months. Unknown unit ids are left out; a unit nobody signed in for reads 0. Results are shared for five minutes. Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.",
+                "operationId": "listUnitsActivity",
+                "parameters": [
+                    {
+                        "name": "ids",
+                        "in": "query",
+                        "description": "Comma-separated unit ids, at most 25.",
+                        "required": true,
+                        "style": "form",
+                        "explode": false,
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "integer",
+                                "format": "int64",
+                                "maximum": 4294967295,
+                                "minimum": 1
+                            },
+                            "maxItems": 25,
+                            "minItems": 1,
+                            "example": [
+                                21,
+                                22
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Activity counts by unit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UnitActivityListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 300,
+                "x-ork-person-level": false
+            }
+        },
+        "/v2/units/{unit_id}": {
+            "get": {
+                "tags": [
+                    "Units"
+                ],
+                "summary": "Get a unit",
+                "description": "Returns one unit: name, type, whether it is retired, its description and history (Markdown), its link and its heraldry image. The roster is `/units/{unit_id}/members`. A retired unit can still be fetched. Anyone may call it, with or without a key.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.",
+                "operationId": "getUnit",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/UnitId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The unit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UnitEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 300,
+                "x-ork-person-level": false,
+                "x-ork-replaces": [
+                    "Unit/GetUnit"
+                ]
+            }
+        },
+        "/v2/units/{unit_id}/members": {
+            "get": {
+                "tags": [
+                    "Units"
+                ],
+                "summary": "List the members of a unit",
+                "description": "Returns the unit's active members, ordered by persona: the unit role and title, and who they are (persona, home park and kingdom, status flags). Real names and emails are never included. A Legend stays on the list, flagged. The list holds at most 1000 members. Anyone may call it, with or without a key.\n\nWith a Bearer token: the banned flag of each member the caller is an officer over\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.",
+                "operationId": "listUnitMembers",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/UnitId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The members.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UnitMemberListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    },
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 300,
+                "x-ork-person-level": false,
+                "x-ork-actor-adds": "the banned flag of each member the caller is an officer over"
+            }
         }
     },
     "components": {
@@ -4428,6 +4687,320 @@
                     }
                 }
             },
+            "Unit": {
+                "description": "A unit (company, household or event unit) with its public profile.",
+                "required": [
+                    "unit_id",
+                    "name",
+                    "type",
+                    "active",
+                    "description",
+                    "history",
+                    "url",
+                    "heraldry_url"
+                ],
+                "properties": {
+                    "unit_id": {
+                        "description": "Unit id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 21,
+                        "x-ork-visibility": "public"
+                    },
+                    "name": {
+                        "description": "Unit name.",
+                        "type": "string",
+                        "example": "The Silver Hand",
+                        "x-ork-visibility": "public"
+                    },
+                    "type": {
+                        "description": "Kind of unit; null when the stored type is empty.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "enum": [
+                            "company",
+                            "household",
+                            "event"
+                        ],
+                        "example": "company",
+                        "x-ork-visibility": "public"
+                    },
+                    "active": {
+                        "description": "False when the unit is retired.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    },
+                    "description": {
+                        "description": "Description, Markdown text; null when empty.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "A company of the Rising Winds.",
+                        "x-ork-visibility": "public"
+                    },
+                    "history": {
+                        "description": "History, Markdown text; null when empty.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Founded in the spring of 2012.",
+                        "x-ork-visibility": "public"
+                    },
+                    "url": {
+                        "description": "The unit's own web page; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "https://example.org/silver-hand",
+                        "x-ork-visibility": "public"
+                    },
+                    "heraldry_url": {
+                        "description": "Absolute URL of the unit's heraldry image; null when none was uploaded.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "https://ork.amtgard.com/assets/heraldry/unit/00021.png?v=1700000000",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "UnitActivity": {
+                "description": "How many distinct members of a unit signed in during the last twelve months.",
+                "required": [
+                    "unit_id",
+                    "active_member_count"
+                ],
+                "properties": {
+                    "unit_id": {
+                        "description": "Unit id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 21,
+                        "x-ork-visibility": "public"
+                    },
+                    "active_member_count": {
+                        "description": "Distinct members with at least one sign-in in the last twelve months.",
+                        "type": "integer",
+                        "minimum": 0,
+                        "example": 9,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "UnitActivityListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `UnitActivity`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `UnitActivity` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/UnitActivity"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "UnitEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `Unit`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/Unit"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "UnitMember": {
+                "description": "A member of a unit: the unit role and title, and who the member is.",
+                "required": [
+                    "member_id",
+                    "role",
+                    "title",
+                    "player"
+                ],
+                "properties": {
+                    "member_id": {
+                        "description": "Membership id (the id the unit member write operations take).",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 4401,
+                        "x-ork-visibility": "public"
+                    },
+                    "role": {
+                        "description": "Role in the unit.",
+                        "type": "string",
+                        "enum": [
+                            "captain",
+                            "lord",
+                            "member",
+                            "owner",
+                            "organizer"
+                        ],
+                        "example": "captain",
+                        "x-ork-visibility": "public"
+                    },
+                    "title": {
+                        "description": "Title the member holds in the unit; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Quartermaster",
+                        "x-ork-visibility": "public"
+                    },
+                    "player": {
+                        "$ref": "#/components/schemas/PlayerSummary",
+                        "description": "The member.",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "UnitMemberListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `UnitMember`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `UnitMember` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/UnitMember"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
             "UnitSummary": {
                 "description": "A unit (company or household) as another item embeds or lists it.",
                 "required": [
@@ -4465,6 +5038,70 @@
                     }
                 },
                 "type": "object"
+            },
+            "UnitSummaryListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `UnitSummary`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `UnitSummary` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/UnitSummary"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
             },
             "VotingRuleSet": {
                 "description": "A kingdom's stored voting-eligibility rules, as the voting eligibility report applies them. A rule the kingdom does not use is 0 or false (membership_mode defaults to park_member_since).",
