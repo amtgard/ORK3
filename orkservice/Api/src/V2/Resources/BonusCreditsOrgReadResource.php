@@ -106,13 +106,14 @@ final class BonusCreditsOrgReadResource extends BonusCreditsMapping
         path: '/v2/players/{player_id}/bonus-credits',
         operationId: 'listPlayerBonusCredits',
         summary: 'List a player\'s bonus credits',
-        description: 'Lists the bonus credits a player holds (class credits that are not attendance), newest first (at most 500). Only the player themself and officers '
-            . 'who may grant credits at the player\'s home park (the website\'s rule) may call it. Revoked credits are an officer\'s view: `include_revoked` is refused (403) for the player themself.',
+        description: 'Lists the bonus credits a player holds (class credits that are not attendance), newest first (at most 500). Only the player themself, or an officer '
+            . 'with edit authority over the player\'s home park or kingdom who may also grant credits there, may call it; a granter who holds no officer authorization is refused here though the website shows them. '
+            . 'Revoked credits are an officer\'s view: `include_revoked` is refused (403) for the player themself.',
         tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/PlayerId'),
-            new OA\Parameter(name: 'include_revoked', in: 'query', required: false, description: 'Also list revoked credits. Needs edit authority over the player\'s home park or kingdom.', schema: new OA\Schema(type: 'boolean', default: false, example: false)),
+            new OA\Parameter(name: 'include_revoked', in: 'query', required: false, description: 'Also list revoked credits. Needs edit authority over the player\'s home park or kingdom and the right to grant credits there.', schema: new OA\Schema(type: 'boolean', default: false, example: false)),
         ],
         responses: [
             new OA\Response(response: 200, description: 'The credits.', content: new OA\JsonContent(ref: '#/components/schemas/BonusCreditListEnvelope')),
