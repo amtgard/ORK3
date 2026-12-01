@@ -54,6 +54,8 @@ final class AuthFailGuardTest extends TestCase
             'invalid_key' => 'invalid_key', 'key_required' => 'key_required', 'key_revoked' => 'key_revoked',
             'key_expired' => 'key_expired', 'invalid_token' => 'invalid_token', 'token_expired' => 'token_expired',
             'invalid_credentials' => 'invalid_credentials',
+            // M-1: only a known non-credential code is exempt; an empty or unknown code counts.
+            'empty' => '', 'unknown' => 'something_new',
         ]);
     }
 
@@ -89,7 +91,12 @@ final class AuthFailGuardTest extends TestCase
             $g->handle($this->req(), $problem('invalid_token'));
         }
         $this->assertTrue($this->isLimited($g));
-        // A bare 401 that carries no code is counted, as it cannot be shown not to be a credential failure.
+        // A bare 401 that carries no code, or an unreadable body, is counted.
+        $junk = $this->req('198.51.100.9');
+        for ($i = 0; $i < Limits::AUTH_FAIL_PER_MINUTE; $i++) {
+            $g->handle($junk, static fn () => new Response(401, [], '{not json'));
+        }
+        $this->assertTrue($this->isLimited($g, $junk));
         $other = $this->req('198.51.100.8');
         for ($i = 0; $i < Limits::AUTH_FAIL_PER_MINUTE; $i++) {
             $g->handle($other, static fn () => new Response(401));

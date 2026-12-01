@@ -13,17 +13,15 @@ use Ork\Api\RateLimit\Limiter;
 
 /**
  * Failed-authentication bucket (30/min per IP, 3.10 position 9). Checked before any
- * key or token lookup so guessing costs no database work. A 401 from the layers inside
- * counts as one failure only when it is a credential failure (F-30 G-18): a bad, revoked
- * or expired key, a missing key, a bad or expired token, wrong credentials. `actor_required`
- * is a keyed caller using an actor route without a token, not a guess, and never counts.
- * A 401 Response whose problem code cannot be read is counted.
+ * key or token lookup so guessing costs no database work. Every 401 from the layers inside
+ * counts as one failure except a known non-credential refusal (F-30 G-18): `actor_required`
+ * is a keyed caller using an actor route without a token, not a guess. A 401 with an empty,
+ * unknown or unreadable code counts.
  */
 final class AuthFailGuard implements Middleware
 {
-    private const CREDENTIAL_CODES = [
-        ErrorCodes::INVALID_KEY, ErrorCodes::INVALID_TOKEN, ErrorCodes::TOKEN_EXPIRED, ErrorCodes::INVALID_CREDENTIALS,
-    ];
+    /** 401 codes that are not a failed credential and so never count. */
+    private const NOT_CREDENTIAL_FAILURES = [ErrorCodes::ACTOR_REQUIRED];
 
     public function __construct(private readonly Limiter $limiter)
     {
@@ -50,10 +48,10 @@ final class AuthFailGuard implements Middleware
         return $response;
     }
 
-    /** null (unknown) counts: only a code shown to be something else is exempt. */
+    /** null (unreadable) counts: only a code known not to be a credential failure is exempt. */
     private static function isCredentialFailure(?string $code): bool
     {
-        return $code === null || in_array($code, self::CREDENTIAL_CODES, true) || str_starts_with($code, 'key_');
+        return !in_array($code, self::NOT_CREDENTIAL_FAILURES, true);
     }
 
     private static function codeOf(Response $response): ?string
