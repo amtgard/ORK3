@@ -322,4 +322,177 @@ final class AttendanceReadTest extends ApiTestCase
         $other = $this->get('/v2/me/attendance/last-class', ['key' => self::ACCOUNT_KEY, 'actor' => $w->scheduleStaff, 'query' => ['player_id' => $w->stranger, 'MundaneId' => $w->stranger]]);
         $this->assertSame(['class_id' => null, 'class_name' => null], $this->json($other)['data']);
     }
+
+    // ---- R-10.3: attendance links ----------------------------------------------------------------------------------
+
+    private const WRITE_KEY = ['key_type' => 'secret', 'scopes' => ['attendance:write']];
+
+    /** @var array<string,string> link tokens by label */
+    private array $tok = [];
+    private int $eventCreateHolder = 0;
+
+    private function link(string $label, array $values): string
+    {
+        $token = bin2hex(random_bytes(24));
+        $this->fx->insert('attendance_link', $values + [
+            'token' => $token, 'park_id' => 0, 'kingdom_id' => 0, 'by_whom_id' => $this->w->eventOfficer, 'credits' => 1, 'online' => 0,
+            'expires_at' => gmdate('Y-m-d H:i:s', time() + 3600), 'created_at' => gmdate('Y-m-d H:i:s'),
+        ]);
+        return $this->tok[$label] = $token;
+    }
+
+    /** park + kingdom + event links, one expired and one revoked; a park officer, an attendance-staff member and a stranger */
+    private function linkWorld(): int
+    {
+        $w = $this->w;
+        $this->link('park', ['park_id' => $w->park, 'credits' => 2.5]);
+        $this->link('parkOnline', ['park_id' => $w->park, 'online' => 1, 'expires_at' => gmdate('Y-m-d H:i:s', time() + 7200)]);
+        $this->link('expired', ['park_id' => $w->park, 'expires_at' => gmdate('Y-m-d H:i:s', time() - 60)]);
+        $this->link('revoked', ['park_id' => $w->park, 'revoked_at' => gmdate('Y-m-d H:i:s')]);
+        $this->link('far', ['park_id' => $w->farPark]);
+        $this->link('kingdom', ['kingdom_id' => $w->kingdom]);
+        $this->link('event', ['event_id' => $w->published, 'event_calendardetail_id' => $w->publishedOcc]);
+        $this->fx->insert('authorization', ['mundane_id' => $w->creator, 'park_id' => $w->park, 'kingdom_id' => 0, 'event_id' => 0, 'unit_id' => 0, 'role' => 'edit']);
+        // EventCapPolicy 'attendance' needs CREATE authority over the event (CanManageEventDetail), the role above 'edit'.
+        $this->eventCreateHolder = $this->fx->player(['persona' => "{$w->tag} EvCreate", 'kingdom_id' => $w->kingdom, 'park_id' => $w->park]);
+        $this->fx->insert('authorization', ['mundane_id' => $this->eventCreateHolder, 'park_id' => 0, 'kingdom_id' => 0, 'event_id' => $w->published, 'unit_id' => 0, 'role' => 'create']);
+        $staff = $this->fx->player(['persona' => "{$w->tag} Gate", 'kingdom_id' => $w->kingdom, 'park_id' => $w->park]);
+        $w->staff($w->publishedOcc, $staff, 'Gate', ['can_attendance' => 1]);
+        return $staff;
+    }
+
+    public function testBoundaryCasesLinks(): void
+    {
+        $this->linkWorld();
+        $this->assertBoundary('listAttendanceLinks', [], null, ['scope_type' => 'park', 'scope_id' => $this->w->park]);
+        $this->assertBoundary('getAttendanceLinkByToken', ['link_token' => $this->tok['park']]);
+        $this->assertBoundary('getMyAttendanceLinkSignIn', ['link_token' => $this->tok['park']]);
+    }
+
+    public function testListLinksForAParkOfficer(): void
+    {
+        $this->linkWorld();
+        $w = $this->w;
+        $r = $this->get('/v2/attendance-links', ['key' => self::WRITE_KEY, 'actor' => $w->creator, 'query' => ['scope_type' => 'park', 'scope_id' => $w->park]]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'AttendanceLink');
+        $b = $this->json($r);
+        // Active links only (not expired, not revoked), latest expiry first; no other park's.
+        $this->assertSame([$this->tok['parkOnline'], $this->tok['park']], array_column($b['data'], 'link_token'));
+        $this->assertSame($w->park, $b['data'][0]['park_id']);
+        $this->assertTrue($b['data'][0]['online']);
+        $this->assertSame(2.5, (float) $b['data'][1]['credits']);
+        $this->assertSame(2, $b['meta']['count']);
+        // The secrets are never cached, and an ETag never turns into a shared cache entry.
+        $this->assertStringContainsString('no-store', $this->header($r, 'Cache-Control'));
+        $this->assertStringNotContainsString('public', $this->header($r, 'Cache-Control'));
+        $this->assertStringNotContainsString($this->tok['expired'], (string) $r->body);
+        $this->assertStringNotContainsString($this->tok['far'], (string) $r->body);
+        // Read purity: listing never touches the rows.
+        $n = (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'attendance_link WHERE park_id = ' . $w->park . ' AND revoked_at IS NULL')->fetchColumn();
+        $this->assertSame(3, $n);
+    }
+
+    public function testListLinksKingdomEventAndRefusals(): void
+    {
+        $staff = $this->linkWorld();
+        $w = $this->w;
+        $k = $this->get('/v2/attendance-links', ['key' => self::WRITE_KEY, 'actor' => $w->admin, 'query' => ['scope_type' => 'kingdom', 'scope_id' => $w->kingdom]]);
+        $this->assertSame(200, $k->status, (string) $k->body);
+        $this->assertSame([$this->tok['kingdom']], array_column($this->json($k)['data'], 'link_token'));
+        $this->assertNull($this->json($k)['data'][0]['park_id']);
+
+        $e = $this->get('/v2/attendance-links', ['key' => self::WRITE_KEY, 'actor' => $this->eventCreateHolder, 'query' => ['event_id' => $w->published]]);
+        $this->assertSame(200, $e->status, (string) $e->body);
+        $this->assertSame([$this->tok['event']], array_column($this->json($e)['data'], 'link_token'));
+
+        // Event staff with the attendance flag pass the policy and the domain only with their occurrence.
+        $withOcc = $this->get('/v2/attendance-links', ['key' => self::WRITE_KEY, 'actor' => $staff, 'query' => ['event_id' => $w->published, 'occurrence_id' => $w->publishedOcc]]);
+        $this->assertSame(200, $withOcc->status, (string) $withOcc->body);
+        $this->assertCount(1, $this->json($withOcc)['data']);
+        // Known limitation (R-10 report, concern 2): link_token is officer tier and event staff are not officers (edit authority) of the
+        // event, so they get the link without its secret. Change this assertion with the tier if the orchestrator rules otherwise.
+        $this->assertArrayNotHasKey('link_token', $this->json($withOcc)['data'][0]);
+        $this->assertArrayHasKey('link_token', $this->json($e)['data'][0]);
+        $noOcc = $this->get('/v2/attendance-links', ['key' => self::WRITE_KEY, 'actor' => $staff, 'query' => ['event_id' => $w->published]]);
+        $this->assertContains($noOcc->status, [403, 404], (string) $noOcc->body);
+
+        // An event 'edit' holder is not enough (the policy asks for the attendance cap, which needs create authority).
+        $this->assertContains($this->get('/v2/attendance-links', ['key' => self::WRITE_KEY, 'actor' => $w->eventOfficer, 'query' => ['event_id' => $w->published]])->status, [403, 404]);
+
+        // A stranger and an officer of another park never see the secrets, whatever scope they name.
+        foreach ([$w->stranger, $w->farOfficer] as $actor) {
+            foreach ([['scope_type' => 'park', 'scope_id' => $w->park], ['scope_type' => 'kingdom', 'scope_id' => $w->kingdom], ['event_id' => $w->published]] as $query) {
+                $r = $this->get('/v2/attendance-links', ['key' => self::WRITE_KEY, 'actor' => $actor, 'query' => $query]);
+                $this->assertContains($r->status, [403, 404], json_encode($query) . ' ' . $r->body);
+                foreach ($this->tok as $t) {
+                    $this->assertStringNotContainsString($t, (string) $r->body);
+                }
+            }
+        }
+        // An occurrence that is not the event's: 404 for a caller the event allows (P2-04).
+        $this->assertProblem($this->get('/v2/attendance-links', ['key' => self::WRITE_KEY, 'actor' => $this->eventCreateHolder, 'query' => ['event_id' => $w->published, 'occurrence_id' => $w->kingdomOcc]]), 404, 'not_found');
+        $this->assertProblem($this->get('/v2/attendance-links', ['key' => self::WRITE_KEY, 'actor' => $w->admin, 'query' => ['scope_type' => 'park', 'scope_id' => 2147000000]]), 404, 'not_found');
+    }
+
+    public function testListLinksRejectsBothScopes(): void
+    {
+        $this->linkWorld();
+        $w = $this->w;
+        $r = $this->get('/v2/attendance-links', ['key' => self::WRITE_KEY, 'actor' => $w->admin, 'query' => ['scope_type' => 'park', 'scope_id' => $w->park, 'event_id' => $w->published]]);
+        $this->assertProblem($r, 422, 'validation_failed');
+        $this->assertProblem($this->get('/v2/attendance-links', ['key' => self::WRITE_KEY, 'actor' => $w->admin, 'query' => ['scope_type' => 'planet', 'scope_id' => 1]]), 422, 'validation_failed');
+    }
+
+    public function testLinkInfoByTokenNeverEchoesTheToken(): void
+    {
+        $this->linkWorld();
+        $w = $this->w;
+        $r = $this->get('/v2/attendance-links/by-token/' . $this->tok['park']); // no key: scope public
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'AttendanceLinkInfo');
+        $d = $this->json($r)['data'];
+        $this->assertSame('park', $d['scope_type']);
+        $this->assertSame($w->park, $d['park_id']);
+        $this->assertSame(2.5, (float) $d['credits']);
+        $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/', $d['expires_at']);
+        $this->assertStringNotContainsString($this->tok['park'], json_encode($d)); // the token is not in data
+        $this->assertStringContainsString('no-store', $this->header($r, 'Cache-Control'));
+        $e = $this->json($this->get('/v2/attendance-links/by-token/' . $this->tok['event']))['data'];
+        $this->assertSame(['event', $w->published, $w->publishedOcc, "{$w->tag} Published Melee"], [$e['scope_type'], $e['event_id'], $e['occurrence_id'], $e['event_name']]);
+        $this->assertSame('kingdom', $this->json($this->get('/v2/attendance-links/by-token/' . $this->tok['kingdom']))['data']['scope_type']);
+        // Expired, revoked, unknown and malformed tokens: one generic 404, with no domain text and no token in the body.
+        foreach ([$this->tok['expired'], $this->tok['revoked'], bin2hex(random_bytes(24)), 'abcdefgh12345678', 'xyz_not-hex-but-valid-shape'] as $bad) {
+            $n = $this->get('/v2/attendance-links/by-token/' . $bad);
+            $this->assertProblem($n, 404, 'not_found');
+            $this->assertStringNotContainsString($bad, (string) $n->body);
+            $this->assertArrayNotHasKey('detail', $this->json($n));
+        }
+        $this->assertProblem($this->get('/v2/attendance-links/by-token/short'), 422, 'validation_failed');
+    }
+
+    public function testMyExistingSignIn(): void
+    {
+        $this->linkWorld();
+        $w = $this->w;
+        $today = date('Y-m-d');
+        $this->attend($w->stranger, $today, $w->park, $w->kingdom, ['class_id' => 6]);
+        $k = ['key' => ['key_type' => 'secret', 'scopes' => ['attendance:read']]];
+        $path = fn (string $l): string => '/v2/attendance-links/by-token/' . $this->tok[$l] . '/sign-ins/me';
+
+        $park = $this->get($path('park'), $k + ['actor' => $w->stranger]);
+        $this->assertSame(200, $park->status, (string) $park->body);
+        $this->assertMatchesSchema($park, 'AttendanceExistingSignin');
+        $d = $this->json($park)['data'];
+        $this->assertTrue($d['signed_in']);
+        $this->assertSame(6, $d['class_id']);
+        $this->assertNotNull($d['class_name']);
+        $this->assertSame(5, $this->json($this->get($path('event'), $k + ['actor' => $w->stranger]))['data']['class_id']);
+        // Somebody else, who has not signed in: none. The lookup is only ever the actor's (no player id is read).
+        $none = $this->get($path('park'), $k + ['actor' => $w->scheduleStaff, 'query' => ['player_id' => $w->stranger, 'MundaneId' => $w->stranger]]);
+        $this->assertSame(['signed_in' => false, 'attendance_id' => null, 'class_id' => null, 'class_name' => null], $this->json($none)['data']);
+        $this->assertStringNotContainsString($this->tok['park'], json_encode($this->json($park)['data']));
+        // A dead link is a 404 for a signed-in caller too.
+        $this->assertProblem($this->get($path('expired'), $k + ['actor' => $w->stranger]), 404, 'not_found');
+    }
 }
