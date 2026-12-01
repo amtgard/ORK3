@@ -41,7 +41,7 @@ final class AuthenticatorsTest extends TestCase
     /** A well-formed acting key (secret, an allow-list that covers req()'s address, an expiry). */
     private function acting(array $o = []): array
     {
-        return $this->key($o + ['acts_as_owner' => true, 'allowed_ips' => ['203.0.113.0/24'], 'expires_at' => '2027-06-01 00:00:00']);
+        return $this->key($o + ['acts_as_owner' => true, 'allowed_ips' => ['203.0.113.0/24'], 'expires_at' => gmdate('Y-m-d H:i:s', time() + 30 * 86400)]);
     }
 
     private function keyAuth(?array $key, array $o = []): KeyAuthenticator
@@ -231,6 +231,12 @@ final class AuthenticatorsTest extends TestCase
             'undecodable allow-list' => [$this->acting(['allowed_ips' => '{not json']), 'no_allowed_ips'],
             'no expiry' => [$this->acting(['expires_at' => null]), 'no_expiry'],
             'empty expiry' => [$this->acting(['expires_at' => '']), 'no_expiry'],
+            'unparseable expiry' => [$this->acting(['expires_at' => 'soon']), 'no_expiry'],
+            // M-5: to_record's sentinel for an allow-list that did not decode
+            'corrupt allow-list sentinel' => [$this->acting(['allowed_ips' => ['deny-all']]), 'no_allowed_ips'],
+            'sentinel beside a range' => [$this->acting(['allowed_ips' => ['203.0.113.0/24', 'deny-all']]), 'no_allowed_ips'],
+            // M-5: overview 5.2, an acting key expires no more than 365 days out
+            'expiry beyond 365 days' => [$this->acting(['expires_at' => gmdate('Y-m-d H:i:s', time() + 366 * 86400)]), 'expiry_too_far'],
         ];
         $missing = $this->acting();
         unset($missing['expires_at']);
@@ -248,6 +254,9 @@ final class AuthenticatorsTest extends TestCase
             $this->assertContains($reason, $fields['detail']['reasons'], $label);
         }
         $this->assertSame([], $this->touched, 'a refused key is never touched');
+        // 365 days out is still within the limit.
+        $edge = $this->acting(['expires_at' => gmdate('Y-m-d H:i:s', time() + 365 * 86400 - 60)]);
+        $this->assertTrue($this->keyAuth($edge)->authenticate($this->req(['x-ork-key' => self::SK]))->hasKey());
     }
 
     public function testUndecodableAllowListIsDenyAll(): void

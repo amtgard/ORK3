@@ -16,6 +16,10 @@ use Ork\Api\Kernel\Request;
 final class KeyAuthenticator
 {
     public const CHALLENGE = 'X-Ork-Key';
+    /** ApiKey::to_record's stand-in for an allow-list that did not decode (never matches an address). */
+    private const DENY_ALL_RANGE = 'deny-all';
+    /** Overview 5.2: an acting key's expiry is at most this many days out (ApiKey::ACTING_MAX_DAYS). */
+    private const ACTING_MAX_DAYS = 365;
 
     /** @var callable fn(): bool */
     private $pepperOk;
@@ -125,7 +129,8 @@ final class KeyAuthenticator
     }
 
     /**
-     * Overview 5.2 (D11): an acting key is secret, has a non-empty IP allow-list and an expiry.
+     * Overview 5.2 (D11): an acting key is secret, has a non-empty, readable IP allow-list and an
+     * expiry no more than 365 days out.
      * The domain enforces this when the key is written; a row that breaks it anyway (a hand edit,
      * a bad migration, a corrupt allow-list) is refused here too, as if it were not a key, and
      * recorded so it can be found and fixed (F-30 G-09). Checked before the owner's state is read.
@@ -137,12 +142,15 @@ final class KeyAuthenticator
             $reasons[] = 'not_secret';
         }
         $ranges = self::allowedIps($key);
-        if ($ranges === null || $ranges === []) {
+        if ($ranges === null || $ranges === [] || in_array(self::DENY_ALL_RANGE, $ranges, true)) {
             $reasons[] = 'no_allowed_ips';
         }
         $expires = $key['expires_at'] ?? null;
-        if (!is_string($expires) || trim($expires) === '') {
+        $at = is_string($expires) && trim($expires) !== '' ? strtotime($expires . ' UTC') : false;
+        if ($at === false) {
             $reasons[] = 'no_expiry';
+        } elseif ($at > time() + self::ACTING_MAX_DAYS * 86400) {
+            $reasons[] = 'expiry_too_far';
         }
         if ($reasons === []) {
             return;
