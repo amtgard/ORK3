@@ -6,45 +6,49 @@
 return [
     'api_version' => '2.0.0',
     'static' => [
-        'DELETE /v2/me/sessions' => 26,
-        'DELETE /v2/me/sessions/current' => 27,
+        'DELETE /v2/me/sessions' => 40,
+        'DELETE /v2/me/sessions/current' => 41,
         'GET /v2' => 0,
         'GET /v2/awards' => 1,
         'GET /v2/calendar' => 2,
         'GET /v2/era-phoenice/holidays' => 5,
         'GET /v2/era-phoenice/today' => 6,
-        'GET /v2/kingdoms' => 7,
-        'GET /v2/live/recent' => 19,
-        'GET /v2/live/stats' => 20,
-        'GET /v2/map/parks' => 21,
-        'GET /v2/me' => 22,
-        'GET /v2/me/authorizations' => 24,
-        'GET /v2/me/sessions' => 25,
-        'GET /v2/openapi.json' => 29,
-        'GET /v2/parks' => 30,
-        'GET /v2/parks/nearby' => 31,
-        'GET /v2/ping' => 38,
-        'GET /v2/players' => 39,
-        'GET /v2/reference/attendance-classes' => 47,
-        'GET /v2/reference/class-levels' => 48,
-        'GET /v2/reference/pride-flags' => 49,
-        'GET /v2/reference/pronouns' => 50,
-        'GET /v2/reference/schedule-categories' => 51,
-        'GET /v2/reference/survey-question-types' => 52,
-        'GET /v2/reference/voting-rules' => 53,
-        'GET /v2/search' => 54,
-        'GET /v2/search/locations' => 55,
-        'GET /v2/units' => 57,
-        'GET /v2/units/activity' => 58,
-        'GET /v2/weather/archive' => 61,
-        'GET /v2/weather/freshness' => 62,
-        'GET /v2/weather/play' => 63,
-        'GET /v2/weather/severities' => 64,
-        'GET /v2/weather/summary' => 65,
-        'GET /v2/weather/upcoming-events' => 66,
-        'POST /v2/me/authorization-checks' => 23,
-        'POST /v2/me/sessions/current/rotate' => 28,
-        'POST /v2/sessions' => 56,
+        'GET /v2/events' => 7,
+        'GET /v2/events/copy-sources' => 8,
+        'GET /v2/events/nearby' => 9,
+        'GET /v2/kingdoms' => 19,
+        'GET /v2/live/recent' => 33,
+        'GET /v2/live/stats' => 34,
+        'GET /v2/map/parks' => 35,
+        'GET /v2/me' => 36,
+        'GET /v2/me/authorizations' => 38,
+        'GET /v2/me/sessions' => 39,
+        'GET /v2/occurrences/rsvp-counts' => 43,
+        'GET /v2/openapi.json' => 45,
+        'GET /v2/parks' => 46,
+        'GET /v2/parks/nearby' => 47,
+        'GET /v2/ping' => 55,
+        'GET /v2/players' => 56,
+        'GET /v2/reference/attendance-classes' => 64,
+        'GET /v2/reference/class-levels' => 65,
+        'GET /v2/reference/pride-flags' => 66,
+        'GET /v2/reference/pronouns' => 67,
+        'GET /v2/reference/schedule-categories' => 68,
+        'GET /v2/reference/survey-question-types' => 69,
+        'GET /v2/reference/voting-rules' => 70,
+        'GET /v2/search' => 71,
+        'GET /v2/search/locations' => 72,
+        'GET /v2/units' => 74,
+        'GET /v2/units/activity' => 75,
+        'GET /v2/weather/archive' => 78,
+        'GET /v2/weather/freshness' => 79,
+        'GET /v2/weather/play' => 80,
+        'GET /v2/weather/severities' => 81,
+        'GET /v2/weather/summary' => 82,
+        'GET /v2/weather/upcoming-events' => 83,
+        'POST /v2/me/authorization-checks' => 37,
+        'POST /v2/me/sessions/current/rotate' => 42,
+        'POST /v2/sessions' => 73,
     ],
     'dynamic' => [
         'DELETE' => [
@@ -53,7 +57,7 @@ return [
                 [
                     'player_id',
                 ],
-                44,
+                61,
             ],
             [
                 '#^/v2/players/(\\d+)/notes/(\\d+)$#D',
@@ -61,7 +65,7 @@ return [
                     'player_id',
                     'note_id',
                 ],
-                45,
+                62,
             ],
         ],
         'GET' => [
@@ -80,158 +84,255 @@ return [
                 3,
             ],
             [
+                '#^/v2/events/(\\d+)$#D',
+                [
+                    'event_id',
+                ],
+                10,
+            ],
+            [
                 '#^/v2/kingdoms/(\\d+)$#D',
                 [
                     'kingdom_id',
                 ],
-                8,
+                20,
+            ],
+            [
+                '#^/v2/occurrences/(\\d+)$#D',
+                [
+                    'occurrence_id',
+                ],
+                44,
             ],
             [
                 '#^/v2/parks/(\\d+)$#D',
                 [
                     'park_id',
                 ],
-                32,
+                48,
             ],
             [
                 '#^/v2/players/(\\d+)$#D',
                 [
                     'player_id',
                 ],
-                40,
+                57,
             ],
             [
                 '#^/v2/units/(\\d+)$#D',
                 [
                     'unit_id',
                 ],
-                59,
+                76,
+            ],
+            [
+                '#^/v2/events/(\\d+)/embed$#D',
+                [
+                    'event_id',
+                ],
+                11,
+            ],
+            [
+                '#^/v2/events/(\\d+)/occurrences$#D',
+                [
+                    'event_id',
+                ],
+                12,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/award\\-options$#D',
                 [
                     'kingdom_id',
                 ],
-                9,
+                21,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/awards$#D',
                 [
                     'kingdom_id',
                 ],
-                10,
+                22,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/calendar$#D',
                 [
                     'kingdom_id',
                 ],
-                11,
+                23,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/configuration$#D',
                 [
                     'kingdom_id',
                 ],
-                12,
+                24,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/event\\-templates$#D',
+                [
+                    'kingdom_id',
+                ],
+                25,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/events$#D',
+                [
+                    'kingdom_id',
+                ],
+                26,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/events\\.ics$#D',
                 [
                     'kingdom_id',
                 ],
-                13,
+                27,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/officers$#D',
                 [
                     'kingdom_id',
                 ],
-                14,
+                28,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/park\\-titles$#D',
                 [
                     'kingdom_id',
                 ],
-                15,
+                29,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/parks$#D',
                 [
                     'kingdom_id',
                 ],
-                16,
+                30,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/principalities$#D',
                 [
                     'kingdom_id',
                 ],
-                17,
+                31,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/voting\\-rules$#D',
                 [
                     'kingdom_id',
                 ],
-                18,
+                32,
             ],
             [
                 '#^/v2/parks/(\\d+)/calendar$#D',
                 [
                     'park_id',
                 ],
-                33,
+                49,
             ],
             [
                 '#^/v2/parks/(\\d+)/days$#D',
                 [
                     'park_id',
                 ],
-                34,
+                50,
+            ],
+            [
+                '#^/v2/parks/(\\d+)/events$#D',
+                [
+                    'park_id',
+                ],
+                51,
             ],
             [
                 '#^/v2/parks/(\\d+)/officers$#D',
                 [
                     'park_id',
                 ],
-                35,
+                52,
             ],
             [
                 '#^/v2/parks/(\\d+)/weather$#D',
                 [
                     'park_id',
                 ],
-                36,
+                53,
             ],
             [
                 '#^/v2/players/(\\d+)/attendance$#D',
                 [
                     'player_id',
                 ],
-                41,
+                58,
             ],
             [
                 '#^/v2/players/(\\d+)/notes$#D',
                 [
                     'player_id',
                 ],
-                42,
+                59,
             ],
             [
                 '#^/v2/units/(\\d+)/members$#D',
                 [
                     'unit_id',
                 ],
-                60,
+                77,
             ],
             [
                 '#^/v2/parks/(\\d+)/weather/archive$#D',
                 [
                     'park_id',
                 ],
-                37,
+                54,
+            ],
+            [
+                '#^/v2/events/(\\d+)/occurrences/(\\d+)$#D',
+                [
+                    'event_id',
+                    'occurrence_id',
+                ],
+                13,
+            ],
+            [
+                '#^/v2/events/(\\d+)/occurrences/(\\d+)/dietary\\-summary$#D',
+                [
+                    'event_id',
+                    'occurrence_id',
+                ],
+                14,
+            ],
+            [
+                '#^/v2/events/(\\d+)/occurrences/(\\d+)/rsvps$#D',
+                [
+                    'event_id',
+                    'occurrence_id',
+                ],
+                15,
+            ],
+            [
+                '#^/v2/events/(\\d+)/occurrences/(\\d+)/schedule$#D',
+                [
+                    'event_id',
+                    'occurrence_id',
+                ],
+                16,
+            ],
+            [
+                '#^/v2/events/(\\d+)/occurrences/(\\d+)/staff$#D',
+                [
+                    'event_id',
+                    'occurrence_id',
+                ],
+                18,
+            ],
+            [
+                '#^/v2/events/(\\d+)/occurrences/(\\d+)/schedule/copy\\-sources$#D',
+                [
+                    'event_id',
+                    'occurrence_id',
+                ],
+                17,
             ],
         ],
         'PATCH' => [
@@ -241,7 +342,7 @@ return [
                     'player_id',
                     'note_id',
                 ],
-                46,
+                63,
             ],
         ],
         'POST' => [
@@ -250,7 +351,7 @@ return [
                 [
                     'player_id',
                 ],
-                43,
+                60,
             ],
         ],
     ],
@@ -581,6 +682,725 @@ return [
             'person_level' => false,
         ],
         [
+            'id' => 'listEvents',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventsResource',
+                'list',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'q' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'minLength' => 2,
+                        'maxLength' => 100,
+                    ],
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'from' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'maxLength' => 10,
+                    ],
+                    'to' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'maxLength' => 10,
+                    ],
+                    'limit' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 200,
+                        'default' => 50,
+                    ],
+                    'cursor' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 1024,
+                    ],
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'EventSummary',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'SearchService/Event',
+                'Event/GetEvents',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listEventsCopySources',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventsResource',
+                'listCopySources',
+            ],
+            'scope' => 'events:write',
+            'policy' => [
+                'name' => 'org',
+                'type' => 'query.scope_type',
+                'id' => 'query.scope_id',
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'scope_type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'park',
+                            'kingdom',
+                        ],
+                    ],
+                    'scope_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'q' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'minLength' => 1,
+                        'maxLength' => 100,
+                    ],
+                ],
+                'required' => [
+                    'scope_type',
+                    'scope_id',
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'EventCopySource',
+                'collection' => true,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listEventsNearby',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventOccurrencesResource',
+                'nearby',
+            ],
+            'scope' => 'account',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 5,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'lat' => [
+                        'type' => 'number',
+                        'nullable' => false,
+                        'minimum' => -90,
+                        'maximum' => 90,
+                    ],
+                    'lng' => [
+                        'type' => 'number',
+                        'nullable' => false,
+                        'minimum' => -180,
+                        'maximum' => 180,
+                    ],
+                    'distance_km' => [
+                        'type' => 'number',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 500,
+                        'default' => 40,
+                    ],
+                    'from' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'maxLength' => 10,
+                    ],
+                    'to' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'maxLength' => 10,
+                    ],
+                    'limit' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 100,
+                        'default' => 12,
+                    ],
+                ],
+                'required' => [
+                    'lat',
+                    'lng',
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'EventNearbyOccurrence',
+                'collection' => true,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'getEvent',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventsResource',
+                'get',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'Event',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Event/GetEvent',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'getEventEmbed',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventScheduleResource',
+                'getEmbed',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => 300,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'EventEmbed',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listEventOccurrences',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventOccurrencesResource',
+                'listForEvent',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => 60,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'EventOccurrence',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Event/GetEventDetails',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'getEventOccurrence',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventOccurrencesResource',
+                'getForEvent',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'occurrence_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                    'occurrence_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'EventOccurrenceDetail',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listEventOccurrenceDietarySummary',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventRsvpsResource',
+                'listDietary',
+            ],
+            'scope' => 'events:write',
+            'policy' => [
+                'name' => 'event.cap',
+                'event' => 'path.event_id',
+                'occurrence' => 'path.occurrence_id',
+                'cap' => 'feast',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'occurrence_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                    'occurrence_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'EventDietarySummary',
+                'collection' => true,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listEventOccurrenceRsvps',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventRsvpsResource',
+                'listRsvps',
+            ],
+            'scope' => 'events:write',
+            'policy' => [
+                'any' => [
+                    [
+                        'name' => 'event.cap',
+                        'event' => 'path.event_id',
+                        'occurrence' => 'path.occurrence_id',
+                        'cap' => 'manage',
+                    ],
+                    [
+                        'name' => 'event.cap',
+                        'event' => 'path.event_id',
+                        'occurrence' => 'path.occurrence_id',
+                        'cap' => 'attendance',
+                    ],
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'occurrence_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                    'occurrence_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'EventRsvp',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Event/GetRsvpList',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listEventOccurrenceSchedule',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventScheduleResource',
+                'listSchedule',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'occurrence_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                    'occurrence_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'EventScheduleItem',
+                'collection' => true,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listEventOccurrenceScheduleCopySources',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventScheduleResource',
+                'listScheduleCopySources',
+            ],
+            'scope' => 'events:write',
+            'policy' => [
+                'name' => 'event.cap',
+                'event' => 'path.event_id',
+                'occurrence' => 'path.occurrence_id',
+                'cap' => 'schedule',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'occurrence_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                    'occurrence_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'EventScheduleCopySource',
+                'collection' => true,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listEventOccurrenceStaff',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventScheduleResource',
+                'listStaff',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'occurrence_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                    'occurrence_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'EventStaffMember',
+                'collection' => true,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'listKingdoms',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\KingdomsResource',
@@ -894,6 +1714,136 @@ return [
             'body' => null,
             'response' => [
                 'schema' => 'KingdomConfiguration',
+                'collection' => true,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listKingdomEventTemplates',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventsResource',
+                'listTemplates',
+            ],
+            'scope' => 'events:write',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'limit' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 200,
+                        'default' => 50,
+                    ],
+                    'cursor' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 1024,
+                    ],
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'EventSummary',
+                'collection' => true,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listKingdomEvents',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventsResource',
+                'listForKingdom',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'from' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'maxLength' => 10,
+                    ],
+                    'to' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'maxLength' => 10,
+                    ],
+                    'limit' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 200,
+                        'default' => 50,
+                    ],
+                    'cursor' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 1024,
+                    ],
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'EventSummary',
                 'collection' => true,
             ],
             'replaces' => [],
@@ -1619,6 +2569,107 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'listOccurrencesRsvpCounts',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventOccurrencesResource',
+                'rsvpCounts',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => 60,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'ids' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'minItems' => 1,
+                        'maxItems' => 100,
+                        'items' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'minimum' => 1,
+                            'maximum' => 4294967295,
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'ids',
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'EventRsvpCounts',
+                'collection' => true,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'getOccurrence',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventOccurrencesResource',
+                'get',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'occurrence_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'occurrence_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'EventOccurrence',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Event/GetEventDetail',
+                'Search/CalendarDetail',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'getOpenApiDocument',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\MetaResource',
@@ -1963,6 +3014,77 @@ return [
             'deprecated' => false,
             'sunset' => null,
             'person_level' => false,
+        ],
+        [
+            'id' => 'listParkEvents',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventsResource',
+                'listForPark',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'from' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'maxLength' => 10,
+                    ],
+                    'to' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'maxLength' => 10,
+                    ],
+                    'limit' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 200,
+                        'default' => 50,
+                    ],
+                    'cursor' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 1024,
+                    ],
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'EventSummary',
+                'collection' => true,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
         ],
         [
             'id' => 'listParkOfficers',

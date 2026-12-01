@@ -41,6 +41,21 @@
     "EraPhoenice/GetToday": [
         "getEraPhoeniceToday"
     ],
+    "Event/GetEvent": [
+        "getEvent"
+    ],
+    "Event/GetEventDetail": [
+        "getOccurrence"
+    ],
+    "Event/GetEventDetails": [
+        "listEventOccurrences"
+    ],
+    "Event/GetEvents": [
+        "listEvents"
+    ],
+    "Event/GetRsvpList": [
+        "listEventOccurrenceRsvps"
+    ],
     "Kingdom/GetAwardList": [
         "listKingdomAwards"
     ],
@@ -119,6 +134,9 @@
     "Player/RemoveNote": [
         "deletePlayerNote"
     ],
+    "Search/CalendarDetail": [
+        "getOccurrence"
+    ],
     "Search/Kingdom": [
         "listKingdoms"
     ],
@@ -136,6 +154,9 @@
     ],
     "Search/Universal": [
         "searchAll"
+    ],
+    "SearchService/Event": [
+        "listEvents"
     ],
     "SearchService/Location": [
         "searchLocations"

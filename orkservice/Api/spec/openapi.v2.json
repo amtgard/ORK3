@@ -526,6 +526,838 @@
                 ]
             }
         },
+        "/v2/events": {
+            "get": {
+                "tags": [
+                    "Events"
+                ],
+                "summary": "List events",
+                "description": "Returns published events, newest first, one page at a time, optionally filtered by name, host kingdom, park or unit, and by a date window (events with at least one occurrence starting in it). Draft events are never listed; a caller who manages one reads it by id. No credentials are needed.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1.",
+                "operationId": "listEvents",
+                "parameters": [
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "description": "Part of the event name (2 to 100 characters, case-insensitive).",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 100,
+                            "minLength": 2,
+                            "example": "Melee"
+                        }
+                    },
+                    {
+                        "name": "kingdom_id",
+                        "in": "query",
+                        "description": "Only events hosted by this kingdom.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 3
+                        }
+                    },
+                    {
+                        "name": "park_id",
+                        "in": "query",
+                        "description": "Only events hosted by this park.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 7
+                        }
+                    },
+                    {
+                        "name": "unit_id",
+                        "in": "query",
+                        "description": "Only events hosted by this unit.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 21
+                        }
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "Only events with an occurrence starting on or after this date (inclusive).",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-12-01"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Only events with an occurrence starting on or before this date (inclusive).",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-12-31"
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/Limit"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Cursor"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "One page of events, newest first.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EventSummaryListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "SearchService/Event",
+                    "Event/GetEvents"
+                ]
+            }
+        },
+        "/v2/events/copy-sources": {
+            "get": {
+                "tags": [
+                    "Events"
+                ],
+                "summary": "List past events a new event can be copied from",
+                "description": "Returns up to 25 past published events of a park, or the kingdom-level events of a kingdom, newest last occurrence first, optionally narrowed by a name fragment, to seed a new event from. Only callers who may create events in that park or kingdom (its officers, admins) may call it.\n\nAccess: scope `events:write`; policy create authority over the organisation named by type and id (type `query.scope_type`, id `query.scope_id`); cost 1.",
+                "operationId": "listEventsCopySources",
+                "parameters": [
+                    {
+                        "name": "scope_type",
+                        "in": "query",
+                        "description": "Whether `scope_id` is a park or a kingdom.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "park",
+                                "kingdom"
+                            ],
+                            "example": "park"
+                        }
+                    },
+                    {
+                        "name": "scope_id",
+                        "in": "query",
+                        "description": "Id of that park or kingdom.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 7
+                        }
+                    },
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "description": "Part of the event name (up to 100 characters).",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 100,
+                            "minLength": 1,
+                            "example": "Melee"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The copy sources.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EventCopySourceListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "events:write",
+                "x-ork-policy": {
+                    "name": "org",
+                    "type": "query.scope_type",
+                    "id": "query.scope_id",
+                    "role": "create"
+                },
+                "x-ork-cost": 1
+            }
+        },
+        "/v2/events/nearby": {
+            "get": {
+                "tags": [
+                    "Events"
+                ],
+                "summary": "List upcoming occurrences near a point",
+                "description": "Returns current occurrences of published events starting in a date window (default: today to 90 days ahead, at most 366 days) within `distance_km` of a point, by week of start and then distance, at most `limit` (default 12, at most 100). Draft events are never listed. Needs a signed-in player; costs 5.\n\nAccess: scope `account`; policy any signed-in user; cost 5.",
+                "operationId": "listEventsNearby",
+                "parameters": [
+                    {
+                        "name": "lat",
+                        "in": "query",
+                        "description": "Latitude of the point.",
+                        "required": true,
+                        "schema": {
+                            "type": "number",
+                            "maximum": 90,
+                            "minimum": -90,
+                            "example": 30.27
+                        }
+                    },
+                    {
+                        "name": "lng",
+                        "in": "query",
+                        "description": "Longitude of the point.",
+                        "required": true,
+                        "schema": {
+                            "type": "number",
+                            "maximum": 180,
+                            "minimum": -180,
+                            "example": -97.74
+                        }
+                    },
+                    {
+                        "name": "distance_km",
+                        "in": "query",
+                        "description": "Search radius in kilometres (1 to 500, default 40).",
+                        "required": false,
+                        "schema": {
+                            "type": "number",
+                            "default": 40,
+                            "maximum": 500,
+                            "minimum": 1,
+                            "example": 40
+                        }
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "First start date (inclusive); default today.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-12-01"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Last start date (inclusive); default 90 days after `from`.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2027-02-28"
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "description": "Most occurrences to return (1 to 100).",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 12,
+                            "maximum": 100,
+                            "minimum": 1,
+                            "example": 12
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Nearby occurrences.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EventNearbyOccurrenceListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "account",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 5
+            }
+        },
+        "/v2/events/{event_id}": {
+            "get": {
+                "tags": [
+                    "Events"
+                ],
+                "summary": "Get an event",
+                "description": "Returns one event: its name, host kingdom, park and unit, and heraldry. Occurrences (the dated instances) are a separate operation. A draft event answers 404 unless the caller may manage it (the creator, event officers and staff, admins). No credentials are needed for a published event.\n\nWith a Bearer token: draft events the caller may manage, and the creator's player id for officers of the event\n\nAccess: no scope (public); policy public, no credentials needed; cost 1.",
+                "operationId": "getEvent",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The event.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EventEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    },
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-actor-adds": "draft events the caller may manage, and the creator's player id for officers of the event",
+                "x-ork-replaces": [
+                    "Event/GetEvent"
+                ]
+            }
+        },
+        "/v2/events/{event_id}/embed": {
+            "get": {
+                "tags": [
+                    "Events"
+                ],
+                "summary": "Get an event's schedule for embedding",
+                "description": "Returns the published schedule of the event's next occurrence (the first starting no more than 7 days ago), for embedding on another site; any origin may read it without credentials. Draft events, and events with no such occurrence, answer 404 for everyone.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.",
+                "operationId": "getEventEmbed",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The occurrence and its schedule.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EventEmbedEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 300
+            }
+        },
+        "/v2/events/{event_id}/occurrences": {
+            "get": {
+                "tags": [
+                    "Events"
+                ],
+                "summary": "List an event's occurrences",
+                "description": "Returns every dated occurrence of the event, latest start first (at most 1000; `meta.count` is the full number). A draft event answers 404 unless the caller may manage it. No credentials are needed for a published event.\n\nWith a Bearer token: the occurrences of draft events the caller may manage (the response is then `private, no-store`)\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 60 s without a login.",
+                "operationId": "listEventOccurrences",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The occurrences, latest start first.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EventOccurrenceListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    },
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 60,
+                "x-ork-actor-adds": "the occurrences of draft events the caller may manage (the response is then `private, no-store`)",
+                "x-ork-replaces": [
+                    "Event/GetEventDetails"
+                ]
+            }
+        },
+        "/v2/events/{event_id}/occurrences/{occurrence_id}": {
+            "get": {
+                "tags": [
+                    "Events"
+                ],
+                "summary": "Get an occurrence with its page details",
+                "description": "Returns one occurrence of the event with what its event page shows: the event, the venue park, fees, links, staff and schedule. Staff capability flags are shown to the event's officers and admins only. An occurrence that is not the event's, or of a draft event the caller may not manage, answers 404. No credentials are needed for a published event.\n\nWith a Bearer token: occurrences of draft events the caller may manage, and staff capability flags for officers of the event\n\nAccess: no scope (public); policy public, no credentials needed; cost 1.",
+                "operationId": "getEventOccurrence",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/OccurrenceId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The occurrence and its page details.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EventOccurrenceDetailEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    },
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-actor-adds": "occurrences of draft events the caller may manage, and staff capability flags for officers of the event"
+            }
+        },
+        "/v2/events/{event_id}/occurrences/{occurrence_id}/dietary-summary": {
+            "get": {
+                "tags": [
+                    "Events"
+                ],
+                "summary": "List the dietary needs of an occurrence's attendees",
+                "description": "Returns, by persona, one row per player who is going to or has signed in at the occurrence and recorded dietary preferences without asking to stay anonymous (at most 1000; `meta.count` is the full number): diets, foods avoided and allergies with their severity. Anonymous attendees are never listed: `meta.anonymous` counts them (`count`, `no_restrictions`, and per-name counts in `diets`, `restrictions` and `allergens` (each `{mild, severe}`)), and `meta.no_preferences` counts attendees who recorded nothing. Counts in small groups can point to a person; this data is for meal planning only. Only the event's managers, staff with the feast flag and admins may call it.\n\nAccess: scope `events:write`; policy an event planning capability on the event or occurrence (event `path.event_id`, occurrence `path.occurrence_id`, cap feast); cost 1.",
+                "operationId": "listEventOccurrenceDietarySummary",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/OccurrenceId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The dietary rows.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EventDietarySummaryListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "events:write",
+                "x-ork-policy": {
+                    "name": "event.cap",
+                    "event": "path.event_id",
+                    "occurrence": "path.occurrence_id",
+                    "cap": "feast"
+                },
+                "x-ork-cost": 1
+            }
+        },
+        "/v2/events/{event_id}/occurrences/{occurrence_id}/rsvps": {
+            "get": {
+                "tags": [
+                    "Events"
+                ],
+                "summary": "List who RSVPed to an occurrence",
+                "description": "Returns the players who answered the occurrence's RSVP, going first and then by persona (at most 1000; `meta.count` is the full number), with their waiver flag, home park and kingdom and last class, for check-in. Only the event's managers and staff with the attendance flag (and admins) may call it.\n\nAccess: scope `events:write`; policy any of: an event planning capability on the event or occurrence (event `path.event_id`, occurrence `path.occurrence_id`, cap manage); or an event planning capability on the event or occurrence (event `path.event_id`, occurrence `path.occurrence_id`, cap attendance); cost 1.",
+                "operationId": "listEventOccurrenceRsvps",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/OccurrenceId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The RSVPs.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EventRsvpListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "events:write",
+                "x-ork-policy": {
+                    "any": [
+                        {
+                            "name": "event.cap",
+                            "event": "path.event_id",
+                            "occurrence": "path.occurrence_id",
+                            "cap": "manage"
+                        },
+                        {
+                            "name": "event.cap",
+                            "event": "path.event_id",
+                            "occurrence": "path.occurrence_id",
+                            "cap": "attendance"
+                        }
+                    ]
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Event/GetRsvpList"
+                ]
+            }
+        },
+        "/v2/events/{event_id}/occurrences/{occurrence_id}/schedule": {
+            "get": {
+                "tags": [
+                    "Events"
+                ],
+                "summary": "List an occurrence's schedule",
+                "description": "Returns the schedule items of one occurrence, by start (at most 500; `meta.count` is the full number), each with its `etag` for the schedule writes. An occurrence that is not the event's, or of a draft event the caller may not manage, answers 404. No credentials are needed for a published event.\n\nWith a Bearer token: the schedule of a draft event's occurrence for staff and managers who may see it\n\nAccess: no scope (public); policy public, no credentials needed; cost 1.",
+                "operationId": "listEventOccurrenceSchedule",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/OccurrenceId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The schedule, by start.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EventScheduleItemListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    },
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-actor-adds": "the schedule of a draft event's occurrence for staff and managers who may see it"
+            }
+        },
+        "/v2/events/{event_id}/occurrences/{occurrence_id}/schedule/copy-sources": {
+            "get": {
+                "tags": [
+                    "Events"
+                ],
+                "summary": "List schedules that can be copied into an occurrence",
+                "description": "Returns the occurrences whose schedule may be copied into this one (at most 25): first the event's other occurrences with a schedule, newest first, then the latest past occurrence of each published event of the same kingdom or park. Only callers who may edit this occurrence's schedule (event officers, staff with the schedule flag, admins) may call it.\n\nAccess: scope `events:write`; policy an event planning capability on the event or occurrence (event `path.event_id`, occurrence `path.occurrence_id`, cap schedule); cost 1.",
+                "operationId": "listEventOccurrenceScheduleCopySources",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/OccurrenceId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The copy sources.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EventScheduleCopySourceListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "events:write",
+                "x-ork-policy": {
+                    "name": "event.cap",
+                    "event": "path.event_id",
+                    "occurrence": "path.occurrence_id",
+                    "cap": "schedule"
+                },
+                "x-ork-cost": 1
+            }
+        },
+        "/v2/events/{event_id}/occurrences/{occurrence_id}/staff": {
+            "get": {
+                "tags": [
+                    "Events"
+                ],
+                "summary": "List an occurrence's staff",
+                "description": "Returns the staff of one occurrence, by role then persona (at most 500): role and persona for everyone; the capability flags for the event's officers and admins only. An occurrence that is not the event's, or of a draft event the caller may not manage, answers 404. No credentials are needed for a published event.\n\nWith a Bearer token: staff of a draft event's occurrence for those who may see it, and the capability flags for officers of the event\n\nAccess: no scope (public); policy public, no credentials needed; cost 1.",
+                "operationId": "listEventOccurrenceStaff",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/OccurrenceId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The staff.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EventStaffMemberListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    },
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-actor-adds": "staff of a draft event's occurrence for those who may see it, and the capability flags for officers of the event"
+            }
+        },
         "/v2/kingdoms": {
             "get": {
                 "tags": [
@@ -893,6 +1725,148 @@
                     "name": "kingdom",
                     "id": "path.kingdom_id",
                     "role": "edit"
+                },
+                "x-ork-cost": 1
+            }
+        },
+        "/v2/kingdoms/{kingdom_id}/event-templates": {
+            "get": {
+                "tags": [
+                    "Kingdoms"
+                ],
+                "summary": "List a kingdom's events as templates",
+                "description": "Returns the kingdom's events ordered by name, one page at a time, for pickers that start a new event or tournament from an existing one. Draft events are included only where the caller may manage them; a page can be short, with `meta.next_cursor` still set, when many drafts the caller may not see are skipped. A cursor whose event was deleted is `400 invalid_cursor`; an event renamed while paging can repeat or skip rows. Any signed-in player may call it.\n\nAccess: scope `events:write`; policy any signed-in user; cost 1.",
+                "operationId": "listKingdomEventTemplates",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Limit"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Cursor"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "One page of events, by name.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EventSummaryListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "events:write",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1
+            }
+        },
+        "/v2/kingdoms/{kingdom_id}/events": {
+            "get": {
+                "tags": [
+                    "Kingdoms"
+                ],
+                "summary": "List a kingdom's events",
+                "description": "Returns the published events hosted by the kingdom (its parks' events included), newest first, one page at a time, optionally limited to events with an occurrence starting in a date window. Draft events are never listed. No credentials are needed.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1.",
+                "operationId": "listKingdomEvents",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "Only events with an occurrence starting on or after this date (inclusive).",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-12-01"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Only events with an occurrence starting on or before this date (inclusive).",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-12-31"
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/Limit"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Cursor"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "One page of events, newest first.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EventSummaryListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
                 },
                 "x-ork-cost": 1
             }
@@ -1671,6 +2645,132 @@
                 "x-ork-cost": 1
             }
         },
+        "/v2/occurrences/rsvp-counts": {
+            "get": {
+                "tags": [
+                    "Events"
+                ],
+                "summary": "Count RSVPs for several occurrences",
+                "description": "Returns how many players are going to, or interested in, each listed occurrence (up to 100 ids), in the order asked. Ids that do not exist, and occurrences of draft events the caller may not manage, are left out. No credentials are needed.\n\nWith a Bearer token: counts for occurrences of draft events the caller may manage (the response is then `private, no-store`)\n\nAccess: no scope (public); policy public, no credentials needed; cost 1; cached 60 s without a login.",
+                "operationId": "listOccurrencesRsvpCounts",
+                "parameters": [
+                    {
+                        "name": "ids",
+                        "in": "query",
+                        "description": "Occurrence ids, comma-separated (1 to 100).",
+                        "required": true,
+                        "style": "form",
+                        "explode": false,
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "integer",
+                                "format": "int64",
+                                "maximum": 4294967295,
+                                "minimum": 1
+                            },
+                            "maxItems": 100,
+                            "minItems": 1,
+                            "example": [
+                                412,
+                                413
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The counts, in the order asked.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EventRsvpCountsListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    },
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-cache": 60,
+                "x-ork-actor-adds": "counts for occurrences of draft events the caller may manage (the response is then `private, no-store`)"
+            }
+        },
+        "/v2/occurrences/{occurrence_id}": {
+            "get": {
+                "tags": [
+                    "Events"
+                ],
+                "summary": "Get an occurrence by id",
+                "description": "Returns one occurrence looked up by its own id, without its event. An occurrence of a draft event answers 404 unless the caller may manage it. No credentials are needed for a published event.\n\nWith a Bearer token: occurrences of draft events the caller may manage\n\nAccess: no scope (public); policy public, no credentials needed; cost 1.",
+                "operationId": "getOccurrence",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/OccurrenceId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The occurrence.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EventOccurrenceEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    },
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-actor-adds": "occurrences of draft events the caller may manage",
+                "x-ork-replaces": [
+                    "Event/GetEventDetail",
+                    "Search/CalendarDetail"
+                ]
+            }
+        },
         "/v2/openapi.json": {
             "get": {
                 "tags": [
@@ -2116,6 +3216,86 @@
                 "x-ork-replaces": [
                     "Park/GetParkDays"
                 ]
+            }
+        },
+        "/v2/parks/{park_id}/events": {
+            "get": {
+                "tags": [
+                    "Parks"
+                ],
+                "summary": "List a park's events",
+                "description": "Returns the published events hosted by the park, newest first, one page at a time, optionally limited to events with an occurrence starting in a date window. Draft events are never listed. No credentials are needed.\n\nAccess: no scope (public); policy public, no credentials needed; cost 1.",
+                "operationId": "listParkEvents",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ParkId"
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "Only events with an occurrence starting on or after this date (inclusive).",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-12-01"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Only events with an occurrence starting on or before this date (inclusive).",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-12-31"
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/Limit"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Cursor"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "One page of events, newest first.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EventSummaryListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1
             }
         },
         "/v2/parks/{park_id}/officers": {
@@ -5491,6 +6671,2071 @@
                 },
                 "type": "object"
             },
+            "Event": {
+                "description": "An event: the named gathering that has one or more dated occurrences. Draft events are only returned to callers who may manage them, and carry no flag.",
+                "required": [
+                    "event_id",
+                    "name",
+                    "kingdom_id",
+                    "kingdom_name",
+                    "park_id",
+                    "park_name",
+                    "unit_id",
+                    "unit_name",
+                    "heraldry_url"
+                ],
+                "properties": {
+                    "event_id": {
+                        "description": "Event id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 88,
+                        "x-ork-visibility": "public"
+                    },
+                    "name": {
+                        "description": "Event name.",
+                        "type": "string",
+                        "example": "Midwinter Melee",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "Hosting kingdom id; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Hosting kingdom name; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Hosting park id; null when the event is not hosted by a park.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Hosting park name; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "unit_id": {
+                        "description": "Hosting unit (company or household) id; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "unit_name": {
+                        "description": "Hosting unit name; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "heraldry_url": {
+                        "description": "Absolute URL of the event's heraldry image; null when none was uploaded.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "https://ork.amtgard.com/assets/heraldry/event/00088.png?v=1700000000",
+                        "x-ork-visibility": "public"
+                    },
+                    "creator_player_id": {
+                        "description": "Player id of whoever created the event; null when unknown. Officers of the event and admins only.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 4412,
+                        "x-ork-visibility": "officer"
+                    }
+                },
+                "type": "object"
+            },
+            "EventCopySource": {
+                "description": "A past published event offered as a source to copy a new event from. Times are wall-clock at the event.",
+                "required": [
+                    "event_id",
+                    "name",
+                    "last_start",
+                    "last_end",
+                    "occurrence_count"
+                ],
+                "properties": {
+                    "event_id": {
+                        "description": "Event id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 88,
+                        "x-ork-visibility": "public"
+                    },
+                    "name": {
+                        "description": "Event name.",
+                        "type": "string",
+                        "example": "Midwinter Melee",
+                        "x-ork-visibility": "public"
+                    },
+                    "last_start": {
+                        "description": "Start of its latest past occurrence.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2025-12-13T10:00:00",
+                        "x-ork-visibility": "public"
+                    },
+                    "last_end": {
+                        "description": "Latest end among its past occurrences; null when none is recorded.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2025-12-13T18:00:00",
+                        "x-ork-visibility": "public"
+                    },
+                    "occurrence_count": {
+                        "description": "How many past occurrences it has.",
+                        "type": "integer",
+                        "example": 4,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "EventCopySourceListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `EventCopySource`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `EventCopySource` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/EventCopySource"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "EventDietaryAllergen": {
+                "description": "An allergy and how severe the player says it is.",
+                "properties": {
+                    "name": {
+                        "description": "The allergen.",
+                        "type": "string",
+                        "enum": [
+                            "milk",
+                            "eggs",
+                            "fish",
+                            "shellfish",
+                            "treenuts",
+                            "peanuts",
+                            "wheat",
+                            "soy",
+                            "sesame",
+                            "garlic",
+                            "gluten",
+                            "onion",
+                            "mushroom",
+                            "corn",
+                            "coconut",
+                            "cocoa",
+                            "nightshades"
+                        ],
+                        "example": "peanuts",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "severity": {
+                        "description": "How severe the allergy is.",
+                        "type": "string",
+                        "enum": [
+                            "mild",
+                            "severe"
+                        ],
+                        "example": "severe",
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "EventDietarySummary": {
+                "description": "One named attendee's dietary needs for an occurrence. Anonymous attendees are only counted, in `meta.anonymous`.",
+                "properties": {
+                    "player_id": {
+                        "description": "Player id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 4412,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "persona": {
+                        "description": "Persona.",
+                        "type": "string",
+                        "example": "Bob the Bold",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "checked_in": {
+                        "description": "True when the player has signed in at this occurrence.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "no_restrictions": {
+                        "description": "True when the player recorded that they have no restrictions.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "diets": {
+                        "description": "Diets followed.",
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "enum": [
+                                "vegetarian",
+                                "vegan",
+                                "halal",
+                                "kosher",
+                                "keto",
+                                "paleo"
+                            ]
+                        },
+                        "example": [
+                            "vegetarian"
+                        ],
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "restrictions": {
+                        "description": "Foods avoided.",
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "enum": [
+                                "dairy",
+                                "eggs",
+                                "fish",
+                                "honey",
+                                "poultry",
+                                "beef",
+                                "pork",
+                                "shellfish"
+                            ]
+                        },
+                        "example": [
+                            "pork"
+                        ],
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "allergens": {
+                        "description": "Allergies, each with its severity.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/EventDietaryAllergen"
+                        },
+                        "example": [
+                            {
+                                "name": "peanuts",
+                                "severity": "severe"
+                            }
+                        ],
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "EventDietarySummaryListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `EventDietarySummary`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `EventDietarySummary` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/EventDietarySummary"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "EventEmbed": {
+                "description": "An event's next (or most recent) occurrence and its schedule, for embedding. Times are wall-clock at the event.",
+                "required": [
+                    "event_id",
+                    "occurrence_id",
+                    "name",
+                    "park_name",
+                    "start",
+                    "end",
+                    "schedule"
+                ],
+                "properties": {
+                    "event_id": {
+                        "description": "Event id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 88,
+                        "x-ork-visibility": "public"
+                    },
+                    "occurrence_id": {
+                        "description": "The occurrence shown: the first starting no more than 7 days ago.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 412,
+                        "x-ork-visibility": "public"
+                    },
+                    "name": {
+                        "description": "Event name.",
+                        "type": "string",
+                        "example": "Midwinter Melee",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Hosting park name; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "start": {
+                        "description": "Start, wall-clock at the event.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2026-12-12T10:00:00",
+                        "x-ork-visibility": "public"
+                    },
+                    "end": {
+                        "description": "End, wall-clock at the event; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2026-12-12T18:00:00",
+                        "x-ork-visibility": "public"
+                    },
+                    "schedule": {
+                        "description": "Schedule items, by start.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/EventScheduleItem"
+                        },
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "EventEmbedEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `EventEmbed`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/EventEmbed"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "EventEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `Event`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/Event"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "EventNearbyOccurrence": {
+                "description": "An upcoming occurrence near the requested point, with its distance. Start and end are wall-clock times at the event.",
+                "required": [
+                    "occurrence_id",
+                    "event_id",
+                    "event_name",
+                    "start",
+                    "end",
+                    "kingdom_id",
+                    "kingdom_name",
+                    "park_id",
+                    "park_name",
+                    "unit_id",
+                    "unit_name",
+                    "distance_km",
+                    "latitude",
+                    "longitude",
+                    "address",
+                    "province",
+                    "postal_code",
+                    "location",
+                    "url",
+                    "url_name"
+                ],
+                "properties": {
+                    "occurrence_id": {
+                        "description": "Occurrence id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 412,
+                        "x-ork-visibility": "public"
+                    },
+                    "event_id": {
+                        "description": "Event id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 88,
+                        "x-ork-visibility": "public"
+                    },
+                    "event_name": {
+                        "description": "Event name.",
+                        "type": "string",
+                        "example": "Midwinter Melee",
+                        "x-ork-visibility": "public"
+                    },
+                    "start": {
+                        "description": "Start, wall-clock at the event.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2026-12-12T10:00:00",
+                        "x-ork-visibility": "public"
+                    },
+                    "end": {
+                        "description": "End, wall-clock at the event; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2026-12-12T18:00:00",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "Hosting kingdom id; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Hosting kingdom name; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Hosting park id; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Hosting park name; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "unit_id": {
+                        "description": "Hosting unit id; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "unit_name": {
+                        "description": "Hosting unit name; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "distance_km": {
+                        "description": "Distance from the requested point, in kilometres (great circle, rounded to 0.1).",
+                        "type": "number",
+                        "example": 12.4,
+                        "x-ork-visibility": "public"
+                    },
+                    "latitude": {
+                        "description": "Latitude of the occurrence; null when not geocoded.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 30.27,
+                        "x-ork-visibility": "public"
+                    },
+                    "longitude": {
+                        "description": "Longitude of the occurrence; null when not geocoded.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": -97.74,
+                        "x-ork-visibility": "public"
+                    },
+                    "address": {
+                        "description": "Street address; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "1 Main St",
+                        "x-ork-visibility": "public"
+                    },
+                    "province": {
+                        "description": "State or province; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "TX",
+                        "x-ork-visibility": "public"
+                    },
+                    "postal_code": {
+                        "description": "Postal code; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "78701",
+                        "x-ork-visibility": "public"
+                    },
+                    "location": {
+                        "description": "Free-text location or directions; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "North pavilion",
+                        "x-ork-visibility": "public"
+                    },
+                    "url": {
+                        "description": "Event website link; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "https://example.org/midwinter",
+                        "x-ork-visibility": "public"
+                    },
+                    "url_name": {
+                        "description": "Label for the website link; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Event site",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "EventNearbyOccurrenceListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `EventNearbyOccurrence`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `EventNearbyOccurrence` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/EventNearbyOccurrence"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "EventOccurrence": {
+                "description": "One dated occurrence of an event. Start and end are wall-clock times at the event, with no zone.",
+                "required": [
+                    "occurrence_id",
+                    "event_id",
+                    "start",
+                    "end",
+                    "current",
+                    "price",
+                    "description",
+                    "url",
+                    "url_name",
+                    "address",
+                    "city",
+                    "province",
+                    "postal_code",
+                    "country",
+                    "location",
+                    "map_url",
+                    "map_url_name",
+                    "at_park_id",
+                    "modified"
+                ],
+                "properties": {
+                    "occurrence_id": {
+                        "description": "Occurrence id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 412,
+                        "x-ork-visibility": "public"
+                    },
+                    "event_id": {
+                        "description": "Id of the event the occurrence belongs to.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 88,
+                        "x-ork-visibility": "public"
+                    },
+                    "start": {
+                        "description": "Start, wall-clock at the event; null when none is recorded.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2026-12-12T10:00:00",
+                        "x-ork-visibility": "public"
+                    },
+                    "end": {
+                        "description": "End, wall-clock at the event; null when none is recorded.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2026-12-12T18:00:00",
+                        "x-ork-visibility": "public"
+                    },
+                    "current": {
+                        "description": "True when the occurrence is current (listed and open); false when it has been retired.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    },
+                    "price": {
+                        "description": "Base admission price as entered (currency is not recorded).",
+                        "type": "number",
+                        "example": 10,
+                        "x-ork-visibility": "public"
+                    },
+                    "description": {
+                        "description": "Description as entered (may contain HTML from the website editor); null when empty.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Bring armor and a canned good.",
+                        "x-ork-visibility": "public"
+                    },
+                    "url": {
+                        "description": "Event website link as entered; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "https://example.org/midwinter",
+                        "x-ork-visibility": "public"
+                    },
+                    "url_name": {
+                        "description": "Label for the website link; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Event site",
+                        "x-ork-visibility": "public"
+                    },
+                    "address": {
+                        "description": "Street address; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "1 Main St",
+                        "x-ork-visibility": "public"
+                    },
+                    "city": {
+                        "description": "City; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Austin",
+                        "x-ork-visibility": "public"
+                    },
+                    "province": {
+                        "description": "State or province; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "TX",
+                        "x-ork-visibility": "public"
+                    },
+                    "postal_code": {
+                        "description": "Postal code; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "78701",
+                        "x-ork-visibility": "public"
+                    },
+                    "country": {
+                        "description": "Country; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "US",
+                        "x-ork-visibility": "public"
+                    },
+                    "location": {
+                        "description": "Free-text location or directions; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "North pavilion",
+                        "x-ork-visibility": "public"
+                    },
+                    "map_url": {
+                        "description": "Map link as entered; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "https://maps.example.org/?q=1+Main+St",
+                        "x-ork-visibility": "public"
+                    },
+                    "map_url_name": {
+                        "description": "Label for the map link; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Map",
+                        "x-ork-visibility": "public"
+                    },
+                    "at_park_id": {
+                        "description": "Park the occurrence is held at, when that differs from a free address; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "modified": {
+                        "description": "When the occurrence was last changed (UTC).",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "example": "2026-11-30T18:04:05Z",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "EventOccurrenceDetail": {
+                "description": "One occurrence with its event, venue, fees, links, staff and schedule.",
+                "required": [
+                    "event",
+                    "occurrence",
+                    "occurrence_count",
+                    "venue_name",
+                    "venue_address",
+                    "venue_city",
+                    "venue_province",
+                    "venue_postal_code",
+                    "venue_location",
+                    "fees",
+                    "links",
+                    "staff",
+                    "schedule"
+                ],
+                "properties": {
+                    "event": {
+                        "$ref": "#/components/schemas/EventSummary",
+                        "description": "The event.",
+                        "x-ork-visibility": "public"
+                    },
+                    "occurrence": {
+                        "$ref": "#/components/schemas/EventOccurrence",
+                        "description": "The occurrence.",
+                        "x-ork-visibility": "public"
+                    },
+                    "occurrence_count": {
+                        "description": "How many occurrences the event has.",
+                        "type": "integer",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "venue_name": {
+                        "description": "Name of the park the occurrence is held at (its own park, else the event's); null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "venue_address": {
+                        "description": "That park's address; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "1 Main St",
+                        "x-ork-visibility": "public"
+                    },
+                    "venue_city": {
+                        "description": "That park's city; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Austin",
+                        "x-ork-visibility": "public"
+                    },
+                    "venue_province": {
+                        "description": "That park's state or province; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "TX",
+                        "x-ork-visibility": "public"
+                    },
+                    "venue_postal_code": {
+                        "description": "That park's postal code; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "78701",
+                        "x-ork-visibility": "public"
+                    },
+                    "venue_location": {
+                        "description": "That park's directions text; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Behind the library",
+                        "x-ork-visibility": "public"
+                    },
+                    "fees": {
+                        "description": "Admission fees, in display order.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/EventOccurrenceFee"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "links": {
+                        "description": "External links, in display order.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/EventOccurrenceLink"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "staff": {
+                        "description": "Staff, by role then persona.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/EventStaffMember"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "schedule": {
+                        "description": "Schedule items, by start.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/EventScheduleItem"
+                        },
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "EventOccurrenceDetailEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `EventOccurrenceDetail`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/EventOccurrenceDetail"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "EventOccurrenceEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `EventOccurrence`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/EventOccurrence"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "EventOccurrenceFee": {
+                "description": "One admission type and its cost.",
+                "required": [
+                    "admission_type",
+                    "cost"
+                ],
+                "properties": {
+                    "admission_type": {
+                        "description": "Admission type as entered.",
+                        "type": "string",
+                        "example": "Weekend, adult",
+                        "x-ork-visibility": "public"
+                    },
+                    "cost": {
+                        "description": "Cost (currency is not recorded).",
+                        "type": "number",
+                        "example": 25,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "EventOccurrenceLink": {
+                "description": "An external link shown on the occurrence.",
+                "required": [
+                    "title",
+                    "url",
+                    "icon"
+                ],
+                "properties": {
+                    "title": {
+                        "description": "Link label.",
+                        "type": "string",
+                        "example": "Facebook event",
+                        "x-ork-visibility": "public"
+                    },
+                    "url": {
+                        "description": "Link target as entered.",
+                        "type": "string",
+                        "example": "https://example.org/e/1",
+                        "x-ork-visibility": "public"
+                    },
+                    "icon": {
+                        "description": "Icon name chosen on the website; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "facebook",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "EventOccurrenceListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `EventOccurrence`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `EventOccurrence` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/EventOccurrence"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "EventRsvp": {
+                "description": "A player who answered an occurrence's RSVP, with the facts event staff need at check-in.",
+                "properties": {
+                    "player_id": {
+                        "description": "Player id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 4412,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "persona": {
+                        "description": "Persona.",
+                        "type": "string",
+                        "example": "Bob the Bold",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "is_legend": {
+                        "description": "True for a Legend (an In Memoriam profile).",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "status": {
+                        "description": "The answer.",
+                        "type": "string",
+                        "enum": [
+                            "going",
+                            "interested"
+                        ],
+                        "example": "going",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "waivered": {
+                        "description": "True when the player has a waiver on file.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "park_id": {
+                        "description": "Home park id; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "park_abbreviation": {
+                        "description": "Home park abbreviation; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "DS",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "kingdom_id": {
+                        "description": "Home kingdom id; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "kingdom_abbreviation": {
+                        "description": "Home kingdom abbreviation; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "RW",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "last_class_id": {
+                        "description": "Class of the player's latest sign-in anywhere; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 6,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "last_class_name": {
+                        "description": "Name of that class; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Warrior",
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "EventRsvpCounts": {
+                "description": "How many players said they are going to, or interested in, one occurrence.",
+                "required": [
+                    "occurrence_id",
+                    "going",
+                    "interested",
+                    "total"
+                ],
+                "properties": {
+                    "occurrence_id": {
+                        "description": "Occurrence id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 412,
+                        "x-ork-visibility": "public"
+                    },
+                    "going": {
+                        "description": "RSVPs marked going.",
+                        "type": "integer",
+                        "example": 14,
+                        "x-ork-visibility": "public"
+                    },
+                    "interested": {
+                        "description": "RSVPs marked interested.",
+                        "type": "integer",
+                        "example": 5,
+                        "x-ork-visibility": "public"
+                    },
+                    "total": {
+                        "description": "All RSVPs.",
+                        "type": "integer",
+                        "example": 19,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "EventRsvpCountsListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `EventRsvpCounts`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `EventRsvpCounts` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/EventRsvpCounts"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "EventRsvpListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `EventRsvp`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `EventRsvp` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/EventRsvp"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "EventScheduleCopySource": {
+                "description": "An occurrence with a schedule that a schedule manager may copy into this occurrence.",
+                "required": [
+                    "event_id",
+                    "occurrence_id",
+                    "name",
+                    "start_date",
+                    "item_count",
+                    "same_event"
+                ],
+                "properties": {
+                    "event_id": {
+                        "description": "Event of the source occurrence.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 88,
+                        "x-ork-visibility": "public"
+                    },
+                    "occurrence_id": {
+                        "description": "Source occurrence id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 405,
+                        "x-ork-visibility": "public"
+                    },
+                    "name": {
+                        "description": "Name of the source event.",
+                        "type": "string",
+                        "example": "Midwinter Melee",
+                        "x-ork-visibility": "public"
+                    },
+                    "start_date": {
+                        "description": "Start date of the source occurrence (local to the event); null when none is recorded.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2025-12-13",
+                        "x-ork-visibility": "public"
+                    },
+                    "item_count": {
+                        "description": "Schedule items it holds.",
+                        "type": "integer",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "same_event": {
+                        "description": "True for another occurrence of this same event.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "EventScheduleCopySourceListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `EventScheduleCopySource`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `EventScheduleCopySource` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/EventScheduleCopySource"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "EventScheduleItem": {
+                "description": "One item of an occurrence's schedule. Start and end are wall-clock times at the event, with no zone.",
+                "required": [
+                    "schedule_item_id",
+                    "title",
+                    "start",
+                    "end",
+                    "location",
+                    "description",
+                    "category",
+                    "secondary_category",
+                    "menu",
+                    "cost",
+                    "dietary",
+                    "allergens",
+                    "leads",
+                    "etag"
+                ],
+                "properties": {
+                    "schedule_item_id": {
+                        "description": "Schedule item id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 9031,
+                        "x-ork-visibility": "public"
+                    },
+                    "title": {
+                        "description": "Title.",
+                        "type": "string",
+                        "example": "Opening court",
+                        "x-ork-visibility": "public"
+                    },
+                    "start": {
+                        "description": "Start, wall-clock at the event; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2026-12-12T10:00:00",
+                        "x-ork-visibility": "public"
+                    },
+                    "end": {
+                        "description": "End, wall-clock at the event; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2026-12-12T11:00:00",
+                        "x-ork-visibility": "public"
+                    },
+                    "location": {
+                        "description": "Where on site; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Main field",
+                        "x-ork-visibility": "public"
+                    },
+                    "description": {
+                        "description": "Description; null when empty.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "All are welcome.",
+                        "x-ork-visibility": "public"
+                    },
+                    "category": {
+                        "description": "Schedule category name (see the schedule categories reference list).",
+                        "type": "string",
+                        "example": "Court",
+                        "x-ork-visibility": "public"
+                    },
+                    "secondary_category": {
+                        "description": "Secondary category; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "menu": {
+                        "description": "Menu, for a meal; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "cost": {
+                        "description": "Cost, for a meal; null when none.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "dietary": {
+                        "description": "Dietary notes, for a meal; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "allergens": {
+                        "description": "Allergen notes, for a meal; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "leads": {
+                        "description": "Players leading the item, by persona.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/EventScheduleLead"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "etag": {
+                        "description": "The item's current version; send it as `If-Match` when changing or deleting the item.",
+                        "type": "string",
+                        "example": "\"2026-11-30 12:04:05\"",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "EventScheduleItemListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `EventScheduleItem`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `EventScheduleItem` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/EventScheduleItem"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "EventScheduleLead": {
+                "description": "A player leading a schedule item.",
+                "required": [
+                    "player_id",
+                    "persona",
+                    "auto"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "Player id of the lead.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 4412,
+                        "x-ork-visibility": "public"
+                    },
+                    "persona": {
+                        "description": "Persona of the lead.",
+                        "type": "string",
+                        "example": "Bob the Bold",
+                        "x-ork-visibility": "public"
+                    },
+                    "auto": {
+                        "description": "True when the lead was filled automatically from a staff member's lead category.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "EventStaffMember": {
+                "description": "A staff member of an occurrence. The capability flags are shown to officers of the event and admins only.",
+                "required": [
+                    "staff_id",
+                    "player_id",
+                    "persona",
+                    "role",
+                    "lead_categories"
+                ],
+                "properties": {
+                    "staff_id": {
+                        "description": "Staff entry id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 310,
+                        "x-ork-visibility": "public"
+                    },
+                    "player_id": {
+                        "description": "Player id of the staff member.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 4412,
+                        "x-ork-visibility": "public"
+                    },
+                    "persona": {
+                        "description": "Persona of the staff member; null when the player no longer exists.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Bob the Bold",
+                        "x-ork-visibility": "public"
+                    },
+                    "role": {
+                        "description": "Role as entered (Autocrat, Gate, ...).",
+                        "type": "string",
+                        "example": "Autocrat",
+                        "x-ork-visibility": "public"
+                    },
+                    "lead_categories": {
+                        "description": "Schedule categories this staff member leads.",
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "example": "Feast"
+                        },
+                        "example": [
+                            "Feast"
+                        ],
+                        "x-ork-visibility": "public"
+                    },
+                    "can_manage": {
+                        "description": "May manage the occurrence.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "officer"
+                    },
+                    "can_attendance": {
+                        "description": "May record attendance.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "officer"
+                    },
+                    "can_schedule": {
+                        "description": "May edit the schedule.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "officer"
+                    },
+                    "can_feast": {
+                        "description": "May edit feast items.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "officer"
+                    }
+                },
+                "type": "object"
+            },
+            "EventStaffMemberListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `EventStaffMember`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `EventStaffMember` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/EventStaffMember"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
             "EventSummary": {
                 "description": "An event as another item embeds or lists it. Draft events are never listed here (they carry no flag).",
                 "required": [
@@ -5555,6 +8800,70 @@
                     }
                 },
                 "type": "object"
+            },
+            "EventSummaryListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `EventSummary`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `EventSummary` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/EventSummary"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
             },
             "Kingdom": {
                 "description": "A kingdom or principality: identity, parent, description, links and the public part of its configuration. Everything is what the kingdom page shows a logged-out visitor.",
