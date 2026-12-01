@@ -164,11 +164,7 @@ final class Presenter
 
     private function report(string $message): void
     {
-        $env = getenv('ENVIRONMENT');
-        if ($env === false || $env === '') {
-            $env = $_SERVER['ENVIRONMENT'] ?? $_ENV['ENVIRONMENT'] ?? '';
-        }
-        if ($env === 'DEV' || $env === 'TEST') {
+        if (Env::isDevOrTest()) {
             throw new \LogicException('Presenter contract bug: ' . $message);
         }
         error_log('Presenter contract bug: ' . $message);

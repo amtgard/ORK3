@@ -58,8 +58,7 @@ final class Cursor
     private static function secret(): string
     {
         $secret = self::$secretOverride ?? (defined('ORK_API_CURSOR_SECRET') ? (string) ORK_API_CURSOR_SECRET : '');
-        $env = getenv('ENVIRONMENT');
-        $lenient = $env === 'DEV' || $env === 'TEST';
+        $lenient = Env::isDevOrTest();
         $isDev = defined('ORK_API_DEV_CURSOR_SECRET') && hash_equals((string) ORK_API_DEV_CURSOR_SECRET, $secret);
         if (!$lenient && ($secret === '' || strlen($secret) < 32 || $isDev)) {
             if (!self::$logged) {
