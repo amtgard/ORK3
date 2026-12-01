@@ -8,6 +8,7 @@ use OpenApi\Attributes as OA;
 use Ork\Api\Kernel\Context;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
+use Ork\Api\V2\Support\EventVisibility;
 
 /**
  * Live family (catalog section 15): the rolling 24-hour attendance feeds behind the website's live page. Both
@@ -35,7 +36,7 @@ final class LiveResource
     public function stats(Request $request, Context $ctx): Result
     {
         $s = (array) $ctx->domain(\LiveService::class)->GetStats();
-        $published = $this->publishedChecker($ctx);
+        $published = $this->publishedChecker($ctx, array_keys((array) ($s['events'] ?? [])));
 
         $parks = [];
         foreach ((array) ($s['parks'] ?? []) as $pid => $p) {
@@ -109,7 +110,7 @@ final class LiveResource
     public function recent(Request $request, Context $ctx): Result
     {
         $s = (array) $ctx->domain(\LiveService::class)->GetRecent();
-        $published = $this->publishedChecker($ctx);
+        $published = $this->publishedChecker($ctx, array_map(static fn ($t): int => (int) (array_values((array) $t)[2] ?? 0), (array) ($s['signins'] ?? [])));
         $parks = (array) ($s['parks'] ?? []);
         $events = (array) ($s['events'] ?? []);
         $items = [];
@@ -133,16 +134,22 @@ final class LiveResource
     }
 
     /**
-     * P2-28: a closure answering whether an event id is published, from ApiFacts::event_scope (status), memoised for
-     * the request. A missing event is not published (its name is never shown).
+     * P2-28: a closure answering whether an event id is published, from one batched EventVisibility::publishedOnly
+     * over the ids the answer mentions (at most 200 per call, so chunked). A missing event is not published (its name
+     * is never shown).
+     *
+     * @param list<int|string> $eventIds
      */
-    private function publishedChecker(Context $ctx): \Closure
+    private function publishedChecker(Context $ctx, array $eventIds): \Closure
     {
-        $facts = $ctx->domain(\ApiFacts::class);
-        $memo = [];
-        return static function (int $eventId) use ($facts, &$memo): bool {
-            return $memo[$eventId] ??= (($facts->event_scope($eventId)['status'] ?? '') === 'published');
-        };
+        $ids = array_values(array_unique(array_filter(array_map('intval', $eventIds), static fn (int $i): bool => $i > 0)));
+        $published = [];
+        foreach (array_chunk($ids, 200) as $chunk) {
+            foreach (EventVisibility::publishedOnly($ctx, $chunk) as $id) {
+                $published[$id] = true;
+            }
+        }
+        return static fn (int $eventId): bool => isset($published[$eventId]);
     }
 
     private static function text(mixed $v): ?string
