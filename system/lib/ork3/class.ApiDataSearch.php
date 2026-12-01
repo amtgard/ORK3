@@ -58,8 +58,8 @@ class ApiDataSearch extends Ork3
         if ($limit === 0 || $q === '') {
             return [];
         }
-        $this->db->Clear();
-        $this->db->t1 = $this->like($q);
+        $p = [];
+        $p['t1'] = $this->like($q);
 
         $sql = 'SELECT m.mundane_id, m.persona, m.park_id, p.name AS park_name, m.kingdom_id, k.name AS kingdom_name,'
             . ' m.active, m.suspended, m.is_legend, m.penalty_box AS banned'
@@ -80,49 +80,49 @@ class ApiDataSearch extends Ork3
         // The match. Persona for everyone; the real-name and username branch only where the caller was granted it.
         $match = $this->fold('m.persona') . ' LIKE :t1';
         if ($names_all) {
-            $this->db->t2 = $this->like($q);
-            $this->db->t3 = $this->like($q);
-            $this->db->t4 = $this->like($q);
+            $p['t2'] = $this->like($q);
+            $p['t3'] = $this->like($q);
+            $p['t4'] = $this->like($q);
             $match .= ' OR ' . $this->fold('m.given_name') . ' LIKE :t2 OR ' . $this->fold('m.surname') . ' LIKE :t3 OR ' . $this->fold('m.username') . ' LIKE :t4';
         } elseif ($names_kingdom_id > 0) {
-            $this->db->t2 = $this->like($q);
-            $this->db->t3 = $this->like($q);
-            $this->db->t4 = $this->like($q);
-            $this->db->nk = $names_kingdom_id;
-            $this->db->nk2 = $names_kingdom_id;
+            $p['t2'] = $this->like($q);
+            $p['t3'] = $this->like($q);
+            $p['t4'] = $this->like($q);
+            $p['nk'] = $names_kingdom_id;
+            $p['nk2'] = $names_kingdom_id;
             $match .= ' OR (' . self::FAMILY_NK . ' AND (' . $this->fold('m.given_name') . ' LIKE :t2 OR ' . $this->fold('m.surname') . ' LIKE :t3 OR ' . $this->fold('m.username') . ' LIKE :t4))';
         } elseif ($names_park_id > 0) {
-            $this->db->t2 = $this->like($q);
-            $this->db->t3 = $this->like($q);
-            $this->db->t4 = $this->like($q);
-            $this->db->np = $names_park_id;
+            $p['t2'] = $this->like($q);
+            $p['t3'] = $this->like($q);
+            $p['t4'] = $this->like($q);
+            $p['np'] = $names_park_id;
             $match .= ' OR (m.park_id = :np AND (' . $this->fold('m.given_name') . ' LIKE :t2 OR ' . $this->fold('m.surname') . ' LIKE :t3 OR ' . $this->fold('m.username') . ' LIKE :t4))';
         }
         $sql .= ' AND (' . $match . ')';
 
         // The scope filter.
         if ($scope === 'kingdom_own' || $scope === 'kingdom_exclude') {
-            $this->db->sk = $kingdom_id;
-            $this->db->sk2 = $kingdom_id;
+            $p['sk'] = $kingdom_id;
+            $p['sk2'] = $kingdom_id;
             $sql .= $scope === 'kingdom_own' ? ' AND ' . self::FAMILY_SK : ' AND NOT ' . self::FAMILY_SK;
         } elseif ($scope === 'park_own' || $scope === 'park_exclude') {
-            $this->db->sp = $park_id;
+            $p['sp'] = $park_id;
             $sql .= $scope === 'park_own' ? ' AND m.park_id = :sp' : ' AND m.park_id <> :sp';
         }
 
         // Order: active first, the preferred park then kingdom first, then persona; the id makes it total.
         $order = ' ORDER BY m.active DESC, m.suspended ASC';
         if ($park_id > 0) {
-            $this->db->op = $park_id;
+            $p['op'] = $park_id;
             $order .= ', (m.park_id = :op) DESC';
         }
         if ($kingdom_id > 0) {
-            $this->db->ok = $kingdom_id;
+            $p['ok'] = $kingdom_id;
             $order .= ', (m.kingdom_id = :ok) DESC';
         }
         $order .= ', m.persona, m.mundane_id';
 
-        return $this->rows($sql . $order . ' LIMIT ' . (int)$limit, 'player_matches');
+        return $this->rows($sql . $order . ' LIMIT ' . (int)$limit, 'player_matches', $p);
     }
 
     /**
@@ -136,9 +136,9 @@ class ApiDataSearch extends Ork3
         if ($limit === 0 || $q === '') {
             return [];
         }
-        $this->db->Clear();
-        $this->db->t1 = $this->like($q);
-        $this->db->t2 = $this->like($q);
+        $p = [];
+        $p['t1'] = $this->like($q);
+        $p['t2'] = $this->like($q);
         $sql = 'SELECT p.park_id, p.name, p.abbreviation, p.kingdom_id, k.name AS kingdom_name, p.active'
             . ' FROM ' . DB_PREFIX . 'park p'
             . ' LEFT JOIN ' . DB_PREFIX . 'kingdom k ON k.kingdom_id = p.kingdom_id'
@@ -148,15 +148,15 @@ class ApiDataSearch extends Ork3
         }
         $order = ' ORDER BY ';
         if ($prefer_park_id > 0) {
-            $this->db->op = $prefer_park_id;
+            $p['op'] = $prefer_park_id;
             $order .= '(p.park_id = :op) DESC, ';
         }
         if ($prefer_kingdom_id > 0) {
-            $this->db->ok = $prefer_kingdom_id;
+            $p['ok'] = $prefer_kingdom_id;
             $order .= '(p.kingdom_id = :ok) DESC, ';
         }
         $order .= 'p.name, p.park_id';
-        return $this->rows($sql . $order . ' LIMIT ' . (int)$limit, 'park_matches');
+        return $this->rows($sql . $order . ' LIMIT ' . (int)$limit, 'park_matches', $p);
     }
 
     /**
@@ -170,15 +170,15 @@ class ApiDataSearch extends Ork3
         if ($limit === 0 || $q === '') {
             return [];
         }
-        $this->db->Clear();
-        $this->db->t1 = $this->like($q);
-        $this->db->t2 = $this->like($q);
+        $p = [];
+        $p['t1'] = $this->like($q);
+        $p['t2'] = $this->like($q);
         $sql = 'SELECT k.kingdom_id, k.name, k.abbreviation, k.active FROM ' . DB_PREFIX . 'kingdom k'
             . ' WHERE (' . $this->fold('k.name') . ' LIKE :t1 OR k.abbreviation LIKE :t2)';
         if (!$include_inactive) {
             $sql .= " AND k.active = 'Active'";
         }
-        return $this->rows($sql . ' ORDER BY k.name, k.kingdom_id LIMIT ' . (int)$limit, 'kingdom_matches');
+        return $this->rows($sql . ' ORDER BY k.name, k.kingdom_id LIMIT ' . (int)$limit, 'kingdom_matches', $p);
     }
 
     /**
@@ -192,14 +192,14 @@ class ApiDataSearch extends Ork3
         if ($limit === 0 || $q === '') {
             return [];
         }
-        $this->db->Clear();
-        $this->db->t1 = $this->like($q);
+        $p = [];
+        $p['t1'] = $this->like($q);
         $sql = 'SELECT u.unit_id, u.name, u.type, u.active FROM ' . DB_PREFIX . 'unit u'
             . ' WHERE ' . $this->fold('u.name') . ' LIKE :t1';
         if (!$include_inactive) {
             $sql .= " AND u.active = 'Active'";
         }
-        return $this->rows($sql . ' ORDER BY u.name, u.unit_id LIMIT ' . (int)$limit, 'unit_matches');
+        return $this->rows($sql . ' ORDER BY u.name, u.unit_id LIMIT ' . (int)$limit, 'unit_matches', $p);
     }
 
     /**
@@ -217,29 +217,31 @@ class ApiDataSearch extends Ork3
             return $out;
         }
 
-        $this->db->Clear();
-        $this->db->t1 = $this->like($q);
+        $p = [];
+        $p['t1'] = $this->like($q);
         $out['kingdoms'] = $this->rows(
             'SELECT k.kingdom_id, k.name AS kingdom_name, k.active FROM ' . DB_PREFIX . 'kingdom k'
-            . ' WHERE ' . $this->fold('k.name') . ' LIKE :t1'
+            . ' WHERE ' . $this->fold('k.name', $p) . ' LIKE :t1'
             . ' ORDER BY k.name, k.kingdom_id LIMIT ' . (int)$limit,
-            'location_matches.kingdoms'
+            'location_matches.kingdoms',
+            $p
         );
 
-        $this->db->Clear();
-        $this->db->t1 = $this->like($q);
+        $p = [];
+        $p['t1'] = $this->like($q);
         $out['parks'] = $this->rows(
             'SELECT p.park_id, p.name AS park_name, p.kingdom_id, k.name AS kingdom_name, p.active FROM ' . DB_PREFIX . 'park p'
             . ' LEFT JOIN ' . DB_PREFIX . 'kingdom k ON k.kingdom_id = p.kingdom_id'
-            . ' WHERE ' . $this->fold('p.name') . ' LIKE :t1'
+            . ' WHERE ' . $this->fold('p.name', $p) . ' LIKE :t1'
             . ' ORDER BY p.name, p.park_id LIMIT ' . (int)$limit,
-            'location_matches.parks'
+            'location_matches.parks',
+            $p
         );
 
-        $this->db->Clear();
-        $this->db->t1 = $this->like($q);
-        $this->db->d1 = $date;
-        $this->db->d2 = $date;
+        $p = [];
+        $p['t1'] = $this->like($q);
+        $p['d1'] = $date;
+        $p['d2'] = $date;
         $out['events'] = $this->rows(
             'SELECT e.event_id, e.name AS event_name, e.kingdom_id, k.name AS kingdom_name, e.park_id, p.name AS park_name,'
             . ' cd.event_calendardetail_id'
@@ -247,10 +249,11 @@ class ApiDataSearch extends Ork3
             . ' JOIN ' . DB_PREFIX . 'event_calendardetail cd ON cd.event_id = e.event_id'
             . ' LEFT JOIN ' . DB_PREFIX . 'kingdom k ON k.kingdom_id = e.kingdom_id'
             . ' LEFT JOIN ' . DB_PREFIX . 'park p ON p.park_id = e.park_id'
-            . ' WHERE ' . \ApiDataEvents::PUBLISHED . ' AND ' . $this->fold('e.name') . ' LIKE :t1'
+            . ' WHERE ' . \ApiDataEvents::PUBLISHED . ' AND ' . $this->fold('e.name', $p) . ' LIKE :t1'
             . ' AND cd.event_start < DATE_ADD(:d1, INTERVAL 1 DAY) AND cd.event_end >= :d2'
             . ' ORDER BY cd.event_start, e.event_id, cd.event_calendardetail_id LIMIT ' . (int)$limit,
-            'location_matches.events'
+            'location_matches.events',
+            $p
         );
         return $out;
     }
@@ -273,9 +276,16 @@ class ApiDataSearch extends Ork3
             . " '\u{2014}', '-'), '\u{2013}', '-'), '\u{00A0}', ' '), '\u{02DC}', '~')";
     }
 
-    /** @return list<array<string,mixed>> */
-    private function rows(string $sql, string $what): array
+    /**
+     * @param array<string,mixed> $params named binds
+     * @return list<array<string,mixed>>
+     */
+    private function rows(string $sql, string $what, array $params): array
     {
+        $this->db->Clear();
+        foreach ($params as $name => $value) {
+            $this->db->{(string)$name} = $value;
+        }
         $rs = $this->db->DataSet($sql);
         $err = is_object($rs) && isset($rs->__ERROR[0]) ? $rs->__ERROR[0] : null;
         if (is_array($err) && ($err[1] ?? '00000') !== '00000') {
