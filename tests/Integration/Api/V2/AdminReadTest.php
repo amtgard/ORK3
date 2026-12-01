@@ -72,6 +72,18 @@ final class AdminReadTest extends ApiTestCase
         $this->assertBoundary('getAdminReleaseUtilization', []);
     }
 
+    public function testBoundaryOfTheReports(): void
+    {
+        $this->assertBoundary('listAdminReportInactiveKingdoms', []);
+        $this->assertBoundary('listAdminReportInactiveParks', []);
+        $this->assertBoundary('listAdminReportParkActivity', []);
+    }
+
+    public function testBoundaryOfTheNewPlayerReport(): void
+    {
+        $this->assertBoundary('listAdminReportNewPlayerAttendanceByKingdom', [], null, ['from' => '2002-05-01', 'to' => '2002-05-31']);
+    }
+
     public function testBoundaryOfTheKeyRoute(): void
     {
         $key = $this->seedKey(['scopes' => ['players:read']]);
@@ -82,10 +94,11 @@ final class AdminReadTest extends ApiTestCase
     {
         $key = $this->seedKey(['scopes' => ['players:read']]);
         $prefix = (string) $key['row']['key_prefix'];
-        foreach (['/v2/admin/api-usage', '/v2/admin/api-usage/v1', '/v2/admin/app-versions', '/v2/admin/api-audit', '/v2/admin/audit-log', '/v2/admin/audit-log/methods', '/v2/admin/dashboard-stats', '/v2/admin/release-utilization', "/v2/admin/api-usage/keys/$prefix"] as $path) {
-            $this->assertProblem($this->get($path, [], false), 403, 'forbidden');
+        foreach (['/v2/admin/api-usage', '/v2/admin/api-usage/v1', '/v2/admin/app-versions', '/v2/admin/api-audit', '/v2/admin/audit-log', '/v2/admin/audit-log/methods', '/v2/admin/dashboard-stats', '/v2/admin/release-utilization', '/v2/admin/reports/inactive-kingdoms', '/v2/admin/reports/inactive-parks', '/v2/admin/reports/park-activity', '/v2/admin/reports/new-player-attendance-by-kingdom', "/v2/admin/api-usage/keys/$prefix"] as $path) {
+            $q = str_ends_with($path, 'new-player-attendance-by-kingdom') ? ['from' => '2002-05-01', 'to' => '2002-05-31'] : [];
+            $this->assertProblem($this->get($path, $q, false), 403, 'forbidden');
             // an admin on a key that lacks admin:read never reaches the policy (G-17)
-            $r = $this->call('GET', $path, ['key' => ['key_type' => 'secret', 'scopes' => ['players:read']], 'actor' => $this->admin]);
+            $r = $this->call('GET', $path, ['key' => ['key_type' => 'secret', 'scopes' => ['players:read']], 'actor' => $this->admin, 'query' => $q]);
             $this->assertProblem($r, 403, 'insufficient_scope');
         }
     }
@@ -404,5 +417,145 @@ final class AdminReadTest extends ApiTestCase
         sleep(1);
         $this->assertSame($d['generated_at'], $this->json($this->get('/v2/admin/release-utilization'))['data']['generated_at'], 'a second call within the hour is the cached answer');
         $this->assertProblem($this->get('/v2/admin/release-utilization', [], false), 403, 'forbidden');
+    }
+
+    /** @return array{kingdom:int,principality:int,retiredKingdom:int,park:int,retiredPark:int,retiredPrincipalityPark:int} */
+    private function orgs(): array
+    {
+        $t = $this->tag;
+        $kingdom = $this->fx->insert('kingdom', ['name' => "AR$t Realm", 'abbreviation' => 'AR', 'parent_kingdom_id' => 0, 'active' => 'Active']);
+        $principality = $this->fx->insert('kingdom', ['name' => "AR$t Outpost", 'abbreviation' => 'AO', 'parent_kingdom_id' => $kingdom, 'active' => 'Retired']);
+        $retired = $this->fx->insert('kingdom', ['name' => "AR$t Lost Realm", 'abbreviation' => 'AL', 'parent_kingdom_id' => 0, 'active' => 'Retired']);
+        $park = $this->fx->insert('park', ['kingdom_id' => $kingdom, 'name' => "AR$t Alder", 'abbreviation' => 'AA', 'active' => 'Active']);
+        $retiredPark = $this->fx->insert('park', ['kingdom_id' => $kingdom, 'name' => "AR$t Birch", 'abbreviation' => 'AB', 'active' => 'Retired']);
+        $retiredPrincipalityPark = $this->fx->insert('park', ['kingdom_id' => $principality, 'name' => "AR$t Cedar", 'abbreviation' => 'AC', 'active' => 'Retired']);
+
+        return ['kingdom' => $kingdom, 'principality' => $principality, 'retiredKingdom' => $retired, 'park' => $park, 'retiredPark' => $retiredPark, 'retiredPrincipalityPark' => $retiredPrincipalityPark];
+    }
+
+    private function signIn(int $player, int $park, int $kingdom, string $date, bool $online = false): int
+    {
+        $ts = strtotime($date);
+
+        return $this->fx->insert('attendance', [
+            'mundane_id' => $player, 'park_id' => $park, 'kingdom_id' => $kingdom, 'date' => $date,
+            'date_year' => (int) date('Y', $ts), 'date_month' => (int) date('n', $ts), 'date_week3' => (int) date('W', $ts),
+            'credits' => 1, 'online' => $online ? 1 : 0,
+        ]);
+    }
+
+    public function testInactiveKingdomsListsRetiredKingdomsAndPrincipalities(): void
+    {
+        $o = $this->orgs();
+        $this->signIn($this->stranger, $o['retiredPrincipalityPark'], $o['principality'], '2023-08-19');
+        $r = $this->get('/v2/admin/reports/inactive-kingdoms');
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'AdminInactiveKingdom');
+        $byId = array_column($this->json($r)['data'], null, 'kingdom_id');
+        $this->assertArrayNotHasKey($o['kingdom'], $byId, 'an active kingdom is not listed');
+        $p = $byId[$o['principality']];
+        $this->assertSame('principality', $p['type']);
+        $this->assertSame($o['kingdom'], $p['parent_kingdom_id']);
+        $this->assertSame("AR{$this->tag} Realm", $p['parent_kingdom_name']);
+        $this->assertSame('2023-08-19', $p['last_attendance']);
+        $this->assertSame('Retired', $p['status']);
+        $k = $byId[$o['retiredKingdom']];
+        $this->assertSame('kingdom', $k['type']);
+        $this->assertNull($k['parent_kingdom_id']);
+        $this->assertNull($k['last_attendance']);
+        $this->assertFalse($this->json($r)['meta']['truncated']);
+        $this->assertStringNotContainsString("AR{$this->tag} Stranger", (string) $r->body, 'no player is named');
+    }
+
+    public function testInactiveParksNarrowByKingdomAnd404ForAnUnknownOne(): void
+    {
+        $o = $this->orgs();
+        $this->signIn($this->stranger, $o['retiredPark'], $o['kingdom'], '2022-01-15');
+        $r = $this->get('/v2/admin/reports/inactive-parks', ['kingdom_id' => $o['kingdom']]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'AdminInactivePark');
+        $rows = $this->json($r)['data'];
+        $mine = array_values(array_filter($rows, fn (array $p): bool => $p['kingdom_id'] === $o['kingdom']));
+        $this->assertSame([$o['retiredPark']], array_column($mine, 'park_id'), 'the active park is not listed');
+        $this->assertSame('2022-01-15', $mine[0]['last_attendance']);
+        $this->assertSame("AR{$this->tag} Realm", $mine[0]['kingdom_name']);
+        $all = array_column($this->json($this->get('/v2/admin/reports/inactive-parks'))['data'], 'park_id');
+        $this->assertContains($o['retiredPark'], $all);
+        $this->assertContains($o['retiredPrincipalityPark'], $all);
+        $this->assertProblem($this->get('/v2/admin/reports/inactive-parks', ['kingdom_id' => 2147000000]), 404, 'not_found');
+        $this->assertSame(422, $this->get('/v2/admin/reports/inactive-parks', ['kingdom_id' => 0])->status);
+    }
+
+    public function testParkActivityCountsTheWindow(): void
+    {
+        $o = $this->orgs();
+        $this->signIn($this->admin, $o['park'], $o['kingdom'], date('Y-m-d', strtotime('-10 days')));
+        $this->signIn($this->stranger, $o['park'], $o['kingdom'], date('Y-m-d', strtotime('-10 days')));
+        $this->signIn($this->stranger, $o['park'], $o['kingdom'], date('Y-m-d', strtotime('-20 days')));
+        $this->signIn($this->stranger, $o['park'], $o['kingdom'], date('Y-m-d', strtotime('-40 months')));
+        $this->signIn($this->stranger, $o['retiredPark'], $o['kingdom'], date('Y-m-d', strtotime('-3 days')));
+        $r = $this->get('/v2/admin/reports/park-activity', ['kingdom_id' => $o['kingdom'], 'months' => 6]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'AdminParkActivity');
+        $body = $this->json($r);
+        $this->assertSame([$o['park']], array_column($body['data'], 'park_id'), 'retired parks are left out by default');
+        $p = $body['data'][0];
+        $this->assertSame(2, $p['signin_days']);
+        $this->assertSame(3, $p['attendances']);
+        $this->assertSame(2, $p['distinct_players']);
+        $this->assertSame(date('Y-m-d', strtotime('-10 days')), $p['last_attendance']);
+        $this->assertSame(10, $p['days_inactive']);
+        $this->assertSame(date('Y-m-d'), $body['meta']['report_date']);
+        $this->assertSame(date('Y-m-d', strtotime('-6 month')), $body['meta']['window_start']);
+        $withRetired = $this->json($this->get('/v2/admin/reports/park-activity', ['kingdom_id' => $o['kingdom'], 'months' => 6, 'include_retired' => 'true']))['data'];
+        $this->assertEqualsCanonicalizing([$o['park'], $o['retiredPark']], array_column($withRetired, 'park_id'));
+        $wide = $this->json($this->get('/v2/admin/reports/park-activity', ['kingdom_id' => $o['kingdom'], 'months' => 60]))['data'];
+        $this->assertSame(4, $wide[0]['attendances'], 'a wider window counts the old sign-in');
+        foreach ([['months' => 0], ['months' => 121], ['kingdom_id' => 2147000000]] as $q) {
+            $this->assertContains($this->get('/v2/admin/reports/park-activity', $q)->status, [404, 422], json_encode($q));
+        }
+        $this->assertStringNotContainsString("AR{$this->tag} Stranger", (string) $r->body);
+    }
+
+    public function testNewPlayerAttendanceByKingdom(): void
+    {
+        $o = $this->orgs();
+        $a = $this->fx->player(['persona' => "AR{$this->tag} NewA", 'kingdom_id' => $o['kingdom'], 'park_id' => $o['park']]);
+        $b = $this->fx->player(['persona' => "AR{$this->tag} NewB", 'kingdom_id' => $o['kingdom'], 'park_id' => $o['park']]);
+        $c = $this->fx->player(['persona' => "AR{$this->tag} Old", 'kingdom_id' => $o['kingdom'], 'park_id' => $o['park']]);
+        $this->signIn($a, $o['park'], $o['kingdom'], '2002-05-03', true);
+        $this->signIn($a, $o['park'], $o['kingdom'], '2002-05-10', true);
+        $this->signIn($b, $o['park'], $o['kingdom'], '2002-05-04');
+        $this->signIn($c, $o['park'], $o['kingdom'], '2001-12-01');
+        $this->signIn($c, $o['park'], $o['kingdom'], '2002-05-05');
+        $q = ['from' => '2002-05-01', 'to' => '2002-05-31'];
+        $mine = fn (\Ork\Api\Kernel\Response $r): array => array_values(array_filter($this->json($r)['data'], fn (array $row): bool => $row['kingdom_id'] === $o['kingdom']))[0] ?? [];
+
+        $r = $this->get('/v2/admin/reports/new-player-attendance-by-kingdom', $q);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'AdminNewPlayerKingdom');
+        $row = $mine($r);
+        $this->assertSame([2, 1, 3], [$row['new_players'], $row['returning_players'], $row['new_player_visits']]);
+        $this->assertEqualsWithDelta([50.0, 1.5], [$row['return_pct'], $row['avg_visits_per_new_player']], 0.001);
+        $this->assertSame("AR{$this->tag} Realm", $row['kingdom_name']);
+        $this->assertStringNotContainsString("AR{$this->tag} New", (string) $r->body, 'no player is named');
+        $online = $mine($this->get('/v2/admin/reports/new-player-attendance-by-kingdom', $q + ['attendance_type' => 'online']));
+        $this->assertSame([1, 1, 2], [$online['new_players'], $online['returning_players'], $online['new_player_visits']]);
+        $person = $mine($this->get('/v2/admin/reports/new-player-attendance-by-kingdom', $q + ['attendance_type' => 'in_person']));
+        $this->assertSame([1, 0, 1], [$person['new_players'], $person['returning_players'], $person['new_player_visits']]);
+
+        // the answer is served from the server cache for ten minutes
+        $this->signIn($b, $o['park'], $o['kingdom'], '2002-05-20');
+        $this->assertSame(1, $mine($this->get('/v2/admin/reports/new-player-attendance-by-kingdom', $q))['returning_players']);
+    }
+
+    public function testNewPlayerReportValidatesItsDates(): void
+    {
+        foreach ([[], ['from' => '2002-05-01'], ['to' => '2002-05-31'], ['from' => '2002-05-31', 'to' => '2002-05-01'], ['from' => '2000-01-01', 'to' => '2002-01-01'],
+            ['from' => "2002-05-01' OR '1'='1", 'to' => '2002-05-31'], ['from' => '2002-02-30', 'to' => '2002-05-31'], ['from' => '2002-05-01', 'to' => '2002-05-31', 'attendance_type' => 'sometimes']] as $q) {
+            $r = $this->get('/v2/admin/reports/new-player-attendance-by-kingdom', $q);
+            $this->assertSame(422, $r->status, json_encode($q) . ' ' . $r->body);
+            $this->assertNotEmpty($this->json($r)['errors'] ?? [], json_encode($q));
+        }
     }
 }
