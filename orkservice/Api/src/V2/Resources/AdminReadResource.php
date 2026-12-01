@@ -32,7 +32,7 @@ final class AdminReadResource
         summary: 'List the v2 API audit log',
         description: 'Returns audit rows the v2 API wrote (writes, sensitive reads, key and session events), newest first, one page at a time with `cursor`. '
             . 'Filter by event name, key (its 12-character public prefix), the player the call acted as, request id, or a UTC day range. '
-            . 'Credentials are redacted before they are stored and again in this answer; keys are named by prefix, never by hash. '
+            . 'Redaction is best effort over legacy text: before they are stored and again in this answer, any JSON key whose name contains token, secret, password, salt, hash, session, cookie, csrf, authorization, otp or pin is replaced by [redacted], as are text values that start with ork_sk_ or ork_pk_ or hold a 32 to 64 character hex run inside a URL or query string. Keys are named by prefix, never by hash. '
             . 'The caller address is shown (shortened after 90 days). For admins only (a key needs the `admin:read` scope). Charged 5.',
         tags: ['Admin'],
         security: self::SECURITY,
@@ -122,7 +122,7 @@ final class AdminReadResource
         description: 'Returns the danger audit log, newest first: each sensitive change made through the website or the JSON service, who made it, and the record before and after. '
             . 'Filter by a day range (`from` to `to`, at most 366 days; default the last 7 days), method name, the player who made the change, or one record (`entity_type` with `entity_id`). '
             . 'Pages are by position, so pass the same filters and the same `limit` with `cursor`; a change made between two page requests can shift a row to the neighbouring page. '
-            . 'Credentials are redacted from the stored JSON again here, and each JSON text is cut at 8000 characters. For admins only (a key needs the `admin:read` scope). Charged 5.',
+            . 'Redaction is best effort over legacy text: any JSON key whose name contains token, secret, password, salt, hash, session, cookie, csrf, authorization, otp or pin is replaced by [redacted], as are text values that start with ork_sk_ or ork_pk_ or hold a 32 to 64 character hex run inside a URL or query string. Each JSON text is cut at 8000 characters. For admins only (a key needs the `admin:read` scope). Charged 5.',
         tags: ['Admin'],
         security: self::SECURITY,
         parameters: [

@@ -21,7 +21,7 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'status', type: 'integer', format: 'int64', description: 'The HTTP status answered.', example: 200, x: ['ork-visibility' => 'admin']),
         new OA\Property(property: 'request_id', type: ['string', 'null'], description: 'The request id the response carried. Null when none.', example: '01JD5K3Q8M7Z0W2X4B6N8P1R3T', x: ['ork-visibility' => 'admin']),
         new OA\Property(property: 'ip', type: ['string', 'null'], description: 'The caller\'s address (shortened after 90 days). Null when none.', example: '203.0.113.0', x: ['ork-visibility' => 'admin']),
-        new OA\Property(property: 'detail', type: ['string', 'null'], description: 'Extra detail as JSON text, with credentials redacted. Null when none.', example: '{"scope":"admin:write"}', x: ['ork-visibility' => 'admin']),
+        new OA\Property(property: 'detail', type: ['string', 'null'], description: 'Extra detail as JSON text, with credentials redacted (best effort). Null when none.', example: '{"scope":"admin:write"}', x: ['ork-visibility' => 'admin']),
     ]
 )]
 final class AdminApiAuditEvent

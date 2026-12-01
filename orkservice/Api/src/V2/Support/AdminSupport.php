@@ -68,8 +68,9 @@ final class AdminSupport
     }
 
     /**
-     * JSON text with every credential-bearing key replaced by "[redacted]" (the list the audit writers use), cut at
-     * MAX_JSON characters. Null for empty, invalid or non-container JSON.
+     * JSON text with every credential-bearing key (exact audit list plus any name containing token, secret, password, salt,
+     * hash, session, cookie and the like) and every key-shaped string value (ork_sk_/ork_pk_, long hex runs in URLs)
+     * replaced by "[redacted]", cut at MAX_JSON characters. Best effort over legacy text. Null for empty, invalid or non-container JSON.
      */
     public static function redactedJson(mixed $json): ?string
     {
@@ -89,19 +90,46 @@ final class AdminSupport
         return mb_strlen($out) > self::MAX_JSON ? mb_substr($out, 0, self::MAX_JSON) : $out;
     }
 
+    /** Key-name fragments that mark a credential (matched on the lowercased name with `_` and `-` removed). */
+    private const SENSITIVE = ['token', 'secret', 'password', 'passwd', 'pwd', 'salt', 'hash', 'editkey', 'authkey', 'apikey', 'session', 'csrf', 'authorization', 'cookie', 'otp', 'pin'];
+
+    private static function sensitiveKey(string $key): bool
+    {
+        $needle = strtolower(str_replace(['_', '-'], '', $key));
+        if (in_array($needle, \Dangeraudit::REDACTED_KEYS, true)) {
+            return true;
+        }
+        foreach (self::SENSITIVE as $fragment) {
+            if (str_contains($needle, $fragment)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Redacts key and bearer-token shaped text inside a string value (best effort). */
+    private static function scrubString(string $v): string
+    {
+        $v = (string) preg_replace('/ork_[sp]k_[A-Za-z0-9_]+/', '[redacted]', $v);
+        if (preg_match('~://|[?&]\w+=~', $v) === 1) {
+            $v = (string) preg_replace('/(?<![0-9A-Za-z])[0-9a-fA-F]{32,64}(?![0-9A-Za-z])/', '[redacted]', $v);
+        }
+
+        return $v;
+    }
+
     private static function scrub(mixed $v, int $depth): mixed
     {
+        if (is_string($v)) {
+            return self::scrubString($v);
+        }
         if (!is_array($v)) {
             return $v;
         }
         $clean = [];
         foreach ($v as $k => $x) {
-            $needle = strtolower(str_replace(['_', '-'], '', (string) $k));
-            if (in_array($needle, \Dangeraudit::REDACTED_KEYS, true)) {
-                $clean[$k] = '[redacted]';
-            } else {
-                $clean[$k] = $depth > 8 ? '[deep]' : self::scrub($x, $depth + 1);
-            }
+            $clean[$k] = self::sensitiveKey((string) $k) ? '[redacted]' : ($depth > 8 ? '[deep]' : self::scrub($x, $depth + 1));
         }
 
         return $clean;

@@ -97,6 +97,8 @@ final class AdminReadTest extends ApiTestCase
         foreach (['/v2/admin/api-usage', '/v2/admin/api-usage/v1', '/v2/admin/app-versions', '/v2/admin/api-audit', '/v2/admin/audit-log', '/v2/admin/audit-log/methods', '/v2/admin/dashboard-stats', '/v2/admin/release-utilization', '/v2/admin/reports/inactive-kingdoms', '/v2/admin/reports/inactive-parks', '/v2/admin/reports/park-activity', '/v2/admin/reports/new-player-attendance-by-kingdom', "/v2/admin/api-usage/keys/$prefix"] as $path) {
             $q = str_ends_with($path, 'new-player-attendance-by-kingdom') ? ['from' => '2002-05-01', 'to' => '2002-05-31'] : [];
             $this->assertProblem($this->get($path, $q, false), 403, 'forbidden');
+            $pub = $this->call('GET', $path, ['key' => ['key_type' => 'publishable', 'scopes' => ['players:read']], 'actor' => $this->admin, 'query' => $q]);
+            $this->assertContains($pub->status, [401, 403], 'a publishable key never reaches an admin route: ' . $path);
             // an admin on a key that lacks admin:read never reaches the policy (G-17)
             $r = $this->call('GET', $path, ['key' => ['key_type' => 'secret', 'scopes' => ['players:read']], 'actor' => $this->admin, 'query' => $q]);
             $this->assertProblem($r, 403, 'insufficient_scope');
@@ -556,6 +558,37 @@ final class AdminReadTest extends ApiTestCase
             $r = $this->get('/v2/admin/reports/new-player-attendance-by-kingdom', $q);
             $this->assertSame(422, $r->status, json_encode($q) . ' ' . $r->body);
             $this->assertNotEmpty($this->json($r)['errors'] ?? [], json_encode($q));
+        }
+    }
+
+    public function testRedactionCoversCredentialLookalikesAndKeyShapedValues(): void
+    {
+        $names = ['SelfRegToken', 'AccessToken', 'RefreshToken', 'session_token', 'LinkToken', 'edit_key', 'client_secret', 'db_passwd', 'PWD', 'pass-hash', 'SessionId', 'csrf', 'Authorization', 'cookie', 'otp_code', 'pin'];
+        $detail = ['keep' => 'visible', 'nested' => ['deeper' => ['AccessToken' => 'canary-nested']], 'list' => [['edit_key' => 'canary-list']], 'note' => 'key ork_sk_live_AbCdEf123456_' . str_repeat('x', 32), 'url' => 'https://x.test/a?t=' . str_repeat('ab12', 8) . '&u=1', 'plain' => str_repeat('ab12', 8)];
+        foreach ($names as $n) {
+            $detail[$n] = 'canary-' . $n;
+        }
+        $json = json_encode($detail);
+        $ev = "r21.red.{$this->tag}";
+        $this->audit($ev, 0, 0, $json, '2001-03-05 10:00:00');
+        $m = "R21Red/{$this->tag}";
+        $this->danger($m, '2001-03-05 10:00:00', $this->admin, 9, $json);
+        $api = $this->get('/v2/admin/api-audit', ['event' => $ev]);
+        $log = $this->get('/v2/admin/audit-log', ['from' => '2001-03-01', 'to' => '2001-03-31', 'method' => $m]);
+        foreach ([[$api, 'detail'], [$log, 'parameters']] as [$r, $field]) {
+            $this->assertSame(200, $r->status, (string) $r->body);
+            $body = (string) $r->body;
+            $this->assertStringNotContainsString('canary-', $body);
+            $this->assertStringNotContainsString('ork_sk_live', $body);
+            $this->assertStringNotContainsString(str_repeat('ab12', 8) . '&', $body);
+            $d = json_decode((string) $this->json($r)['data'][0][$field], true);
+            $this->assertSame('visible', $d['keep']);
+            $this->assertSame('[redacted]', $d['nested']['deeper']['AccessToken']);
+            $this->assertSame('[redacted]', $d['list'][0]['edit_key']);
+            $this->assertSame(str_repeat('ab12', 8), $d['plain'], 'a bare hex value outside a URL is left alone');
+            foreach ($names as $n) {
+                $this->assertSame('[redacted]', $d[$n], $n);
+            }
         }
     }
 }
