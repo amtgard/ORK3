@@ -32,13 +32,13 @@ final class PlayerSearchResource
         summary: 'Search players by persona',
         description: 'Finds players whose persona contains the search text, at most `limit` (50) of them, ordered active first, then '
             . 'the preferred park and kingdom, then persona. Every hit is a short summary: persona, home park and kingdom and status '
-            . 'flags; the response never contains a username, email or real name. Retired and suspended players are left out unless '
-            . '`include_inactive` is true; Legends are never listed. `scope` narrows or ranks by a home kingdom or park: `kingdom_own` and '
-            . '`park_own` list only that kingdom or park, `*_exclude` everyone else, `*_all` everyone with that kingdom or park first '
+            . 'flags; the response never contains a username, email or real name. Retired players are left out unless '
+            . '`include_inactive` is true, suspended players unless `include_suspended` is true, and Legends unless `include_legends` is true. `scope` narrows or ranks by a home kingdom or park: `kingdom_own` and '
+            . '`park_own` list only that kingdom (and its principalities) or park, `*_exclude` everyone else, `*_all` everyone with that kingdom or park first '
             . '(`kingdom_*` needs `kingdom_id`, `park_*` needs `park_id`; with `global`, the ids only rank). Players are matched by '
             . 'persona only, except for an officer or admin: with a session token, an officer of the kingdom or park named by '
-            . '`kingdom_id` or `park_id` also matches the given name, surname and username of that kingdom\'s or park\'s own players, '
-            . 'including restricted ones, and an admin matches them everywhere. There is no cursor: narrow the search instead.',
+            . '`kingdom_id` or `park_id` also matches the given name, surname and username of that kingdom\'s (and its principalities\') or park\'s own players, '
+            . 'including restricted ones, and an admin whose key has the admin:read scope matches them everywhere. There is no cursor: narrow the search instead.',
         tags: ['Players'],
         security: [['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [
@@ -46,7 +46,9 @@ final class PlayerSearchResource
             new OA\Parameter(name: 'scope', in: 'query', required: false, description: 'How `kingdom_id` or `park_id` applies: only inside it (`*_own`), only outside it (`*_exclude`), everyone with it first (`*_all`), or just ranked (`global`, the default).', schema: new OA\Schema(type: 'string', enum: self::SCOPES, default: 'global', example: 'park_own')),
             new OA\Parameter(name: 'kingdom_id', in: 'query', required: false, description: 'A kingdom id: required by the `kingdom_*` scopes, a ranking preference otherwise.', schema: new OA\Schema(type: 'integer', minimum: 1, maximum: 4294967295, example: 3)),
             new OA\Parameter(name: 'park_id', in: 'query', required: false, description: 'A park id: required by the `park_*` scopes, a ranking preference otherwise.', schema: new OA\Schema(type: 'integer', minimum: 1, maximum: 4294967295, example: 7)),
-            new OA\Parameter(name: 'include_inactive', in: 'query', required: false, description: 'Also list retired and suspended players.', schema: new OA\Schema(type: 'boolean', default: false, example: false)),
+            new OA\Parameter(name: 'include_inactive', in: 'query', required: false, description: 'Also list retired (inactive) players.', schema: new OA\Schema(type: 'boolean', default: false, example: false)),
+            new OA\Parameter(name: 'include_suspended', in: 'query', required: false, description: 'Also list suspended players.', schema: new OA\Schema(type: 'boolean', default: false, example: false)),
+            new OA\Parameter(name: 'include_legends', in: 'query', required: false, description: 'Also list Legends (In Memoriam profiles). Hidden by default for every caller.', schema: new OA\Schema(type: 'boolean', default: false, example: false)),
             new OA\Parameter(name: 'limit', in: 'query', required: false, description: 'Most hits to return, 1 to 50.', schema: new OA\Schema(type: 'integer', minimum: 1, maximum: 50, default: 20, example: 20)),
         ],
         responses: [
@@ -93,6 +95,8 @@ final class PlayerSearchResource
             $q,
             (int) ($query['limit'] ?? self::DEFAULT_LIMIT),
             (bool) ($query['include_inactive'] ?? false),
+            (bool) ($query['include_suspended'] ?? false),
+            (bool) ($query['include_legends'] ?? false),
             $scope,
             $kingdomId,
             $parkId,

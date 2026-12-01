@@ -35,7 +35,7 @@ final class SearchResource
         summary: 'Search players, parks, kingdoms and units',
         description: 'Finds players (by persona), parks, kingdoms and units whose name contains the search text, as one flat list ordered by kind: '
             . 'players, parks, kingdoms, then units. A few hits of each kind are returned, or up to 10 of one kind with `focus`. '
-            . 'Retired and suspended players, retired parks, kingdoms and units are left out unless `include_inactive` is true; Legends are never listed. '
+            . 'Retired players, parks, kingdoms and units are left out unless `include_inactive` is true, suspended players unless `include_suspended` is true, and Legends unless `include_legends` is true. '
             . '`kingdom_id` and `park_id` only rank the results (that park, then that kingdom, first). A hit never contains a username, email or real name: '
             . 'players match by persona for everyone. Anyone may call it without a key; send a session token as well to widen the matching.',
         tags: ['Search'],
@@ -45,7 +45,9 @@ final class SearchResource
             new OA\Parameter(name: 'focus', in: 'query', required: false, description: 'Return up to 10 hits of this kind only.', schema: new OA\Schema(type: 'string', enum: ['player', 'park', 'kingdom', 'unit'], example: 'park')),
             new OA\Parameter(name: 'kingdom_id', in: 'query', required: false, description: 'Rank this kingdom\'s parks and players first.', schema: new OA\Schema(type: 'integer', minimum: 1, maximum: 4294967295, example: 3)),
             new OA\Parameter(name: 'park_id', in: 'query', required: false, description: 'Rank this park\'s players and this park first.', schema: new OA\Schema(type: 'integer', minimum: 1, maximum: 4294967295, example: 7)),
-            new OA\Parameter(name: 'include_inactive', in: 'query', required: false, description: 'Also list retired and suspended players and retired parks, kingdoms and units.', schema: new OA\Schema(type: 'boolean', default: false, example: false)),
+            new OA\Parameter(name: 'include_inactive', in: 'query', required: false, description: 'Also list retired players, parks, kingdoms and units.', schema: new OA\Schema(type: 'boolean', default: false, example: false)),
+            new OA\Parameter(name: 'include_suspended', in: 'query', required: false, description: 'Also list suspended players.', schema: new OA\Schema(type: 'boolean', default: false, example: false)),
+            new OA\Parameter(name: 'include_legends', in: 'query', required: false, description: 'Also list Legends (In Memoriam profiles). Hidden by default for every caller.', schema: new OA\Schema(type: 'boolean', default: false, example: false)),
         ],
         responses: [
             new OA\Response(response: 200, description: 'The hits.', content: new OA\JsonContent(ref: '#/components/schemas/SearchHitListEnvelope')),
@@ -55,9 +57,9 @@ final class SearchResource
         x: [
             'ork-scope' => 'public',
             'ork-policy' => ['name' => 'public'],
-            'ork-cost' => 1,
+            'ork-cost' => 5, // four scans (players, parks, kingdoms, units); the linter allows only 1, 5 or 25
             'ork-person-level' => false,
-            'ork-actor-adds' => 'players are also matched by given name, surname and username (never returned): an officer of the kingdom or park named by `kingdom_id` or `park_id` matches that org\'s own players, an admin matches everyone',
+            'ork-actor-adds' => 'players are also matched by given name, surname and username (never returned): an officer of the kingdom or park named by `kingdom_id` or `park_id` matches that org\'s own players, an admin with the admin:read scope matches everyone',
             'ork-replaces' => ['SearchService/UniversalSearch', 'Search/Universal'],
         ]
     )]
@@ -69,6 +71,8 @@ final class SearchResource
         $kingdomId = (int) ($query['kingdom_id'] ?? 0);
         $parkId = (int) ($query['park_id'] ?? 0);
         $inactive = (bool) ($query['include_inactive'] ?? false);
+        $suspended = (bool) ($query['include_suspended'] ?? false);
+        $legends = (bool) ($query['include_legends'] ?? false);
         $budget = $focus === '' ? self::BUDGET : array_map(static fn (int $b): int => 0, self::BUDGET);
         if ($focus !== '') {
             $budget[$focus] = self::FOCUS_BUDGET;
@@ -87,7 +91,7 @@ final class SearchResource
             $playerBudget += ($budget['park'] - count($parks)) + ($budget['kingdom'] - count($kingdoms)) + ($budget['unit'] - count($units));
         }
         $names = SearchAuthority::names($ctx, $kingdomId, $parkId);
-        $players = $data->player_matches($q, $playerBudget, $inactive, 'global', $kingdomId, $parkId, $names['all'], $names['kingdom_id'], $names['park_id']);
+        $players = $data->player_matches($q, $playerBudget, $inactive, $suspended, $legends, 'global', $kingdomId, $parkId, $names['all'], $names['kingdom_id'], $names['park_id']);
 
         foreach ($players as $r) {
             $hits[] = self::hit('player', (int) $r['mundane_id'], (string) $r['persona'], null, $r['kingdom_id'], $r['kingdom_name'], $r['park_id'], $r['park_name'], null, (int) $r['active'] === 1);
@@ -115,7 +119,7 @@ final class SearchResource
         path: '/v2/search/locations',
         operationId: 'searchLocations',
         summary: 'Search places for a location picker',
-        description: 'Finds kingdoms and parks by name, and published events that have an occurrence on the given date, for choosing where something happened. '
+        description: 'Finds kingdoms and parks by name (retired ones too, flagged `active: false`, since they matter for past dates), and published events that have an occurrence on the given date, for choosing where something happened. '
             . 'At most 4 of each kind. Draft events are never listed. The date defaults to today.',
         tags: ['Search'],
         security: [[], ['orkKey' => []]],
@@ -145,13 +149,13 @@ final class SearchResource
         $found = $ctx->domain(\ApiDataSearch::class)->location_matches($q, $date, self::LOCATION_LIMIT);
         $hits = [];
         foreach ($found['events'] as $r) {
-            $hits[] = self::place('event', (string) $r['event_name'], $r['kingdom_id'], $r['kingdom_name'], $r['park_id'], $r['park_name'], (int) $r['event_id'], (string) $r['event_name'], (int) $r['event_calendardetail_id']);
+            $hits[] = self::place('event', (string) $r['event_name'], $r['kingdom_id'], $r['kingdom_name'], $r['park_id'], $r['park_name'], (int) $r['event_id'], (string) $r['event_name'], (int) $r['event_calendardetail_id'], true);
         }
         foreach ($found['kingdoms'] as $r) {
-            $hits[] = self::place('kingdom', (string) $r['kingdom_name'], $r['kingdom_id'], $r['kingdom_name'], null, null, null, null, null);
+            $hits[] = self::place('kingdom', (string) $r['kingdom_name'], $r['kingdom_id'], $r['kingdom_name'], null, null, null, null, null, $r['active'] === 'Active');
         }
         foreach ($found['parks'] as $r) {
-            $hits[] = self::place('park', (string) $r['park_name'], $r['kingdom_id'], $r['kingdom_name'], $r['park_id'], $r['park_name'], null, null, null);
+            $hits[] = self::place('park', (string) $r['park_name'], $r['kingdom_id'], $r['kingdom_name'], $r['park_id'], $r['park_name'], null, null, null, $r['active'] === 'Active');
         }
         return Result::collection($hits, 'SearchLocationHit', null, null, ['count' => count($hits)]);
     }
@@ -184,7 +188,7 @@ final class SearchResource
         ];
     }
 
-    private static function place(string $kind, string $name, mixed $kingdomId, mixed $kingdomName, mixed $parkId, mixed $parkName, ?int $eventId, ?string $eventName, ?int $occurrenceId): array
+    private static function place(string $kind, string $name, mixed $kingdomId, mixed $kingdomName, mixed $parkId, mixed $parkName, ?int $eventId, ?string $eventName, ?int $occurrenceId, bool $active): array
     {
         $k = SearchAuthority::text($kingdomName);
         $p = SearchAuthority::text($parkName);
@@ -200,6 +204,7 @@ final class SearchResource
             'event_id' => $eventId,
             'event_name' => $eventName,
             'occurrence_id' => $occurrenceId,
+            'active' => $active,
         ];
     }
 }

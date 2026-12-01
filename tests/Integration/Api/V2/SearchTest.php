@@ -11,6 +11,8 @@ declare(strict_types=1);
 final class SearchTest extends ApiTestCase
 {
     private const KEY = ['key_type' => 'publishable', 'scopes' => []];
+    /** The admin tier needs admin:read among the effective scopes (G-17). */
+    private const ADMIN_KEY = ['key_type' => 'secret', 'scopes' => ['admin:read']];
 
     private ApiFactsFixture $fx;
     private string $tag;
@@ -18,6 +20,7 @@ final class SearchTest extends ApiTestCase
     private int $park;
     private int $farKingdom;
     private int $farPark;
+    private int $principality;
     /** @var array<string,int> */
     private array $p = [];
     /** @var array<string,string> */
@@ -39,6 +42,9 @@ final class SearchTest extends ApiTestCase
         $this->fx->insert('unit', ['name' => "XQ$t Company", 'type' => 'Company', 'active' => 'Active']);
         $this->fx->insert('unit', ['name' => "XQ$t Retired Unit", 'type' => 'Household', 'active' => 'Retired']);
 
+        $this->principality = $this->fx->insert('kingdom', ['name' => "PZ$t Principality", 'abbreviation' => 'XI', 'parent_kingdom_id' => $this->kingdom, 'active' => 'Active']);
+        $prinPark = $this->fx->insert('park', ['kingdom_id' => $this->principality, 'name' => "PZ$t Prinpark", 'abbreviation' => 'XJ', 'active' => 'Active']);
+
         $home = ['kingdom_id' => $this->kingdom, 'park_id' => $this->park];
         $far = ['kingdom_id' => $this->farKingdom, 'park_id' => $this->farPark];
         $base = ['is_legend' => 0, 'penalty_box' => 0, 'restricted' => 0];
@@ -51,6 +57,9 @@ final class SearchTest extends ApiTestCase
         $mk('bold', ['persona' => "XQ$t Bold", 'given_name' => "Gwen$t", 'surname' => "Zorbatch$t"] + $home);
         $mk('restricted', ['persona' => "XQ$t Quiet", 'given_name' => "Rhiannon$t", 'surname' => "Sekrit$t", 'restricted' => 1] + $home);
         $mk('farp', ['persona' => "XQ$t Faraway", 'given_name' => "Farwin$t", 'surname' => "Distant$t"] + $far);
+        $mk('prin', ['persona' => "PZ$t Prin", 'given_name' => "Prinz$t", 'surname' => "Chi$t", 'kingdom_id' => $this->principality, 'park_id' => $prinPark]);
+        $mk('obrien', ['persona' => "PZ$t Fold", 'given_name' => "O\u{2019}Brien$t", 'surname' => "Fold$t"] + $home);
+        $mk('pct', ['persona' => "PZ$t 50%off_x"] + $home);
         $mk('suspended', ['persona' => "XQ$t Suspended", 'suspended' => 1] + $home);
         $mk('legend', ['persona' => "XQ$t Legend", 'is_legend' => 1] + $home);
         $mk('stranger', ['persona' => "VX$t Stranger", 'kingdom_id' => 0, 'park_id' => 0]);
@@ -58,6 +67,8 @@ final class SearchTest extends ApiTestCase
         $mk('farOfficer', ['persona' => "VX$t FarOfficer"] + $far);
         $mk('admin', ['persona' => "VX$t Admin"] + $far);
         $grant = fn (int $pl, array $scope, string $role) => $this->fx->insert('authorization', $scope + ['mundane_id' => $pl, 'park_id' => 0, 'kingdom_id' => 0, 'event_id' => 0, 'unit_id' => 0, 'role' => $role]);
+        $this->p['kofficer'] = $this->fx->player(['persona' => "VX$t KOfficer", 'kingdom_id' => $this->kingdom, 'park_id' => $this->park, 'is_legend' => 0, 'penalty_box' => 0, 'restricted' => 0]);
+        $grant($this->p['kofficer'], ['kingdom_id' => $this->kingdom], 'edit');
         $grant($this->p['officer'], ['park_id' => $this->park], 'edit');
         $grant($this->p['farOfficer'], ['park_id' => $this->farPark], 'edit');
         $grant($this->p['admin'], [], 'admin');
@@ -72,6 +83,9 @@ final class SearchTest extends ApiTestCase
         foreach (['pub' => ['2031-06-14 09:00:00', '2031-06-15 17:00:00'], 'draft' => ['2031-06-14 09:00:00', '2031-06-14 17:00:00'], 'other' => ['2031-08-01 09:00:00', '2031-08-02 17:00:00']] as $k => [$s, $en]) {
             $this->e["occ_$k"] = $this->fx->insert('event_calendardetail', ['event_id' => $this->e[$k], 'event_start' => $s, 'event_end' => $en, 'current' => 1]);
         }
+        // The draft event is fully dressed: a schedule item and a staff row must not make it listable.
+        $this->fx->insert('event_schedule', ['event_calendardetail_id' => $this->e['occ_draft']]);
+        $this->fx->insert('event_staff', ['event_calendardetail_id' => $this->e['occ_draft'], 'mundane_id' => $this->p['officer'], 'role_name' => 'Marshal']);
     }
 
     protected function tearDown(): void
@@ -83,15 +97,15 @@ final class SearchTest extends ApiTestCase
         parent::tearDown();
     }
 
-    private function get(string $path, array $query, ?string $viewer = null, bool $withKey = true): \Ork\Api\Kernel\Response
+    private function get(string $path, array $query, ?string $viewer = null, bool $withKey = true, array $key = self::KEY): \Ork\Api\Kernel\Response
     {
-        return $this->call('GET', $path, ($withKey ? ['key' => self::KEY] : []) + ['query' => $query] + ($viewer !== null ? ['actor' => $this->p[$viewer]] : []));
+        return $this->call('GET', $path, ($withKey ? ['key' => $key] : []) + ['query' => $query] + ($viewer !== null ? ['actor' => $this->p[$viewer]] : []));
     }
 
     /** @return list<array<string,mixed>> */
-    private function hits(string $q, array $extra = [], ?string $viewer = null, bool $withKey = true): array
+    private function hits(string $q, array $extra = [], ?string $viewer = null, bool $withKey = true, array $key = self::KEY): array
     {
-        $r = $this->get('/v2/search', ['q' => $q] + $extra, $viewer, $withKey);
+        $r = $this->get('/v2/search', ['q' => $q] + $extra, $viewer, $withKey, $key);
         $this->assertSame(200, $r->status, (string) $r->body);
         return (array) $this->json($r)['data'];
     }
@@ -153,8 +167,15 @@ final class SearchTest extends ApiTestCase
         $this->assertContains("XQ$t Retired Unit", array_column($units, 'name'));
         $this->assertContains('household', array_column($units, 'unit_type'));
         $players = array_column($this->hits("XQ$t", ['focus' => 'player', 'include_inactive' => 'true']), 'name');
+        $this->assertNotContains("XQ$t Suspended", $players); // include_inactive is retired only
+        $players = array_column($this->hits("XQ$t", ['focus' => 'player', 'include_suspended' => 'true']), 'name');
         $this->assertContains("XQ$t Suspended", $players);
         $this->assertNotContains("XQ$t Legend", $players);
+        $legends = array_column($this->hits("XQ$t", ['focus' => 'player', 'include_legends' => 'true']), 'name');
+        $this->assertContains("XQ$t Legend", $legends);
+        // Hidden by default even for an admin.
+        $admin = array_column($this->hits("XQ$t", ['focus' => 'player', 'include_inactive' => 'true', 'include_suspended' => 'true'], 'admin', true, self::ADMIN_KEY), 'name');
+        $this->assertNotContains("XQ$t Legend", $admin);
     }
 
     public function testFocusReturnsOnlyThatKind(): void
@@ -197,8 +218,32 @@ final class SearchTest extends ApiTestCase
         $this->assertSame([], $this->hits("Zorbatch$t", [], 'officer'));
         $this->assertSame([], $this->hits("Distant$t", $own, 'officer'));
         $this->assertSame([], $this->hits("Zorbatch$t", $own, 'farOfficer'));
-        $this->assertSame($this->playerKeys('bold'), $this->keys($this->hits("Zorbatch$t", [], 'admin')));
-        $this->assertSame($this->playerKeys('farp'), $this->keys($this->hits("Distant$t", [], 'admin')));
+        $this->assertSame($this->playerKeys('bold'), $this->keys($this->hits("Zorbatch$t", [], 'admin', true, self::ADMIN_KEY)));
+        $this->assertSame($this->playerKeys('farp'), $this->keys($this->hits("Distant$t", [], 'admin', true, self::ADMIN_KEY)));
+        // An admin on a key without admin:read (G-17) matches only inside a named org, like an officer.
+        $this->assertSame([], $this->hits("Zorbatch$t", [], 'admin'));
+        $this->assertSame($this->playerKeys('bold'), $this->keys($this->hits("Zorbatch$t", ['park_id' => $this->park], 'admin')));
+        $this->assertSame([], $this->hits("Distant$t", ['park_id' => $this->park], 'admin'));
+    }
+
+    public function testParkOfficerNamingTheirKingdomIsNotWidenedAndKingdomOfficerReachesPrincipalities(): void
+    {
+        $t = $this->tag;
+        $this->assertSame([], $this->hits("Chi$t", ['kingdom_id' => $this->kingdom], 'officer'));
+        $this->assertSame([], $this->hits("Zorbatch$t", ['kingdom_id' => $this->kingdom], 'officer'));
+        $this->assertSame($this->playerKeys('prin'), $this->keys($this->hits("Chi$t", ['kingdom_id' => $this->kingdom], 'kofficer')));
+        $this->assertSame($this->playerKeys('bold'), $this->keys($this->hits("Zorbatch$t", ['kingdom_id' => $this->kingdom], 'kofficer')));
+    }
+
+    public function testOfficerNameClauseFoldsPunctuationAndLikeEscapingIsLiteral(): void
+    {
+        $t = $this->tag;
+        $own = ['park_id' => $this->park];
+        $this->assertSame($this->playerKeys('obrien'), $this->keys($this->hits("O'Brien$t", $own, 'officer')));
+        $this->assertSame([], $this->hits("O'Brien$t", [], 'stranger'));
+        $this->assertSame($this->playerKeys('pct'), $this->keys($this->hits("PZ$t 50%off_x")));
+        $this->assertSame([], $this->hits("PZ$t 50%of__x"));
+        $this->assertSame([], $this->hits("PZ{$t}%Fold"));
     }
 
     public function testRankingPrefersTheNamedPark(): void
@@ -242,8 +287,14 @@ final class SearchTest extends ApiTestCase
         $this->assertSame(["XQ$t Melee"], $byKind['event']);
         $this->assertContains("XQ$t Realm", $byKind['kingdom']);
         $this->assertContains("XQ$t Grove", $byKind['park']);
-        $this->assertNotContains("XQ$t Retired Realm", $byKind['kingdom']);
-        $this->assertNotContains("XQ$t Retired Park", $byKind['park']);
+        // Retired kingdoms and parks are listed, flagged, because they matter for past dates.
+        $this->assertContains("XQ$t Retired Realm", $byKind['kingdom']);
+        $this->assertContains("XQ$t Retired Park", $byKind['park']);
+        $flags = array_column($hits, 'active', 'name');
+        $this->assertFalse($flags["XQ$t Retired Realm"]);
+        $this->assertFalse($flags["XQ$t Retired Park"]);
+        $this->assertTrue($flags["XQ$t Realm"]);
+        $this->assertTrue($flags["XQ$t Melee"]);
         $event = array_values(array_filter($hits, static fn (array $h): bool => $h['kind'] === 'event'))[0];
         $this->assertSame($this->e['pub'], $event['event_id']);
         $this->assertSame($this->e['occ_pub'], $event['occurrence_id']);

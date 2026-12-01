@@ -18,6 +18,11 @@
  */
 class ApiDataSearch extends Ork3
 {
+    /** A kingdom and its active principalities (Kingdom::GetFamilyKingdomIds): the named kingdom is :nk / :nk2. */
+    private const FAMILY_NK = 'm.kingdom_id IN (SELECT fk.kingdom_id FROM ' . DB_PREFIX . "kingdom fk WHERE fk.kingdom_id = :nk OR (fk.parent_kingdom_id = :nk2 AND fk.active = 'Active'))";
+    /** The same for the scope filter: the kingdom is :sk / :sk2. */
+    private const FAMILY_SK = 'm.kingdom_id IN (SELECT fs.kingdom_id FROM ' . DB_PREFIX . "kingdom fs WHERE fs.kingdom_id = :sk OR (fs.parent_kingdom_id = :sk2 AND fs.active = 'Active'))";
+
     public function __construct()
     {
         parent::__construct();
@@ -26,6 +31,8 @@ class ApiDataSearch extends Ork3
     /**
      * Players matching $q, at most $limit rows.
      *
+     * @param bool $include_inactive also retired players (active = 0); suspended players are a separate flag
+     * @param bool $include_legends also Legends (In Memoriam profiles), which are hidden by default for every caller
      * @param string $scope global | kingdom_own | kingdom_exclude | kingdom_all | park_own | park_exclude | park_all
      *        (own: only that kingdom or park; exclude: everyone else; all: everyone, that kingdom or park first)
      * @param int $names_kingdom_id when > 0 (and names_all is false) given_name, surname and username also match, for players
@@ -38,6 +45,8 @@ class ApiDataSearch extends Ork3
         string $q,
         int $limit,
         bool $include_inactive,
+        bool $include_suspended,
+        bool $include_legends,
         string $scope,
         int $kingdom_id,
         int $park_id,
@@ -57,9 +66,15 @@ class ApiDataSearch extends Ork3
             . ' FROM ' . DB_PREFIX . 'mundane m'
             . ' LEFT JOIN ' . DB_PREFIX . 'park p ON p.park_id = m.park_id'
             . ' LEFT JOIN ' . DB_PREFIX . 'kingdom k ON k.kingdom_id = m.kingdom_id'
-            . ' WHERE LENGTH(m.persona) > 0 AND m.is_legend = 0';
+            . ' WHERE LENGTH(m.persona) > 0';
+        if (!$include_legends) {
+            $sql .= ' AND m.is_legend = 0';
+        }
         if (!$include_inactive) {
-            $sql .= ' AND m.active = 1 AND m.suspended = 0';
+            $sql .= ' AND m.active = 1';
+        }
+        if (!$include_suspended) {
+            $sql .= ' AND m.suspended = 0';
         }
 
         // The match. Persona for everyone; the real-name and username branch only where the caller was granted it.
@@ -68,26 +83,28 @@ class ApiDataSearch extends Ork3
             $this->db->t2 = $this->like($q);
             $this->db->t3 = $this->like($q);
             $this->db->t4 = $this->like($q);
-            $match .= ' OR m.given_name LIKE :t2 OR m.surname LIKE :t3 OR m.username LIKE :t4';
+            $match .= ' OR ' . $this->fold('m.given_name') . ' LIKE :t2 OR ' . $this->fold('m.surname') . ' LIKE :t3 OR ' . $this->fold('m.username') . ' LIKE :t4';
         } elseif ($names_kingdom_id > 0) {
             $this->db->t2 = $this->like($q);
             $this->db->t3 = $this->like($q);
             $this->db->t4 = $this->like($q);
             $this->db->nk = $names_kingdom_id;
-            $match .= ' OR (m.kingdom_id = :nk AND (m.given_name LIKE :t2 OR m.surname LIKE :t3 OR m.username LIKE :t4))';
+            $this->db->nk2 = $names_kingdom_id;
+            $match .= ' OR (' . self::FAMILY_NK . ' AND (' . $this->fold('m.given_name') . ' LIKE :t2 OR ' . $this->fold('m.surname') . ' LIKE :t3 OR ' . $this->fold('m.username') . ' LIKE :t4))';
         } elseif ($names_park_id > 0) {
             $this->db->t2 = $this->like($q);
             $this->db->t3 = $this->like($q);
             $this->db->t4 = $this->like($q);
             $this->db->np = $names_park_id;
-            $match .= ' OR (m.park_id = :np AND (m.given_name LIKE :t2 OR m.surname LIKE :t3 OR m.username LIKE :t4))';
+            $match .= ' OR (m.park_id = :np AND (' . $this->fold('m.given_name') . ' LIKE :t2 OR ' . $this->fold('m.surname') . ' LIKE :t3 OR ' . $this->fold('m.username') . ' LIKE :t4))';
         }
         $sql .= ' AND (' . $match . ')';
 
         // The scope filter.
         if ($scope === 'kingdom_own' || $scope === 'kingdom_exclude') {
             $this->db->sk = $kingdom_id;
-            $sql .= $scope === 'kingdom_own' ? ' AND m.kingdom_id = :sk' : ' AND m.kingdom_id <> :sk';
+            $this->db->sk2 = $kingdom_id;
+            $sql .= $scope === 'kingdom_own' ? ' AND ' . self::FAMILY_SK : ' AND NOT ' . self::FAMILY_SK;
         } elseif ($scope === 'park_own' || $scope === 'park_exclude') {
             $this->db->sp = $park_id;
             $sql .= $scope === 'park_own' ? ' AND m.park_id = :sp' : ' AND m.park_id <> :sp';
@@ -186,7 +203,7 @@ class ApiDataSearch extends Ork3
     }
 
     /**
-     * Places for the location picker: active kingdoms and parks by name, and published events that have an
+     * Places for the location picker: kingdoms and parks by name (retired ones too, with their `active` flag: they matter for past dates), and published events that have an
      * occurrence covering $date (the P2-28 list rule: a draft is never listed here).
      *
      * @param string $date Y-m-d, validated by the caller
@@ -203,8 +220,8 @@ class ApiDataSearch extends Ork3
         $this->db->Clear();
         $this->db->t1 = $this->like($q);
         $out['kingdoms'] = $this->rows(
-            'SELECT k.kingdom_id, k.name AS kingdom_name FROM ' . DB_PREFIX . 'kingdom k'
-            . " WHERE k.active = 'Active' AND " . $this->fold('k.name') . ' LIKE :t1'
+            'SELECT k.kingdom_id, k.name AS kingdom_name, k.active FROM ' . DB_PREFIX . 'kingdom k'
+            . ' WHERE ' . $this->fold('k.name') . ' LIKE :t1'
             . ' ORDER BY k.name, k.kingdom_id LIMIT ' . (int)$limit,
             'location_matches.kingdoms'
         );
@@ -212,9 +229,9 @@ class ApiDataSearch extends Ork3
         $this->db->Clear();
         $this->db->t1 = $this->like($q);
         $out['parks'] = $this->rows(
-            'SELECT p.park_id, p.name AS park_name, p.kingdom_id, k.name AS kingdom_name FROM ' . DB_PREFIX . 'park p'
+            'SELECT p.park_id, p.name AS park_name, p.kingdom_id, k.name AS kingdom_name, p.active FROM ' . DB_PREFIX . 'park p'
             . ' LEFT JOIN ' . DB_PREFIX . 'kingdom k ON k.kingdom_id = p.kingdom_id'
-            . " WHERE p.active = 'Active' AND " . $this->fold('p.name') . ' LIKE :t1'
+            . ' WHERE ' . $this->fold('p.name') . ' LIKE :t1'
             . ' ORDER BY p.name, p.park_id LIMIT ' . (int)$limit,
             'location_matches.parks'
         );

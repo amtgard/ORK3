@@ -28,8 +28,9 @@ final class SearchAuthority
         if ($ctx->actorId() <= 0) {
             return $none;
         }
-        // Only an admin holds the officer tier over Subject::none().
-        if (in_array(Tier::OFFICER, $ctx->tierFor(Subject::none()), true)) {
+        // Site-wide matching needs the ADMIN tier: an admin whose key lacks admin:read (G-17) holds only the officer
+        // tier, so they fall through to the officer checks below and must name an org like any other officer.
+        if (in_array(Tier::ADMIN, $ctx->tierFor(Subject::none()), true)) {
             return ['all' => true, 'kingdom_id' => 0, 'park_id' => 0];
         }
         if ($kingdomId > 0 && in_array(Tier::OFFICER, $ctx->tierFor(Subject::kingdom($kingdomId)), true)) {

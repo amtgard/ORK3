@@ -11,6 +11,8 @@ declare(strict_types=1);
 final class PlayerSearchTest extends ApiTestCase
 {
     private const KEY = ['key_type' => 'secret', 'scopes' => ['players:read']];
+    /** The admin tier needs admin:read among the effective scopes (G-17). */
+    private const ADMIN_KEY = ['key_type' => 'secret', 'scopes' => ['players:read', 'admin:read']];
 
     private ApiFactsFixture $fx;
     private string $tag;
@@ -18,6 +20,7 @@ final class PlayerSearchTest extends ApiTestCase
     private int $park;
     private int $farKingdom;
     private int $farPark;
+    private int $principality;
     /** @var array<string,int> */
     private array $p = [];
     /** @var array<string,string> username per fixture player */
@@ -33,6 +36,9 @@ final class PlayerSearchTest extends ApiTestCase
         $this->farKingdom = $this->fx->insert('kingdom', ['name' => "SF$t", 'abbreviation' => 'SF', 'parent_kingdom_id' => 0, 'active' => 'Active']);
         $this->farPark = $this->fx->insert('park', ['kingdom_id' => $this->farKingdom, 'name' => "SFpark$t", 'abbreviation' => 'SG', 'active' => 'Active']);
 
+        $this->principality = $this->fx->insert('kingdom', ['name' => "SP$t", 'abbreviation' => 'SQ', 'parent_kingdom_id' => $this->kingdom, 'active' => 'Active']);
+        $prinPark = $this->fx->insert('park', ['kingdom_id' => $this->principality, 'name' => "SPpark$t", 'abbreviation' => 'SR', 'active' => 'Active']);
+
         $home = ['kingdom_id' => $this->kingdom, 'park_id' => $this->park];
         $far = ['kingdom_id' => $this->farKingdom, 'park_id' => $this->farPark];
         $base = ['is_legend' => 0, 'penalty_box' => 0, 'restricted' => 0];
@@ -46,6 +52,9 @@ final class PlayerSearchTest extends ApiTestCase
         $mk('bold', ['persona' => "ZQ$t Bold", 'given_name' => "Gwen$t", 'surname' => "Zorbatch$t"] + $home);
         $mk('restricted', ['persona' => "ZQ$t Quiet", 'given_name' => "Rhiannon$t", 'surname' => "Sekrit$t", 'restricted' => 1] + $home);
         $mk('farp', ['persona' => "ZQ$t Faraway", 'given_name' => "Farwin$t", 'surname' => "Distant$t"] + $far);
+        $mk('prin', ['persona' => "PN$t Prin", 'given_name' => "Prinz$t", 'surname' => "Chi$t", 'kingdom_id' => $this->principality, 'park_id' => $prinPark]);
+        $mk('obrien', ['persona' => "PN$t Fold", 'given_name' => "O\u{2019}Brien$t", 'surname' => "Fold$t"] + $home);
+        $mk('pct', ['persona' => "PN$t 50%off_x"] + $home);
         $mk('suspended', ['persona' => "ZQ$t Suspended", 'suspended' => 1] + $home);
         $mk('retired', ['persona' => "ZQ$t Retired", 'active' => 0] + $home);
         $mk('legend', ['persona' => "ZQ$t Legend", 'is_legend' => 1] + $home);
@@ -73,16 +82,16 @@ final class PlayerSearchTest extends ApiTestCase
     }
 
     /** @return array{0:\Ork\Api\Kernel\Response,1:list<array<string,mixed>>} */
-    private function search(string $q, array $extra = [], ?string $viewer = null): array
+    private function search(string $q, array $extra = [], ?string $viewer = null, array $key = self::KEY): array
     {
-        $r = $this->call('GET', '/v2/players', ['key' => self::KEY, 'query' => ['q' => $q] + $extra] + ($viewer !== null ? ['actor' => $this->p[$viewer]] : []));
+        $r = $this->call('GET', '/v2/players', ['key' => $key, 'query' => ['q' => $q] + $extra] + ($viewer !== null ? ['actor' => $this->p[$viewer]] : []));
         return [$r, (array) ($this->json($r)['data'] ?? [])];
     }
 
     /** @return list<int> player ids of the fixture players found by $q */
-    private function found(string $q, array $extra = [], ?string $viewer = null): array
+    private function found(string $q, array $extra = [], ?string $viewer = null, array $key = self::KEY): array
     {
-        [$r, $data] = $this->search($q, $extra, $viewer);
+        [$r, $data] = $this->search($q, $extra, $viewer, $key);
         $this->assertSame(200, $r->status, (string) $r->body);
         $ids = array_map(static fn (array $h): int => (int) $h['player_id'], $data);
         sort($ids);
@@ -110,8 +119,12 @@ final class PlayerSearchTest extends ApiTestCase
         sort($ids);
         $this->assertSame($this->ids('bold', 'restricted', 'farp', 'banned'), $ids);
         $this->assertSame(4, $this->json($r)['meta']['count']);
-        // Optional `include_inactive` adds the suspended and retired players, never the Legend.
-        $this->assertSame($this->ids('bold', 'restricted', 'farp', 'banned', 'suspended', 'retired'), $this->found("ZQ{$this->tag}", ['include_inactive' => 'true']));
+        // `include_inactive` is retired only; `include_suspended` is its own flag; Legends need `include_legends`.
+        $q = "ZQ{$this->tag}";
+        $this->assertSame($this->ids('bold', 'restricted', 'farp', 'banned', 'retired'), $this->found($q, ['include_inactive' => 'true']));
+        $this->assertSame($this->ids('bold', 'restricted', 'farp', 'banned', 'suspended'), $this->found($q, ['include_suspended' => 'true']));
+        $this->assertSame($this->ids('bold', 'restricted', 'farp', 'banned', 'suspended', 'retired'), $this->found($q, ['include_inactive' => 'true', 'include_suspended' => 'true']));
+        $this->assertSame($this->ids('bold', 'restricted', 'farp', 'banned', 'legend'), $this->found($q, ['include_legends' => 'true']));
     }
 
     public function testHitShapeForAStrangerHasNoNamesUsernameEmailOrBannedFlag(): void
@@ -146,7 +159,7 @@ final class PlayerSearchTest extends ApiTestCase
                 $this->assertSame([], $this->found($term, [], $viewer), "viewer " . ($viewer ?? 'anonymous') . " matched by $term");
             }
             // A persona search over the whole cast never echoes a real name, username or email.
-            [$r] = $this->search("ZQ$t", ['include_inactive' => 'true'], $viewer);
+            [$r] = $this->search("ZQ$t", ['include_inactive' => 'true', 'include_suspended' => 'true', 'include_legends' => 'true'], $viewer);
             foreach ([...array_values($this->user), "Zorbatch$t", "Gwen$t", "Sekrit$t", "Rhiannon$t", "Farwin$t", "Distant$t", '@example.org'] as $secret) {
                 $this->assertStringNotContainsString($secret, (string) $r->body, "leaked $secret");
             }
@@ -197,18 +210,81 @@ final class PlayerSearchTest extends ApiTestCase
         }
     }
 
-    public function testAdminMatchesRealNamesAndUsernamesEverywhere(): void
+    public function testAdminWithAdminReadMatchesRealNamesAndUsernamesEverywhere(): void
     {
         $t = $this->tag;
-        $this->assertSame($this->ids('bold'), $this->found("Zorbatch$t", [], 'admin'));
-        $this->assertSame($this->ids('restricted'), $this->found("Sekrit$t", [], 'admin'));
-        $this->assertSame($this->ids('farp'), $this->found($this->user['farp'], [], 'admin'));
+        $k = self::ADMIN_KEY;
+        $this->assertSame($this->ids('bold'), $this->found("Zorbatch$t", [], 'admin', $k));
+        $this->assertSame($this->ids('restricted'), $this->found("Sekrit$t", [], 'admin', $k));
+        $this->assertSame($this->ids('farp'), $this->found($this->user['farp'], [], 'admin', $k));
         // Even with the admin tier, no real name or username is returned.
-        [, $data] = $this->search("Zorbatch$t", [], 'admin');
+        [, $data] = $this->search("Zorbatch$t", [], 'admin', $k);
         $this->assertCount(1, $data);
         $body = json_encode($data); // the data only: `links.self` echoes the caller's own query string
         $this->assertStringNotContainsString("Zorbatch$t", $body);
         $this->assertStringNotContainsString($this->user['bold'], $body);
+    }
+
+    public function testAdminOnAKeyWithoutAdminReadMustNameAnOrgLikeAnOfficer(): void
+    {
+        $t = $this->tag;
+        // No site-wide matching (G-17): the admin tier needs admin:read.
+        $this->assertSame([], $this->found("Zorbatch$t", [], 'admin'));
+        $this->assertSame([], $this->found($this->user['farp'], [], 'admin'));
+        // Naming an org still works: an admin is an officer of every org.
+        $this->assertSame($this->ids('bold'), $this->found("Zorbatch$t", ['park_id' => $this->park], 'admin'));
+        $this->assertSame([], $this->found("Distant$t", ['park_id' => $this->park], 'admin'));
+    }
+
+    public function testLegendsAreHiddenByDefaultEvenForAnAdminAndOptInForAnyone(): void
+    {
+        $q = "ZQ{$this->tag} Legend";
+        $this->assertSame([], $this->found($q, ['include_inactive' => 'true', 'include_suspended' => 'true'], 'admin', self::ADMIN_KEY));
+        $this->assertSame([], $this->found($q, [], 'stranger'));
+        $this->assertSame($this->ids('legend'), $this->found($q, ['include_legends' => 'true'], 'stranger'));
+        $this->assertSame($this->ids('legend'), $this->found($q, ['include_legends' => 'true']));
+        [, $data] = $this->search($q, ['include_legends' => 'true']);
+        $this->assertTrue($data[0]['is_legend']);
+    }
+
+    public function testKingdomOwnIncludesPrincipalitiesAndAParentOfficerMatchesTheirNames(): void
+    {
+        $t = $this->tag;
+        $q = "PN$t";
+        $this->assertContains($this->p['prin'], $this->found($q, ['scope' => 'kingdom_own', 'kingdom_id' => $this->kingdom]));
+        $this->assertNotContains($this->p['prin'], $this->found($q, ['scope' => 'kingdom_exclude', 'kingdom_id' => $this->kingdom]));
+        $this->assertSame([$this->p['prin']], $this->found($q, ['scope' => 'kingdom_own', 'kingdom_id' => $this->principality]));
+        // The parent kingdom's officer matches a principality player by real name when naming the parent kingdom.
+        $this->assertSame($this->ids('prin'), $this->found("Chi$t", ['kingdom_id' => $this->kingdom], 'kofficer'));
+        $this->assertSame([], $this->found("Chi$t", ['kingdom_id' => $this->kingdom], 'farOfficer'));
+        $this->assertSame([], $this->found("Chi$t", ['kingdom_id' => $this->kingdom], 'officer'));
+    }
+
+    public function testAParkOfficerNamingTheirOwnKingdomIsNotWidened(): void
+    {
+        $t = $this->tag;
+        // officer holds the park only: naming the kingdom grants nothing, naming the park grants that park alone.
+        $this->assertSame([], $this->found("Zorbatch$t", ['kingdom_id' => $this->kingdom], 'officer'));
+        $this->assertSame([], $this->found("Chi$t", ['kingdom_id' => $this->kingdom, 'park_id' => $this->park, 'scope' => 'kingdom_own'], 'officer'));
+        $this->assertSame($this->ids('bold'), $this->found("Zorbatch$t", ['kingdom_id' => $this->kingdom, 'park_id' => $this->park], 'officer'));
+    }
+
+    public function testOfficerNameClauseFoldsPunctuationLikeTheTerm(): void
+    {
+        $t = $this->tag;
+        $own = ['park_id' => $this->park];
+        $this->assertSame($this->ids('obrien'), $this->found("O'Brien$t", $own, 'officer'));
+        $this->assertSame($this->ids('obrien'), $this->found("O\u{2019}Brien$t", $own, 'officer'));
+        // A stranger still cannot find it by the real name, folded or not.
+        $this->assertSame([], $this->found("O'Brien$t", [], 'stranger'));
+    }
+
+    public function testLikeWildcardsMatchLiterallyAndPositively(): void
+    {
+        $t = $this->tag;
+        $this->assertSame($this->ids('pct'), $this->found("PN$t 50%off_x"));
+        $this->assertSame([], $this->found("PN$t 50%of__x"));
+        $this->assertSame([], $this->found("PN{$t}%Fold"));
     }
 
     public function testScopesNarrowAndRank(): void
