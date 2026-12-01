@@ -11,6 +11,9 @@ use Ork\Api\Kernel\Request;
  * Base of every policy that needs an actor. A missing actor is 401; a restricted
  * actor (penalty box, effective suspension, Legend, plan 3.5 account_state) holds no
  * authority beyond public and is refused with account_restricted.
+ *
+ * PolicyEngine turns a refusal into 404 when a parentless fact was read (plan 3.6), so a
+ * policy never needs to know where its arguments came from.
  */
 abstract class ActorPolicy implements Policy
 {

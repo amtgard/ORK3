@@ -38,6 +38,12 @@ final class AuthenticatorsTest extends TestCase
         ];
     }
 
+    /** A well-formed acting key (secret, an allow-list that covers req()'s address, an expiry). */
+    private function acting(array $o = []): array
+    {
+        return $this->key($o + ['acts_as_owner' => true, 'allowed_ips' => ['203.0.113.0/24'], 'expires_at' => gmdate('Y-m-d H:i:s', time() + 30 * 86400)]);
+    }
+
     private function keyAuth(?array $key, array $o = []): KeyAuthenticator
     {
         return new KeyAuthenticator(
@@ -141,7 +147,7 @@ final class AuthenticatorsTest extends TestCase
     public function testOwnerRestrictedOrMissingRefusedForActingAndAdminKeys(): void
     {
         $cases = [
-            'acting' => $this->key(['acts_as_owner' => true, 'scopes' => ['players:read']]),
+            'acting' => $this->acting(['scopes' => ['players:read']]),
             'admin scope' => $this->key(['scopes' => ['admin:read']]),
         ];
         foreach ($cases as $name => $k) {
@@ -167,7 +173,7 @@ final class AuthenticatorsTest extends TestCase
 
     public function testActingKeyNeverCarriesAdminWrite(): void
     {
-        $p = $this->keyAuth($this->key(['acts_as_owner' => true]))->authenticate($this->req(['x-ork-key' => self::SK]));
+        $p = $this->keyAuth($this->acting())->authenticate($this->req(['x-ork-key' => self::SK]));
         $this->assertSame(['players:read', 'admin:read'], $p->scopes);
     }
 
@@ -209,6 +215,59 @@ final class AuthenticatorsTest extends TestCase
         $this->assertTrue($this->keyAuth($k)->authenticate($this->req(['x-ork-key' => 'k'], '2001:db8::1'))->hasKey());
         $e = $this->problem(fn () => $this->keyAuth($k)->authenticate($this->req(['x-ork-key' => 'k'], '203.0.113.9')));
         $this->assertSame([403, 'ip_not_allowed'], [$e->status, $e->errorCode]);
+    }
+
+    /** G-09: the acting-key invariants are re-checked on every request, not only when the key is written. */
+    public function testActingKeyInvariantsAreEnforcedAtRequestTime(): void
+    {
+        $this->assertTrue($this->keyAuth($this->acting())->authenticate($this->req(['x-ork-key' => self::SK]))->hasKey());
+        $this->touched = [];
+        $boom = static function (): never {
+            throw new LogicException('owner state must not be read for a malformed acting key');
+        };
+        $cases = [
+            'publishable' => [$this->acting(['key_type' => 'publishable']), 'not_secret'],
+            'empty allow-list' => [$this->acting(['allowed_ips' => []]), 'no_allowed_ips'],
+            'undecodable allow-list' => [$this->acting(['allowed_ips' => '{not json']), 'no_allowed_ips'],
+            'no expiry' => [$this->acting(['expires_at' => null]), 'no_expiry'],
+            'empty expiry' => [$this->acting(['expires_at' => '']), 'no_expiry'],
+            'unparseable expiry' => [$this->acting(['expires_at' => 'soon']), 'no_expiry'],
+            // M-5: to_record's sentinel for an allow-list that did not decode
+            'corrupt allow-list sentinel' => [$this->acting(['allowed_ips' => ['deny-all']]), 'no_allowed_ips'],
+            'sentinel beside a range' => [$this->acting(['allowed_ips' => ['203.0.113.0/24', 'deny-all']]), 'no_allowed_ips'],
+            // M-5: overview 5.2, an acting key expires no more than 365 days out
+            'expiry beyond 365 days' => [$this->acting(['expires_at' => gmdate('Y-m-d H:i:s', time() + 366 * 86400)]), 'expiry_too_far'],
+        ];
+        $missing = $this->acting();
+        unset($missing['expires_at']);
+        $cases['expiry absent'] = [$missing, 'no_expiry'];
+        foreach ($cases as $label => [$k, $reason]) {
+            $this->audit = [];
+            $e = $this->problem(fn () => $this->keyAuth($k, ['state' => $boom, 'admin' => $boom])->authenticate($this->req(['x-ork-key' => self::SK])));
+            $this->assertSame([401, 'invalid_key'], [$e->status, $e->errorCode], $label);
+            $this->assertSame('X-Ork-Key', $e->headers['WWW-Authenticate'] ?? null, $label);
+            $this->assertCount(1, $this->audit, $label);
+            [$event, $fields] = $this->audit[0];
+            $this->assertSame('key.acting_invalid', $event, $label);
+            $this->assertSame(401, $fields['status'], $label);
+            $this->assertSame(7, $fields['api_key_id'], $label);
+            $this->assertContains($reason, $fields['detail']['reasons'], $label);
+        }
+        $this->assertSame([], $this->touched, 'a refused key is never touched');
+        // 365 days out is still within the limit.
+        $edge = $this->acting(['expires_at' => gmdate('Y-m-d H:i:s', time() + 365 * 86400 - 60)]);
+        $this->assertTrue($this->keyAuth($edge)->authenticate($this->req(['x-ork-key' => self::SK]))->hasKey());
+    }
+
+    public function testUndecodableAllowListIsDenyAll(): void
+    {
+        foreach (['{not json', '"203.0.113.9"', '42'] as $raw) {
+            $e = $this->problem(fn () => $this->keyAuth($this->key(['allowed_ips' => $raw]))->authenticate($this->req(['x-ork-key' => 'k'])));
+            $this->assertSame([403, 'ip_not_allowed'], [$e->status, $e->errorCode], $raw);
+        }
+        // A stored JSON list still works.
+        $this->assertTrue($this->keyAuth($this->key(['allowed_ips' => '["203.0.113.0/24"]']))->authenticate($this->req(['x-ork-key' => 'k']))->hasKey());
+        $this->assertTrue($this->keyAuth($this->key(['allowed_ips' => '[]']))->authenticate($this->req(['x-ork-key' => 'k']))->hasKey());
     }
 
     public function testCidrEdges(): void
@@ -298,7 +357,7 @@ final class AuthenticatorsTest extends TestCase
 
     public function testMiddlewareChainSetsAndReplacesPrincipalAndEndsActorOnThrow(): void
     {
-        $k = $this->key(['acts_as_owner' => true]);
+        $k = $this->acting();
         $req = $this->req(['x-ork-key' => self::SK]);
         $seen = null;
         $resp = (new KeyAuth($this->keyAuth($k)))->handle($req, function (Request $r) use (&$seen) {
@@ -338,7 +397,24 @@ final class AuthenticatorsTest extends TestCase
             return $r;
         };
         $this->assertSame(200, $mw->handle($req('public', PrincipalFactory::anonymous()), $ok)->status);
-        $this->assertSame(200, $mw->handle($req(null, null), $ok)->status);
+        // G-16: only an explicit 'public' is public; a route without a scope fails closed (LogicException -> 500).
+        foreach ([null, ''] as $missing) {
+            try {
+                $mw->handle($req($missing, PrincipalFactory::anonymous()), $ok);
+                $this->fail('a missing scope must not pass');
+            } catch (LogicException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+        $r = $this->req();
+        $r->route = ['scope' => ['players:read']];
+        $r->principal = $this->keyOnly();
+        try {
+            $mw->handle($r, $ok);
+            $this->fail('a non-string scope must not pass');
+        } catch (LogicException) {
+            $this->addToAssertionCount(1);
+        }
         $this->assertSame(200, $mw->handle($req('players:read', $this->keyOnly()), $ok)->status);
         $e = $this->problem(fn () => $mw->handle($req('players:write', $this->keyOnly()), $ok));
         $this->assertSame([403, 'insufficient_scope'], [$e->status, $e->errorCode]);

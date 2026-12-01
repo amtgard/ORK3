@@ -75,6 +75,11 @@ final class ApiKeyFixture
             'last_used_at' => null,
             'last_client' => '',
         ];
+        if (!empty($overrides['acts_as_owner'])) {
+            // A well-formed acting key (overview 5.2): KeyAuthenticator refuses one without these (F-30 G-09).
+            $row['allowed_ips'] = ['0.0.0.0/0', '::/0'];
+            $row['expires_at'] = gmdate('Y-m-d H:i:s', time() + 30 * 86400);
+        }
         foreach ($overrides as $k => $v) {
             if ($k !== 'prefix' && array_key_exists($k, $row)) {
                 $row[$k] = $v;

@@ -416,7 +416,8 @@ final class PolicyTest extends TestCase
         // A line resolved to its court through a fact reference.
         $viaLine = ['name' => 'court.manage', 'court' => ['fact' => 'court_line', 'id' => 'path.line_id', 'field' => 'court_id', 'parent' => 'path.court_id']];
         $this->assertSame(200, $this->http($viaLine, $this->offA, ['court_id' => $court, 'line_id' => $line]));
-        $this->assertSame(404, $this->http($viaLine, $this->offA, ['court_id' => $other, 'line_id' => $line]), 'line under another court');
+        $this->assertSame(403, $this->http($viaLine, $this->offA, ['court_id' => $other, 'line_id' => $line]), 'refused on the parent court before the line is read');
+        $this->assertSame(404, $this->http($viaLine, $this->offB, ['court_id' => $other, 'line_id' => $line]), 'line under another court');
         $scope = ['name' => 'court.scope', 'kingdom' => 'path.kingdom_id', 'park' => 'query.park_id'];
         $this->assertSame(200, $this->http($scope, $this->offA, ['kingdom_id' => $this->kA]));
         $this->assertSame(200, $this->http($scope, $this->offParkA, ['kingdom_id' => $this->kA], query: ['park_id' => $this->parkA]));
@@ -501,11 +502,160 @@ final class PolicyTest extends TestCase
         $note = $this->fx->insert('mundane_note', ['mundane_id' => $this->plainA, 'note' => 'n']);
         $policy = ['name' => 'self_or_officer', 'player' => ['fact' => 'note', 'id' => 'path.note_id', 'field' => 'player_id', 'parent' => 'path.player_id']];
         $this->assertSame(200, $this->http($policy, $this->offA, ['player_id' => $this->plainA, 'note_id' => $note]));
-        // The officer of B is refused on the real parent, and a path parent that is not the note's player is 404 for everyone.
+        // The officer of B is refused on the parent (403) before the note is read; a path parent that is not the
+        // note's player is 404 for a caller the parent allows.
         $this->assertSame(403, $this->http($policy, $this->offB, ['player_id' => $this->plainA, 'note_id' => $note]));
         $this->assertSame(404, $this->http($policy, $this->offB, ['player_id' => $this->plainB, 'note_id' => $note]));
         $this->assertSame(404, $this->http($policy, $this->admin, ['player_id' => $this->plainB, 'note_id' => $note]));
         $this->assertSame(404, $this->http($policy, $this->offA, ['player_id' => $this->plainA, 'note_id' => 2147000000]));
+    }
+
+    /**
+     * G-05 (a): when no leaf of the tree could allow without an actor, a caller without one (or with a restricted or
+     * vanished account) is answered before any fact is resolved, so a matching and a non-matching (player, note) pair,
+     * and a missing note, all give the same status.
+     */
+    public function testActorlessCallerIsAnsweredBeforeAnyFactIsResolved(): void
+    {
+        $note = $this->fx->insert('mundane_note', ['mundane_id' => $this->plainA, 'note' => 'n']);
+        $fact = ['fact' => 'note', 'id' => 'path.note_id', 'field' => 'player_id', 'parent' => 'path.player_id'];
+        $trees = [
+            'player.officer' => ['name' => 'player.officer', 'player' => $fact, 'role' => 'edit'],
+            'self_or_officer' => ['name' => 'self_or_officer', 'player' => $fact],
+            'any of actor policies' => ['any' => [['name' => 'self', 'player' => $fact], ['name' => 'admin']]],
+            'all of actor policies' => ['all' => [['name' => 'authenticated'], ['name' => 'self_or_officer', 'player' => $fact]]],
+        ];
+        $pairs = [
+            'matching' => ['player_id' => $this->plainA, 'note_id' => $note],
+            'non-matching' => ['player_id' => $this->plainB, 'note_id' => $note],
+            'missing note' => ['player_id' => $this->plainA, 'note_id' => 2147000000],
+        ];
+        $box = $this->fx->player(['penalty_box' => 1]);
+        $callers = [
+            'no actor' => [0, 401, 'actor_required'],
+            'restricted actor' => [$box, 403, 'account_restricted'],
+            'vanished account' => [2147000001, 401, 'actor_required'],
+        ];
+        foreach ($trees as $label => $tree) {
+            foreach ($callers as $who => [$actor, $status, $code]) {
+                foreach ($pairs as $pair => $params) {
+                    $this->assertSame($status, $this->http($tree, $actor, $params), "$label, $who, $pair");
+                    $this->assertSame($code, $this->code($tree, $actor, $params), "$label, $who, $pair");
+                }
+            }
+        }
+        // No fact is even looked up for an actorless caller: a facts source that throws on any row lookup is never reached.
+        PolicySupport::useFacts(new class () {
+            public function __call(string $m, array $a): never
+            {
+                throw new LogicException("fact $m looked up");
+            }
+        });
+        try {
+            foreach ($trees as $label => $tree) {
+                foreach ($pairs as $params) {
+                    $this->assertSame(401, $this->http($tree, 0, $params), $label);
+                }
+            }
+        } finally {
+            PolicySupport::useFacts(null);
+        }
+    }
+
+    /**
+     * G-05 fix round 1 (I-1, M-2): a fact reference with a `parent` is authorised against the parent value, and the
+     * child row is read only once the tree would allow. A refused caller gets the parent leaf's own status (403 for a
+     * signed-in non-officer) whatever the child is, and never causes a child lookup (no timing channel).
+     */
+    public function testParentBoundFactIsAuthorisedOnTheParentAndNeverReadForARefusedCaller(): void
+    {
+        $note = $this->fx->insert('mundane_note', ['mundane_id' => $this->plainA, 'note' => 'n']);
+        $fact = ['fact' => 'note', 'id' => 'path.note_id', 'field' => 'player_id', 'parent' => 'path.player_id'];
+        $officer = ['name' => 'player.officer', 'player' => $fact, 'role' => 'edit'];
+        $pairs = [
+            'matching' => ['player_id' => $this->plainA, 'note_id' => $note],
+            'non-matching' => ['player_id' => $this->plainA, 'note_id' => $this->fx->insert('mundane_note', ['mundane_id' => $this->plainB, 'note' => 'b'])],
+            'missing note' => ['player_id' => $this->plainA, 'note_id' => 2147000000],
+        ];
+        $spy = new class () {
+            public array $calls = [];
+            private \ApiFacts $real;
+
+            public function __construct()
+            {
+                $this->real = new \ApiFacts();
+            }
+
+            public function __call(string $m, array $a): mixed
+            {
+                $this->calls[] = $m;
+                return $this->real->$m(...$a);
+            }
+        };
+        try {
+            // the note's own player, a plain player of another kingdom and an officer of another kingdom
+            foreach ([$this->plainA, $this->plainB, $this->offB] as $actor) {
+                foreach ($pairs as $label => $params) {
+                    $spy->calls = [];
+                    PolicySupport::useFacts($spy);
+                    $this->assertSame('forbidden', $this->code($officer, $actor, $params), "actor $actor, $label");
+                    $this->assertNotContains('note_scope', $spy->calls, "actor $actor, $label: the child row is never read");
+                }
+            }
+            // The home officer is allowed on the parent, so the child is then read and verified.
+            $spy->calls = [];
+            PolicySupport::useFacts($spy);
+            $this->assertSame(200, $this->http($officer, $this->offParkA, $pairs['matching']));
+            $this->assertSame(1, count(array_keys($spy->calls, 'note_scope', true)));
+            PolicySupport::useFacts($spy);
+            $this->assertSame(404, $this->http($officer, $this->offParkA, $pairs['non-matching']));
+            PolicySupport::useFacts($spy);
+            $this->assertSame(404, $this->http($officer, $this->offParkA, $pairs['missing note']));
+        } finally {
+            PolicySupport::useFacts(null);
+        }
+    }
+
+    /**
+     * Rule (b), kept for facts WITHOUT a parent: the subject comes from the row itself, so a refusal answers 404, the
+     * same as a missing row.
+     */
+    public function testParentlessFactSubjectRefusesWith404(): void
+    {
+        $court = $this->fx->insert('court', ['kingdom_id' => $this->kA, 'park_id' => $this->parkA, 'status' => 'draft']);
+        $line = $this->fx->insert('court_award', ['court_id' => $court]);
+        $viaLine = ['name' => 'court.manage', 'court' => ['fact' => 'court_line', 'id' => 'path.line_id', 'field' => 'court_id']];
+        $this->assertSame(404, $this->http($viaLine, $this->offB, ['line_id' => $line]));
+        $this->assertSame(404, $this->http($viaLine, $this->offB, ['line_id' => 2147000000]));
+        $this->assertSame(200, $this->http($viaLine, $this->offA, ['line_id' => $line]));
+        $row = $this->fx->insert('attendance', ['mundane_id' => $this->plainA, 'park_id' => $this->parkA, 'kingdom_id' => $this->kA]);
+        $own = ['name' => 'self', 'player' => ['fact' => 'attendance', 'id' => 'path.attendance_id', 'field' => 'player_id']];
+        $this->assertSame(404, $this->http($own, $this->plainB, ['attendance_id' => $row]));
+        // A plain path reference keeps 403: the caller named the subject itself.
+        $this->assertSame(403, $this->http(['name' => 'player.officer', 'player' => 'path.player_id'], $this->offB, ['player_id' => $this->plainA]));
+        // The 404 is still counted as a denial of an authenticated actor.
+        $this->denials = [];
+        $this->http($viaLine, $this->offB, ['line_id' => $line]);
+        $this->assertSame([['not_found', $this->offB]], $this->denials);
+    }
+
+    /**
+     * M-3: once a parentless fact has been read, a final denial is 404, so a sibling path leaf's 403 cannot reveal
+     * that the row exists (a missing row is 404 from the lookup itself).
+     */
+    public function testDenialAfterAParentlessFactIsReadIs404EvenFromAPathLeaf(): void
+    {
+        $court = $this->fx->insert('court', ['kingdom_id' => $this->kA, 'park_id' => $this->parkA, 'status' => 'draft']);
+        $line = $this->fx->insert('court_award', ['court_id' => $court]);
+        $tree = ['all' => [
+            ['name' => 'kingdom', 'id' => 'path.kingdom_id', 'role' => 'edit'],
+            ['name' => 'court.manage', 'court' => ['fact' => 'court_line', 'id' => 'path.line_id', 'field' => 'court_id']],
+        ]];
+        $this->assertSame(404, $this->http($tree, $this->offB, ['kingdom_id' => $this->kA, 'line_id' => $line]), 'row exists');
+        $this->assertSame(404, $this->http($tree, $this->offB, ['kingdom_id' => $this->kA, 'line_id' => 2147000000]), 'row missing');
+        $this->assertSame(200, $this->http($tree, $this->offA, ['kingdom_id' => $this->kA, 'line_id' => $line]));
+        // Without any fact the path leaf keeps its 403.
+        $this->assertSame(403, $this->http($tree['all'][0], $this->offB, ['kingdom_id' => $this->kA]));
     }
 
     public function testMismatchedChildIsNotMaskedByAnAnyBranch(): void

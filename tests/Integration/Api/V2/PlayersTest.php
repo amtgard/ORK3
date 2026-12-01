@@ -361,6 +361,7 @@ final class PlayersTest extends ApiTestCase
             // the scope check runs before the policy: an officer with a key lacking the scope is still refused
             $this->assertProblem($this->call($method, $path, $o + ['key' => $noScope, 'actor' => $this->officer]), 403, 'insufficient_scope');
             $this->assertProblem($this->call($method, $path, $o + ['key' => self::KEY]), 401, 'actor_required');
+            // A note route is decided on the path player before the note is read (F-30 G-05): a refused caller gets 403.
             foreach ([$this->stranger, $this->target, $this->farOfficer] as $actor) {
                 $this->assertProblem($this->call($method, $path, $o + ['key' => self::KEY, 'actor' => $actor]), 403, 'forbidden');
             }
