@@ -30,6 +30,10 @@ final class RostersTest extends ApiTestCase
     private array $user = [];
     /** @var list<int> */
     private array $designRows = [];
+    private int $grant;
+    private int $dues;
+    /** Fixed-id voting kingdom seeded by one test (VotingRules keys its rules by kingdom id); removed in tearDown. */
+    private ?int $votingKingdom = null;
 
     protected function setUp(): void
     {
@@ -93,6 +97,20 @@ final class RostersTest extends ApiTestCase
             'event_id' => 0, 'event_calendardetail_id' => 0, 'credits' => 1, 'persona' => '', 'flavor' => '', 'note' => '',
             'by_whom_id' => 0, 'entry_method' => 'manual', 'online' => 0, 'entered_at' => '2026-11-22 10:00:00',
         ]);
+
+        // R-11.2: a retired player who still signs in; an active player gone for years; a park grant; dues.
+        $this->fx->insert('attendance', [
+            'mundane_id' => $this->p['retired'], 'class_id' => $class, 'date' => date('Y-m-d', strtotime('-10 days')), 'park_id' => $this->park,
+            'kingdom_id' => $this->kingdom, 'event_id' => 0, 'event_calendardetail_id' => 0, 'credits' => 1, 'persona' => '', 'flavor' => '',
+            'note' => '', 'by_whom_id' => 0, 'entry_method' => 'manual', 'online' => 0, 'entered_at' => '2026-11-22 10:00:00',
+        ]);
+        $this->fx->updatePlayer($this->p['optin'], ['park_member_since' => '2010-01-01']);
+        $this->fx->updatePlayer($this->p['plain'], ['park_member_since' => '2010-01-01']);
+        $this->grant = $grant($this->p['plain'], ['park_id' => $this->park], 'create');
+        $this->dues = $this->fx->insert('dues', [
+            'mundane_id' => $this->p['plain'], 'kingdom_id' => $this->kingdom, 'park_id' => $this->park, 'created_on' => '2026-06-01', 'created_by' => 0,
+            'dues_from' => '2026-06-01', 'terms' => 1, 'dues_until' => date('Y-m-d', strtotime('+200 days')), 'dues_for_life' => 0, 'revoked' => 0,
+        ]);
     }
 
     protected function tearDown(): void
@@ -101,6 +119,12 @@ final class RostersTest extends ApiTestCase
             foreach ($this->designRows as $id) {
                 $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'mundane_design WHERE mundane_id = ?')->execute([$id]);
             }
+        }
+        if (isset($this->fx)) {
+            $this->fx->cleanup();
+        }
+        if ($this->votingKingdom !== null && isset($this->pdo)) {
+            $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'kingdom WHERE kingdom_id = ?')->execute([$this->votingKingdom]);
         }
         if (isset($this->fx)) {
             $this->fx->cleanup();
@@ -398,5 +422,191 @@ final class RostersTest extends ApiTestCase
         $this->assertSame("Surrestricted{$this->t}", $champion['surname']);
         $this->assertSame("restricted.{$this->t}@example.org", $champion['email']);
         $this->assertNoLeak((string) $r->body, [], true);
+    }
+
+    // ---- R-11.2: officer reports ---------------------------------------------------------------------------
+
+    public function testReportBoundaryCases(): void
+    {
+        $park = ['scope_type' => 'park', 'scope_id' => $this->park];
+        $this->assertBoundary('listReportsRostersAuthorizations', [], null, $park);
+        $this->assertBoundary('listReportsRostersDuesPaid', [], null, $park);
+        $this->assertBoundary('listReportsVotingEligible', [], null, $park);
+        $this->assertBoundary('listReportsPlayerStatusReconciliation', [], null, $park + ['category' => 'inactive_with_attendance']);
+        $this->assertBoundary('listReportsLadderGrid', [], null, ['park_id' => $this->park]);
+    }
+
+    /** Every org(scope, edit) report refuses a signed-in stranger and an officer of another kingdom (cross-tenant). */
+    public function testOfficerReportsRefuseStrangersAndOtherKingdoms(): void
+    {
+        $routes = [
+            '/v2/reports/rosters/authorizations' => [],
+            '/v2/reports/rosters/dues-paid' => [],
+            '/v2/reports/voting-eligible' => [],
+            '/v2/reports/player-status-reconciliation' => ['category' => 'inactive_with_attendance'],
+        ];
+        foreach ($routes as $path => $extra) {
+            $query = ['scope_type' => 'park', 'scope_id' => $this->park] + $extra;
+            foreach (['stranger', 'farOfficer', 'optin'] as $who) {
+                $r = $this->call('GET', $path, ['key' => self::KEY, 'actor' => $this->p[$who], 'query' => $query]);
+                $this->assertSame(403, $r->status, "$path as $who: " . $r->body);
+            }
+            // An admin may name an org that does not exist: 404, not an empty report.
+            $r = $this->call('GET', $path, ['key' => self::KEY, 'actor' => $this->p['admin'], 'query' => ['scope_type' => 'park', 'scope_id' => 2147000000] + $extra]);
+            $this->assertProblem($r, 404, 'not_found');
+        }
+    }
+
+    public function testAuthorizationRosterNeverCarriesUsername(): void
+    {
+        $r = $this->call('GET', '/v2/reports/rosters/authorizations', ['key' => self::KEY, 'actor' => $this->p['officer'], 'query' => ['scope_type' => 'park', 'scope_id' => $this->park]]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'RosterAuthorization');
+        $rows = array_column($this->json($r)['data'], null, 'authorization_id');
+        $this->assertArrayHasKey($this->grant, $rows);
+        $g = $rows[$this->grant];
+        $this->assertSame(['create', $this->p['plain'], "RP{$this->t} Plain", null], [$g['role'], $g['player_id'], $g['persona'], $g['officer_role']]);
+        $this->assertSame("Givenplain{$this->t}", $g['given_name']);
+        $this->assertNoLeak((string) $r->body, [], true);
+        $this->assertStringNotContainsString('"username"', (string) $r->body);
+
+        // An officer of the kingdom sees the kingdom-level grants (its own), names included for its own players only.
+        $k = $this->call('GET', '/v2/reports/rosters/authorizations', ['key' => self::KEY, 'actor' => $this->p['officer'], 'query' => ['scope_type' => 'kingdom', 'scope_id' => $this->kingdom]]);
+        $this->assertSame(200, $k->status, (string) $k->body);
+        $this->assertContains($this->p['officer'], array_column($this->json($k)['data'], 'player_id'));
+        // The officer is homeless (no home park or kingdom): nobody is officer over them, so no names, even to a kingdom officer.
+        $this->assertNoLeak((string) $k->body, ['officer']);
+    }
+
+    public function testDuesPaidListNamesAtOfficerTier(): void
+    {
+        $r = $this->call('GET', '/v2/reports/rosters/dues-paid', ['key' => self::KEY, 'actor' => $this->p['officer'], 'query' => ['scope_type' => 'park', 'scope_id' => $this->park]]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'DuesPaidEntry');
+        $data = $this->json($r)['data'];
+        $this->assertSame([$this->p['plain']], array_column($data, 'player_id'));
+        $this->assertSame($this->dues, $data[0]['dues_id']);
+        $this->assertSame(date('Y-m-d', strtotime('+200 days')), $data[0]['dues_until']);
+        $this->assertFalse($data[0]['dues_for_life']);
+        $this->assertSame("Givenplain{$this->t}", $data[0]['given_name']);
+        $this->assertNoLeak((string) $r->body, [], true);
+
+        // Admin on a key without admin:read is capped at officer (G-17), which still sees the names of the org's players.
+        $a = $this->call('GET', '/v2/reports/rosters/dues-paid', ['key' => self::KEY, 'actor' => $this->p['admin'], 'query' => ['scope_type' => 'kingdom', 'scope_id' => $this->kingdom]]);
+        $this->assertSame(200, $a->status, (string) $a->body);
+        $this->assertSame([$this->p['plain']], array_column($this->json($a)['data'], 'player_id'));
+
+        $empty = $this->call('GET', '/v2/reports/rosters/dues-paid', ['key' => self::KEY, 'actor' => $this->p['officer'], 'query' => ['scope_type' => 'park', 'scope_id' => $this->otherPark]]);
+        $this->assertSame(200, $empty->status, (string) $empty->body);
+        $this->assertSame([], $this->json($empty)['data']);
+    }
+
+    public function testVotingEligibleUnsupportedKingdom(): void
+    {
+        $r = $this->call('GET', '/v2/reports/voting-eligible', ['key' => self::KEY, 'actor' => $this->p['officer'], 'query' => ['scope_type' => 'kingdom', 'scope_id' => $this->kingdom]]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $body = $this->json($r);
+        $this->assertSame([], $body['data']);
+        $this->assertFalse($body['meta']['supported']);
+    }
+
+    public function testVotingEligibleSupportedKingdom(): void
+    {
+        $id = 31; // a kingdom with stored rules (VotingRules::allRules)
+        $exists = (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'kingdom WHERE kingdom_id = ' . $id)->fetchColumn();
+        if ($exists > 0) {
+            $this->markTestSkipped('kingdom 31 already exists in this database');
+        }
+        $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . "kingdom (kingdom_id, name, abbreviation, parent_kingdom_id, active) VALUES (?, ?, 'RV', 0, 'Active')")->execute([$id, "RV{$this->t}"]);
+        $this->votingKingdom = $id;
+        $park = $this->fx->insert('park', ['kingdom_id' => $id, 'name' => "RVpark{$this->t}", 'abbreviation' => 'RV', 'active' => 'Active']);
+        $voter = $this->fx->player(['persona' => "RV{$this->t} Voter", 'kingdom_id' => $id, 'park_id' => $park, 'waivered' => 1, 'is_legend' => 0, 'restricted' => 0]);
+        $this->fx->updatePlayer($voter, ['given_name' => "GivenVoter{$this->t}", 'email' => "voter.{$this->t}@example.org"]);
+        $officer = $this->fx->player(['persona' => "RV{$this->t} Officer", 'kingdom_id' => 0, 'park_id' => 0]);
+        $this->fx->insert('authorization', ['mundane_id' => $officer, 'park_id' => $park, 'kingdom_id' => 0, 'event_id' => 0, 'unit_id' => 0, 'role' => 'edit']);
+
+        $r = $this->call('GET', '/v2/reports/voting-eligible', ['key' => self::KEY, 'actor' => $officer, 'query' => ['scope_type' => 'park', 'scope_id' => $park]]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'VotingEligiblePlayer');
+        $body = $this->json($r);
+        $this->assertTrue($body['meta']['supported']);
+        $this->assertSame([$voter], array_column($body['data'], 'player_id'));
+        $row = $body['data'][0];
+        $this->assertFalse($row['eligible'], 'no attendance and no dues');
+        $this->assertSame(0, $row['attendance_count']);
+        $this->assertTrue($row['waivered'], 'officer tier over a home-park player');
+        $this->assertFalse($row['dues_paid']);
+        $this->assertStringNotContainsString("GivenVoter{$this->t}", (string) $r->body);
+        $this->assertStringNotContainsString("voter.{$this->t}@example.org", (string) $r->body);
+    }
+
+    public function testStatusReconciliationCategoriesAndPaging(): void
+    {
+        $path = '/v2/reports/player-status-reconciliation';
+        $q = ['scope_type' => 'park', 'scope_id' => $this->park];
+        $r = $this->call('GET', $path, ['key' => self::KEY, 'actor' => $this->p['officer'], 'query' => $q + ['category' => 'inactive_with_attendance']]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'RosterStatusEntry');
+        $data = $this->json($r)['data'];
+        $this->assertSame([$this->p['retired']], array_column($data, 'player_id'));
+        $this->assertSame(1, $data[0]['sign_in_count']);
+        $this->assertSame(date('Y-m-d', strtotime('-10 days')), $data[0]['last_sign_in']);
+        $this->assertSame("Givenretired{$this->t}", $data[0]['given_name']);
+
+        // Same id as a kingdom must not answer the park's list (the legacy cache collided them, P2-22).
+        $k = $this->call('GET', $path, ['key' => self::KEY, 'actor' => $this->p['officer'], 'query' => ['scope_type' => 'kingdom', 'scope_id' => $this->kingdom, 'category' => 'inactive_with_attendance']]);
+        $this->assertSame([$this->p['retired']], array_column($this->json($k)['data'], 'player_id'));
+
+        $active = $this->call('GET', $path, ['key' => self::KEY, 'actor' => $this->p['officer'], 'query' => $q + ['category' => 'active_without_attendance', 'limit' => 1]]);
+        $this->assertSame(200, $active->status, (string) $active->body);
+        $b = $this->json($active);
+        $this->assertCount(1, $b['data']);
+        $seen = array_column($b['data'], 'player_id');
+        $cursor = $b['meta']['next_cursor'];
+        while ($cursor !== null) {
+            $n = $this->call('GET', $path, ['key' => self::KEY, 'actor' => $this->p['officer'], 'query' => $q + ['category' => 'active_without_attendance', 'limit' => 1, 'cursor' => $cursor]]);
+            $this->assertSame(200, $n->status, (string) $n->body);
+            $seen = array_merge($seen, array_column($this->json($n)['data'], 'player_id'));
+            $cursor = $this->json($n)['meta']['next_cursor'];
+        }
+        $this->assertContains($this->p['optin'], $seen);
+        $this->assertNotContains($this->p['plain'], $seen, 'signed in this month');
+        $this->assertNotContains($this->p['suspended'], $seen);
+        $this->assertNotContains($this->p['legend'], $seen);
+
+        // The cursor is bound to the category.
+        $this->assertProblem($this->call('GET', $path, ['key' => self::KEY, 'actor' => $this->p['officer'], 'query' => $q + ['category' => 'inactive_with_attendance', 'cursor' => $b['meta']['next_cursor']]]), 400, 'invalid_cursor');
+        $this->assertProblem($this->call('GET', $path, ['key' => self::KEY, 'actor' => $this->p['officer'], 'query' => $q + ['category' => 'nope']]), 422, 'validation_failed');
+        $this->assertProblem($this->call('GET', $path, ['key' => self::KEY, 'actor' => $this->p['officer'], 'query' => $q]), 422, 'validation_failed');
+    }
+
+    public function testLadderGridForAnySignedInCaller(): void
+    {
+        $awardId = (int) $this->pdo->query('SELECT award_id FROM ' . DB_PREFIX . 'award WHERE is_ladder = 1 AND award_id <> 31 ORDER BY award_id LIMIT 1')->fetchColumn();
+        if ($awardId <= 0) {
+            $this->markTestSkipped('no ladder award in this database');
+        }
+        $ka = $this->fx->insert('kingdomaward', ['kingdom_id' => $this->kingdom, 'award_id' => $awardId, 'name' => "RLadder{$this->t}", 'is_ladder' => 1, 'is_title' => 0, 'title_class' => 0, 'reign_limit' => 0, 'month_limit' => 0]);
+        $this->fx->insert('awards', [
+            'kingdomaward_id' => $ka, 'mundane_id' => $this->p['plain'], 'award_id' => $awardId, 'rank' => 3, 'date' => '2025-09-13',
+            'given_by_id' => 0, 'note' => '', 'at_park_id' => $this->park, 'at_kingdom_id' => $this->kingdom, 'at_event_id' => 0, 'custom_name' => '',
+            'by_whom_id' => 0, 'entered_at' => '2025-09-13 10:00:00', 'revoked' => 0, 'revocation' => '', 'revoked_by_id' => 0, 'park_id' => $this->park, 'kingdom_id' => $this->kingdom,
+        ]);
+
+        $r = $this->call('GET', '/v2/reports/ladder-grid', ['key' => self::KEY, 'actor' => $this->p['stranger'], 'query' => ['park_id' => $this->park]]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'RosterLadderGridRow');
+        $body = $this->json($r);
+        $this->assertSame("RK{$this->t} — RKpark{$this->t}", $body['meta']['scope_name']);
+        $this->assertContains((string) $awardId, array_column($body['meta']['columns'], 'key'));
+        $this->assertSame([$this->p['plain']], array_column($body['data'], 'player_id'));
+        $this->assertSame([['column' => (string) $awardId, 'rank' => 3, 'is_master' => false, 'last_date' => '2025-09-13']], $body['data'][0]['ranks']);
+        $this->assertTrue($body['data'][0]['recent_sign_in']);
+        // Leak canary: persona-level only.
+        $this->assertNoLeak((string) $r->body, array_keys($this->p));
+
+        $this->assertProblem($this->call('GET', '/v2/reports/ladder-grid', ['key' => self::KEY, 'actor' => $this->p['stranger'], 'query' => []]), 422, 'validation_failed');
+        $this->assertProblem($this->call('GET', '/v2/reports/ladder-grid', ['key' => self::KEY, 'actor' => $this->p['stranger'], 'query' => ['park_id' => $this->park, 'kingdom_id' => $this->kingdom]]), 422, 'validation_failed');
+        $this->assertProblem($this->call('GET', '/v2/reports/ladder-grid', ['key' => self::KEY, 'actor' => $this->p['stranger'], 'query' => ['park_id' => 2147000000]]), 404, 'not_found');
     }
 }

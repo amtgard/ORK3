@@ -166,6 +166,86 @@ class ApiDataRosters extends Ork3
         return $rows;
     }
 
+    /**
+     * One page of the player-status reconciliation report, keyset-paginated on the player id. Replaces
+     * Report::GetPlayerStatusReconciliation, whose ghettocache key drops the parameter names, so a park and a kingdom
+     * with the same id share one cached answer for 120 s (P2-22), and which returns both lists unbounded.
+     *
+     * Categories (the legacy method's two lists, same rules):
+     *   - `inactive_with_attendance`: inactive players with at least one sign-in in the last 6 months; carries the
+     *     latest of those sign-ins and how many distinct days they cover.
+     *   - `active_without_attendance`: active players with no sign-in in the last 24 months who joined their park
+     *     more than 24 months ago (or have no join date); carries the latest sign-in ever and the join date.
+     * Both skip Legends, suspended players and players without a persona.
+     *
+     * Scope: a park (home park) or a kingdom (home kingdom and, when it counts them in its statistics, its
+     * principalities).
+     *
+     * @param 'kingdom'|'park' $scope_type
+     * @param 'inactive_with_attendance'|'active_without_attendance' $category
+     * @param array{id:int}|null $after
+     * @return array{items: list<array<string,mixed>>, next: array{id:int}|null}
+     */
+    public function status_reconciliation_page(string $scope_type, int $scope_id, string $category, int $limit, ?array $after): array
+    {
+        $limit = max(1, min(200, $limit));
+        if (!in_array($scope_type, ['kingdom', 'park'], true) || !in_array($category, ['inactive_with_attendance', 'active_without_attendance'], true)) {
+            throw new \InvalidArgumentException('status_reconciliation_page: bad scope_type or category');
+        }
+        if ($after !== null && !is_int($after['id'] ?? null)) {
+            throw new \InvalidArgumentException('status_reconciliation_page: malformed position');
+        }
+        $kingdomIds = $scope_type === 'kingdom' ? $this->statsKingdomIds($scope_id) : [];
+
+        $this->db->Clear();
+        $where = ['m.is_legend = 0', 'm.suspended = 0', 'm.persona IS NOT NULL', "m.persona <> ''"];
+        if ($scope_type === 'kingdom') {
+            $where[] = 'm.kingdom_id IN (' . $this->bindList('k', $kingdomIds) . ')';
+        } else {
+            $this->db->pid = $scope_id;
+            $where[] = 'm.park_id = :pid';
+        }
+        if ($category === 'inactive_with_attendance') {
+            $where[] = 'm.active = 0';
+            $where[] = 'EXISTS (SELECT 1 FROM ' . DB_PREFIX . 'attendance ax WHERE ax.mundane_id = m.mundane_id AND ax.date >= DATE_SUB(CURDATE(), INTERVAL 6 MONTH))';
+            $extra = '(SELECT MAX(a1.date) FROM ' . DB_PREFIX . 'attendance a1 WHERE a1.mundane_id = m.mundane_id AND a1.date >= DATE_SUB(CURDATE(), INTERVAL 6 MONTH)) AS last_sign_in,'
+                . ' (SELECT COUNT(DISTINCT a2.date) FROM ' . DB_PREFIX . 'attendance a2 WHERE a2.mundane_id = m.mundane_id AND a2.date >= DATE_SUB(CURDATE(), INTERVAL 6 MONTH)) AS sign_in_count,'
+                . ' NULL AS member_since';
+        } else {
+            $where[] = 'm.active = 1';
+            $where[] = '(m.park_member_since IS NULL OR m.park_member_since < DATE_SUB(CURDATE(), INTERVAL 24 MONTH))';
+            $where[] = 'NOT EXISTS (SELECT 1 FROM ' . DB_PREFIX . 'attendance ax WHERE ax.mundane_id = m.mundane_id AND ax.date >= DATE_SUB(CURDATE(), INTERVAL 24 MONTH))';
+            $extra = '(SELECT MAX(a1.date) FROM ' . DB_PREFIX . 'attendance a1 WHERE a1.mundane_id = m.mundane_id) AS last_sign_in,'
+                . ' NULL AS sign_in_count, m.park_member_since AS member_since';
+        }
+        if ($after !== null) {
+            $this->db->aid = (int)$after['id'];
+            $where[] = 'm.mundane_id > :aid';
+        }
+
+        $rs = $this->db->DataSet(
+            'SELECT m.mundane_id, m.persona, m.given_name, m.surname, m.park_id, p.name AS park_name, m.kingdom_id, k.name AS kingdom_name, '
+            . $extra
+            . ' FROM ' . DB_PREFIX . 'mundane m'
+            . ' LEFT JOIN ' . DB_PREFIX . 'park p ON p.park_id = m.park_id'
+            . ' LEFT JOIN ' . DB_PREFIX . 'kingdom k ON k.kingdom_id = m.kingdom_id'
+            . ' WHERE ' . implode(' AND ', $where)
+            . ' ORDER BY m.mundane_id'
+            . ' LIMIT ' . (int)($limit + 1)
+        );
+        $this->throwOnError($rs, 'status_reconciliation_page');
+        $rows = [];
+        while ($rs && $rs->Next()) {
+            $rows[] = $rs->CurrentFieldSet();
+        }
+        $next = null;
+        if (count($rows) > $limit) {
+            $rows = array_slice($rows, 0, $limit);
+            $next = ['id' => (int)$rows[$limit - 1]['mundane_id']];
+        }
+        return ['items' => $rows, 'next' => $next];
+    }
+
     // ---- helpers ------------------------------------------------------------------------------------------------
 
     /**
