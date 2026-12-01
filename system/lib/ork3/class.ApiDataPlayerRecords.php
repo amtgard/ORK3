@@ -35,14 +35,15 @@ class ApiDataPlayerRecords extends Ork3
         }
         $rs = $this->db->DataSet(
             'SELECT aw.awards_id, aw.kingdomaward_id, aw.rank, aw.date, aw.given_by_id, aw.by_whom_id, aw.note, aw.custom_name,'
-            . ' aw.at_park_id, aw.at_kingdom_id, aw.at_event_id,'
+            . ' aw.at_park_id, aw.at_kingdom_id,'
+            . ' CASE WHEN ' . \ApiDataEvents::PUBLISHED . ' THEN aw.at_event_id ELSE 0 END AS at_event_id,'
             . ' COALESCE(ka.award_id, NULLIF(aw.award_id, 0)) AS award_id,'
             . ' COALESCE(NULLIF(aw.custom_name, \'\'), ka.name, a.name) AS display_name,'
             . ' GREATEST(IFNULL(a.is_title, 0), IFNULL(ka.is_title, 0), IFNULL(alias.is_title, 0)) AS is_title,'
             . ' COALESCE(alias.title_class, a.title_class, ka.title_class) AS title_class,'
             . ' COALESCE(alias.peerage, a.peerage) AS peerage, COALESCE(alias.officer_role, a.officer_role) AS officer_role,'
             . ' COALESCE(alias.is_ladder, a.is_ladder, 0) AS is_ladder,'
-            . ' p.name AS park_name, k.name AS kingdom_name, e.name AS event_name, gm.persona AS given_by, bm.persona AS entered_by'
+            . ' p.name AS park_name, k.name AS kingdom_name, CASE WHEN ' . \ApiDataEvents::PUBLISHED . ' THEN e.name ELSE NULL END AS event_name, gm.persona AS given_by, bm.persona AS entered_by'
             . ' FROM ' . DB_PREFIX . 'awards aw'
             . ' LEFT JOIN ' . DB_PREFIX . 'kingdomaward ka ON ka.kingdomaward_id = aw.kingdomaward_id'
             . ' LEFT JOIN ' . DB_PREFIX . 'award a ON a.award_id = ka.award_id'

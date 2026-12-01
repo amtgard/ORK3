@@ -96,7 +96,7 @@ final class AttendanceLinksResource
         $items = [];
         foreach ((array) $r->detail() as $l) {
             $items[] = [
-                'link_id' => (int) $l['LinkId'],
+                'attendance_link_id' => (int) $l['LinkId'],
                 'link_token' => M::text($l['Token'] ?? null),
                 'credits' => (float) ($l['Credits'] ?? 0),
                 'expires_at' => self::utc($l['ExpiresAt'] ?? null),
@@ -137,7 +137,7 @@ final class AttendanceLinksResource
         };
 
         return Result::ok([
-            'link_id' => (int) $info['LinkId'],
+            'attendance_link_id' => (int) $info['LinkId'],
             'scope_type' => in_array($scopeType, ['park', 'kingdom', 'event'], true) ? $scopeType : 'park',
             'park_id' => M::id($info['ParkId'] ?? null),
             'kingdom_id' => M::id($info['KingdomId'] ?? null),

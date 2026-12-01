@@ -118,6 +118,26 @@ final class PlayerRecordsTest extends ApiTestCase
 
     // ---- awards ----------------------------------------------------------------------------------------------
 
+    public function testAwardsHideTheNameAndIdOfADraftEvent(): void
+    {
+        $rose = (int) $this->pdo->query("SELECT award_id FROM " . DB_PREFIX . "award WHERE name = 'Order of the Rose' LIMIT 1")->fetchColumn();
+        $mk = fn (string $name, string $status): int => $this->fx->insert('event', ['kingdom_id' => $this->kingdom, 'park_id' => $this->park, 'mundane_id' => $this->officer, 'unit_id' => 0, 'name' => $name, 'status' => $status]);
+        $draft = $mk("DraftEvt{$this->tag}", 'draft');
+        $pub = $mk("PubEvt{$this->tag}", 'published');
+        $atDraft = $this->award($this->target, $rose, '2026-03-01', 5, '', null, null, ['at_event_id' => $draft]);
+        $atPub = $this->award($this->target, $rose, '2026-03-02', 6, '', null, null, ['at_event_id' => $pub]);
+        foreach ([null, $this->officer, $this->admin] as $actor) {
+            $r = $this->get("/v2/players/{$this->target}/awards", $actor);
+            $this->assertSame(200, $r->status, (string) $r->body);
+            $this->assertStringNotContainsString("DraftEvt{$this->tag}", (string) $r->body, 'a draft event name never appears on a list');
+            $rows = array_column($this->json($r)['data'], null, 'player_award_id');
+            $this->assertNull($rows[$atDraft]['event_name']);
+            $this->assertNull($rows[$atDraft]['event_id']);
+            $this->assertSame("PubEvt{$this->tag}", $rows[$atPub]['event_name']);
+            $this->assertSame($pub, $rows[$atPub]['event_id']);
+        }
+    }
+
     public function testAwardsAnonymousKeyPageOne(): void
     {
         $r = $this->get("/v2/players/{$this->target}/awards");
@@ -126,14 +146,14 @@ final class PlayerRecordsTest extends ApiTestCase
         $this->assertNoCanary($r);
         $data = $this->json($r)['data'];
         $this->assertCount(4, $data, 'revoked and other players\' awards are not listed');
-        $this->assertSame([$this->awards[2], $this->awards[1], $this->awards[0], $this->awards[3]], array_column($data, 'awards_id'));
+        $this->assertSame([$this->awards[2], $this->awards[1], $this->awards[0], $this->awards[3]], array_column($data, 'player_award_id'));
         $this->assertNull($data[3]['date'], 'a zero date is null');
         $this->assertSame('Plain <b>note</b> & more', $data[2]['note'], 'the note is plain text, public');
         $this->assertSame("Rose{$this->tag}", $data[0]['name']);
         $this->assertTrue($data[0]['is_ladder']);
         $this->assertSame(3, $data[0]['rank']);
         $this->assertSame($this->park, $data[0]['park_id']);
-        $this->assertNotContains($this->revoked, array_column($data, 'awards_id'));
+        $this->assertNotContains($this->revoked, array_column($data, 'player_award_id'));
     }
 
     public function testAwardsKeysetPagesNeverRepeatOrSkip(): void
@@ -144,7 +164,7 @@ final class PlayerRecordsTest extends ApiTestCase
             $r = $this->get("/v2/players/{$this->target}/awards", null, ['query' => ['limit' => 1] + ($cursor !== null ? ['cursor' => $cursor] : [])]);
             $this->assertSame(200, $r->status, (string) $r->body);
             $body = $this->json($r);
-            $seen = array_merge($seen, array_column($body['data'], 'awards_id'));
+            $seen = array_merge($seen, array_column($body['data'], 'player_award_id'));
             $cursor = $body['meta']['next_cursor'] ?? null;
             if ($cursor === null) {
                 break;
@@ -241,11 +261,11 @@ final class PlayerRecordsTest extends ApiTestCase
             $r = $this->get($path, $actor);
             $this->assertSame(200, $r->status, "actor $actor: " . $r->body);
             $this->assertMatchesSchema($r, 'PlayerRevokedAward');
-            $this->assertEqualsCanonicalizing([$this->revoked, $held], array_column($this->json($r)['data'], 'awards_id'));
-            $this->assertContains($held, array_column($this->json($this->get("/v2/players/{$this->target}/awards"))['data'], 'awards_id'));
+            $this->assertEqualsCanonicalizing([$this->revoked, $held], array_column($this->json($r)['data'], 'player_award_id'));
+            $this->assertContains($held, array_column($this->json($this->get("/v2/players/{$this->target}/awards"))['data'], 'player_award_id'));
             $this->assertNoCanary($r);
-            $row = array_column($this->json($r)['data'], null, 'awards_id')[$this->revoked];
-            $this->assertSame($this->revoked, $row['awards_id']);
+            $row = array_column($this->json($r)['data'], null, 'player_award_id')[$this->revoked];
+            $this->assertSame($this->revoked, $row['player_award_id']);
             $this->assertSame("Revoked reason{$this->tag}", $row['revocation']);
             $this->assertSame('award', $row['kind']);
         }
@@ -299,7 +319,7 @@ final class PlayerRecordsTest extends ApiTestCase
         $this->assertMatchesSchema($r, 'PlayerAwardReconciliation');
         $d = $this->json($r)['data'];
         $this->assertSame(1, $d['total_count']);
-        $this->assertSame($this->historical, $d['historical_awards'][0]['awards_id']);
+        $this->assertSame($this->historical, $d['historical_awards'][0]['player_award_id']);
         $this->assertSame(1, $d['historical_awards'][0]['suggested_rank']);
         $this->assertNoCanary($r);
     }
@@ -329,7 +349,7 @@ final class PlayerRecordsTest extends ApiTestCase
         $row = $this->json($r)['data'][0];
         $this->assertSame(4, $row['rank']);
         $this->assertSame(10, $row['max_rank']);
-        $this->assertEqualsCanonicalizing($this->awards, $row['awards_ids']);
+        $this->assertEqualsCanonicalizing($this->awards, $row['player_award_ids']);
         $this->assertSame(404, $this->get('/v2/players/2147000000/ladder-progress')->status);
         $this->assertSame(200, $this->get("/v2/players/{$this->legend}/ladder-progress")->status);
     }

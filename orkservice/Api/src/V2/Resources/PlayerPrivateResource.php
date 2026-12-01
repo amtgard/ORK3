@@ -94,7 +94,7 @@ final class PlayerPrivateResource
             foreach ((array) ($r[$key] ?? []) as $a) {
                 $rank = (int) ($a['Rank'] ?? 0);
                 $items[] = [
-                    'awards_id' => (int) $a['AwardsId'],
+                    'player_award_id' => (int) $a['AwardsId'],
                     'award_name' => (string) $a['AwardName'],
                     'kind' => $kind,
                     'rank' => $rank > 0 ? $rank : null,
@@ -106,14 +106,14 @@ final class PlayerPrivateResource
             }
         }
         // Legacy rows flagged revoked but still held (mundane_id = player): the officer view lists them too.
-        $have = array_column($items, 'awards_id');
+        $have = array_column($items, 'player_award_id');
         foreach ($ctx->domain(\ApiDataPlayerRecords::class)->revoked_held_awards($playerId) as $a) {
             if (in_array((int) $a['awards_id'], $have, true)) {
                 continue;
             }
             $rank = (int) ($a['rank'] ?? 0);
             $items[] = [
-                'awards_id' => (int) $a['awards_id'],
+                'player_award_id' => (int) $a['awards_id'],
                 'award_name' => (string) $a['award_name'],
                 'kind' => (int) $a['is_title'] === 1 ? 'title' : 'award',
                 'rank' => $rank > 0 ? $rank : null,
@@ -123,7 +123,7 @@ final class PlayerPrivateResource
                 'revoked_by' => self::text($a['revoked_by'] ?? null),
             ];
         }
-        usort($items, static fn (array $a, array $b): int => [(string) $b['revoked_at'], $b['awards_id']] <=> [(string) $a['revoked_at'], $a['awards_id']]);
+        usort($items, static fn (array $a, array $b): int => [(string) $b['revoked_at'], $b['player_award_id']] <=> [(string) $a['revoked_at'], $a['player_award_id']]);
         return Result::collection($items, 'PlayerRevokedAward', null, static fn (): Subject => Subject::player($playerId), ['count' => count($items)]);
     }
 
@@ -161,7 +161,7 @@ final class PlayerPrivateResource
             $name = self::text($a['CustomAwardName'] ?? null) ?? self::text($a['KingdomAwardName'] ?? null) ?? (string) ($a['Name'] ?? '');
             $rank = (int) ($a['Rank'] ?? 0);
             $rows[] = [
-                'awards_id' => (int) $a['AwardsId'],
+                'player_award_id' => (int) $a['AwardsId'],
                 'award_id' => (int) $a['AwardId'],
                 'name' => $name,
                 'rank' => $rank > 0 ? $rank : null,

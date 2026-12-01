@@ -380,6 +380,9 @@ final class AttendanceReadTest extends ApiTestCase
         // Active links only (not expired, not revoked), latest expiry first; no other park's.
         $this->assertSame([$this->tok['parkOnline'], $this->tok['park']], array_column($b['data'], 'link_token'));
         $this->assertSame($w->park, $b['data'][0]['park_id']);
+        $this->assertArrayHasKey('attendance_link_id', $b['data'][0]);
+        $this->assertArrayNotHasKey('link_id', $b['data'][0]);
+        $this->assertGreaterThan(0, $b['data'][0]['attendance_link_id']);
         $this->assertTrue($b['data'][0]['online']);
         $this->assertSame(2.5, (float) $b['data'][1]['credits']);
         $this->assertSame(2, $b['meta']['count']);
@@ -452,6 +455,8 @@ final class AttendanceReadTest extends ApiTestCase
         $this->assertMatchesSchema($r, 'AttendanceLinkInfo');
         $d = $this->json($r)['data'];
         $this->assertSame('park', $d['scope_type']);
+        $this->assertGreaterThan(0, $d['attendance_link_id']);
+        $this->assertArrayNotHasKey('link_id', $d);
         $this->assertSame($w->park, $d['park_id']);
         $this->assertSame(2.5, (float) $d['credits']);
         $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/', $d['expires_at']);

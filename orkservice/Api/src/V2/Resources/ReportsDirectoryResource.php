@@ -202,7 +202,7 @@ final class ReportsDirectoryResource
         }
         $page = RS::runObject($ctx, $filters + ['limit' => $limit, 'after' => $after], self::TTL, fn (): array => $ctx->domain(\ApiDataReports::class)->player_awards_page($k, $p, $include, $min, $limit, $after));
         $items = array_map(static fn (array $r): array => [
-            'awards_id' => $r['awards_id'],
+            'player_award_id' => $r['awards_id'],
             'player_id' => $r['player_id'],
             'persona' => $r['persona'],
             'park_id' => RS::id($r['park_id']),
