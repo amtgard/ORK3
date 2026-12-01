@@ -90,11 +90,11 @@ final class ReportsAttendanceTest extends ApiTestCase
 
     public function testBoundary121(): void
     {
-        $this->assertBoundary('listReportActiveKingdoms', []);
-        $this->assertBoundary('listReportTopParks', []);
-        $this->assertBoundary('listReportKingdomParkAverages', ['kingdom_id' => $this->kingdom]);
-        $this->assertBoundary('listReportKingdomParkMonthlyAverages', ['kingdom_id' => $this->kingdom]);
-        $this->assertBoundary('getReportKingdomExtendedParkAverages', ['kingdom_id' => $this->kingdom]);
+        $this->assertBoundary('listReportsActiveKingdoms', []);
+        $this->assertBoundary('listReportsTopParks', []);
+        $this->assertBoundary('listReportsKingdomParkAverages', ['kingdom_id' => $this->kingdom]);
+        $this->assertBoundary('listReportsKingdomParkMonthlyAverages', ['kingdom_id' => $this->kingdom]);
+        $this->assertBoundary('getReportsKingdomExtendedParkAverages', ['kingdom_id' => $this->kingdom]);
     }
 
     public function testActiveKingdomsCountsPlayerWeeks(): void
@@ -241,10 +241,10 @@ final class ReportsAttendanceTest extends ApiTestCase
     public function testBoundary122(): void
     {
         $w = $this->window();
-        $this->assertBoundary('getReportDistinctPlayerStats', [], null, $w);
-        $this->assertBoundary('listReportMonthlyChart', [], null, $w);
-        $this->assertBoundary('listReportAttendanceSummary', [], null, $w + ['kingdom_id' => $this->kingdom]);
-        $this->assertBoundary('listReportEventAttendance', [], null, ['kingdom_id' => $this->kingdom]);
+        $this->assertBoundary('getReportsDistinctPlayerStats', [], null, $w);
+        $this->assertBoundary('listReportsMonthlyChart', [], null, $w);
+        $this->assertBoundary('listReportsAttendanceSummary', [], null, $w + ['kingdom_id' => $this->kingdom]);
+        $this->assertBoundary('listReportsEventAttendance', [], null, ['kingdom_id' => $this->kingdom]);
     }
 
     public function testDistinctPlayerStats(): void
@@ -334,6 +334,27 @@ final class ReportsAttendanceTest extends ApiTestCase
         $this->assertSame(2, $this->json($d)['data']['total_players']);
     }
 
+    public function testAnEmptyLegacyAnswerIsNotCached(): void
+    {
+        $q = ['from' => date('Y-m-d', strtotime('-300 days')), 'to' => date('Y-m-d', strtotime('-250 days')), 'kingdom_id' => $this->kingdom];
+        $this->assertSame([], $this->json($this->get('/v2/reports/attendance-summary', $q, null, self::READ_KEY))['data']);
+        $this->signIn('bob', $this->park, 260); // inside that window, after the empty answer
+        $rows = $this->json($this->get('/v2/reports/attendance-summary', $q, null, self::READ_KEY))['data'];
+        $this->assertNotSame([], $rows, 'the earlier empty answer was not served from the server cache');
+    }
+
+    public function testWindowAndOneOfRulesAndCodes(): void
+    {
+        $to = date('Y-m-d');
+        $ok = $this->get('/v2/reports/distinct-player-stats', ['from' => date('Y-m-d', strtotime('-365 days')), 'to' => $to, 'kingdom_id' => $this->kingdom]);
+        $this->assertSame(200, $ok->status, (string) $ok->body);
+        $r = $this->get('/v2/reports/distinct-player-stats', ['from' => date('Y-m-d', strtotime('-366 days')), 'to' => $to, 'kingdom_id' => $this->kingdom]);
+        $this->assertProblem($r, 422, 'validation_failed');
+        $this->assertSame(['query.to', 'range'], [$this->json($r)['errors'][0]['field'], $this->json($r)['errors'][0]['code']]);
+        $r = $this->get('/v2/reports/event-attendance', []);
+        $this->assertSame(['query.kingdom_id', 'one_of'], [$this->json($r)['errors'][0]['field'], $this->json($r)['errors'][0]['code']]);
+    }
+
     public function testEmptySummaryIsEmptyAndLeaksNothing(): void
     {
         // No sign-in in the window: the domain method answers a failure status holding the SQL and the request.
@@ -394,9 +415,9 @@ final class ReportsAttendanceTest extends ApiTestCase
     public function testBoundary123(): void
     {
         $w = $this->window();
-        $this->assertBoundary('getReportParkAttendance', [], null, $w + ['kingdom_id' => $this->kingdom]);
-        $this->assertBoundary('getReportNewPlayerAttendance', [], null, $w + ['kingdom_id' => $this->kingdom]);
-        $this->assertBoundary('listReportActivePlayers', [], null, ['kingdom_id' => $this->kingdom]);
+        $this->assertBoundary('getReportsParkAttendance', [], null, $w + ['kingdom_id' => $this->kingdom]);
+        $this->assertBoundary('getReportsNewPlayerAttendance', [], null, $w + ['kingdom_id' => $this->kingdom]);
+        $this->assertBoundary('listReportsActivePlayers', [], null, ['kingdom_id' => $this->kingdom]);
     }
 
     public function testParkAttendanceAllParksIsKeylessAndNamesNoOne(): void
