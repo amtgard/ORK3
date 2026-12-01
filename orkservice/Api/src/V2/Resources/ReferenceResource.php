@@ -7,6 +7,8 @@ namespace Ork\Api\V2\Resources;
 use OpenApi\Attributes as OA;
 use Ork\Api\Kernel\Context;
 use Ork\Api\Kernel\DomainResult;
+use Ork\Api\Kernel\ErrorCodes;
+use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 
@@ -162,6 +164,171 @@ final class ReferenceResource
             ];
         }
         return Result::collection($items, 'ScheduleCategory', null, null, ['count' => count($items)]);
+    }
+
+    #[OA\Get(
+        path: '/v2/reference/voting-rules',
+        operationId: 'listVotingRules',
+        summary: 'List the stored voting rules of every kingdom',
+        description: 'Returns the voting-eligibility rule set the ORK stores for each kingdom that has one, in kingdom id order. A kingdom not listed has no '
+            . 'stored rules and the generic defaults apply. These are the rules the voting eligibility report applies. Anyone may call it, with or without a key. '
+            . 'The rules change with a release and are cached for an hour.',
+        tags: ['Reference'],
+        security: [[], ['orkKey' => []]],
+        responses: [
+            new OA\Response(response: 200, description: 'One rule set per kingdom that has one.', content: new OA\JsonContent(ref: '#/components/schemas/VotingRuleSetListEnvelope')),
+            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+        ],
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 3600, 'ork-person-level' => false]
+    )]
+    public function listVotingRules(Request $request, Context $ctx): Result
+    {
+        $all = \VotingRules::allRules();
+        ksort($all);
+        $items = [];
+        foreach ($all as $kingdomId => $rules) {
+            $items[] = self::mapVotingRules((int) $kingdomId, (array) $rules);
+        }
+        return Result::collection($items, 'VotingRuleSet', null, null, ['count' => count($items)]);
+    }
+
+    #[OA\Get(
+        path: '/v2/kingdoms/{kingdom_id}/voting-rules',
+        operationId: 'getKingdomVotingRules',
+        summary: 'Get a kingdom\'s voting rules',
+        description: 'Returns the voting-eligibility rule set stored for one kingdom or principality. A kingdom that exists but has no stored rules answers 404 '
+            . '(the generic defaults apply to it); so does an unknown id. Anyone may call it, with or without a key. The rules change with a release and are cached for an hour.',
+        tags: ['Kingdoms'],
+        security: [[], ['orkKey' => []]],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId')],
+        responses: [
+            new OA\Response(response: 200, description: 'The kingdom\'s rule set.', content: new OA\JsonContent(ref: '#/components/schemas/VotingRuleSetEnvelope')),
+            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
+            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+        ],
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 3600, 'ork-person-level' => false]
+    )]
+    public function getKingdomVotingRules(Request $request, Context $ctx): Result
+    {
+        $kingdomId = $request->params['kingdom_id'];
+        // Public policy has no fact reference, so the handler answers its own 404 (README step 4).
+        if ($ctx->domain(\ApiFacts::class)->kingdom_scope($kingdomId) === null) {
+            throw new Problem(404, ErrorCodes::NOT_FOUND, 'Kingdom not found');
+        }
+        $rules = \VotingRules::rulesForKingdom($kingdomId);
+        if ($rules === null) {
+            throw new Problem(404, ErrorCodes::NOT_FOUND, 'No voting rules', 'This kingdom has no stored voting rule set; the generic defaults apply.');
+        }
+        return Result::ok(self::mapVotingRules($kingdomId, $rules), 'VotingRuleSet');
+    }
+
+    #[OA\Get(
+        path: '/v2/reference/survey-question-types',
+        operationId: 'listSurveyQuestionTypes',
+        summary: 'List the survey question types',
+        description: 'Returns the question types the survey builder offers, in palette order: whether respondents answer them, whether a later question may '
+            . 'depend on their answer, and the kinds of option each owns. Anyone may call it, with or without a key. The list changes with a release and is cached for an hour.',
+        tags: ['Reference'],
+        security: [[], ['orkKey' => []]],
+        responses: [
+            new OA\Response(response: 200, description: 'The question types, in palette order.', content: new OA\JsonContent(ref: '#/components/schemas/SurveyQuestionTypeListEnvelope')),
+            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+        ],
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 3600, 'ork-person-level' => false]
+    )]
+    public function listSurveyQuestionTypes(Request $request, Context $ctx): Result
+    {
+        $items = [];
+        foreach (\SurveyTypes::TYPES as $type) {
+            $items[] = [
+                'type' => $type,
+                'answerable' => in_array($type, \SurveyTypes::ANSWERABLE, true),
+                'show_if_source' => in_array($type, \SurveyTypes::SHOW_IF_SOURCES, true),
+                'option_roles' => array_values(\SurveyTypes::OPTION_ROLES[$type] ?? []),
+            ];
+        }
+        return Result::collection($items, 'SurveyQuestionType', null, null, ['count' => count($items)]);
+    }
+
+    #[OA\Get(
+        path: '/v2/awards',
+        operationId: 'listAwards',
+        summary: 'List the global award catalogue',
+        description: 'Returns every award and title in the global catalogue that kingdoms draw their own award lists from: name, whether it is a ladder award or a '
+            . 'title, its title class, peerage and the office it marks. Ladder awards come last, then titles, then by name. Filter with `is_ladder` and `is_title`. '
+            . 'Deprecated awards are included and flagged. A kingdom\'s own list is under the kingdom. Anyone may call it, with or without a key. It is cached for an hour.',
+        tags: ['Reference'],
+        security: [[], ['orkKey' => []]],
+        parameters: [
+            new OA\Parameter(name: 'is_ladder', in: 'query', required: false, description: 'Only ladder awards (true) or only non-ladder awards (false).', schema: new OA\Schema(type: 'boolean', example: true)),
+            new OA\Parameter(name: 'is_title', in: 'query', required: false, description: 'Only titles (true) or only non-titles (false).', schema: new OA\Schema(type: 'boolean', example: false)),
+        ],
+        responses: [
+            new OA\Response(response: 200, description: 'The awards.', content: new OA\JsonContent(ref: '#/components/schemas/AwardListEnvelope')),
+            new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
+            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+        ],
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 3600, 'ork-person-level' => false, 'ork-replaces' => ['Award/GetAwardList']]
+    )]
+    public function listAwards(Request $request, Context $ctx): Result
+    {
+        $query = $request->input['query'] ?? [];
+        // New query: Award::GetAwardList is not called (its SQL references variables it never sets).
+        $rows = $ctx->domain(\ApiDataReference::class)->award_catalog(
+            isset($query['is_ladder']) ? (bool) $query['is_ladder'] : null,
+            isset($query['is_title']) ? (bool) $query['is_title'] : null
+        );
+        $items = array_map(static fn (array $a): array => [
+            'award_id' => (int) $a['award_id'],
+            'name' => (string) $a['name'],
+            'is_ladder' => (int) $a['is_ladder'] === 1,
+            'is_title' => (int) $a['is_title'] === 1,
+            'title_class' => (int) $a['title_class'],
+            'peerage' => str_replace('-', '_', strtolower((string) $a['peerage'])),
+            'officer_role' => str_replace('-', '_', strtolower((string) $a['officer_role'])),
+            'deprecated' => (int) $a['deprecate'] === 1,
+        ], $rows);
+        return Result::collection($items, 'Award', null, null, ['count' => count($items)]);
+    }
+
+    /**
+     * One stored rule set. A key the set does not use is 0 / false, which is how Report::GetVotingEligible reads it
+     * (isset ? (int) : 0, !empty); the two string modes default as the report does.
+     *
+     * @param array<string,mixed> $r
+     * @return array<string,mixed>
+     */
+    private static function mapVotingRules(int $kingdomId, array $r): array
+    {
+        $int = static fn (string $k): int => (int) ($r[$k] ?? 0);
+        $bool = static fn (string $k): bool => !empty($r[$k]);
+        return [
+            'kingdom_id' => $kingdomId,
+            'attendance_required' => $int('AttendanceRequired'),
+            'months_window' => $int('MonthsWindow'),
+            'min_membership_months' => $int('MinMembershipMonths'),
+            'attendance_mode' => in_array($r['AttendanceMode'] ?? null, ['count', 'days', 'weeks'], true) ? (string) $r['AttendanceMode'] : 'weeks',
+            'province_mode' => $bool('ProvinceMode'),
+            'week_offset' => $int('WeekOffset'),
+            'kingdom_event_bonus' => $bool('KingdomEventBonus'),
+            'active_knight_threshold' => $int('ActiveKnightThreshold'),
+            'active_member_threshold' => $int('ActiveMemberThreshold'),
+            'all_kingdoms' => $bool('AllKingdoms'),
+            'days_window' => $int('DaysWindow'),
+            'min_age' => $int('MinAge'),
+            'max_credits_per_event' => $int('MaxCreditsPerEvent'),
+            'max_outside_kingdom_credits' => $int('MaxOutsideKingdomCredits'),
+            'week_snap' => $bool('WeekSnap'),
+            'membership_mode' => ($r['MembershipMode'] ?? null) === 'first_attendance' ? 'first_attendance' : 'park_member_since',
+            'show_event_count' => $bool('ShowEventCount'),
+            'exclude_events' => $bool('ExcludeEvents'),
+            'waiver_age_months' => $int('WaiverAgeMonths'),
+            'min_distinct_months' => $int('MinDistinctMonths'),
+            'home_park_only' => $bool('HomeParkOnly'),
+            'dues_home_park_only' => $bool('DuesHomeParkOnly'),
+            'office_counts_as_dues' => $bool('OfficeCountsAsDues'),
+            'require_kingdom_event' => $bool('RequireKingdomEvent'),
+        ];
     }
 
     /** Legacy text column to string, or null when blank. */

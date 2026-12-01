@@ -29,6 +29,32 @@ class ApiDataReference extends Ork3
     }
 
     /**
+     * The global award catalogue (ork_award), ladder awards last, then titles, then by name, as the website's award
+     * pickers order it. Replaces Award::GetAwardList, whose SQL uses unset variables and a column it never selects.
+     * Both filters are bound parameters.
+     *
+     * @return list<array<string,mixed>> award_id, name, is_ladder, is_title, title_class, peerage, officer_role, deprecate
+     */
+    public function award_catalog(?bool $is_ladder, ?bool $is_title): array
+    {
+        $this->db->Clear();
+        if ($is_ladder !== null) {
+            $this->db->lad = $is_ladder ? 1 : 0;
+        }
+        if ($is_title !== null) {
+            $this->db->ttl = $is_title ? 1 : 0;
+        }
+        $rs = $this->db->DataSet(
+            'SELECT award_id, name, is_ladder, is_title, title_class, peerage, officer_role, deprecate'
+            . ' FROM ' . DB_PREFIX . 'award WHERE 1=1'
+            . ($is_ladder !== null ? ' AND is_ladder = :lad' : '')
+            . ($is_title !== null ? ' AND is_title = :ttl' : '')
+            . ' ORDER BY is_ladder, is_title, title_class DESC, name, award_id'
+        );
+        return $this->rows($rs, 'award_catalog');
+    }
+
+    /**
      * Read every row of a DataSet; a failed query is an exception, never "no rows" (db->query() never returns false).
      *
      * @return list<array<string,mixed>>
