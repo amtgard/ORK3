@@ -308,7 +308,18 @@ final class PlayersTest extends ApiTestCase
         $one = $this->json($this->call('GET', "/v2/players/{$this->target}/attendance", ['key' => self::KEY, 'query' => ['limit' => 1]]));
         $cursor = (string) $one['meta']['next_cursor'];
         $this->assertProblem($this->call('GET', "/v2/players/{$this->stranger}/attendance", ['key' => self::KEY, 'query' => ['cursor' => $cursor]]), 400, 'invalid_cursor');
-        $this->assertProblem($this->call('GET', "/v2/players/{$this->target}/attendance", ['key' => self::KEY, 'query' => ['cursor' => substr($cursor, 0, -2) . 'AA']]), 400, 'invalid_cursor');
+        $this->assertProblem($this->call('GET', "/v2/players/{$this->target}/attendance", ['key' => self::KEY, 'query' => ['cursor' => $this->tamperedMiddleByte($cursor)]]), 400, 'invalid_cursor');
+    }
+
+    /** Flips one byte in the middle of the decoded payload and re-encodes, so the change can never be a no-op. */
+    private function tamperedMiddleByte(string $cursor): string
+    {
+        $raw = base64_decode(strtr($cursor, '-_', '+/'), true);
+        $this->assertNotFalse($raw);
+        $i = intdiv(strlen($raw), 2);
+        $raw[$i] = chr(ord($raw[$i]) ^ 0x01);
+
+        return rtrim(strtr(base64_encode($raw), '+/', '-_'), '=');
     }
 
     public function testAttendanceLimitIsBounded(): void

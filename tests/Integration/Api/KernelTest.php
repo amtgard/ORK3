@@ -571,7 +571,18 @@ final class KernelTest extends ApiTestCase
         $key = ['key_type' => 'secret', 'scopes' => ['players:read'], 'acts_as_owner' => 1, 'owner_mundane_id' => $owner, 'owner_confirmed_at' => gmdate('Y-m-d H:i:s')];
         $r = $this->call('GET', '/v2/_t/ping', ['key' => $key]);
         $this->assertSame(200, $r->status, (string) $r->body);
-        $this->assertSame('private, max-age=60', $this->header($r, 'Cache-Control'), 'the acting principal has an actor, so a public route is not publicly cacheable');
+        $this->assertSame('private, no-store', $this->header($r, 'Cache-Control'), 'any response for a request with an actor is private, no-store (plan 1.4, overview 7)');
+    }
+
+    public function testAnActingAdminKeyWithoutBearerIsNoStoreOnACachedRoute(): void
+    {
+        $owner = $this->fx->player();
+        $key = ['key_type' => 'secret', 'scopes' => ['players:read', 'admin:read'], 'acts_as_owner' => 1, 'owner_mundane_id' => $owner, 'owner_confirmed_at' => gmdate('Y-m-d H:i:s')];
+        foreach (['/v2/_t/ping', '/v2/_t/keyed'] as $path) {
+            $r = $this->call('GET', $path, ['key' => $key]);
+            $this->assertSame(200, $r->status, (string) $r->body);
+            $this->assertSame('private, no-store', $this->header($r, 'Cache-Control'), $path);
+        }
     }
 
     private function actorSessions(int $owner): int

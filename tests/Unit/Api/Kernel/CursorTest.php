@@ -100,4 +100,29 @@ final class CursorTest extends TestCase
         $c = Cursor::encode(['n' => 3], 'op', []);
         $this->assertSame(['n' => 3], Cursor::decode($c, 'op', []));
     }
+
+    public function testNonCanonicalBase64OfAValidCursorIsRejected(): void
+    {
+        $alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+        $found = false;
+        // A different last character can decode to the same bytes when the encoding leaves unused trailing bits.
+        for ($n = 0; $n < 40 && !$found; $n++) {
+            $c = Cursor::encode(['id' => $n], 'listPlayers', ['a' => 1]);
+            $this->assertSame($c, Cursor::encode(['id' => $n], 'listPlayers', ['a' => 1]));
+            if (strlen($c) % 4 === 0) {
+                continue;
+            }
+            $bytes = base64_decode(strtr($c, '-_', '+/'), true);
+            foreach (str_split($alphabet) as $ch) {
+                $alt = substr($c, 0, -1) . $ch;
+                if ($alt !== $c && base64_decode(strtr($alt, '-_', '+/'), true) === $bytes) {
+                    $found = true;
+                    $this->assertSame(['id' => $n], Cursor::decode($c, 'listPlayers', ['a' => 1]));
+                    $this->assertInvalid(fn () => Cursor::decode($alt, 'listPlayers', ['a' => 1]));
+                    break;
+                }
+            }
+        }
+        $this->assertTrue($found, 'no non-canonical twin found to test with');
+    }
 }

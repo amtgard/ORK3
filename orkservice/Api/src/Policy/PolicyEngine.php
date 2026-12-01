@@ -378,6 +378,22 @@ final class PolicyEngine
         throw new Problem($status, $code, ErrorCodes::TITLES[$code] ?? $code);
     }
 
+    /** @internal the `authz.denied_burst` audit fields; the path is redacted (capability tokens never reach the log). */
+    public static function denialAuditRow(Decision $d, Principal $p, Request $r): array
+    {
+        return [
+            'api_key_id' => $p->keyId(),
+            'actor_mundane_id' => $p->actorId,
+            'operation' => (string)($r->route['id'] ?? ''),
+            'target' => $r->method . ' ' . $r->redactedPath(),
+            'status' => $d->outcome === 'not_found' ? 404 : 403,
+            'request_id' => $r->requestId,
+            'ip' => $r->clientIp,
+            'bucket' => 'actor:' . $p->actorId,
+            'detail' => ['code' => $d->errorCode],
+        ];
+    }
+
     private function recordDenial(Decision $d, Principal $p, Request $r): void
     {
         try {
@@ -386,17 +402,7 @@ final class PolicyEngine
                 return;
             }
             if (class_exists(\ApiAudit::class, false)) {
-                (new \ApiAudit())->write_event('authz.denied_burst', [
-                    'api_key_id' => $p->keyId(),
-                    'actor_mundane_id' => $p->actorId,
-                    'operation' => (string)($r->route['id'] ?? ''),
-                    'target' => $r->method . ' ' . $r->path,
-                    'status' => $d->outcome === 'not_found' ? 404 : 403,
-                    'request_id' => $r->requestId,
-                    'ip' => $r->clientIp,
-                    'bucket' => 'actor:' . $p->actorId,
-                    'detail' => ['code' => $d->errorCode],
-                ]);
+                (new \ApiAudit())->write_event('authz.denied_burst', self::denialAuditRow($d, $p, $r));
             }
         } catch (\Throwable $e) {
             // A failed audit write never changes the decision.

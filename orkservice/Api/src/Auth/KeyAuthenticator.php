@@ -239,7 +239,7 @@ final class KeyAuthenticator
                 'api_key_id' => $keyId,
                 'request_id' => $request->requestId,
                 'ip' => $request->clientIp,
-                'operation' => $request->method . ' ' . $request->path,
+                'operation' => $request->method . ' ' . $request->redactedPath(),
                 'status' => $status,
                 'detail' => $detail,
             ]);
