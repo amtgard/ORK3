@@ -42,8 +42,7 @@ class Controller_ApiDocs extends Controller
         if ($key === '') {
             $key = (string)getenv('ORK_API_DOCS_KEY');
         }
-        // KEY_RE ends in a bare `$`, which accepts a trailing newline; refuse any surrounding whitespace.
-        $parsed = ($key === '' || $key !== trim($key)) ? null : ApiKey::parse_key($key);
+        $parsed = $key === '' ? null : ApiKey::parse_key($key);
         $this->data['DocsKey'] = ($parsed !== null && $parsed['type'] === 'publishable') ? $key : '';
     }
 
