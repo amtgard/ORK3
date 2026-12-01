@@ -29,26 +29,28 @@ return [
         'GET /v2/parks/nearby' => 47,
         'GET /v2/ping' => 55,
         'GET /v2/players' => 56,
-        'GET /v2/reference/attendance-classes' => 64,
-        'GET /v2/reference/class-levels' => 65,
-        'GET /v2/reference/pride-flags' => 66,
-        'GET /v2/reference/pronouns' => 67,
-        'GET /v2/reference/schedule-categories' => 68,
-        'GET /v2/reference/survey-question-types' => 69,
-        'GET /v2/reference/voting-rules' => 70,
-        'GET /v2/search' => 71,
-        'GET /v2/search/locations' => 72,
-        'GET /v2/units' => 74,
-        'GET /v2/units/activity' => 75,
-        'GET /v2/weather/archive' => 78,
-        'GET /v2/weather/freshness' => 79,
-        'GET /v2/weather/play' => 80,
-        'GET /v2/weather/severities' => 81,
-        'GET /v2/weather/summary' => 82,
-        'GET /v2/weather/upcoming-events' => 83,
+        'GET /v2/recap/trends' => 64,
+        'GET /v2/recap/weeks' => 65,
+        'GET /v2/reference/attendance-classes' => 69,
+        'GET /v2/reference/class-levels' => 70,
+        'GET /v2/reference/pride-flags' => 71,
+        'GET /v2/reference/pronouns' => 72,
+        'GET /v2/reference/schedule-categories' => 73,
+        'GET /v2/reference/survey-question-types' => 74,
+        'GET /v2/reference/voting-rules' => 75,
+        'GET /v2/search' => 76,
+        'GET /v2/search/locations' => 77,
+        'GET /v2/units' => 79,
+        'GET /v2/units/activity' => 80,
+        'GET /v2/weather/archive' => 83,
+        'GET /v2/weather/freshness' => 84,
+        'GET /v2/weather/play' => 85,
+        'GET /v2/weather/severities' => 86,
+        'GET /v2/weather/summary' => 87,
+        'GET /v2/weather/upcoming-events' => 88,
         'POST /v2/me/authorization-checks' => 37,
         'POST /v2/me/sessions/current/rotate' => 42,
-        'POST /v2/sessions' => 73,
+        'POST /v2/sessions' => 78,
     ],
     'dynamic' => [
         'DELETE' => [
@@ -119,11 +121,18 @@ return [
                 57,
             ],
             [
+                '#^/v2/recap/([^/]+)$#D',
+                [
+                    'week_start',
+                ],
+                66,
+            ],
+            [
                 '#^/v2/units/(\\d+)$#D',
                 [
                     'unit_id',
                 ],
-                76,
+                81,
             ],
             [
                 '#^/v2/events/(\\d+)/embed$#D',
@@ -273,11 +282,18 @@ return [
                 59,
             ],
             [
+                '#^/v2/recap/([^/]+)/kingdoms$#D',
+                [
+                    'week_start',
+                ],
+                67,
+            ],
+            [
                 '#^/v2/units/(\\d+)/members$#D',
                 [
                     'unit_id',
                 ],
-                77,
+                82,
             ],
             [
                 '#^/v2/parks/(\\d+)/weather/archive$#D',
@@ -293,6 +309,14 @@ return [
                     'occurrence_id',
                 ],
                 13,
+            ],
+            [
+                '#^/v2/recap/([^/]+)/kingdoms/(\\d+)$#D',
+                [
+                    'week_start',
+                    'kingdom_id',
+                ],
+                68,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)/dietary\\-summary$#D',
@@ -3845,6 +3869,249 @@ return [
             'deprecated' => false,
             'sunset' => null,
             'person_level' => true,
+        ],
+        [
+            'id' => 'getRecapTrend',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\RecapResource',
+                'trend',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 5,
+            'cache' => 900,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'series' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'traffic',
+                            'signins',
+                            'weekly_active_players',
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'series',
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'TrendSeries',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Report/GetRecapTrendSeries',
+                'Report/GetSigninTrendSeries',
+                'Report/GetWeeklyActivePlayersSeries',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => false,
+        ],
+        [
+            'id' => 'listRecapWeeks',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\RecapResource',
+                'weeks',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 5,
+            'cache' => 900,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'RecapWeekRef',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Report/ListRecapWeeks',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => false,
+        ],
+        [
+            'id' => 'getRecap',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\RecapResource',
+                'week',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 5,
+            'cache' => 900,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'week_start' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'pattern' => '^[0-9]{4}-[0-9]{2}-[0-9]{2}$',
+                    ],
+                ],
+                'required' => [
+                    'week_start',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'RecapWeek',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Report/ReadWeeklyRecap',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => false,
+        ],
+        [
+            'id' => 'listRecapKingdoms',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\RecapResource',
+                'kingdoms',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 5,
+            'cache' => 900,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'week_start' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'pattern' => '^[0-9]{4}-[0-9]{2}-[0-9]{2}$',
+                    ],
+                ],
+                'required' => [
+                    'week_start',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'RecapKingdomRef',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Report/ListRecapKingdoms',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => false,
+        ],
+        [
+            'id' => 'getRecapKingdom',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\RecapResource',
+                'kingdom',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 5,
+            'cache' => 900,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'week_start' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'pattern' => '^[0-9]{4}-[0-9]{2}-[0-9]{2}$',
+                    ],
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'week_start',
+                    'kingdom_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'RecapKingdom',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Report/GetWeeklyRecapForKingdom',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => false,
         ],
         [
             'id' => 'listAttendanceClasses',

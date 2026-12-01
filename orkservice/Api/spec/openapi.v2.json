@@ -4350,6 +4350,299 @@
                 ]
             }
         },
+        "/v2/recap/trends": {
+            "get": {
+                "tags": [
+                    "Recap"
+                ],
+                "summary": "Get a stored trend series",
+                "description": "Returns one series behind the website's Platform Trends page, oldest first. `traffic`: the headline traffic figures of every stored recap week (a figure is null for a week whose source was unavailable). `signins`: daily sign-ins from the anonymous tally, split into browsers, in-app browsers and community apps. `weekly_active_players`: distinct players with attendance per week across all recorded history (a heavy aggregate the server keeps for a day). A missing or unknown `series` answers 422. Anyone may call it.\n\nAccess: no scope (public); policy public, no credentials needed; cost 5; cached 900 s without a login.",
+                "operationId": "getRecapTrend",
+                "parameters": [
+                    {
+                        "name": "series",
+                        "in": "query",
+                        "description": "Which series to return.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "traffic",
+                                "signins",
+                                "weekly_active_players"
+                            ],
+                            "example": "traffic"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The series.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TrendSeriesEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 5,
+                "x-ork-cache": 900,
+                "x-ork-person-level": false,
+                "x-ork-replaces": [
+                    "Report/GetRecapTrendSeries",
+                    "Report/GetSigninTrendSeries",
+                    "Report/GetWeeklyActivePlayersSeries"
+                ]
+            }
+        },
+        "/v2/recap/weeks": {
+            "get": {
+                "tags": [
+                    "Recap"
+                ],
+                "summary": "List the weeks that have a stored recap",
+                "description": "Returns the Monday and Sunday of each week with a stored recap, newest first, at most 260 weeks (five years). The route is not paginated. Anyone may call it.\n\nAccess: no scope (public); policy public, no credentials needed; cost 5; cached 900 s without a login.",
+                "operationId": "listRecapWeeks",
+                "responses": {
+                    "200": {
+                        "description": "The stored weeks.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecapWeekRefListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 5,
+                "x-ork-cache": 900,
+                "x-ork-person-level": false,
+                "x-ork-replaces": [
+                    "Report/ListRecapWeeks"
+                ]
+            }
+        },
+        "/v2/recap/{week_start}": {
+            "get": {
+                "tags": [
+                    "Recap"
+                ],
+                "summary": "Get the stored recap of one week",
+                "description": "Returns the stored \"Amtgard Week in Review\" for the week starting on `week_start` (a Monday): the knighthoods, masterhoods and paragons given, the best-attended events and parks, first-time and returning players, milestone events and the traffic figures the weekly job stored. Nothing is computed for the request. Answers 404 when no recap was stored for that date. Anyone may call it.\n\nAccess: no scope (public); policy public, no credentials needed; cost 5; cached 900 s without a login.",
+                "operationId": "getRecap",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/WeekStart"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The stored recap.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecapWeekEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 5,
+                "x-ork-cache": 900,
+                "x-ork-person-level": false,
+                "x-ork-replaces": [
+                    "Report/ReadWeeklyRecap"
+                ]
+            }
+        },
+        "/v2/recap/{week_start}/kingdoms": {
+            "get": {
+                "tags": [
+                    "Recap"
+                ],
+                "summary": "List the kingdoms a recap can be scoped to",
+                "description": "Returns the active kingdoms and principalities, by name, whose recap can be read for this week. Answers 404 when no recap was stored for the week. Anyone may call it.\n\nAccess: no scope (public); policy public, no credentials needed; cost 5; cached 900 s without a login.",
+                "operationId": "listRecapKingdoms",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/WeekStart"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The kingdoms.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecapKingdomRefListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 5,
+                "x-ork-cache": 900,
+                "x-ork-person-level": false,
+                "x-ork-replaces": [
+                    "Report/ListRecapKingdoms"
+                ]
+            }
+        },
+        "/v2/recap/{week_start}/kingdoms/{kingdom_id}": {
+            "get": {
+                "tags": [
+                    "Recap"
+                ],
+                "summary": "Get the recap of one kingdom for one week",
+                "description": "Returns the week's recap scoped to one kingdom (and its counted principalities): peerages, top events and parks, new and returning players and milestone events of that kingdom. The traffic figures and visitor count are the whole site's. The first read of a kingdom and week is computed from the database over that one stored week and then kept; answers 404 when no recap was stored for the week or the kingdom is not an active kingdom or principality. Anyone may call it.\n\nAccess: no scope (public); policy public, no credentials needed; cost 5; cached 900 s without a login.",
+                "operationId": "getRecapKingdom",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/WeekStart"
+                    },
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The kingdom recap.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecapKingdomEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 5,
+                "x-ork-cache": 900,
+                "x-ork-person-level": false,
+                "x-ork-replaces": [
+                    "Report/GetWeeklyRecapForKingdom"
+                ]
+            }
+        },
         "/v2/reference/attendance-classes": {
             "get": {
                 "tags": [
@@ -13047,6 +13340,1291 @@
                     }
                 }
             },
+            "RecapKingdom": {
+                "description": "The \"Amtgard Week in Review\" for one kingdom (with its counted principalities) and one stored week. Traffic figures and visitor count are the whole-site ones.",
+                "required": [
+                    "week_start",
+                    "week_end",
+                    "kingdom_id",
+                    "knightings",
+                    "masterhoods",
+                    "paragons",
+                    "top_events",
+                    "top_parks",
+                    "new_players",
+                    "returning_players",
+                    "milestone_events",
+                    "platform_stats",
+                    "human_users",
+                    "computed_at"
+                ],
+                "properties": {
+                    "week_start": {
+                        "description": "First day (Monday) of the week.",
+                        "type": "string",
+                        "format": "date",
+                        "example": "2026-11-23",
+                        "x-ork-visibility": "public"
+                    },
+                    "week_end": {
+                        "description": "Last day (Sunday) of the week.",
+                        "type": "string",
+                        "format": "date",
+                        "example": "2026-11-29",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "Kingdom id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "knightings": {
+                        "description": "Knighthoods given in the week.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RecapPeerage"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "masterhoods": {
+                        "description": "Masterhoods given in the week.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RecapPeerage"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "paragons": {
+                        "description": "Paragon awards given in the week.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RecapPeerage"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "top_events": {
+                        "description": "The best-attended events of the week (up to 3).",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RecapTopEvent"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "top_parks": {
+                        "description": "The best-attended parks of the week (up to 3).",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RecapTopPark"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "new_players": {
+                        "$ref": "#/components/schemas/RecapNewPlayers",
+                        "description": "First-time players.",
+                        "x-ork-visibility": "public"
+                    },
+                    "returning_players": {
+                        "description": "Players back after at least 90 days away.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RecapReturningPlayer"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "milestone_events": {
+                        "description": "Events that were a multiple of 25th of their park.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RecapMilestoneEvent"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "platform_stats": {
+                        "description": "Edge traffic figures; null when the week was stored without them.",
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/RecapPlatformStats"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "x-ork-visibility": "public"
+                    },
+                    "human_users": {
+                        "description": "Distinct human visitors counted by web analytics; null when unavailable that week.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 4200,
+                        "x-ork-visibility": "public"
+                    },
+                    "computed_at": {
+                        "description": "When the weekly job stored this recap, wall-clock.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2026-11-30T06:00:04",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "RecapKingdomEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `RecapKingdom`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/RecapKingdom"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "RecapKingdomRef": {
+                "description": "An active kingdom a recap can be scoped to.",
+                "required": [
+                    "kingdom_id",
+                    "name"
+                ],
+                "properties": {
+                    "kingdom_id": {
+                        "description": "Kingdom id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "name": {
+                        "description": "Kingdom name.",
+                        "type": "string",
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "RecapKingdomRefListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `RecapKingdomRef`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `RecapKingdomRef` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/RecapKingdomRef"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "RecapMilestoneEvent": {
+                "description": "An event occurrence that was a park's 25th, 50th, 75th (and so on) event.",
+                "required": [
+                    "event_id",
+                    "occurrence_id",
+                    "event_name",
+                    "start",
+                    "event_number",
+                    "park_id",
+                    "park_name",
+                    "kingdom_id",
+                    "kingdom_name"
+                ],
+                "properties": {
+                    "event_id": {
+                        "description": "Event id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 41,
+                        "x-ork-visibility": "public"
+                    },
+                    "occurrence_id": {
+                        "description": "Id of the dated occurrence.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 88,
+                        "x-ork-visibility": "public"
+                    },
+                    "event_name": {
+                        "description": "Event name.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Fighter Practice",
+                        "x-ork-visibility": "public"
+                    },
+                    "start": {
+                        "description": "Start, wall-clock; null when unknown.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2026-11-22T10:00:00",
+                        "x-ork-visibility": "public"
+                    },
+                    "event_number": {
+                        "description": "Which event of the park this was.",
+                        "type": "integer",
+                        "example": 175,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Park id; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Park name; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "Kingdom id; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Kingdom name; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "RecapNewPlayer": {
+                "description": "A player whose first ever sign-in fell in the week.",
+                "required": [
+                    "player_id",
+                    "persona",
+                    "first_date",
+                    "park_id",
+                    "park_name",
+                    "kingdom_id",
+                    "kingdom_name"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "Player id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "persona": {
+                        "description": "Persona of the player.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Fresh Face",
+                        "x-ork-visibility": "public"
+                    },
+                    "first_date": {
+                        "description": "Date of the first sign-in; null when unknown.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-11-20",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Park id; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Park name; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "Kingdom id; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Kingdom name; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "RecapNewPlayers": {
+                "description": "The week's first-time players.",
+                "required": [
+                    "count",
+                    "players"
+                ],
+                "properties": {
+                    "count": {
+                        "description": "How many new players.",
+                        "type": "integer",
+                        "example": 1,
+                        "x-ork-visibility": "public"
+                    },
+                    "players": {
+                        "description": "The new players.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RecapNewPlayer"
+                        },
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "RecapPeerage": {
+                "description": "A knighthood, masterhood or paragon award given in the week.",
+                "required": [
+                    "player_award_id",
+                    "date",
+                    "player_id",
+                    "persona",
+                    "award_name",
+                    "peerage",
+                    "park_id",
+                    "park_name",
+                    "kingdom_id",
+                    "kingdom_name"
+                ],
+                "properties": {
+                    "player_award_id": {
+                        "description": "Id of the award row.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 5120,
+                        "x-ork-visibility": "public"
+                    },
+                    "date": {
+                        "description": "Date the award was given; null when unknown.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-11-22",
+                        "x-ork-visibility": "public"
+                    },
+                    "player_id": {
+                        "description": "Id of the player who received it.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "persona": {
+                        "description": "Persona of the player.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Sir Example",
+                        "x-ork-visibility": "public"
+                    },
+                    "award_name": {
+                        "description": "Name of the award.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Knight of the Flame",
+                        "x-ork-visibility": "public"
+                    },
+                    "peerage": {
+                        "description": "Peerage kind: Knight, Master or Paragon.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Knight",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Park id; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Park name; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "Kingdom id; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Kingdom name; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "RecapPlatformStats": {
+                "description": "Edge-network traffic figures for the week, as stored by the weekly job. Any figure is null when its source was unavailable.",
+                "required": [
+                    "requests",
+                    "bytes",
+                    "cache_hits",
+                    "cached_bytes",
+                    "origin_bytes",
+                    "requests_us",
+                    "requests_ca",
+                    "blocked_or_challenged",
+                    "requests_global",
+                    "bytes_global",
+                    "blocked_global",
+                    "origin_requests",
+                    "cf_page_requests",
+                    "cache_hits_global",
+                    "cached_bytes_global",
+                    "origin_requests_global",
+                    "cf_page_requests_global",
+                    "stats_version",
+                    "top_other_host"
+                ],
+                "properties": {
+                    "requests": {
+                        "description": "Requests to the ORK (US and Canada). Null when the source was unavailable that week.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 1234,
+                        "x-ork-visibility": "public"
+                    },
+                    "bytes": {
+                        "description": "Bytes served for the ORK. Null when the source was unavailable that week.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 1234,
+                        "x-ork-visibility": "public"
+                    },
+                    "cache_hits": {
+                        "description": "ORK requests answered from the edge cache. Null when the source was unavailable that week.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 1234,
+                        "x-ork-visibility": "public"
+                    },
+                    "cached_bytes": {
+                        "description": "Bytes served from the edge cache. Null when the source was unavailable that week.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 1234,
+                        "x-ork-visibility": "public"
+                    },
+                    "origin_bytes": {
+                        "description": "Bytes fetched from the origin. Null when the source was unavailable that week.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 1234,
+                        "x-ork-visibility": "public"
+                    },
+                    "requests_us": {
+                        "description": "ORK requests from the US. Null when the source was unavailable that week.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 1234,
+                        "x-ork-visibility": "public"
+                    },
+                    "requests_ca": {
+                        "description": "ORK requests from Canada. Null when the source was unavailable that week.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 1234,
+                        "x-ork-visibility": "public"
+                    },
+                    "blocked_or_challenged": {
+                        "description": "ORK requests blocked or challenged at the edge. Null when the source was unavailable that week.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 1234,
+                        "x-ork-visibility": "public"
+                    },
+                    "requests_global": {
+                        "description": "Requests to the whole web zone, worldwide. Null when the source was unavailable that week.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 1234,
+                        "x-ork-visibility": "public"
+                    },
+                    "bytes_global": {
+                        "description": "Bytes served for the whole web zone. Null when the source was unavailable that week.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 1234,
+                        "x-ork-visibility": "public"
+                    },
+                    "blocked_global": {
+                        "description": "Whole-zone requests blocked or challenged. Null when the source was unavailable that week.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 1234,
+                        "x-ork-visibility": "public"
+                    },
+                    "origin_requests": {
+                        "description": "ORK requests that reached the origin. Null when the source was unavailable that week.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 1234,
+                        "x-ork-visibility": "public"
+                    },
+                    "cf_page_requests": {
+                        "description": "ORK requests answered by edge challenge pages. Null when the source was unavailable that week.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 1234,
+                        "x-ork-visibility": "public"
+                    },
+                    "cache_hits_global": {
+                        "description": "Whole-zone requests answered from the edge cache. Null when the source was unavailable that week.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 1234,
+                        "x-ork-visibility": "public"
+                    },
+                    "cached_bytes_global": {
+                        "description": "Whole-zone bytes served from the edge cache. Null when the source was unavailable that week.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 1234,
+                        "x-ork-visibility": "public"
+                    },
+                    "origin_requests_global": {
+                        "description": "Whole-zone requests that reached an origin. Null when the source was unavailable that week.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 1234,
+                        "x-ork-visibility": "public"
+                    },
+                    "cf_page_requests_global": {
+                        "description": "Whole-zone requests answered by edge challenge pages. Null when the source was unavailable that week.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 1234,
+                        "x-ork-visibility": "public"
+                    },
+                    "stats_version": {
+                        "description": "Version of the stats layout the week was stored with. Null when the source was unavailable that week.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 1234,
+                        "x-ork-visibility": "public"
+                    },
+                    "top_other_host": {
+                        "description": "The busiest other host of the zone; null when none or not stored.",
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/RecapTopOtherHost"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "RecapReturningPlayer": {
+                "description": "A player back after at least 90 days away.",
+                "required": [
+                    "player_id",
+                    "persona",
+                    "return_date",
+                    "last_prior_date",
+                    "days_away",
+                    "park_id",
+                    "park_name",
+                    "kingdom_id",
+                    "kingdom_name"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "Player id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "persona": {
+                        "description": "Persona of the player.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Old Hand",
+                        "x-ork-visibility": "public"
+                    },
+                    "return_date": {
+                        "description": "First sign-in of the week.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-11-21",
+                        "x-ork-visibility": "public"
+                    },
+                    "last_prior_date": {
+                        "description": "Their last sign-in before the week.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-05-01",
+                        "x-ork-visibility": "public"
+                    },
+                    "days_away": {
+                        "description": "Days between the two dates.",
+                        "type": "integer",
+                        "example": 204,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Park id; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Park name; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "Kingdom id; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Kingdom name; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "RecapTopEvent": {
+                "description": "One of the best-attended events of the week (one dated occurrence).",
+                "required": [
+                    "event_id",
+                    "occurrence_id",
+                    "event_name",
+                    "start",
+                    "attendance",
+                    "park_id",
+                    "park_name",
+                    "kingdom_id",
+                    "kingdom_name"
+                ],
+                "properties": {
+                    "event_id": {
+                        "description": "Event id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 41,
+                        "x-ork-visibility": "public"
+                    },
+                    "occurrence_id": {
+                        "description": "Id of the dated occurrence.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 88,
+                        "x-ork-visibility": "public"
+                    },
+                    "event_name": {
+                        "description": "Event name.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Spring War",
+                        "x-ork-visibility": "public"
+                    },
+                    "start": {
+                        "description": "Start, wall-clock; null when unknown.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2026-11-22T10:00:00",
+                        "x-ork-visibility": "public"
+                    },
+                    "attendance": {
+                        "description": "Distinct players signed in.",
+                        "type": "integer",
+                        "example": 120,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Park id; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Park name; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "Kingdom id; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Kingdom name; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "RecapTopOtherHost": {
+                "description": "The busiest other host of the shared web zone, by traffic stopped at the edge.",
+                "required": [
+                    "host",
+                    "requests",
+                    "stopped"
+                ],
+                "properties": {
+                    "host": {
+                        "description": "Host name.",
+                        "type": "string",
+                        "example": "wiki.example.org",
+                        "x-ork-visibility": "public"
+                    },
+                    "requests": {
+                        "description": "Requests in the week.",
+                        "type": "integer",
+                        "example": 1200,
+                        "x-ork-visibility": "public"
+                    },
+                    "stopped": {
+                        "description": "Requests stopped at the edge.",
+                        "type": "integer",
+                        "example": 300,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "RecapTopPark": {
+                "description": "One of the best-attended parks of the week.",
+                "required": [
+                    "park_id",
+                    "park_name",
+                    "has_heraldry",
+                    "kingdom_id",
+                    "kingdom_name",
+                    "attendance"
+                ],
+                "properties": {
+                    "park_id": {
+                        "description": "Park id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Park name.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "has_heraldry": {
+                        "description": "Whether the park has heraldry.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "Kingdom id; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Kingdom name; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    },
+                    "attendance": {
+                        "description": "Distinct players signed in.",
+                        "type": "integer",
+                        "example": 64,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "RecapWeek": {
+                "description": "The stored \"Amtgard Week in Review\" for one week, across the whole ORK.",
+                "required": [
+                    "week_start",
+                    "week_end",
+                    "knightings",
+                    "masterhoods",
+                    "paragons",
+                    "top_events",
+                    "top_parks",
+                    "new_players",
+                    "returning_players",
+                    "milestone_events",
+                    "platform_stats",
+                    "human_users",
+                    "computed_at"
+                ],
+                "properties": {
+                    "week_start": {
+                        "description": "First day (Monday) of the week.",
+                        "type": "string",
+                        "format": "date",
+                        "example": "2026-11-23",
+                        "x-ork-visibility": "public"
+                    },
+                    "week_end": {
+                        "description": "Last day (Sunday) of the week.",
+                        "type": "string",
+                        "format": "date",
+                        "example": "2026-11-29",
+                        "x-ork-visibility": "public"
+                    },
+                    "knightings": {
+                        "description": "Knighthoods given in the week.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RecapPeerage"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "masterhoods": {
+                        "description": "Masterhoods given in the week.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RecapPeerage"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "paragons": {
+                        "description": "Paragon awards given in the week.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RecapPeerage"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "top_events": {
+                        "description": "The best-attended events of the week (up to 3).",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RecapTopEvent"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "top_parks": {
+                        "description": "The best-attended parks of the week (up to 3).",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RecapTopPark"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "new_players": {
+                        "$ref": "#/components/schemas/RecapNewPlayers",
+                        "description": "First-time players.",
+                        "x-ork-visibility": "public"
+                    },
+                    "returning_players": {
+                        "description": "Players back after at least 90 days away.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RecapReturningPlayer"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "milestone_events": {
+                        "description": "Events that were a multiple of 25th of their park.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RecapMilestoneEvent"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "platform_stats": {
+                        "description": "Edge traffic figures; null when the week was stored without them.",
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/RecapPlatformStats"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "x-ork-visibility": "public"
+                    },
+                    "human_users": {
+                        "description": "Distinct human visitors counted by web analytics; null when unavailable that week.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 4200,
+                        "x-ork-visibility": "public"
+                    },
+                    "computed_at": {
+                        "description": "When the weekly job stored this recap, wall-clock.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2026-11-30T06:00:04",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "RecapWeekEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `RecapWeek`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/RecapWeek"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "RecapWeekRef": {
+                "description": "One week that has a stored recap.",
+                "required": [
+                    "week_start",
+                    "week_end"
+                ],
+                "properties": {
+                    "week_start": {
+                        "description": "First day (Monday) of the week.",
+                        "type": "string",
+                        "format": "date",
+                        "example": "2026-11-23",
+                        "x-ork-visibility": "public"
+                    },
+                    "week_end": {
+                        "description": "Last day (Sunday) of the week.",
+                        "type": "string",
+                        "format": "date",
+                        "example": "2026-11-29",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "RecapWeekRefListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `RecapWeekRef`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `RecapWeekRef` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/RecapWeekRef"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
             "ScheduleCategory": {
                 "description": "A category an event schedule item can carry, with the colours and icon the website draws it in.",
                 "required": [
@@ -13887,6 +15465,202 @@
                                 ],
                                 "description": "Path of the next page; null on the last page.",
                                 "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "TrendPoint": {
+                "description": "One point of a trend series. Only `date` is always present; the other members belong to one series each, as their descriptions say, and a point carries only its own series' members.",
+                "required": [
+                    "date",
+                    "visitors",
+                    "requests",
+                    "blocked",
+                    "cache_hits",
+                    "bytes",
+                    "requests_global",
+                    "blocked_global",
+                    "browsers",
+                    "in_app",
+                    "apps",
+                    "total",
+                    "players"
+                ],
+                "properties": {
+                    "date": {
+                        "description": "The week's Monday (traffic, weekly_active_players) or the day (signins).",
+                        "type": "string",
+                        "format": "date",
+                        "example": "2026-11-23",
+                        "x-ork-visibility": "public"
+                    },
+                    "visitors": {
+                        "description": "traffic series only: Distinct human visitors that week. Null in the other series, and when the source was unavailable that week.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 1000,
+                        "x-ork-visibility": "public"
+                    },
+                    "requests": {
+                        "description": "traffic series only: Requests to the ORK (US and Canada). Null in the other series, and when the source was unavailable that week.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 1000,
+                        "x-ork-visibility": "public"
+                    },
+                    "blocked": {
+                        "description": "traffic series only: ORK requests blocked or challenged. Null in the other series, and when the source was unavailable that week.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 1000,
+                        "x-ork-visibility": "public"
+                    },
+                    "cache_hits": {
+                        "description": "traffic series only: ORK requests answered from the edge cache. Null in the other series, and when the source was unavailable that week.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 1000,
+                        "x-ork-visibility": "public"
+                    },
+                    "bytes": {
+                        "description": "traffic series only: Bytes served for the ORK. Null in the other series, and when the source was unavailable that week.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 1000,
+                        "x-ork-visibility": "public"
+                    },
+                    "requests_global": {
+                        "description": "traffic series only: Requests to the whole web zone. Null in the other series, and when the source was unavailable that week.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 1000,
+                        "x-ork-visibility": "public"
+                    },
+                    "blocked_global": {
+                        "description": "traffic series only: Whole-zone requests blocked or challenged. Null in the other series, and when the source was unavailable that week.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 1000,
+                        "x-ork-visibility": "public"
+                    },
+                    "browsers": {
+                        "description": "signins series only: Sign-ins from web browsers. Null in the other series.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 100,
+                        "x-ork-visibility": "public"
+                    },
+                    "in_app": {
+                        "description": "signins series only: Sign-ins from in-app browsers. Null in the other series.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 100,
+                        "x-ork-visibility": "public"
+                    },
+                    "apps": {
+                        "description": "signins series only: Sign-ins from community apps. Null in the other series.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 100,
+                        "x-ork-visibility": "public"
+                    },
+                    "total": {
+                        "description": "signins series only: All sign-ins that day. Null in the other series.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 100,
+                        "x-ork-visibility": "public"
+                    },
+                    "players": {
+                        "description": "weekly_active_players series only: distinct players with attendance that week. Null in the other series.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 900,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "TrendSeries": {
+                "description": "A stored trend series.",
+                "required": [
+                    "series",
+                    "points"
+                ],
+                "properties": {
+                    "series": {
+                        "description": "The series name.",
+                        "type": "string",
+                        "enum": [
+                            "traffic",
+                            "signins",
+                            "weekly_active_players"
+                        ],
+                        "example": "traffic",
+                        "x-ork-visibility": "public"
+                    },
+                    "points": {
+                        "description": "The points, oldest first.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/TrendPoint"
+                        },
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "TrendSeriesEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `TrendSeries`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/TrendSeries"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
                             }
                         }
                     }

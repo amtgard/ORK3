@@ -134,6 +134,27 @@
     "Player/RemoveNote": [
         "deletePlayerNote"
     ],
+    "Report/GetRecapTrendSeries": [
+        "getRecapTrend"
+    ],
+    "Report/GetSigninTrendSeries": [
+        "getRecapTrend"
+    ],
+    "Report/GetWeeklyActivePlayersSeries": [
+        "getRecapTrend"
+    ],
+    "Report/GetWeeklyRecapForKingdom": [
+        "getRecapKingdom"
+    ],
+    "Report/ListRecapKingdoms": [
+        "listRecapKingdoms"
+    ],
+    "Report/ListRecapWeeks": [
+        "listRecapWeeks"
+    ],
+    "Report/ReadWeeklyRecap": [
+        "getRecap"
+    ],
     "Search/CalendarDetail": [
         "getOccurrence"
     ],
