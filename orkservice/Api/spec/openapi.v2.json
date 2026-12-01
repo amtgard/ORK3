@@ -3872,6 +3872,605 @@
                 ]
             }
         },
+        "/v2/kingdoms/{kingdom_id}/qual-tests/{type}/config": {
+            "get": {
+                "tags": [
+                    "Kingdoms"
+                ],
+                "summary": "Get a kingdom's qualification test settings",
+                "description": "Returns the settings of the kingdom's Reeve or Corpora test: how many questions are drawn, the pass mark, how long a pass stays valid, retakes, library sharing, instructions and whether players may see the right answers to questions they missed. A kingdom that never saved settings gets the defaults with `configured` false. Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, players named as test managers, and ORK admins.\n\nAccess: scope `qualtests:manage`; policy a qualification test manager of the kingdom (kingdom `path.kingdom_id`); cost 1.",
+                "operationId": "getKingdomQualTestConfig",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Type"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The settings.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/QualTestConfigurationEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "qualtests:manage",
+                "x-ork-policy": {
+                    "name": "qualtest.manage",
+                    "kingdom": "path.kingdom_id"
+                },
+                "x-ork-cost": 1
+            }
+        },
+        "/v2/kingdoms/{kingdom_id}/qual-tests/{type}/library": {
+            "get": {
+                "tags": [
+                    "Kingdoms"
+                ],
+                "summary": "Browse the Global Question Library",
+                "description": "Returns the live Reeve questions other kingdoms share, without their answer keys, minus the ones this kingdom already holds (by copy or by identical text), fewest reports first (at most 500; `meta.truncated` says whether the pool was cut). The library exists for the `reeve` test only (`corpora` answers 404) and only for a kingdom that has opted in (otherwise 403). `meta.shared`, `already_have` and `available` say why the list is what it is, and `my_rules_version` is the rules edition of the version this kingdom is building, for comparison with each question's `rules_version`. Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, players named as test managers, and ORK admins.\n\nAccess: scope `qualtests:manage`; policy a qualification test manager of the kingdom (kingdom `path.kingdom_id`); cost 5.",
+                "operationId": "listKingdomQualTestLibrary",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Type"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The shared questions.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/QualQuestionListEnvelope"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "description": "Adds this operation's own `meta` keys to the list envelope.",
+                                            "properties": {
+                                                "meta": {
+                                                    "type": "object",
+                                                    "description": "Paging metadata plus the keys this operation documents.",
+                                                    "properties": {
+                                                        "shared": {
+                                                            "type": "integer",
+                                                            "description": "Questions other kingdoms share, before the ones this kingdom holds are removed.",
+                                                            "example": 40
+                                                        },
+                                                        "already_have": {
+                                                            "type": "integer",
+                                                            "description": "Of those, how many this kingdom already holds.",
+                                                            "example": 12
+                                                        },
+                                                        "available": {
+                                                            "type": "integer",
+                                                            "description": "What is left to copy; the length of `data`.",
+                                                            "example": 28
+                                                        },
+                                                        "my_rules_version": {
+                                                            "type": "string",
+                                                            "description": "Rules edition of the draft (or live) version this kingdom is building; empty when none.",
+                                                            "example": "Rules of Play 7.0"
+                                                        },
+                                                        "truncated": {
+                                                            "type": "boolean",
+                                                            "description": "True when the shared pool reached the 500-question cap.",
+                                                            "example": false
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "qualtests:manage",
+                "x-ork-policy": {
+                    "name": "qualtest.manage",
+                    "kingdom": "path.kingdom_id"
+                },
+                "x-ork-cost": 5,
+                "x-ork-list-meta": {
+                    "shared": {
+                        "type": "integer",
+                        "description": "Questions other kingdoms share, before the ones this kingdom holds are removed.",
+                        "example": 40
+                    },
+                    "already_have": {
+                        "type": "integer",
+                        "description": "Of those, how many this kingdom already holds.",
+                        "example": 12
+                    },
+                    "available": {
+                        "type": "integer",
+                        "description": "What is left to copy; the length of `data`.",
+                        "example": 28
+                    },
+                    "my_rules_version": {
+                        "type": "string",
+                        "description": "Rules edition of the draft (or live) version this kingdom is building; empty when none.",
+                        "example": "Rules of Play 7.0"
+                    },
+                    "truncated": {
+                        "type": "boolean",
+                        "description": "True when the shared pool reached the 500-question cap.",
+                        "example": false
+                    }
+                }
+            }
+        },
+        "/v2/kingdoms/{kingdom_id}/qual-tests/{type}/managers": {
+            "get": {
+                "tags": [
+                    "Kingdoms"
+                ],
+                "summary": "List a kingdom's qualification test managers",
+                "description": "Returns the players the kingdom has named as test managers, by persona. Managers are kingdom-wide: the test type in the path does not change the list. Kingdom editors and the officers who manage tests by their office are not on this list. Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, players named as test managers, and ORK admins.\n\nAccess: scope `qualtests:manage`; policy a qualification test manager of the kingdom (kingdom `path.kingdom_id`); cost 1.",
+                "operationId": "listKingdomQualTestManagers",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Type"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The managers.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/QualManagerListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "qualtests:manage",
+                "x-ork-policy": {
+                    "name": "qualtest.manage",
+                    "kingdom": "path.kingdom_id"
+                },
+                "x-ork-cost": 1
+            }
+        },
+        "/v2/kingdoms/{kingdom_id}/qual-tests/{type}/preview": {
+            "get": {
+                "tags": [
+                    "Kingdoms"
+                ],
+                "summary": "Preview a test draw",
+                "description": "Draws the number of random questions the test asks, from the version being built (the draft, or the live version when there is no draft), or from the version named by `qual_set_id`, which must belong to this kingdom and test type. Each question carries its answer key. Questions and answer order are random on every call. A version with fewer active questions than the test draws answers 409; a kingdom with no version at all, or a version of another kingdom or test type, answers 404. Nothing is recorded. Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, players named as test managers, and ORK admins.\n\nAccess: scope `qualtests:manage`; policy a qualification test manager of the kingdom (kingdom `path.kingdom_id`); cost 5.",
+                "operationId": "getKingdomQualTestPreview",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Type"
+                    },
+                    {
+                        "name": "qual_set_id",
+                        "in": "query",
+                        "description": "Preview this version instead of the working one.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 41
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The draw.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/QualTestPreviewEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "qualtests:manage",
+                "x-ork-policy": {
+                    "name": "qualtest.manage",
+                    "kingdom": "path.kingdom_id"
+                },
+                "x-ork-cost": 5
+            }
+        },
+        "/v2/kingdoms/{kingdom_id}/qual-tests/{type}/questions": {
+            "get": {
+                "tags": [
+                    "Kingdoms"
+                ],
+                "summary": "List a kingdom's question bank",
+                "description": "Returns every question the kingdom has written or copied for the test type, active first then newest first (at most 1000; `meta.count` is the full number and `meta.truncated` says whether the list was cut), with usage counts and whether each question is in the live version, the draft or neither. Rows never carry the answers or the key: read one question for that. Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, players named as test managers, and ORK admins.\n\nAccess: scope `qualtests:manage`; policy a qualification test manager of the kingdom (kingdom `path.kingdom_id`); cost 5.",
+                "operationId": "listKingdomQualTestQuestions",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Type"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The bank.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/QualQuestionBankRowListEnvelope"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "description": "Adds this operation's own `meta` keys to the list envelope.",
+                                            "properties": {
+                                                "meta": {
+                                                    "type": "object",
+                                                    "description": "Paging metadata plus the keys this operation documents.",
+                                                    "properties": {
+                                                        "truncated": {
+                                                            "type": "boolean",
+                                                            "description": "True when the bank held more than 1000 questions and the list was cut.",
+                                                            "example": false
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "qualtests:manage",
+                "x-ork-policy": {
+                    "name": "qualtest.manage",
+                    "kingdom": "path.kingdom_id"
+                },
+                "x-ork-cost": 5,
+                "x-ork-list-meta": {
+                    "truncated": {
+                        "type": "boolean",
+                        "description": "True when the bank held more than 1000 questions and the list was cut.",
+                        "example": false
+                    }
+                }
+            }
+        },
+        "/v2/kingdoms/{kingdom_id}/qual-tests/{type}/results": {
+            "get": {
+                "tags": [
+                    "Kingdoms"
+                ],
+                "summary": "Get a kingdom's test results report",
+                "description": "Returns one row per player who has taken the test: their most recent attempt (pass or fail), newest first (at most 2000; `meta.truncated` says whether the list was cut), and, while they hold a passing result, when it lapses. `meta` carries the report header figures: players currently qualified, players who signed in during the last six months, the six-month pass rate and its attempt count, and active and reported questions. The result is reused for 60 seconds. Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, players named as test managers, and ORK admins.\n\nAccess: scope `qualtests:manage`; policy a qualification test manager of the kingdom (kingdom `path.kingdom_id`); cost 5.",
+                "operationId": "listKingdomQualTestResults",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Type"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The report.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/QualKingdomResultListEnvelope"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "description": "Adds this operation's own `meta` keys to the list envelope.",
+                                            "properties": {
+                                                "meta": {
+                                                    "type": "object",
+                                                    "description": "Paging metadata plus the keys this operation documents.",
+                                                    "properties": {
+                                                        "active_qualified": {
+                                                            "type": "integer",
+                                                            "description": "Players of the kingdom who currently hold a passing result.",
+                                                            "example": 120
+                                                        },
+                                                        "active_players": {
+                                                            "type": "integer",
+                                                            "description": "Players of the kingdom who signed in during the last six months.",
+                                                            "example": 410
+                                                        },
+                                                        "pass_rate_6mo": {
+                                                            "type": "integer",
+                                                            "description": "Percent of the last six months' attempts that passed.",
+                                                            "example": 74
+                                                        },
+                                                        "pass_rate_6mo_total": {
+                                                            "type": "integer",
+                                                            "description": "Attempts in the last six months.",
+                                                            "example": 63
+                                                        },
+                                                        "active_questions": {
+                                                            "type": "integer",
+                                                            "description": "Active questions in the kingdom's bank for this test.",
+                                                            "example": 48
+                                                        },
+                                                        "flagged_questions": {
+                                                            "type": "integer",
+                                                            "description": "Active questions that have at least one player report.",
+                                                            "example": 2
+                                                        },
+                                                        "truncated": {
+                                                            "type": "boolean",
+                                                            "description": "True when more players than the 2000-row cap had attempts and the list was cut.",
+                                                            "example": false
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "qualtests:manage",
+                "x-ork-policy": {
+                    "name": "qualtest.manage",
+                    "kingdom": "path.kingdom_id"
+                },
+                "x-ork-cost": 5,
+                "x-ork-list-meta": {
+                    "active_qualified": {
+                        "type": "integer",
+                        "description": "Players of the kingdom who currently hold a passing result.",
+                        "example": 120
+                    },
+                    "active_players": {
+                        "type": "integer",
+                        "description": "Players of the kingdom who signed in during the last six months.",
+                        "example": 410
+                    },
+                    "pass_rate_6mo": {
+                        "type": "integer",
+                        "description": "Percent of the last six months' attempts that passed.",
+                        "example": 74
+                    },
+                    "pass_rate_6mo_total": {
+                        "type": "integer",
+                        "description": "Attempts in the last six months.",
+                        "example": 63
+                    },
+                    "active_questions": {
+                        "type": "integer",
+                        "description": "Active questions in the kingdom's bank for this test.",
+                        "example": 48
+                    },
+                    "flagged_questions": {
+                        "type": "integer",
+                        "description": "Active questions that have at least one player report.",
+                        "example": 2
+                    },
+                    "truncated": {
+                        "type": "boolean",
+                        "description": "True when more players than the 2000-row cap had attempts and the list was cut.",
+                        "example": false
+                    }
+                }
+            }
+        },
+        "/v2/kingdoms/{kingdom_id}/qual-tests/{type}/sets": {
+            "get": {
+                "tags": [
+                    "Kingdoms"
+                ],
+                "summary": "List a test's versions",
+                "description": "Returns the versions (question sets) of the kingdom's test: the published one first, then the draft, then retired ones newest first. `member_count` is the active questions a draw can reach; `total_count` is everything the version contained. Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, players named as test managers, and ORK admins.\n\nAccess: scope `qualtests:manage`; policy a qualification test manager of the kingdom (kingdom `path.kingdom_id`); cost 1.",
+                "operationId": "listKingdomQualTestSets",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Type"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The versions.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/QualSetListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "qualtests:manage",
+                "x-ork-policy": {
+                    "name": "qualtest.manage",
+                    "kingdom": "path.kingdom_id"
+                },
+                "x-ork-cost": 1
+            }
+        },
         "/v2/kingdoms/{kingdom_id}/voting-rules": {
             "get": {
                 "tags": [
@@ -7536,6 +8135,198 @@
                 ]
             }
         },
+        "/v2/players/{player_id}/qual-attempts": {
+            "get": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "List a player's test attempts in a kingdom",
+                "description": "Returns the player's attempts at the kingdom's tests, newest first (at most 500; `meta.truncated` says whether the history was cut): the header of each, without the questions (read one attempt for those). Optionally only one test type. The player themself, and managers of that kingdom, may call it; anyone else gets 403.\n\nAccess: scope `qualtests:take`; policy any of: the player themself (player `path.player_id`); or a qualification test manager of the kingdom (kingdom `query.kingdom_id`); cost 1.",
+                "operationId": "listPlayerQualAttempts",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    },
+                    {
+                        "name": "kingdom_id",
+                        "in": "query",
+                        "description": "The kingdom whose tests to read.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 14
+                        }
+                    },
+                    {
+                        "name": "test_type",
+                        "in": "query",
+                        "description": "Only this test type.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "reeve",
+                                "corpora"
+                            ],
+                            "example": "reeve"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The attempts.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/QualAttemptListEnvelope"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "description": "Adds this operation's own `meta` keys to the list envelope.",
+                                            "properties": {
+                                                "meta": {
+                                                    "type": "object",
+                                                    "description": "Paging metadata plus the keys this operation documents.",
+                                                    "properties": {
+                                                        "truncated": {
+                                                            "type": "boolean",
+                                                            "description": "True when the player had more attempts than the 500-row cap and the oldest were cut.",
+                                                            "example": false
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "qualtests:take",
+                "x-ork-policy": {
+                    "any": [
+                        {
+                            "name": "self",
+                            "player": "path.player_id"
+                        },
+                        {
+                            "name": "qualtest.manage",
+                            "kingdom": "query.kingdom_id"
+                        }
+                    ]
+                },
+                "x-ork-cost": 1,
+                "x-ork-list-meta": {
+                    "truncated": {
+                        "type": "boolean",
+                        "description": "True when the player had more attempts than the 500-row cap and the oldest were cut.",
+                        "example": false
+                    }
+                }
+            }
+        },
+        "/v2/players/{player_id}/qual-results": {
+            "get": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "List a player's qualification standing in a kingdom",
+                "description": "Returns, per test type, the player's current passing result in the kingdom named by `kingdom_id` (score, when they passed, when it lapses, whether it has) and the retakes they have used. A test type the player has only retakes for appears with no result and `expired` true; one they have never touched is absent. The player themself, and managers of that kingdom, may call it; anyone else gets 403.\n\nAccess: scope `qualtests:take`; policy any of: the player themself (player `path.player_id`); or a qualification test manager of the kingdom (kingdom `query.kingdom_id`); cost 1.",
+                "operationId": "listPlayerQualResults",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    },
+                    {
+                        "name": "kingdom_id",
+                        "in": "query",
+                        "description": "The kingdom whose tests to read.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 14
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The standing.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/QualResultListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "qualtests:take",
+                "x-ork-policy": {
+                    "any": [
+                        {
+                            "name": "self",
+                            "player": "path.player_id"
+                        },
+                        {
+                            "name": "qualtest.manage",
+                            "kingdom": "query.kingdom_id"
+                        }
+                    ]
+                },
+                "x-ork-cost": 1
+            }
+        },
         "/v2/players/{player_id}/voting-eligibility": {
             "get": {
                 "tags": [
@@ -7607,6 +8398,223 @@
                 "x-ork-replaces": [
                     "Report/GetVotingEligibleForPlayer"
                 ]
+            }
+        },
+        "/v2/qual-attempts/{qual_attempt_id}": {
+            "get": {
+                "tags": [
+                    "Qualification tests"
+                ],
+                "summary": "Get one test attempt with its answers",
+                "description": "Returns an attempt as it was taken: every question and option as shown, which options the player picked and whether each question was answered correctly. The player who took the attempt, and managers of its kingdom, may call it; anyone else gets 403. A manager sees the answer key (`options[].is_correct`) throughout. The player who took the attempt sees it only on questions they answered correctly, unless the kingdom's test settings allow showing the correct answers on missed questions (`show_correct_on_incorrect`); where it is withheld `is_correct` is null and `answers_withheld` is true. A manager who took the attempt is still a manager.\n\nAccess: scope `qualtests:take`; policy the owner of the attempt or a qualification test manager (attempt `path.qual_attempt_id`); cost 1.",
+                "operationId": "getQualAttempt",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/QualAttemptId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The attempt.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/QualAttemptDetailEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "qualtests:take",
+                "x-ork-policy": {
+                    "name": "qualtest.attempt",
+                    "attempt": "path.qual_attempt_id"
+                },
+                "x-ork-cost": 1
+            }
+        },
+        "/v2/qual-questions/{qual_question_id}": {
+            "get": {
+                "tags": [
+                    "Qualification tests"
+                ],
+                "summary": "Get a question with its answer key",
+                "description": "Returns one question with every answer option and whether it is correct. Only managers of the kingdom that owns the question may call it; anyone else, and an unknown id, gets 404. Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, players named as test managers, and ORK admins.\n\nAccess: scope `qualtests:manage`; policy a qualification test manager of the kingdom (kingdom qual_question.kingdom_id of `path.qual_question_id`); cost 1.",
+                "operationId": "getQualQuestion",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/QualQuestionId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The question with its key.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/QualQuestionWithKeyEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "qualtests:manage",
+                "x-ork-policy": {
+                    "name": "qualtest.manage",
+                    "kingdom": {
+                        "fact": "qual_question",
+                        "id": "path.qual_question_id",
+                        "field": "kingdom_id"
+                    }
+                },
+                "x-ork-cost": 1
+            }
+        },
+        "/v2/qual-questions/{qual_question_id}/reports": {
+            "get": {
+                "tags": [
+                    "Qualification tests"
+                ],
+                "summary": "List the reports on a question",
+                "description": "Returns how many reports the question has by reason, and who filed each (persona and note), newest first (at most 500; `counts.total` is the full number). Only managers of the kingdom that owns the question may call it; anyone else, and an unknown id, gets 404. Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, players named as test managers, and ORK admins.\n\nAccess: scope `qualtests:manage`; policy a qualification test manager of the kingdom (kingdom qual_question.kingdom_id of `path.qual_question_id`); cost 1.",
+                "operationId": "listQualQuestionReports",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/QualQuestionId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The reports.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/QualQuestionReportsEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "qualtests:manage",
+                "x-ork-policy": {
+                    "name": "qualtest.manage",
+                    "kingdom": {
+                        "fact": "qual_question",
+                        "id": "path.qual_question_id",
+                        "field": "kingdom_id"
+                    }
+                },
+                "x-ork-cost": 1
+            }
+        },
+        "/v2/qual-sets/{qual_set_id}/export.txt": {
+            "get": {
+                "tags": [
+                    "Qualification tests"
+                ],
+                "summary": "Export a test version as text",
+                "description": "Streams one version as the plain-text format the question importer reads: a blank line between questions, the question on its own line, then one line per answer with a leading `*` on the correct ones, and a `[multi]` line before a multiple-answer question. Archived questions are left out, so re-importing the file does not bring them back. The file carries the answer key, so only managers of the version's kingdom (taken from the version itself) may call it; anyone else, and an unknown id, gets 404. Every call is recorded in the audit log.\n\nAccess: scope `qualtests:manage`; policy a qualification test manager of the kingdom (kingdom qual_set.kingdom_id of `path.qual_set_id`); cost 5.",
+                "operationId": "getQualSetExportTxt",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/QualSetId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The text file.",
+                        "content": {
+                            "text/plain": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "qualtests:manage",
+                "x-ork-policy": {
+                    "name": "qualtest.manage",
+                    "kingdom": {
+                        "fact": "qual_set",
+                        "id": "path.qual_set_id",
+                        "field": "kingdom_id"
+                    }
+                },
+                "x-ork-cost": 5,
+                "x-ork-stream": true
             }
         },
         "/v2/recap/trends": {
@@ -26630,6 +27638,1659 @@
                                 ],
                                 "description": "Path of the next page; null on the last page.",
                                 "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "QualAnswer": {
+                "description": "One answer option of a shared library question. The key is never included.",
+                "properties": {
+                    "answer_text": {
+                        "description": "The option as shown to a player.",
+                        "type": "string",
+                        "example": "A Reeve may not.",
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "QualAnswerKey": {
+                "description": "One answer option of a question, with whether it is correct.",
+                "properties": {
+                    "qual_answer_id": {
+                        "description": "Answer option id; null when the option is not a stored row.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 301,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "answer_text": {
+                        "description": "The option as shown to a player.",
+                        "type": "string",
+                        "example": "A Reeve may not.",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "is_correct": {
+                        "description": "True when this option is a correct answer.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "QualAttempt": {
+                "description": "One qualification test attempt in a player's history: the header, without the questions.",
+                "properties": {
+                    "qual_attempt_id": {
+                        "description": "Attempt id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 8101,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "kingdom_id": {
+                        "description": "The kingdom whose test was taken.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 14,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "test_type": {
+                        "description": "Which test.",
+                        "type": "string",
+                        "enum": [
+                            "reeve",
+                            "corpora"
+                        ],
+                        "example": "reeve",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "score_percent": {
+                        "description": "The score, as a percentage.",
+                        "type": "integer",
+                        "example": 90,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "pass_percent": {
+                        "description": "The pass mark the attempt was judged by.",
+                        "type": "integer",
+                        "example": 70,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "rules_version": {
+                        "description": "Edition of the rules the test was built on; empty when none.",
+                        "type": "string",
+                        "example": "Rules of Play 7.0",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "set_name": {
+                        "description": "Name of the test version that was drawn from; empty when none.",
+                        "type": "string",
+                        "example": "Version 3",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "passed": {
+                        "description": "True when the score met the pass mark.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "taken_at": {
+                        "description": "When the attempt was submitted; null when unrecorded.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2026-06-01T10:00:00",
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "QualAttemptDetail": {
+                "description": "One attempt with the full snapshot of what was asked and answered. Correctness of missed questions is withheld from the taker unless the kingdom allows it.",
+                "properties": {
+                    "qual_attempt_id": {
+                        "description": "Attempt id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 8101,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "kingdom_id": {
+                        "description": "The kingdom whose test was taken.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 14,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "test_type": {
+                        "description": "Which test.",
+                        "type": "string",
+                        "enum": [
+                            "reeve",
+                            "corpora"
+                        ],
+                        "example": "reeve",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "score_percent": {
+                        "description": "The score, as a percentage.",
+                        "type": "integer",
+                        "example": 90,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "pass_percent": {
+                        "description": "The pass mark the attempt was judged by.",
+                        "type": "integer",
+                        "example": 70,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "rules_version": {
+                        "description": "Edition of the rules the test was built on; empty when none.",
+                        "type": "string",
+                        "example": "Rules of Play 7.0",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "set_name": {
+                        "description": "Name of the test version that was drawn from; empty when none.",
+                        "type": "string",
+                        "example": "Version 3",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "passed": {
+                        "description": "True when the score met the pass mark.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "taken_at": {
+                        "description": "When the attempt was submitted; null when unrecorded.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2026-06-01T10:00:00",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "player_id": {
+                        "description": "The player who took the attempt.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 7002,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "answers_withheld": {
+                        "description": "True when this caller was not given the correct answers of missed questions.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "questions": {
+                        "description": "The questions in the order asked.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/QualAttemptQuestion"
+                        },
+                        "maxItems": 200,
+                        "example": [],
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "QualAttemptDetailEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `QualAttemptDetail`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/QualAttemptDetail"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "QualAttemptListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `QualAttempt`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `QualAttempt` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/QualAttempt"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "QualAttemptOption": {
+                "description": "One answer option as it was shown in an attempt, and whether the player picked it.",
+                "properties": {
+                    "answer_text": {
+                        "description": "The option as it was shown.",
+                        "type": "string",
+                        "example": "A Reeve may not.",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "is_correct": {
+                        "description": "True when the option was correct. Null when the answer key is withheld from this caller for this question.",
+                        "type": [
+                            "boolean",
+                            "null"
+                        ],
+                        "example": true,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "was_selected": {
+                        "description": "True when the player picked this option.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "QualAttemptQuestion": {
+                "description": "One question of an attempt, as it was asked, with the options and what the player picked.",
+                "properties": {
+                    "qual_question_id": {
+                        "description": "The question's id; null when the snapshot has none. The text below is the text at the time.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "question_text": {
+                        "description": "The question as it was asked.",
+                        "type": "string",
+                        "example": "Which weapon may a Reeve measure first?",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "answer_mode": {
+                        "description": "One right answer, or several.",
+                        "type": "string",
+                        "enum": [
+                            "single",
+                            "multi"
+                        ],
+                        "example": "single",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "correct": {
+                        "description": "True when the selected options were exactly the correct ones.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "archived": {
+                        "description": "True when the question has since been archived.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "not_in_live_set": {
+                        "description": "True when the question is no longer in the kingdom's live version of the test.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "options": {
+                        "description": "The options in the order stored for the attempt.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/QualAttemptOption"
+                        },
+                        "maxItems": 50,
+                        "example": [],
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "QualKingdomResult": {
+                "description": "One player's latest attempt in a kingdom's test, for the manager report.",
+                "properties": {
+                    "player_id": {
+                        "description": "The player.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 7002,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "persona": {
+                        "description": "The player's persona.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Sir Alaric",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "park_id": {
+                        "description": "The player's home park; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 210,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "park_name": {
+                        "description": "Name of the home park; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "score_percent": {
+                        "description": "Score of the latest attempt.",
+                        "type": "integer",
+                        "example": 90,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "pass_percent": {
+                        "description": "The pass mark that attempt was judged by.",
+                        "type": "integer",
+                        "example": 70,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "passed": {
+                        "description": "True when the latest attempt passed.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "last_attempt_at": {
+                        "description": "When the latest attempt was submitted; null when unrecorded.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2026-06-01T10:00:00",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "expires_at": {
+                        "description": "When the current pass lapses; null when the player holds no passing result.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2027-06-01T10:00:00",
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "QualKingdomResultListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `QualKingdomResult`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `QualKingdomResult` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/QualKingdomResult"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "QualManager": {
+                "description": "A player the kingdom has named as a qualification test manager.",
+                "properties": {
+                    "qual_manager_id": {
+                        "description": "Manager row id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 5101,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "player_id": {
+                        "description": "The manager's player id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 7002,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "persona": {
+                        "description": "The manager's persona; null when the player is gone.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Sir Alaric",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "park_name": {
+                        "description": "The manager's home park; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "added_at": {
+                        "description": "When the manager was added; null when unrecorded.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2026-03-14T09:00:00",
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "QualManagerListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `QualManager`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `QualManager` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/QualManager"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "QualQuestion": {
+                "description": "A question of the Global Question Library: another kingdom's live question, without its answer key.",
+                "properties": {
+                    "qual_question_id": {
+                        "description": "Question id (the source for a copy).",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 88,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "kingdom_id": {
+                        "description": "The kingdom that shares the question.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 9,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "kingdom_name": {
+                        "description": "Name of that kingdom.",
+                        "type": "string",
+                        "example": "Nine Blades",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "rules_version": {
+                        "description": "Edition of the rules that kingdom's live test is built on; empty when none.",
+                        "type": "string",
+                        "example": "Rules of Play 7.0",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "report_count": {
+                        "description": "Open reports from players about the question.",
+                        "type": "integer",
+                        "example": 0,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "question_text": {
+                        "description": "The question as asked.",
+                        "type": "string",
+                        "example": "Which weapon may a Reeve measure first?",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "answers": {
+                        "description": "The options, text only.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/QualAnswer"
+                        },
+                        "maxItems": 50,
+                        "example": [],
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "QualQuestionBankRow": {
+                "description": "One question in a kingdom's question bank, with its usage figures. It never carries the answer key; read the question for that.",
+                "properties": {
+                    "qual_question_id": {
+                        "description": "Question id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "question_text": {
+                        "description": "The question as asked.",
+                        "type": "string",
+                        "example": "Which weapon may a Reeve measure first?",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "answer_mode": {
+                        "description": "One right answer, or several.",
+                        "type": "string",
+                        "enum": [
+                            "single",
+                            "multi"
+                        ],
+                        "example": "single",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "status": {
+                        "description": "Active questions can be drawn; archived ones cannot.",
+                        "type": "string",
+                        "enum": [
+                            "active",
+                            "archived"
+                        ],
+                        "example": "active",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "created_at": {
+                        "description": "When the question was written; null when unrecorded.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2026-03-14T09:00:00",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "answer_count": {
+                        "description": "How many answer options the question has.",
+                        "type": "integer",
+                        "example": 4,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "correct_count": {
+                        "description": "How many of those options are correct.",
+                        "type": "integer",
+                        "example": 1,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "times_answered": {
+                        "description": "Times the question has been asked in a submitted attempt.",
+                        "type": "integer",
+                        "example": 31,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "times_correct": {
+                        "description": "Times it was answered correctly.",
+                        "type": "integer",
+                        "example": 22,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "report_count": {
+                        "description": "Open reports from players about the question.",
+                        "type": "integer",
+                        "example": 0,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "source_question_id": {
+                        "description": "The library question this one was copied from; null for a question written here.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 88,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "source_kingdom_name": {
+                        "description": "Name of the kingdom the question was copied from; null when none or the kingdom is gone.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Nine Blades",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "in_live": {
+                        "description": "True when the question is in the published version of the test.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "in_draft": {
+                        "description": "True when the question is in the draft version.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "unused": {
+                        "description": "True when the question is in no version at all.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "QualQuestionBankRowListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `QualQuestionBankRow`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `QualQuestionBankRow` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/QualQuestionBankRow"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "QualQuestionListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `QualQuestion`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `QualQuestion` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/QualQuestion"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "QualQuestionReporter": {
+                "description": "One player's report on a question.",
+                "properties": {
+                    "qual_report_id": {
+                        "description": "Report id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 61,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "player_id": {
+                        "description": "The reporting player; null when unknown.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7002,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "persona": {
+                        "description": "The reporter's persona; null when the player is gone.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Sir Alaric",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "reason": {
+                        "description": "Why the question was reported.",
+                        "type": "string",
+                        "enum": [
+                            "wording",
+                            "correct",
+                            "outdated",
+                            "other"
+                        ],
+                        "example": "wording",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "comment": {
+                        "description": "The reporter's note; empty when none.",
+                        "type": "string",
+                        "example": "The wording is ambiguous.",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "created_at": {
+                        "description": "When it was reported; null when unrecorded.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2026-05-01T10:00:00",
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "QualQuestionReports": {
+                "description": "The reports players have filed on one question: totals by reason and who reported it.",
+                "properties": {
+                    "counts": {
+                        "$ref": "#/components/schemas/QualReportCounts",
+                        "description": "Totals by reason.",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "reporters": {
+                        "description": "The reports, newest first (at most 500; `counts.total` is the full number).",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/QualQuestionReporter"
+                        },
+                        "maxItems": 500,
+                        "example": [],
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "QualQuestionReportsEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `QualQuestionReports`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/QualQuestionReports"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "QualQuestionWithKey": {
+                "description": "A question with its answer key. Only routes that require qualification test management return it.",
+                "properties": {
+                    "qual_question_id": {
+                        "description": "Question id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "kingdom_id": {
+                        "description": "The kingdom that owns the question.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 14,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "test_type": {
+                        "description": "Which test the question belongs to.",
+                        "type": "string",
+                        "enum": [
+                            "reeve",
+                            "corpora"
+                        ],
+                        "example": "reeve",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "question_text": {
+                        "description": "The question as asked.",
+                        "type": "string",
+                        "example": "Which weapon may a Reeve measure first?",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "answer_mode": {
+                        "description": "One right answer, or several.",
+                        "type": "string",
+                        "enum": [
+                            "single",
+                            "multi"
+                        ],
+                        "example": "single",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "status": {
+                        "description": "Active questions can be drawn; archived ones cannot.",
+                        "type": "string",
+                        "enum": [
+                            "active",
+                            "archived"
+                        ],
+                        "example": "active",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "answers": {
+                        "description": "The options, with the key.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/QualAnswerKey"
+                        },
+                        "maxItems": 50,
+                        "example": [],
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "QualQuestionWithKeyEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `QualQuestionWithKey`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/QualQuestionWithKey"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "QualReportCounts": {
+                "description": "How many reports a question has, by reason.",
+                "properties": {
+                    "total": {
+                        "description": "All reports.",
+                        "type": "integer",
+                        "example": 3,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "wording": {
+                        "description": "Reports about the wording.",
+                        "type": "integer",
+                        "example": 1,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "correct": {
+                        "description": "Reports that the marked answer is wrong.",
+                        "type": "integer",
+                        "example": 1,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "outdated": {
+                        "description": "Reports that the question is out of date.",
+                        "type": "integer",
+                        "example": 1,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "other": {
+                        "description": "Other reports.",
+                        "type": "integer",
+                        "example": 0,
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "QualResult": {
+                "description": "A player's standing in one kingdom's test: the current passing result, and retakes used.",
+                "properties": {
+                    "test_type": {
+                        "description": "Which test.",
+                        "type": "string",
+                        "enum": [
+                            "reeve",
+                            "corpora"
+                        ],
+                        "example": "reeve",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "qual_result_id": {
+                        "description": "Result id; null when the player has no passing result (only retakes recorded).",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 9101,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "score_percent": {
+                        "description": "Score of the passing result; 0 when there is none.",
+                        "type": "integer",
+                        "example": 90,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "passed_at": {
+                        "description": "When the player passed; null when they have no passing result.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2026-06-01T10:00:00",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "expires_at": {
+                        "description": "When the pass lapses; null when they have no passing result.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2027-06-01T10:00:00",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "expired": {
+                        "description": "True when there is no current pass (none, or lapsed).",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "retake_count": {
+                        "description": "Retakes the player has used.",
+                        "type": "integer",
+                        "example": 1,
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "QualResultListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `QualResult`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `QualResult` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/QualResult"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "QualSet": {
+                "description": "One version (question set) of a kingdom's qualification test.",
+                "properties": {
+                    "qual_set_id": {
+                        "description": "Set id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 41,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "name": {
+                        "description": "The version's name, such as \"Version 3\".",
+                        "type": "string",
+                        "example": "Version 3",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "rules_version": {
+                        "description": "Edition of the rules the version is built on; empty when none.",
+                        "type": "string",
+                        "example": "Rules of Play 7.0",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "status": {
+                        "description": "The published version is the live test; there is at most one draft; retired versions are history.",
+                        "type": "string",
+                        "enum": [
+                            "draft",
+                            "published",
+                            "retired"
+                        ],
+                        "example": "published",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "member_count": {
+                        "description": "Active questions in the version: what a draw can reach.",
+                        "type": "integer",
+                        "example": 48,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "total_count": {
+                        "description": "All questions the version contained, archived ones included.",
+                        "type": "integer",
+                        "example": 50,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "created_at": {
+                        "description": "When the version was created; null when unrecorded.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2026-04-02T10:00:00",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "published_at": {
+                        "description": "When the version went live; null for a draft.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2026-04-03T10:00:00",
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "QualSetListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `QualSet`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `QualSet` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/QualSet"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "QualTestConfiguration": {
+                "description": "The settings of one kingdom's Reeve or Corpora qualification test.",
+                "properties": {
+                    "configured": {
+                        "description": "False when the kingdom never saved a configuration: every other value is then the unsaved default.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "kingdom_id": {
+                        "description": "The kingdom the settings belong to.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 14,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "test_type": {
+                        "description": "Which test.",
+                        "type": "string",
+                        "enum": [
+                            "reeve",
+                            "corpora"
+                        ],
+                        "example": "reeve",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "question_count": {
+                        "description": "How many questions one attempt draws.",
+                        "type": "integer",
+                        "example": 10,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "pass_percent": {
+                        "description": "Score needed to pass, as a percentage.",
+                        "type": "integer",
+                        "example": 70,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "valid_days": {
+                        "description": "Days a passing result stays valid.",
+                        "type": "integer",
+                        "example": 365,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "valid_until": {
+                        "description": "Fixed date every passing result expires on; null when results expire after `valid_days`.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2027-06-30",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "max_retakes": {
+                        "description": "Retakes each player may use; 0 means unlimited.",
+                        "type": "integer",
+                        "example": 0,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "share_questions": {
+                        "description": "True when the kingdom shares its live questions with the Global Question Library (Reeve only).",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "instructions": {
+                        "description": "Text shown to a player before the test; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Open book. Take your time.",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "rules_version": {
+                        "description": "Edition of the rules the test is built on; empty when none.",
+                        "type": "string",
+                        "example": "Rules of Play 7.0",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "show_correct_on_incorrect": {
+                        "description": "True when a player reviewing an attempt may see the correct answers to the questions they missed.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "QualTestConfigurationEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `QualTestConfiguration`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/QualTestConfiguration"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "QualTestPreview": {
+                "description": "A trial draw of a test version, as a manager previews it: random questions with their answer key.",
+                "properties": {
+                    "qual_set_id": {
+                        "description": "The version the draw came from.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 41,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "set_name": {
+                        "description": "Name of that version.",
+                        "type": "string",
+                        "example": "Version 3",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "set_status": {
+                        "description": "Whether it is the draft or the live version.",
+                        "type": "string",
+                        "enum": [
+                            "draft",
+                            "published",
+                            "retired"
+                        ],
+                        "example": "draft",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "rules_version": {
+                        "description": "Edition of the rules the version is built on; empty when none.",
+                        "type": "string",
+                        "example": "Rules of Play 7.0",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "pass_percent": {
+                        "description": "Score needed to pass, as a percentage.",
+                        "type": "integer",
+                        "example": 70,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "question_count": {
+                        "description": "Number of questions drawn.",
+                        "type": "integer",
+                        "example": 10,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "questions": {
+                        "description": "The drawn questions in random order, each with its key.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/QualQuestionWithKey"
+                        },
+                        "maxItems": 200,
+                        "example": [],
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "QualTestPreviewEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `QualTestPreview`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/QualTestPreview"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
                             }
                         }
                     }

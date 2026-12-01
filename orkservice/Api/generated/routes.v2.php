@@ -6,8 +6,8 @@
 return [
     'api_version' => '2.0.0',
     'static' => [
-        'DELETE /v2/me/sessions' => 66,
-        'DELETE /v2/me/sessions/current' => 67,
+        'DELETE /v2/me/sessions' => 73,
+        'DELETE /v2/me/sessions/current' => 74,
         'GET /v2' => 0,
         'GET /v2/attendance-links' => 1,
         'GET /v2/awards' => 4,
@@ -23,77 +23,77 @@ return [
         'GET /v2/events/copy-sources' => 24,
         'GET /v2/events/nearby' => 25,
         'GET /v2/kingdoms' => 37,
-        'GET /v2/live/recent' => 55,
-        'GET /v2/live/stats' => 56,
-        'GET /v2/map/parks' => 57,
-        'GET /v2/me' => 58,
-        'GET /v2/me/attendance/last-class' => 59,
-        'GET /v2/me/authorizations' => 61,
-        'GET /v2/me/dues-notice' => 62,
-        'GET /v2/me/notifications' => 63,
-        'GET /v2/me/rsvps' => 64,
-        'GET /v2/me/sessions' => 65,
-        'GET /v2/occurrences/rsvp-counts' => 69,
-        'GET /v2/openapi.json' => 71,
-        'GET /v2/parks' => 72,
-        'GET /v2/parks/nearby' => 73,
-        'GET /v2/ping' => 90,
-        'GET /v2/players' => 91,
-        'GET /v2/recap/trends' => 114,
-        'GET /v2/recap/weeks' => 115,
-        'GET /v2/recommendations' => 119,
-        'GET /v2/recommendations/count' => 120,
-        'GET /v2/recommendations/deleted' => 121,
-        'GET /v2/recommendations/export.csv' => 122,
-        'GET /v2/recommendations/peers' => 123,
-        'GET /v2/reference/attendance-classes' => 126,
-        'GET /v2/reference/class-levels' => 127,
-        'GET /v2/reference/pride-flags' => 128,
-        'GET /v2/reference/pronouns' => 129,
-        'GET /v2/reference/schedule-categories' => 130,
-        'GET /v2/reference/survey-question-types' => 131,
-        'GET /v2/reference/voting-rules' => 132,
-        'GET /v2/reports/active-kingdoms' => 133,
-        'GET /v2/reports/active-players' => 134,
-        'GET /v2/reports/attendance-summary' => 135,
-        'GET /v2/reports/beltline' => 136,
-        'GET /v2/reports/class-masters' => 137,
-        'GET /v2/reports/closest-parks' => 138,
-        'GET /v2/reports/corpora-qualified' => 139,
-        'GET /v2/reports/crown-qualified' => 140,
-        'GET /v2/reports/custom-awards' => 141,
-        'GET /v2/reports/distinct-player-stats' => 142,
-        'GET /v2/reports/event-attendance' => 143,
-        'GET /v2/reports/guilds' => 144,
-        'GET /v2/reports/heraldry' => 145,
-        'GET /v2/reports/ladder-grid' => 149,
-        'GET /v2/reports/monthly-chart' => 150,
-        'GET /v2/reports/new-player-attendance' => 151,
-        'GET /v2/reports/officer-directory' => 152,
-        'GET /v2/reports/park-attendance' => 153,
-        'GET /v2/reports/park-distance-matrix' => 154,
-        'GET /v2/reports/player-awards' => 155,
-        'GET /v2/reports/player-status-reconciliation' => 156,
-        'GET /v2/reports/reeve-qualified' => 157,
-        'GET /v2/reports/rosters/authorizations' => 158,
-        'GET /v2/reports/rosters/dues-paid' => 159,
-        'GET /v2/reports/top-parks' => 160,
-        'GET /v2/reports/tournaments' => 161,
-        'GET /v2/reports/unit-summary' => 162,
-        'GET /v2/reports/voting-eligible' => 163,
-        'GET /v2/search' => 164,
-        'GET /v2/search/locations' => 165,
-        'GET /v2/units' => 167,
-        'GET /v2/units/activity' => 168,
-        'GET /v2/weather/archive' => 172,
-        'GET /v2/weather/freshness' => 173,
-        'GET /v2/weather/play' => 174,
-        'GET /v2/weather/severities' => 175,
-        'GET /v2/weather/summary' => 176,
-        'GET /v2/weather/upcoming-events' => 177,
-        'POST /v2/me/authorization-checks' => 60,
-        'POST /v2/me/sessions/current/rotate' => 68,
-        'POST /v2/sessions' => 166,
+        'GET /v2/live/recent' => 62,
+        'GET /v2/live/stats' => 63,
+        'GET /v2/map/parks' => 64,
+        'GET /v2/me' => 65,
+        'GET /v2/me/attendance/last-class' => 66,
+        'GET /v2/me/authorizations' => 68,
+        'GET /v2/me/dues-notice' => 69,
+        'GET /v2/me/notifications' => 70,
+        'GET /v2/me/rsvps' => 71,
+        'GET /v2/me/sessions' => 72,
+        'GET /v2/occurrences/rsvp-counts' => 76,
+        'GET /v2/openapi.json' => 78,
+        'GET /v2/parks' => 79,
+        'GET /v2/parks/nearby' => 80,
+        'GET /v2/ping' => 97,
+        'GET /v2/players' => 98,
+        'GET /v2/recap/trends' => 127,
+        'GET /v2/recap/weeks' => 128,
+        'GET /v2/recommendations' => 132,
+        'GET /v2/recommendations/count' => 133,
+        'GET /v2/recommendations/deleted' => 134,
+        'GET /v2/recommendations/export.csv' => 135,
+        'GET /v2/recommendations/peers' => 136,
+        'GET /v2/reference/attendance-classes' => 139,
+        'GET /v2/reference/class-levels' => 140,
+        'GET /v2/reference/pride-flags' => 141,
+        'GET /v2/reference/pronouns' => 142,
+        'GET /v2/reference/schedule-categories' => 143,
+        'GET /v2/reference/survey-question-types' => 144,
+        'GET /v2/reference/voting-rules' => 145,
+        'GET /v2/reports/active-kingdoms' => 146,
+        'GET /v2/reports/active-players' => 147,
+        'GET /v2/reports/attendance-summary' => 148,
+        'GET /v2/reports/beltline' => 149,
+        'GET /v2/reports/class-masters' => 150,
+        'GET /v2/reports/closest-parks' => 151,
+        'GET /v2/reports/corpora-qualified' => 152,
+        'GET /v2/reports/crown-qualified' => 153,
+        'GET /v2/reports/custom-awards' => 154,
+        'GET /v2/reports/distinct-player-stats' => 155,
+        'GET /v2/reports/event-attendance' => 156,
+        'GET /v2/reports/guilds' => 157,
+        'GET /v2/reports/heraldry' => 158,
+        'GET /v2/reports/ladder-grid' => 162,
+        'GET /v2/reports/monthly-chart' => 163,
+        'GET /v2/reports/new-player-attendance' => 164,
+        'GET /v2/reports/officer-directory' => 165,
+        'GET /v2/reports/park-attendance' => 166,
+        'GET /v2/reports/park-distance-matrix' => 167,
+        'GET /v2/reports/player-awards' => 168,
+        'GET /v2/reports/player-status-reconciliation' => 169,
+        'GET /v2/reports/reeve-qualified' => 170,
+        'GET /v2/reports/rosters/authorizations' => 171,
+        'GET /v2/reports/rosters/dues-paid' => 172,
+        'GET /v2/reports/top-parks' => 173,
+        'GET /v2/reports/tournaments' => 174,
+        'GET /v2/reports/unit-summary' => 175,
+        'GET /v2/reports/voting-eligible' => 176,
+        'GET /v2/search' => 177,
+        'GET /v2/search/locations' => 178,
+        'GET /v2/units' => 180,
+        'GET /v2/units/activity' => 181,
+        'GET /v2/weather/archive' => 185,
+        'GET /v2/weather/freshness' => 186,
+        'GET /v2/weather/play' => 187,
+        'GET /v2/weather/severities' => 188,
+        'GET /v2/weather/summary' => 189,
+        'GET /v2/weather/upcoming-events' => 190,
+        'POST /v2/me/authorization-checks' => 67,
+        'POST /v2/me/sessions/current/rotate' => 75,
+        'POST /v2/sessions' => 179,
     ],
     'dynamic' => [
         'DELETE' => [
@@ -102,7 +102,7 @@ return [
                 [
                     'player_id',
                 ],
-                109,
+                116,
             ],
             [
                 '#^/v2/players/(\\d+)/notes/(\\d+)$#D',
@@ -110,7 +110,7 @@ return [
                     'player_id',
                     'note_id',
                 ],
-                110,
+                117,
             ],
         ],
         'GET' => [
@@ -133,21 +133,21 @@ return [
                 [
                     'kingdom_id',
                 ],
-                146,
+                159,
             ],
             [
                 '#^/v2/reports/kingdoms/(\\d+)/park\\-averages$#D',
                 [
                     'kingdom_id',
                 ],
-                147,
+                160,
             ],
             [
                 '#^/v2/reports/kingdoms/(\\d+)/park\\-monthly\\-averages$#D',
                 [
                     'kingdom_id',
                 ],
-                148,
+                161,
             ],
             [
                 '#^/v2/attendance\\-links/by\\-token/([^/]+)/sign\\-ins/me$#D',
@@ -196,42 +196,56 @@ return [
                 [
                     'occurrence_id',
                 ],
-                70,
+                77,
             ],
             [
                 '#^/v2/parks/(\\d+)$#D',
                 [
                     'park_id',
                 ],
-                74,
+                81,
             ],
             [
                 '#^/v2/players/(\\d+)$#D',
                 [
                     'player_id',
                 ],
-                92,
+                99,
+            ],
+            [
+                '#^/v2/qual\\-attempts/(\\d+)$#D',
+                [
+                    'qual_attempt_id',
+                ],
+                123,
+            ],
+            [
+                '#^/v2/qual\\-questions/(\\d+)$#D',
+                [
+                    'qual_question_id',
+                ],
+                124,
             ],
             [
                 '#^/v2/recap/([^/]+)$#D',
                 [
                     'week_start',
                 ],
-                116,
+                129,
             ],
             [
                 '#^/v2/recommendations/(\\d+)$#D',
                 [
                     'recommendation_id',
                 ],
-                124,
+                137,
             ],
             [
                 '#^/v2/units/(\\d+)$#D',
                 [
                     'unit_id',
                 ],
-                169,
+                182,
             ],
             [
                 '#^/v2/bonus\\-credit\\-categories/(\\d+)/adoptions$#D',
@@ -406,259 +420,287 @@ return [
                 [
                     'kingdom_id',
                 ],
-                54,
+                61,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance$#D',
                 [
                     'park_id',
                 ],
-                75,
+                82,
             ],
             [
                 '#^/v2/parks/(\\d+)/calendar$#D',
                 [
                     'park_id',
                 ],
-                81,
+                88,
             ],
             [
                 '#^/v2/parks/(\\d+)/day\\-type$#D',
                 [
                     'park_id',
                 ],
-                82,
+                89,
             ],
             [
                 '#^/v2/parks/(\\d+)/days$#D',
                 [
                     'park_id',
                 ],
-                83,
+                90,
             ],
             [
                 '#^/v2/parks/(\\d+)/events$#D',
                 [
                     'park_id',
                 ],
-                84,
+                91,
             ],
             [
                 '#^/v2/parks/(\\d+)/heraldry$#D',
                 [
                     'park_id',
                 ],
-                85,
+                92,
             ],
             [
                 '#^/v2/parks/(\\d+)/officers$#D',
                 [
                     'park_id',
                 ],
-                86,
+                93,
             ],
             [
                 '#^/v2/parks/(\\d+)/players$#D',
                 [
                     'park_id',
                 ],
-                87,
+                94,
             ],
             [
                 '#^/v2/parks/(\\d+)/weather$#D',
                 [
                     'park_id',
                 ],
-                88,
+                95,
             ],
             [
                 '#^/v2/players/(\\d+)/attendance$#D',
                 [
                     'player_id',
                 ],
-                93,
+                100,
             ],
             [
                 '#^/v2/players/(\\d+)/authorizations$#D',
                 [
                     'player_id',
                 ],
-                94,
+                101,
             ],
             [
                 '#^/v2/players/(\\d+)/awards$#D',
                 [
                     'player_id',
                 ],
-                95,
+                102,
             ],
             [
                 '#^/v2/players/(\\d+)/beltline$#D',
                 [
                     'player_id',
                 ],
-                98,
+                105,
             ],
             [
                 '#^/v2/players/(\\d+)/bonus\\-credits$#D',
                 [
                     'player_id',
                 ],
-                99,
+                106,
             ],
             [
                 '#^/v2/players/(\\d+)/classes$#D',
                 [
                     'player_id',
                 ],
-                100,
+                107,
             ],
             [
                 '#^/v2/players/(\\d+)/dietary\\-preferences$#D',
                 [
                     'player_id',
                 ],
-                101,
+                108,
             ],
             [
                 '#^/v2/players/(\\d+)/dues$#D',
                 [
                     'player_id',
                 ],
-                102,
+                109,
             ],
             [
                 '#^/v2/players/(\\d+)/heraldry$#D',
                 [
                     'player_id',
                 ],
-                104,
+                111,
             ],
             [
                 '#^/v2/players/(\\d+)/ladder\\-progress$#D',
                 [
                     'player_id',
                 ],
-                105,
+                112,
             ],
             [
                 '#^/v2/players/(\\d+)/milestones$#D',
                 [
                     'player_id',
                 ],
-                106,
+                113,
             ],
             [
                 '#^/v2/players/(\\d+)/notes$#D',
                 [
                     'player_id',
                 ],
-                107,
+                114,
             ],
             [
                 '#^/v2/players/(\\d+)/officer\\-roles$#D',
                 [
                     'player_id',
                 ],
-                112,
+                119,
+            ],
+            [
+                '#^/v2/players/(\\d+)/qual\\-attempts$#D',
+                [
+                    'player_id',
+                ],
+                120,
+            ],
+            [
+                '#^/v2/players/(\\d+)/qual\\-results$#D',
+                [
+                    'player_id',
+                ],
+                121,
             ],
             [
                 '#^/v2/players/(\\d+)/voting\\-eligibility$#D',
                 [
                     'player_id',
                 ],
-                113,
+                122,
+            ],
+            [
+                '#^/v2/qual\\-questions/(\\d+)/reports$#D',
+                [
+                    'qual_question_id',
+                ],
+                125,
+            ],
+            [
+                '#^/v2/qual\\-sets/(\\d+)/export\\.txt$#D',
+                [
+                    'qual_set_id',
+                ],
+                126,
             ],
             [
                 '#^/v2/recap/([^/]+)/kingdoms$#D',
                 [
                     'week_start',
                 ],
-                117,
+                130,
             ],
             [
                 '#^/v2/recommendations/(\\d+)/seconds$#D',
                 [
                     'recommendation_id',
                 ],
-                125,
+                138,
             ],
             [
                 '#^/v2/units/(\\d+)/heraldry$#D',
                 [
                     'unit_id',
                 ],
-                170,
+                183,
             ],
             [
                 '#^/v2/units/(\\d+)/members$#D',
                 [
                     'unit_id',
                 ],
-                171,
+                184,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/adjacent\\-dates$#D',
                 [
                     'park_id',
                 ],
-                76,
+                83,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/averages$#D',
                 [
                     'park_id',
                 ],
-                77,
+                84,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/dates$#D',
                 [
                     'park_id',
                 ],
-                78,
+                85,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/field\\-count$#D',
                 [
                     'park_id',
                 ],
-                79,
+                86,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/recent\\-attendees$#D',
                 [
                     'park_id',
                 ],
-                80,
+                87,
             ],
             [
                 '#^/v2/parks/(\\d+)/weather/archive$#D',
                 [
                     'park_id',
                 ],
-                89,
+                96,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/reconciliation$#D',
                 [
                     'player_id',
                 ],
-                96,
+                103,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/revoked$#D',
                 [
                     'player_id',
                 ],
-                97,
+                104,
             ],
             [
                 '#^/v2/players/(\\d+)/dues/standing$#D',
                 [
                     'player_id',
                 ],
-                103,
+                110,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)$#D',
@@ -674,7 +716,7 @@ return [
                     'week_start',
                     'kingdom_id',
                 ],
-                118,
+                131,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)/attendance$#D',
@@ -717,6 +759,62 @@ return [
                 36,
             ],
             [
+                '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/config$#D',
+                [
+                    'kingdom_id',
+                    'type',
+                ],
+                54,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/library$#D',
+                [
+                    'kingdom_id',
+                    'type',
+                ],
+                55,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/managers$#D',
+                [
+                    'kingdom_id',
+                    'type',
+                ],
+                56,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/preview$#D',
+                [
+                    'kingdom_id',
+                    'type',
+                ],
+                57,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/questions$#D',
+                [
+                    'kingdom_id',
+                    'type',
+                ],
+                58,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/results$#D',
+                [
+                    'kingdom_id',
+                    'type',
+                ],
+                59,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/sets$#D',
+                [
+                    'kingdom_id',
+                    'type',
+                ],
+                60,
+            ],
+            [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)/schedule/copy\\-sources$#D',
                 [
                     'event_id',
@@ -732,7 +830,7 @@ return [
                     'player_id',
                     'note_id',
                 ],
-                111,
+                118,
             ],
         ],
         'POST' => [
@@ -741,7 +839,7 @@ return [
                 [
                     'player_id',
                 ],
-                108,
+                115,
             ],
         ],
     ],
@@ -3697,6 +3795,425 @@ return [
             'replaces' => [
                 'Kingdom/GetPrincipalities',
             ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'getKingdomQualTestConfig',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\QualTestsReadResource',
+                'getConfig',
+            ],
+            'scope' => 'qualtests:manage',
+            'policy' => [
+                'name' => 'qualtest.manage',
+                'kingdom' => 'path.kingdom_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'reeve',
+                            'corpora',
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                    'type',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'QualTestConfiguration',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listKingdomQualTestLibrary',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\QualTestsReadResource',
+                'listLibrary',
+            ],
+            'scope' => 'qualtests:manage',
+            'policy' => [
+                'name' => 'qualtest.manage',
+                'kingdom' => 'path.kingdom_id',
+            ],
+            'cost' => 5,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'reeve',
+                            'corpora',
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                    'type',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'QualQuestion',
+                'collection' => true,
+                'meta' => [
+                    'already_have',
+                    'available',
+                    'my_rules_version',
+                    'shared',
+                    'truncated',
+                ],
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listKingdomQualTestManagers',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\QualTestsReadResource',
+                'listManagers',
+            ],
+            'scope' => 'qualtests:manage',
+            'policy' => [
+                'name' => 'qualtest.manage',
+                'kingdom' => 'path.kingdom_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'reeve',
+                            'corpora',
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                    'type',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'QualManager',
+                'collection' => true,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'getKingdomQualTestPreview',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\QualTestsSetsResource',
+                'preview',
+            ],
+            'scope' => 'qualtests:manage',
+            'policy' => [
+                'name' => 'qualtest.manage',
+                'kingdom' => 'path.kingdom_id',
+            ],
+            'cost' => 5,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'reeve',
+                            'corpora',
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                    'type',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'qual_set_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'QualTestPreview',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listKingdomQualTestQuestions',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\QualTestsReadResource',
+                'listQuestions',
+            ],
+            'scope' => 'qualtests:manage',
+            'policy' => [
+                'name' => 'qualtest.manage',
+                'kingdom' => 'path.kingdom_id',
+            ],
+            'cost' => 5,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'reeve',
+                            'corpora',
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                    'type',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'QualQuestionBankRow',
+                'collection' => true,
+                'meta' => [
+                    'truncated',
+                ],
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listKingdomQualTestResults',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\QualTestsAttemptsResource',
+                'listResults',
+            ],
+            'scope' => 'qualtests:manage',
+            'policy' => [
+                'name' => 'qualtest.manage',
+                'kingdom' => 'path.kingdom_id',
+            ],
+            'cost' => 5,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'reeve',
+                            'corpora',
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                    'type',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'QualKingdomResult',
+                'collection' => true,
+                'meta' => [
+                    'active_players',
+                    'active_qualified',
+                    'active_questions',
+                    'flagged_questions',
+                    'pass_rate_6mo',
+                    'pass_rate_6mo_total',
+                    'truncated',
+                ],
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listKingdomQualTestSets',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\QualTestsSetsResource',
+                'listSets',
+            ],
+            'scope' => 'qualtests:manage',
+            'policy' => [
+                'name' => 'qualtest.manage',
+                'kingdom' => 'path.kingdom_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'reeve',
+                            'corpora',
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                    'type',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'QualSet',
+                'collection' => true,
+            ],
+            'replaces' => [],
             'deprecated' => false,
             'sunset' => null,
         ],
@@ -6829,6 +7346,149 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'listPlayerQualAttempts',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\QualTestsAttemptsResource',
+                'listPlayerAttempts',
+            ],
+            'scope' => 'qualtests:take',
+            'policy' => [
+                'any' => [
+                    [
+                        'name' => 'self',
+                        'player' => 'path.player_id',
+                    ],
+                    [
+                        'name' => 'qualtest.manage',
+                        'kingdom' => 'query.kingdom_id',
+                    ],
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'test_type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'reeve',
+                            'corpora',
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'QualAttempt',
+                'collection' => true,
+                'meta' => [
+                    'truncated',
+                ],
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listPlayerQualResults',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\QualTestsAttemptsResource',
+                'listPlayerResults',
+            ],
+            'scope' => 'qualtests:take',
+            'policy' => [
+                'any' => [
+                    [
+                        'name' => 'self',
+                        'player' => 'path.player_id',
+                    ],
+                    [
+                        'name' => 'qualtest.manage',
+                        'kingdom' => 'query.kingdom_id',
+                    ],
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'QualResult',
+                'collection' => true,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'getPlayerVotingEligibility',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\PlayerRecordsResource',
@@ -6884,6 +7544,205 @@ return [
             'deprecated' => false,
             'sunset' => null,
             'person_level' => false,
+        ],
+        [
+            'id' => 'getQualAttempt',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\QualTestsAttemptsResource',
+                'getAttempt',
+            ],
+            'scope' => 'qualtests:take',
+            'policy' => [
+                'name' => 'qualtest.attempt',
+                'attempt' => 'path.qual_attempt_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'qual_attempt_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'qual_attempt_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'QualAttemptDetail',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'getQualQuestion',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\QualTestsReadResource',
+                'getQuestion',
+            ],
+            'scope' => 'qualtests:manage',
+            'policy' => [
+                'name' => 'qualtest.manage',
+                'kingdom' => [
+                    'fact' => 'qual_question',
+                    'id' => 'path.qual_question_id',
+                    'field' => 'kingdom_id',
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'qual_question_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'qual_question_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'QualQuestionWithKey',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listQualQuestionReports',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\QualTestsSetsResource',
+                'listQuestionReports',
+            ],
+            'scope' => 'qualtests:manage',
+            'policy' => [
+                'name' => 'qualtest.manage',
+                'kingdom' => [
+                    'fact' => 'qual_question',
+                    'id' => 'path.qual_question_id',
+                    'field' => 'kingdom_id',
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'qual_question_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'qual_question_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'QualQuestionReports',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'getQualSetExportTxt',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\QualTestsSetsResource',
+                'exportSet',
+            ],
+            'scope' => 'qualtests:manage',
+            'policy' => [
+                'name' => 'qualtest.manage',
+                'kingdom' => [
+                    'fact' => 'qual_set',
+                    'id' => 'path.qual_set_id',
+                    'field' => 'kingdom_id',
+                ],
+            ],
+            'cost' => 5,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'qual_set_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'qual_set_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'stream' => 'text/plain',
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
         ],
         [
             'id' => 'getRecapTrend',
