@@ -15,7 +15,7 @@ require_once dirname(__DIR__, 3) . '/Support/SurveysReadFixture.php';
 final class SurveysRespondentTest extends ApiTestCase
 {
     private const KEY = ['key_type' => 'secret', 'scopes' => ['surveys:respond']];
-    private const CREDIT_KEY = ['key_type' => 'secret', 'scopes' => ['surveys:write']];
+    private const CREDIT_KEY = ['key_type' => 'secret', 'scopes' => ['surveys:read']];
 
     private SurveysReadFixture $sf;
     private int $k;
@@ -211,6 +211,7 @@ final class SurveysRespondentTest extends ApiTestCase
         $this->assertProblem($this->get("/v2/surveys/{$this->survey}/credit", ['grantor_type' => 'kingdom', 'grantor_id' => $this->far], $this->farOfficer, self::CREDIT_KEY), 403, 'forbidden');
         $this->assertProblem($this->get("/v2/surveys/{$this->draft}/credit", ['grantor_type' => 'park', 'grantor_id' => $this->park], $this->parkOfficer, self::CREDIT_KEY), 403, 'forbidden');
         $this->assertProblem($this->get('/v2/surveys/2147000000/credit', [], $this->kOfficer, self::CREDIT_KEY), 404, 'not_found');
+        $this->assertProblem($this->get("/v2/surveys/{$this->survey}/credit", [], $this->kOfficer, ['key_type' => 'secret', 'scopes' => ['surveys:write']]), 403, 'insufficient_scope');
         $this->assertProblem($this->get("/v2/surveys/{$this->survey}/credit", ['grantor_type' => 'park'], $this->parkOfficer, self::CREDIT_KEY), 422, 'validation_failed');
     }
 }

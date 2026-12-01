@@ -243,7 +243,7 @@ final class SurveysRespondentResource
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
         x: [
-            'ork-scope' => 'surveys:write',
+            'ork-scope' => 'surveys:read',
             'ork-policy' => ['name' => 'domain'],
             'ork-cost' => 1,
         ]
