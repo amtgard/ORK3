@@ -197,6 +197,9 @@
     "Player/GetOfficerRoles": [
         "listPlayerOfficerRoles"
     ],
+    "Player/GetPeerAwardRecommendations": [
+        "listRecommendationsPeers"
+    ],
     "Player/GetPlayer": [
         "getPlayer"
     ],
@@ -214,6 +217,9 @@
     ],
     "Player/GetRevokedAwardsForPlayer": [
         "listPlayerRevokedAwards"
+    ],
+    "Player/GetSecondsForRecommendations": [
+        "listRecommendationSeconds"
     ],
     "Player/RemoveNote": [
         "deletePlayerNote"
@@ -322,6 +328,9 @@
     ],
     "Report/ParkAttendanceSinglePark": [
         "getReportParkAttendance"
+    ],
+    "Report/PlayerAwardRecommendations": [
+        "listRecommendations"
     ],
     "Report/PlayerAwards": [
         "listReportsPlayerAwards"

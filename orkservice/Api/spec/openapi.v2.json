@@ -6784,6 +6784,556 @@
                 ]
             }
         },
+        "/v2/recommendations": {
+            "get": {
+                "tags": [
+                    "Recommendations"
+                ],
+                "summary": "List award recommendations for a kingdom, park or player",
+                "description": "Returns the award recommendations of one kingdom (with its counted principalities), one park or one player, grouped by player, award and rank, oldest-first groups last (newest recommendation date first). Exactly one of `kingdom_id`, `park_id` or `player_id` is required. A kingdom that has not made its recommendations public (its `award_recs_public` setting), or whose counted principalities include one that has not, shows them only to its officers with create authority and to admins: anyone else gets 401 without a session token and 403 (404 for a park or player scope) with one. Monarchy Only recommendations are listed only to the officers they are meant for. Dismissed recommendations are included only with `include_dismissed=true`, which needs the same officer authority. Pages use an offset held in the signed cursor: a recommendation added or removed while a client pages through may shift one row.\n\nAccess: scope `recommendations:read`; policy any valid application key, no signed-in user needed; cost 5.",
+                "operationId": "listRecommendations",
+                "parameters": [
+                    {
+                        "name": "kingdom_id",
+                        "in": "query",
+                        "description": "List the recommendations of this kingdom.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 3
+                        }
+                    },
+                    {
+                        "name": "park_id",
+                        "in": "query",
+                        "description": "List the recommendations of players whose home park is this park.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 7
+                        }
+                    },
+                    {
+                        "name": "player_id",
+                        "in": "query",
+                        "description": "List the recommendations of this player.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 12
+                        }
+                    },
+                    {
+                        "name": "include_dismissed",
+                        "in": "query",
+                        "description": "True also lists dismissed recommendations (officers only).",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean",
+                            "default": false,
+                            "example": false
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/Limit"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Cursor"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "One page of recommendation groups.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecommendationGroupListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": []
+                    },
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "recommendations:read",
+                "x-ork-policy": {
+                    "name": "key"
+                },
+                "x-ork-cost": 5,
+                "x-ork-person-level": true,
+                "x-ork-replaces": [
+                    "Report/PlayerAwardRecommendations"
+                ]
+            }
+        },
+        "/v2/recommendations/count": {
+            "get": {
+                "tags": [
+                    "Recommendations"
+                ],
+                "summary": "Count a kingdom's live recommendations",
+                "description": "Returns how many live recommendations of the kingdom (with its counted principalities) the caller may see: the number the website shows on the kingdom's Recommendations tab. When the kingdom keeps its recommendations private and the caller is not one of its officers with create authority (or an admin), only the caller's own recommendations are counted and `mine_only` is true. Monarchy Only recommendations count only for the officers who may see them. Needs a signed-in caller.\n\nAccess: scope `recommendations:read`; policy any signed-in user; cost 1.",
+                "operationId": "getRecommendationsCount",
+                "parameters": [
+                    {
+                        "name": "kingdom_id",
+                        "in": "query",
+                        "description": "The kingdom to count.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 3
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The count.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecommendationCountEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "recommendations:read",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1
+            }
+        },
+        "/v2/recommendations/deleted": {
+            "get": {
+                "tags": [
+                    "Recommendations"
+                ],
+                "summary": "List dismissed recommendations of a kingdom or park",
+                "description": "Returns the dismissed (soft-deleted) recommendations of a kingdom (with its counted principalities) or a park, most recently dismissed first, with who dismissed them. For officers with create authority over that kingdom or park, and admins. Monarchy Only recommendations are listed only to the officers they are meant for. Pages use an offset held in the signed cursor.\n\nAccess: scope `recommendations:read`; policy create authority over the organisation named by type and id (type `query.scope_type`, id `query.scope_id`); cost 1.",
+                "operationId": "listRecommendationsDeleted",
+                "parameters": [
+                    {
+                        "name": "scope_type",
+                        "in": "query",
+                        "description": "Whether `scope_id` is a kingdom or a park.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "kingdom",
+                                "park"
+                            ],
+                            "example": "kingdom"
+                        }
+                    },
+                    {
+                        "name": "scope_id",
+                        "in": "query",
+                        "description": "Kingdom or park id.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 3
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/Limit"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Cursor"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "One page of dismissed recommendations.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecommendationDismissalListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "recommendations:read",
+                "x-ork-policy": {
+                    "name": "org",
+                    "type": "query.scope_type",
+                    "id": "query.scope_id",
+                    "role": "create"
+                },
+                "x-ork-cost": 1
+            }
+        },
+        "/v2/recommendations/export.csv": {
+            "get": {
+                "tags": [
+                    "Recommendations"
+                ],
+                "summary": "Export a kingdom's or park's recommendations as CSV",
+                "description": "Streams every recommendation group of a kingdom (with its counted principalities) or a park as a CSV file, newest first, with the columns of the website's Recommendations Manager export. For officers who may run courts for that kingdom or park (and admins). Give `kingdom_id` or `park_id`. Text cells that a spreadsheet would read as a formula are prefixed with `'`. A file cut short by an error ends with a row starting \"ERROR\". Every call is recorded in the audit log.\n\nAccess: scope `recommendations:read`; policy a court manager for the kingdom or park (kingdom `query.kingdom_id`, park `query.park_id`); cost 25.",
+                "operationId": "getRecommendationsExportCsv",
+                "parameters": [
+                    {
+                        "name": "kingdom_id",
+                        "in": "query",
+                        "description": "Export this kingdom's recommendations.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 3
+                        }
+                    },
+                    {
+                        "name": "park_id",
+                        "in": "query",
+                        "description": "Export the recommendations of players whose home park is this park.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 7
+                        }
+                    },
+                    {
+                        "name": "include_dismissed",
+                        "in": "query",
+                        "description": "True also exports dismissed recommendations.",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean",
+                            "default": false,
+                            "example": false
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The CSV file.",
+                        "content": {
+                            "text/csv": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "recommendations:read",
+                "x-ork-policy": {
+                    "name": "court.scope",
+                    "kingdom": "query.kingdom_id",
+                    "park": "query.park_id"
+                },
+                "x-ork-cost": 25,
+                "x-ork-stream": true
+            }
+        },
+        "/v2/recommendations/peers": {
+            "get": {
+                "tags": [
+                    "Recommendations"
+                ],
+                "summary": "List existing recommendations for the same award",
+                "description": "Returns up to five live recommendations other players already made for this player, award and rank (the caller's own are left out), so a client can warn before a duplicate is filed, as the website's recommend form does. Anonymous recommenders are not named, and Monarchy Only recommendations are listed only to the officers they are meant for. Needs a signed-in caller.\n\nAccess: scope `recommendations:read`; policy any signed-in user; cost 1.",
+                "operationId": "listRecommendationsPeers",
+                "parameters": [
+                    {
+                        "name": "player_id",
+                        "in": "query",
+                        "description": "The recommended player.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 12
+                        }
+                    },
+                    {
+                        "name": "kingdom_award_id",
+                        "in": "query",
+                        "description": "The kingdom award recommended.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 512
+                        }
+                    },
+                    {
+                        "name": "rank",
+                        "in": "query",
+                        "description": "The rank recommended; 0 (the default) for an award without ranks.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 0,
+                            "maximum": 100,
+                            "minimum": 0,
+                            "example": 4
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The existing recommendations (at most five).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecommendationPeerListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "recommendations:read",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/GetPeerAwardRecommendations"
+                ]
+            }
+        },
+        "/v2/recommendations/{recommendation_id}": {
+            "get": {
+                "tags": [
+                    "Recommendations"
+                ],
+                "summary": "Get one award recommendation",
+                "description": "Returns one live recommendation: the recommended player, the award and rank, the reason, the recommender (null when anonymous, except for admins) and its state. Answers 404 when the recommendation does not exist, is dismissed, or the caller may not see it: Monarchy Only recommendations are for the officers they are meant for and their author, and a kingdom that keeps its recommendations private shows them only to its officers with create authority, admins and the author. Needs a signed-in caller.\n\nAccess: scope `recommendations:read`; policy any signed-in user; cost 1.",
+                "operationId": "getRecommendation",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/RecommendationId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The recommendation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecommendationEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "recommendations:read",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1
+            }
+        },
+        "/v2/recommendations/{recommendation_id}/seconds": {
+            "get": {
+                "tags": [
+                    "Recommendations"
+                ],
+                "summary": "List the seconds on a recommendation",
+                "description": "Returns the active seconds (supporting voices) on one live recommendation, oldest first, with each supporter and their notes (at most 500). Answers 404 whenever the recommendation itself would (see getRecommendation): the seconds are read only after the caller is shown to be allowed to see it. Needs a signed-in caller.\n\nAccess: scope `recommendations:read`; policy any signed-in user; cost 1.",
+                "operationId": "listRecommendationSeconds",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/RecommendationId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The seconds, oldest first.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecommendationSecondListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "recommendations:read",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/GetSecondsForRecommendations"
+                ]
+            }
+        },
         "/v2/reference/attendance-classes": {
             "get": {
                 "tags": [
@@ -23951,6 +24501,1104 @@
                         "description": "The `RecapWeekRef` items of this page.",
                         "items": {
                             "$ref": "#/components/schemas/RecapWeekRef"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "Recommendation": {
+                "description": "An award recommendation: who is recommended for what, by whom, why, and its state.",
+                "required": [
+                    "recommendation_id",
+                    "player_id",
+                    "persona",
+                    "park_id",
+                    "park_name",
+                    "kingdom_id",
+                    "kingdom_name",
+                    "award_id",
+                    "kingdom_award_id",
+                    "award_name",
+                    "rank",
+                    "is_ladder",
+                    "date_recommended",
+                    "reason",
+                    "is_anonymous",
+                    "recommended_by_id",
+                    "recommended_by_persona",
+                    "passed_to_local",
+                    "monarchy_only",
+                    "already_has",
+                    "is_retired",
+                    "is_legend",
+                    "seconds_count",
+                    "is_dismissed",
+                    "dismissed_at"
+                ],
+                "properties": {
+                    "recommendation_id": {
+                        "description": "Recommendation id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 40211,
+                        "x-ork-visibility": "public"
+                    },
+                    "player_id": {
+                        "description": "Id of the recommended player.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "persona": {
+                        "description": "Persona of the recommended player.",
+                        "type": "string",
+                        "example": "Bob the Bold",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Home park id of the recommended player; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Home park name of the recommended player; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "Home kingdom id of the recommended player; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Home kingdom name of the recommended player; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    },
+                    "award_id": {
+                        "description": "Award definition id; null when the award has none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 23,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_award_id": {
+                        "description": "The kingdom's own award definition id; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 512,
+                        "x-ork-visibility": "public"
+                    },
+                    "award_name": {
+                        "description": "Award name as the kingdom calls it.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Order of the Rose",
+                        "x-ork-visibility": "public"
+                    },
+                    "rank": {
+                        "description": "Recommended rank of a ladder award; null when no rank is set.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 4,
+                        "x-ork-visibility": "public"
+                    },
+                    "is_ladder": {
+                        "description": "True when the award is a ladder (ranked) award.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    },
+                    "date_recommended": {
+                        "description": "Date the recommendation was made; null when unknown.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-10-04",
+                        "x-ork-visibility": "public"
+                    },
+                    "reason": {
+                        "description": "Why the player is recommended (written by the recommender); null when empty.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Ran the feast hall all weekend.",
+                        "x-ork-visibility": "public"
+                    },
+                    "is_anonymous": {
+                        "description": "True when the recommender asked to stay anonymous.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "recommended_by_id": {
+                        "description": "Player id of the recommender; null when anonymous (except for admins) or unknown.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 4412,
+                        "x-ork-visibility": "public"
+                    },
+                    "recommended_by_persona": {
+                        "description": "Persona of the recommender; null when anonymous (except for admins) or unknown.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Alys of the Vale",
+                        "x-ork-visibility": "public"
+                    },
+                    "passed_to_local": {
+                        "description": "True when the kingdom passed the recommendation down to the local park.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "monarchy_only": {
+                        "description": "Who may see it: everyone allowed to see the kingdom's recommendations, park and kingdom officers, or kingdom officers only.",
+                        "type": "string",
+                        "enum": [
+                            "public",
+                            "park",
+                            "kingdom"
+                        ],
+                        "example": "public",
+                        "x-ork-visibility": "public"
+                    },
+                    "already_has": {
+                        "description": "True when the player already holds the award at or above the recommended rank.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "is_retired": {
+                        "description": "True when the recommended player is inactive.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "is_legend": {
+                        "description": "True when the recommended player is a Legend (In Memoriam).",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "seconds_count": {
+                        "description": "Number of active seconds (supporting voices) on this recommendation.",
+                        "type": "integer",
+                        "example": 2,
+                        "x-ork-visibility": "public"
+                    },
+                    "is_dismissed": {
+                        "description": "True when an officer dismissed it (only listed when dismissed recommendations were asked for).",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "dismissed_at": {
+                        "description": "When it was dismissed; null when it is live.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "is_snoozed": {
+                        "description": "True while the current Monarch and Regent have snoozed it. Officer or admin only.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "officer"
+                    },
+                    "is_on_court": {
+                        "description": "True when it is staged on a court that is not cancelled. Officer or admin only.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "officer"
+                    }
+                },
+                "type": "object"
+            },
+            "RecommendationCount": {
+                "description": "How many live recommendations of a kingdom the caller may see.",
+                "required": [
+                    "kingdom_id",
+                    "count",
+                    "mine_only"
+                ],
+                "properties": {
+                    "kingdom_id": {
+                        "description": "The kingdom counted (its counted principalities included).",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "count": {
+                        "description": "Number of live recommendations counted.",
+                        "type": "integer",
+                        "example": 57,
+                        "x-ork-visibility": "public"
+                    },
+                    "mine_only": {
+                        "description": "True when only the caller's own recommendations were counted (the kingdom keeps its recommendations private and the caller is not one of its officers).",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "RecommendationCountEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `RecommendationCount`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/RecommendationCount"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "RecommendationDismissal": {
+                "description": "A recommendation an officer dismissed, with who dismissed it and when.",
+                "required": [
+                    "recommendation_id",
+                    "player_id",
+                    "persona",
+                    "park_id",
+                    "park_name",
+                    "kingdom_id",
+                    "kingdom_name",
+                    "award_id",
+                    "kingdom_award_id",
+                    "award_name",
+                    "rank",
+                    "date_recommended",
+                    "reason",
+                    "is_anonymous",
+                    "recommended_by_id",
+                    "recommended_by_persona",
+                    "dismissed_at",
+                    "dismissed_by_id",
+                    "dismissed_by_persona"
+                ],
+                "properties": {
+                    "recommendation_id": {
+                        "description": "Recommendation id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 40211,
+                        "x-ork-visibility": "public"
+                    },
+                    "player_id": {
+                        "description": "Id of the recommended player.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "persona": {
+                        "description": "Persona of the recommended player; null when unknown.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Bob the Bold",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Home park id of the recommended player; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Home park name; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "Home kingdom id; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Home kingdom name; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Rising Winds",
+                        "x-ork-visibility": "public"
+                    },
+                    "award_id": {
+                        "description": "Award definition id; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 23,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_award_id": {
+                        "description": "The kingdom's award definition id; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 512,
+                        "x-ork-visibility": "public"
+                    },
+                    "award_name": {
+                        "description": "Award name as the kingdom calls it.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Order of the Rose",
+                        "x-ork-visibility": "public"
+                    },
+                    "rank": {
+                        "description": "Recommended rank; null when no rank is set.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 4,
+                        "x-ork-visibility": "public"
+                    },
+                    "date_recommended": {
+                        "description": "Date it was made; null when unknown.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-10-04",
+                        "x-ork-visibility": "public"
+                    },
+                    "reason": {
+                        "description": "The recommender's reason; null when empty.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Ran the feast hall all weekend.",
+                        "x-ork-visibility": "public"
+                    },
+                    "is_anonymous": {
+                        "description": "True when the recommender asked to stay anonymous.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "recommended_by_id": {
+                        "description": "Recommender's player id; null when anonymous (except for admins) or unknown.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 4412,
+                        "x-ork-visibility": "public"
+                    },
+                    "recommended_by_persona": {
+                        "description": "Recommender's persona; null when anonymous (except for admins) or unknown.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Alys of the Vale",
+                        "x-ork-visibility": "public"
+                    },
+                    "dismissed_at": {
+                        "description": "When it was dismissed.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "example": "2026-11-20T18:04:00Z",
+                        "x-ork-visibility": "public"
+                    },
+                    "dismissed_by_id": {
+                        "description": "Player id of the officer who dismissed it; null when unknown.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 77,
+                        "x-ork-visibility": "public"
+                    },
+                    "dismissed_by_persona": {
+                        "description": "Persona of the officer who dismissed it; null when unknown.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Duke Ironhand",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "RecommendationDismissalListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `RecommendationDismissal`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `RecommendationDismissal` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/RecommendationDismissal"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "RecommendationEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `Recommendation`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/Recommendation"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "RecommendationGroup": {
+                "description": "All visible recommendations of one player for one award at one rank, with a summary.",
+                "required": [
+                    "player_id",
+                    "persona",
+                    "park_id",
+                    "kingdom_award_id",
+                    "award_name",
+                    "rank",
+                    "is_ladder",
+                    "already_has",
+                    "covered_by_master",
+                    "current_rank",
+                    "is_retired",
+                    "is_legend",
+                    "oldest_date",
+                    "oldest_age_days",
+                    "support_count",
+                    "passed_to_local",
+                    "monarchy_only",
+                    "is_dismissed",
+                    "dismissed_at",
+                    "recommendation_ids",
+                    "members"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "Id of the recommended player.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "persona": {
+                        "description": "Persona of the recommended player.",
+                        "type": "string",
+                        "example": "Bob the Bold",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "Home park id of the recommended player; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_award_id": {
+                        "description": "The kingdom's award definition id; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 512,
+                        "x-ork-visibility": "public"
+                    },
+                    "award_name": {
+                        "description": "Award name as the kingdom calls it.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Order of the Rose",
+                        "x-ork-visibility": "public"
+                    },
+                    "rank": {
+                        "description": "Recommended rank; null when no rank is set.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 4,
+                        "x-ork-visibility": "public"
+                    },
+                    "is_ladder": {
+                        "description": "True when the award is a ladder (ranked) award.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    },
+                    "already_has": {
+                        "description": "True when the player already holds the award at or above this rank.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "covered_by_master": {
+                        "description": "True when already_has comes from a Master peerage that covers the ladder.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "current_rank": {
+                        "description": "The rank the player holds when already_has is true; null otherwise.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "is_retired": {
+                        "description": "True when the recommended player is inactive.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "is_legend": {
+                        "description": "True when the recommended player is a Legend (In Memoriam).",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "oldest_date": {
+                        "description": "Date of the oldest member recommendation; null when unknown.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-06-01",
+                        "x-ork-visibility": "public"
+                    },
+                    "oldest_age_days": {
+                        "description": "Age of the oldest member recommendation, in days.",
+                        "type": "integer",
+                        "example": 183,
+                        "x-ork-visibility": "public"
+                    },
+                    "support_count": {
+                        "description": "Distinct supporters beyond the first named recommender (other recommenders and seconders).",
+                        "type": "integer",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "passed_to_local": {
+                        "description": "True when every member was passed down to the local park.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "monarchy_only": {
+                        "description": "The most restricted visibility level among the members.",
+                        "type": "string",
+                        "enum": [
+                            "public",
+                            "park",
+                            "kingdom"
+                        ],
+                        "example": "public",
+                        "x-ork-visibility": "public"
+                    },
+                    "is_dismissed": {
+                        "description": "True when every member was dismissed (only listed when dismissed recommendations were asked for).",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "dismissed_at": {
+                        "description": "Latest dismissal time of a dismissed group; null when live.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "is_snoozed": {
+                        "description": "True while every member is snoozed by the current Monarch and Regent. Officer or admin only.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "officer"
+                    },
+                    "recommendation_ids": {
+                        "description": "Ids of the member recommendations.",
+                        "type": "array",
+                        "items": {
+                            "type": "integer",
+                            "format": "int64"
+                        },
+                        "example": [
+                            40211,
+                            40388
+                        ],
+                        "x-ork-visibility": "public"
+                    },
+                    "members": {
+                        "description": "The member recommendations.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Recommendation"
+                        },
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "RecommendationGroupListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `RecommendationGroup`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `RecommendationGroup` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/RecommendationGroup"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "RecommendationPeer": {
+                "description": "A live recommendation another player already made for the same player, award and rank.",
+                "required": [
+                    "date_recommended",
+                    "is_anonymous",
+                    "recommended_by_persona"
+                ],
+                "properties": {
+                    "date_recommended": {
+                        "description": "Date it was made; null when unknown.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-10-04",
+                        "x-ork-visibility": "public"
+                    },
+                    "is_anonymous": {
+                        "description": "True when the recommender asked to stay anonymous.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "recommended_by_persona": {
+                        "description": "Persona of the recommender; null when anonymous or unknown.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Alys of the Vale",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "RecommendationPeerListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `RecommendationPeer`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `RecommendationPeer` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/RecommendationPeer"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "RecommendationSecond": {
+                "description": "A player's second on a recommendation, with their notes.",
+                "required": [
+                    "second_id",
+                    "supporter_id",
+                    "supporter_persona",
+                    "notes",
+                    "created_at",
+                    "updated_at"
+                ],
+                "properties": {
+                    "second_id": {
+                        "description": "Second id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 9120,
+                        "x-ork-visibility": "public"
+                    },
+                    "supporter_id": {
+                        "description": "Player id of the supporter.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 4412,
+                        "x-ork-visibility": "public"
+                    },
+                    "supporter_persona": {
+                        "description": "Persona of the supporter; null when unknown.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Alys of the Vale",
+                        "x-ork-visibility": "public"
+                    },
+                    "notes": {
+                        "description": "The supporter's notes; null when empty.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Saw it myself.",
+                        "x-ork-visibility": "public"
+                    },
+                    "created_at": {
+                        "description": "When the second was given.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "example": "2026-10-05T14:00:00Z",
+                        "x-ork-visibility": "public"
+                    },
+                    "updated_at": {
+                        "description": "When the notes were last edited; null when never.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "RecommendationSecondListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `RecommendationSecond`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `RecommendationSecond` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/RecommendationSecond"
                         }
                     },
                     "meta": {
