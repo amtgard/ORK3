@@ -241,6 +241,41 @@ class ApiDataEvents extends Ork3
         return $out;
     }
 
+    /**
+     * Past PUBLISHED events of a park (when $park_id > 0) or of a kingdom's own kingdom-level events (no park) that a
+     * new event can be copied from: the 25 whose latest past occurrence is newest, optionally narrowed by a name
+     * fragment. The bound replacement for EventPlanning::ListCopySourceEvents, which hand-escapes `Query` into its SQL
+     * (P2-30); same scope rule, same ordering, same cap.
+     *
+     * @return list<array{event_id:int,name:string,last_start:string,last_end:string,occ_count:int}>
+     */
+    public function copy_sources(int $kingdom_id, int $park_id, ?string $q): array
+    {
+        $this->db->Clear();
+        if ($park_id > 0) {
+            $this->db->pid = $park_id;
+            $scope = 'e.park_id = :pid';
+        } else {
+            $this->db->kid = $kingdom_id;
+            $scope = 'e.kingdom_id = :kid AND (e.park_id IS NULL OR e.park_id = 0)';
+        }
+        $name = '';
+        if ($q !== null && trim($q) !== '') {
+            $this->db->q = '%' . self::likeEscape(trim($q)) . '%';
+            $name = ' AND e.name LIKE :q';
+        }
+        $rs = $this->db->DataSet(
+            'SELECT e.event_id, e.name, MAX(cd.event_start) AS last_start, MAX(cd.event_end) AS last_end,'
+            . ' COUNT(cd.event_calendardetail_id) AS occ_count'
+            . ' FROM ' . DB_PREFIX . 'event e'
+            . ' JOIN ' . DB_PREFIX . 'event_calendardetail cd ON cd.event_id = e.event_id AND cd.event_start < NOW()'
+            . ' WHERE ' . $scope . ' AND ' . self::PUBLISHED . $name
+            . ' GROUP BY e.event_id, e.name'
+            . ' ORDER BY last_start DESC, e.event_id DESC LIMIT 25'
+        );
+        return $this->rows($rs, 'copy_sources');
+    }
+
     /** `\`, `%` and `_` are literal in a LIKE pattern built from caller text (the value itself is bound). */
     private static function likeEscape(string $s): string
     {

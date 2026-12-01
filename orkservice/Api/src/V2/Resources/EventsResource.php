@@ -240,6 +240,55 @@ final class EventsResource
         return Result::collection($items, 'EventSummary', $next);
     }
 
+    #[OA\Get(
+        path: '/v2/events/copy-sources',
+        operationId: 'listEventsCopySources',
+        summary: 'List past events a new event can be copied from',
+        description: 'Returns up to 25 past published events of a park, or the kingdom-level events of a kingdom, newest last '
+            . 'occurrence first, optionally narrowed by a name fragment, to seed a new event from. Only callers who may create '
+            . 'events in that park or kingdom (its officers, admins) may call it.',
+        tags: ['Events'],
+        security: [['orkKey' => [], 'bearer' => []]],
+        parameters: [
+            new OA\Parameter(name: 'scope_type', in: 'query', required: true, description: 'Whether `scope_id` is a park or a kingdom.', schema: new OA\Schema(type: 'string', enum: ['park', 'kingdom'], example: 'park')),
+            new OA\Parameter(name: 'scope_id', in: 'query', required: true, description: 'Id of that park or kingdom.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 7)),
+            new OA\Parameter(name: 'q', in: 'query', required: false, description: 'Part of the event name (up to 100 characters).', schema: new OA\Schema(type: 'string', minLength: 1, maxLength: 100, example: 'Melee')),
+        ],
+        responses: [
+            new OA\Response(response: 200, description: 'The copy sources.', content: new OA\JsonContent(ref: '#/components/schemas/EventCopySourceListEnvelope')),
+            new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
+            new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
+            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
+            new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
+            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+        ],
+        x: [
+            'ork-scope' => 'events:write',
+            'ork-policy' => ['name' => 'org', 'type' => 'query.scope_type', 'id' => 'query.scope_id', 'role' => 'create'],
+            'ork-cost' => 1,
+        ]
+    )]
+    public function listCopySources(Request $request, Context $ctx): Result
+    {
+        $q = $request->input['query'];
+        $id = (int) $q['scope_id'];
+        $isPark = $q['scope_type'] === 'park';
+        $facts = $ctx->domain(\ApiFacts::class);
+        if (($isPark ? $facts->park_scope($id) : $facts->kingdom_scope($id)) === null) {
+            throw new Problem(404, ErrorCodes::NOT_FOUND, $isPark ? 'Park not found' : 'Kingdom not found');
+        }
+        // Bound replacement for EventPlanning::ListCopySourceEvents, which hand-escapes `Query` (P2-30, taint rule);
+        // published events only (P2-28b, as the domain method).
+        $rows = $ctx->domain(\ApiDataEvents::class)->copy_sources($isPark ? 0 : $id, $isPark ? $id : 0, isset($q['q']) ? (string) $q['q'] : null);
+        return Result::collection(array_map(static fn (array $r): array => [
+            'event_id' => (int) $r['event_id'],
+            'name' => (string) $r['name'],
+            'last_start' => M::localDateTime($r['last_start'] ?? null),
+            'last_end' => M::localDateTime($r['last_end'] ?? null),
+            'occurrence_count' => (int) $r['occ_count'],
+        ], $rows), 'EventCopySource');
+    }
+
     // ---- helpers ------------------------------------------------------------------------------------------------
 
     /** A published-events page through \ApiDataEvents::event_page, cursor bound to the operation and the filters. */
