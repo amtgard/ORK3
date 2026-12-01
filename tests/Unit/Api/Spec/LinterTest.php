@@ -261,6 +261,27 @@ final class LinterTest extends TestCase
             'OP-14 missing argument inside all' => ['OP-14', $op($set('x-ork-policy', ['all' => [['name' => 'self'], ['name' => 'admin']]]), $post, 'post')],
             'OP-14 enum literal inside any' => ['OP-14', $op($set('x-ork-policy', ['any' => [['name' => 'player.officer', 'player' => 'path.player_id', 'role' => 'nope'], ['name' => 'admin']]]), $post, 'post')],
             'OP-14 unknown argument holding a fact reference' => ['OP-14', $op($set('x-ork-policy', ['name' => 'self', 'player' => 'path.player_id', 'owner' => ['fact' => 'note', 'id' => 'path.player_id', 'field' => 'player_id']]), '/v2/things/{player_id}', 'patch')],
+            'OP-14 fact reference with a misspelt parent' => ['OP-14', $op($set('x-ork-policy', ['name' => 'self', 'player' => ['fact' => 'note', 'id' => 'path.player_id', 'field' => 'player_id', 'paernt' => 'path.player_id']]), '/v2/things/{player_id}', 'patch')],
+            'OP-14 fact reference without a field' => ['OP-14', $op($set('x-ork-policy', ['name' => 'self', 'player' => ['fact' => 'note', 'id' => 'path.player_id']]), '/v2/things/{player_id}', 'patch')],
+            'OP-14 fact reference with a non-string id' => ['OP-14', $op($set('x-ork-policy', ['name' => 'self', 'player' => ['fact' => 'note', 'id' => 5, 'field' => 'player_id']]), '/v2/things/{player_id}', 'patch')],
+            'OP-06 fact reference whose parent does not resolve' => ['OP-06', $op($set('x-ork-policy', ['name' => 'self', 'player' => ['fact' => 'note', 'id' => 'path.player_id', 'field' => 'player_id', 'parent' => 'path.nope']]), '/v2/things/{player_id}', 'patch')],
+            'OP-15 successor names its own operationId' => ['OP-15', $op(static function (array $o): array {
+                $o['deprecated'] = true;
+                $o['x-ork-successor'] = 'getThing';
+                return $o;
+            })],
+            'OP-15 successor names its own path' => ['OP-15', $op(static function (array $o): array {
+                $o['deprecated'] = true;
+                $o['x-ork-successor'] = '/v2/things/{player_id}';
+                return $o;
+            })],
+            'OP-15 successor is itself deprecated' => ['OP-15', static function (array $d): array {
+                $d['paths']['/v2/things/{player_id}']['get']['deprecated'] = true;
+                $d['paths']['/v2/things/{player_id}']['get']['x-ork-successor'] = 'exportThings';
+                $d['paths']['/v2/things.csv']['get']['deprecated'] = true;
+                $d['paths']['/v2/things.csv']['get']['x-ork-successor'] = 'updateThing';
+                return $d;
+            }],
             'OP-15 deprecated without a successor' => ['OP-15', $op($set('deprecated', true))],
             'OP-15 successor that is neither an operationId nor a path' => ['OP-15', $op(static function (array $o): array {
                 $o['deprecated'] = true;

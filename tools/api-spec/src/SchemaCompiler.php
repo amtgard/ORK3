@@ -124,7 +124,7 @@ final class SchemaCompiler
 
         foreach ($schema as $key => $value) {
             $key = (string) $key;
-            if (in_array($key, ['type', 'nullable', 'items', 'properties', 'required', 'additionalProperties', 'default', 'x-ork-visibility'], true)
+            if (in_array($key, array_merge(self::STRUCTURAL, ['x-ork-visibility']), true)
                 || in_array($key, self::copied(), true) || in_array($key, self::DOC_KEYS, true) || str_starts_with($key, 'x-')) {
                 continue;
             }

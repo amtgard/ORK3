@@ -191,7 +191,7 @@ final class Linter
         $scope = $op['x-ork-scope'] ?? null;
         $this->opAccess($where, $method, $op, $policy, $leaves, $top, $scope);
         $this->opPersonLevel($where, $op, $leaves);
-        $this->opSuccessor($where, $op);
+        $this->opSuccessor($where, $path, $op);
 
         $params = $this->parameters($where, $op, $item);
         $this->opParameters($where, $params);
@@ -332,11 +332,45 @@ final class Linter
         if ($missing !== []) {
             $this->add('OP-14', $where, "policy $name is missing required argument(s) " . implode(', ', $missing));
         }
+        foreach ($leaf as $arg => $v) {
+            if (is_array($v) && array_key_exists('fact', $v)) {
+                $this->factReference($where, $name, (string) $arg, $v);
+            }
+        }
         foreach ($spec['enum'] as $arg => $allowed) {
             $v = $leaf[$arg] ?? null;
             $literal = $v !== null && !is_array($v) && !(is_string($v) && preg_match('/^(path|query|body)\.[A-Za-z0-9_.]+$/', $v) === 1);
             if ($literal && !in_array($v, $allowed, true)) {
                 $this->add('OP-14', $where, "policy $name argument $arg must be one of " . implode('|', $allowed) . ', got ' . json_encode($v));
+            }
+        }
+    }
+
+    /**
+     * OP-14: the inside of a fact reference. Keys are limited to fact, id, field and parent (a misspelt `parent`
+     * would silently drop the parent-ownership check at request time); fact, id and field are required strings;
+     * id and parent are references (checked by OP-06 with every other reference) and may nest a fact reference.
+     * The kind of fact is not checked here: the engine owns that list.
+     */
+    private function factReference(string $where, string $policy, string $arg, array $fact, int $depth = 0): void
+    {
+        $at = "policy $policy argument $arg fact reference";
+        $unknown = array_diff(array_map('strval', array_keys($fact)), ['fact', 'id', 'field', 'parent']);
+        if ($unknown !== []) {
+            $this->add('OP-14', $where, "$at has unknown key(s) " . implode(', ', $unknown) . '; allowed: fact, id, field, parent');
+        }
+        foreach (['fact', 'id', 'field'] as $key) {
+            if (!isset($fact[$key]) || !is_string($fact[$key]) || $fact[$key] === '') {
+                if (!(($key === 'id') && isset($fact[$key]) && is_array($fact[$key]) && array_key_exists('fact', $fact[$key]))) {
+                    $this->add('OP-14', $where, "$at needs a string $key");
+                }
+            }
+        }
+        if ($depth < 8) {
+            foreach (['id', 'parent'] as $key) {
+                if (isset($fact[$key]) && is_array($fact[$key]) && array_key_exists('fact', $fact[$key])) {
+                    $this->factReference($where, $policy, $arg, $fact[$key], $depth + 1);
+                }
             }
         }
     }
@@ -436,7 +470,7 @@ final class Linter
      * OP-15: `deprecated: true` operations declare `x-ork-successor` (an operationId or a path of this document),
      * and `x-ork-successor` appears only on deprecated operations. The kernel sends it as Link rel="successor-version".
      */
-    private function opSuccessor(string $where, array $op): void
+    private function opSuccessor(string $where, string $path, array $op): void
     {
         $deprecated = ($op['deprecated'] ?? false) === true;
         $declared = array_key_exists('x-ork-successor', $op);
@@ -449,21 +483,30 @@ final class Linter
             return;
         }
         $target = $op['x-ork-successor'];
-        $known = is_string($target) && ($this->successorPath($target) !== null);
-        if (!$known) {
+        if (!is_string($target) || $this->successorOps($target) === []) {
             $this->add('OP-15', $where, 'x-ork-successor must be the operationId or the path of another operation in this document, got ' . json_encode($target));
+            return;
+        }
+        if ($target === $path || $target === ($op['operationId'] ?? null)) {
+            $this->add('OP-15', $where, 'x-ork-successor cannot name the operation itself');
+            return;
+        }
+        $live = array_filter($this->successorOps($target), static fn (array $o): bool => ($o['deprecated'] ?? false) !== true);
+        if ($live === []) {
+            $this->add('OP-15', $where, "x-ork-successor $target is itself deprecated; name the live replacement");
         }
     }
 
-    /** @return ?string the path an operationId or a path names in this document, or null */
-    private function successorPath(string $target): ?string
+    /** @return list<array> the operations an operationId (one) or a path (every method) names in this document */
+    private function successorOps(string $target): array
     {
+        $out = [];
         foreach ($this->ops as [$path, , $other]) {
             if ($path === $target || ($other['operationId'] ?? null) === $target) {
-                return $path;
+                $out[] = $other;
             }
         }
-        return null;
+        return $out;
     }
 
     // ----------------------------------------------------------------- parameters

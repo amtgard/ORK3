@@ -36,11 +36,36 @@ final class DomainContractTest extends TestCase
                 $class = $m[1];
                 continue;
             }
+            if ($class !== null && preg_match('/^}/', $line) === 1) {
+                $class = null;
+                continue;
+            }
+            $code = ltrim($line);
+            $isCode = $code !== '' && !str_starts_with($code, '//') && !str_starts_with($code, '*') && !str_starts_with($code, '/*');
+            if ($class !== null && $isCode && preg_match('/\bfunction\b/', $line) === 1
+                && preg_match('/^\s*public (static )?function (\w+)\((.*?)\)(?:: ([\w?]+))?;/', $line) !== 1) {
+                throw new \RuntimeException("3.5 line in $class could not be parsed, fix the plan line or the parser: $line");
+            }
             if ($class !== null && preg_match('/^\s*public (static )?function (\w+)\((.*?)\)(?:: ([\w?]+))?;/', $line, $m) === 1) {
                 $rows["$class::{$m[2]}"] = [$class, $m[2], $m[1] !== '', $m[3], $m[4] ?? ''];
             }
         }
         return $rows;
+    }
+
+    /** A plan default: int, quoted string, [], null/true/false or a defined constant. */
+    private static function literal(string $text): mixed
+    {
+        return match (true) {
+            preg_match('/^-?\d+$/', $text) === 1 => (int) $text,
+            preg_match("/^'(.*)'$/", $text, $m) === 1 => $m[1],
+            $text === '[]' => [],
+            $text === 'null' => null,
+            $text === 'true' => true,
+            $text === 'false' => false,
+            defined($text) => constant($text),
+            default => throw new \RuntimeException("3.5 default $text is not understood by the test"),
+        };
     }
 
     public function testThePlanBlockWasParsed(): void
@@ -69,14 +94,13 @@ final class DomainContractTest extends TestCase
         if (trim($params) !== '') {
             foreach (explode(',', $params) as $p) {
                 $p = trim($p);
-                $hasDefault = str_contains($p, '=');
-                $p = trim(explode('=', $p)[0]);
-                $expected[] = [$p, $hasDefault];
+                $parts = explode('=', $p, 2);
+                $expected[] = [trim($parts[0]), isset($parts[1]) ? [self::literal(trim($parts[1]))] : []];
             }
         }
         $actual = [];
         foreach ($m->getParameters() as $p) {
-            $actual[] = [trim((string) $p->getType() . ' $' . $p->getName()), $p->isDefaultValueAvailable()];
+            $actual[] = [trim((string) $p->getType() . ' $' . $p->getName()), $p->isDefaultValueAvailable() ? [$p->getDefaultValue()] : []];
         }
         $this->assertSame($expected, $actual, "$class::$method params");
 
