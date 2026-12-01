@@ -31,23 +31,34 @@ if (PHP_SAPI !== 'cli') {
 require_once dirname(__DIR__) . '/startup.php';
 require_once dirname(__DIR__) . '/orkservice/Api/autoload.php';
 
-/** Runs the maintenance steps; returns the log line body (counts). $only: '' (all) or 'actor-sessions'. */
-function api_maintenance_run(string $only = ''): string
+/**
+ * Runs the maintenance steps, each in its own try/catch. $only: '' (all) or 'actor-sessions'.
+ *
+ * @param array<string,callable>|null $steps test seam: label => step, replacing the defaults
+ * @return array{line:string,failed:int} the log line body and the number of failed steps
+ */
+function api_maintenance_run(string $only = '', ?array $steps = null): array
 {
-    if ($only === 'actor-sessions') {
-        return sprintf('actor sessions purged %d', (new ApiActorSession())->purge_stale());
+    $steps ??= $only === 'actor-sessions'
+        ? ['actor sessions purged' => fn () => (new ApiActorSession())->purge_stale()]
+        : [
+            'audit rows purged' => fn () => (new ApiAudit())->purge_expired(),
+            'pending key requests expired' => fn () => (new ApiKey())->expire_pending_requests(),
+            'idempotency rows purged' => fn () => (new ApiIdempotency())->purge_expired(),
+            'actor sessions purged' => fn () => (new ApiActorSession())->purge_stale(),
+        ];
+    $parts = [];
+    $failed = 0;
+    foreach ($steps as $label => $step) {
+        // One failing step must not block the others.
+        try {
+            $parts[] = $label . ' ' . (int)$step();
+        } catch (\Throwable $e) {
+            $failed++;
+            $parts[] = $label . ' FAILED (' . get_class($e) . ': ' . $e->getMessage() . ')';
+        }
     }
-    $audit_deleted = (new ApiAudit())->purge_expired();
-    $expired = (new ApiKey())->expire_pending_requests();
-    $idem = (new ApiIdempotency())->purge_expired();
-    $sessions = (new ApiActorSession())->purge_stale();
-    return sprintf(
-        'audit rows purged %d, pending key requests expired %d, idempotency rows purged %d, actor sessions purged %d',
-        $audit_deleted,
-        $expired,
-        $idem,
-        $sessions
-    );
+    return ['line' => implode(', ', $parts), 'failed' => $failed];
 }
 
 // Run only when executed as the script (tests include this file for api_maintenance_run()).
@@ -63,7 +74,7 @@ if (isset($argv[0]) && realpath($argv[0]) === __FILE__) {
         exit(2);
     }
     $start = microtime(true);
-    $line = api_maintenance_run($only);
-    fprintf(STDOUT, "[%s] api-maintenance: %s in %dms\n", gmdate('Y-m-d H:i:s') . ' UTC', $line, round((microtime(true) - $start) * 1000));
-    exit(0);
+    $run = api_maintenance_run($only);
+    fprintf(STDOUT, "[%s] api-maintenance: %s in %dms\n", gmdate('Y-m-d H:i:s') . ' UTC', $run['line'], round((microtime(true) - $start) * 1000));
+    exit($run['failed'] > 0 ? 1 : 0);
 }

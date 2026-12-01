@@ -885,9 +885,48 @@ final class ApiKeyTest extends TestCase
             $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'api_key SET allowed_ips = ? WHERE api_key_id = ?')->execute([$bad, $id]);
             $ips = $this->api->find_by_id($id)['allowed_ips'];
             $this->assertNotSame([], $ips, 'undecodable "' . $bad . '" must not read as "any address"');
-            $this->assertSame(['0.0.0.0/32'], $ips);
+            $this->assertCount(1, $ips);
+            // no client address, including the unspecified and mapped forms, can match the sentinel
+            foreach (['0.0.0.0', '::ffff:0.0.0.0', '::ffff:0:0', '::', '203.0.113.9', '2001:db8::1'] as $client) {
+                $this->assertFalse(\Ork\Api\Auth\KeyAuthenticator::ipInCidr($client, $ips[0]), $client . ' vs ' . $ips[0]);
+            }
         }
         $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'api_key SET allowed_ips = ? WHERE api_key_id = ?')->execute(['[]', $id]);
         $this->assertSame([], $this->api->find_by_id($id)['allowed_ips'], 'a stored empty list is still an empty list');
+    }
+
+    public function testRotatingACorruptActingKeyIsRefusedByValidation(): void
+    {
+        $id = $this->request()['record']['api_key_id'];
+        $this->api->confirm_owner_key($id, $this->owner);
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'api_key SET allowed_ips = ? WHERE api_key_id = ?')->execute(['corrupt', $id]);
+        $r = $this->api->rotate_key($id, 3, $this->admin);
+        $this->assertFalse($r['ok']);
+        $this->assertSame('validation_failed', $r['error']);
+        $n = $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'api_key WHERE rotated_from_id = ' . $id)->fetchColumn();
+        $this->assertSame(0, (int)$n, 'the sentinel is not copied into a successor');
+    }
+
+    public function testRotateRollsBackAndRethrowsOnAnException(): void   // G-12
+    {
+        $oldId = $this->request()['record']['api_key_id'];
+        $this->api->confirm_owner_key($oldId, $this->owner);
+        $api = $this->faulty();
+        $api->hook = function (string $sql) {
+            if (strpos($sql, 'INSERT INTO') !== false) {
+                throw new RuntimeException('lock wait timeout');
+            }
+            return null;
+        };
+        try {
+            $api->rotate_key($oldId, 3, $this->admin);
+            $this->fail('the exception must propagate');
+        } catch (RuntimeException $e) {
+            $this->assertSame('lock wait timeout', $e->getMessage());
+        }
+        // the transaction was rolled back: the row lock is gone and a normal rotate succeeds
+        $ok = $this->api->rotate_key($oldId, 3, $this->admin);
+        $this->assertTrue($ok['ok'], json_encode($ok));
+        $this->kf->track($ok['record']['api_key_id']);
     }
 }

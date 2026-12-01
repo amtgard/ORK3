@@ -22,7 +22,8 @@ class ApiKey extends Ork3
 {
     private const BASE62 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
     private const KEY_RE = '/^ork_(pk|sk)_(live|test)_([0-9A-Za-z]{12})_([0-9A-Za-z]{32})\z/';
-    private const DENY_ALL_RANGE = '0.0.0.0/32';
+    // Not an address: KeyAuthenticator::ipInCidr never matches it (inet_pton fails), and validate_spec refuses it.
+    private const DENY_ALL_RANGE = 'deny-all';
     private const TOUCH_INTERVAL = 60;
     private const PENDING_DAYS = 7;
     private const ACTING_MAX_DAYS = 365;
@@ -418,7 +419,8 @@ class ApiKey extends Ork3
     }
 
     /**
-     * Pending, active and suspended acting keys of a player (a suspended key stays visible so the owner can withdraw consent), without key material, each with
+     * Pending, active and suspended acting keys of a player (a suspended key stays visible so
+     * the owner can withdraw consent), without key material, each with
      * created_by and created_by_persona (the requesting admin) and the computed state.
      */
     public function list_owner_keys(int $owner_id): array
@@ -601,26 +603,31 @@ class ApiKey extends Ork3
             // The "already pending" check and the insert run under a row lock on the old key, so a
             // double-submitted rotate cannot create two pending successors.
             $this->db->BeginTrans();
-            $locked = $this->rows(
-                'SELECT api_key_id FROM ' . DB_PREFIX . 'api_key WHERE api_key_id = :id AND status = \'active\' FOR UPDATE',
-                ['id' => $id]
-            );
-            if (!$locked) {
-                $this->db->RollbackTrans();
-                return $this->fail('conflict', 'Only an active key can be rotated');
-            }
-            $pending = $this->rows(
-                'SELECT api_key_id FROM ' . DB_PREFIX . 'api_key WHERE rotated_from_id = :id AND status = \'pending\'',
-                ['id' => $id]
-            );
-            if ($pending) {
-                $this->db->RollbackTrans();
-                return $this->fail('conflict', 'A rotation of this key is already awaiting the owner');
-            }
-            $r = $this->create_request($spec, $actor_id, $id, $grace_days, true);
-            if (!$r['ok']) {
-                $this->db->RollbackTrans();
-                return $r;
+            try {
+                $locked = $this->rows(
+                    'SELECT api_key_id FROM ' . DB_PREFIX . 'api_key WHERE api_key_id = :id AND status = \'active\' FOR UPDATE',
+                    ['id' => $id]
+                );
+                if (!$locked) {
+                    $this->db->RollbackTrans();
+                    return $this->fail('conflict', 'Only an active key can be rotated');
+                }
+                $pending = $this->rows(
+                    'SELECT api_key_id FROM ' . DB_PREFIX . 'api_key WHERE rotated_from_id = :id AND status = \'pending\'',
+                    ['id' => $id]
+                );
+                if ($pending) {
+                    $this->db->RollbackTrans();
+                    return $this->fail('conflict', 'A rotation of this key is already awaiting the owner');
+                }
+                $r = $this->create_request($spec, $actor_id, $id, $grace_days, true);
+                if (!$r['ok']) {
+                    $this->db->RollbackTrans();
+                    return $r;
+                }
+            } catch (\Throwable $e) {
+                $this->db->RollbackTrans();   // e.g. a lock-wait timeout: nothing half-done survives
+                throw $e;
             }
             if (!$this->db->CommitTrans()) {
                 return $this->fail('internal_error', 'The rotation could not be saved');

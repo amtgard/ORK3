@@ -91,7 +91,8 @@ class Model_ApiKeyOwner extends Model
             return $this->not_found();
         }
         $r = $this->keys()->confirm_owner_key($key_id, $owner_id);
-        if (!empty($r['ok'])) {
+        // When the requesting admin is the owner, ApiKey's activation notice is the one they get.
+        if (!empty($r['ok']) && (int)$row['created_by'] !== $owner_id) {
             $this->notify(
                 (int)$row['created_by'],
                 'api_key_confirmed',

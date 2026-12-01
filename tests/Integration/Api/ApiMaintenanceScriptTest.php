@@ -15,7 +15,31 @@ final class ApiMaintenanceScriptTest extends TestCase
     private function run_script(string $only = ''): string
     {
         require_once dirname(__DIR__, 3) . '/bin/api-maintenance.php';
-        return api_maintenance_run($only);
+        $run = api_maintenance_run($only);
+        $this->assertSame(0, $run['failed'], $run['line']);
+        return $run['line'];
+    }
+
+    public function testAFailingStepDoesNotBlockTheRestAndIsCounted(): void
+    {
+        require_once dirname(__DIR__, 3) . '/bin/api-maintenance.php';
+        $ran = [];
+        $run = api_maintenance_run('', [
+            'first' => function () use (&$ran) {
+                $ran[] = 'first';
+                return 1;
+            },
+            'broken' => function () {
+                throw new RuntimeException('boom');
+            },
+            'last' => function () use (&$ran) {
+                $ran[] = 'last';
+                return 2;
+            },
+        ]);
+        $this->assertSame(['first', 'last'], $ran);
+        $this->assertSame(1, $run['failed']);
+        $this->assertStringContainsString('first 1, broken FAILED (RuntimeException: boom), last 2', $run['line']);
     }
 
     public function testScriptCallsEveryMaintenanceStep(): void
