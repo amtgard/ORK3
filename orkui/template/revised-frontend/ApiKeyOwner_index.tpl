@@ -13,7 +13,7 @@ $__boot = json_encode(['keys' => $__keys, 'csrf' => $KeyPageCsrf ?? '', 'ajax' =
 <style>
 .ako-wrap { max-width: 1100px; margin: 0 auto; padding: 0 16px 40px; }
 .ako-card { background: var(--ork-card-bg); color: var(--ork-text); border: 1px solid var(--ork-border); border-radius: 10px; padding: 16px 18px; margin: 16px 0; }
-.ako-card h2 { margin: 0 0 6px; font-size: 16px; color: var(--ork-text); }
+.ako-card h2 { margin: 0 0 6px; font-size: 16px; color: var(--ork-text);  background: transparent; border: 0; padding: 0; text-shadow: none; border-radius: 0; }
 .ako-card p.ako-sub { margin: 0 0 12px; color: var(--ork-text-secondary); font-size: 13px; }
 .ako-empty { color: var(--ork-text-muted); font-size: 13px; padding: 8px 0; }
 .ako-scopes { margin: 0; padding-left: 16px; font-size: 12px; }
@@ -30,7 +30,8 @@ $__boot = json_encode(['keys' => $__keys, 'csrf' => $KeyPageCsrf ?? '', 'ajax' =
 .ako-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: var(--z-modal, 10100); align-items: center; justify-content: center; padding: 16px; }
 .ako-overlay.ako-open { display: flex; }
 .ako-modal { background: var(--ork-card-bg); color: var(--ork-text); border-radius: 10px; width: 100%; max-width: 520px; padding: 20px; box-shadow: 0 20px 60px rgba(0,0,0,.3); max-height: 90vh; overflow: auto; }
-.ako-modal h3 { margin: 0 0 8px; font-size: 16px; color: var(--ork-text); }
+.ako-modal h3 { margin: 0 0 8px; font-size: 16px; color: var(--ork-text);  background: transparent; border: 0; padding: 0; text-shadow: none; border-radius: 0; }
+html[data-theme="dark"] .ako-card h2, html[data-theme="dark"] .ako-modal h3 { background: transparent; border: 0; color: var(--ork-text); }
 .ako-modal label { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 4px; color: var(--ork-text); }
 .ako-modal input[type=password], .ako-modal textarea { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--ork-border); border-radius: 6px; background: var(--ork-bg-secondary); color: var(--ork-text); font-size: 14px; }
 .ako-modal .ako-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
