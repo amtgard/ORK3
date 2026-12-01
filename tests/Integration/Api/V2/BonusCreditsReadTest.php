@@ -307,4 +307,149 @@ final class BonusCreditsReadTest extends ApiTestCase
         $this->assertProblem($this->get($base, $this->parkOfficer, $q), 404, 'not_found');
         $this->assertProblem($this->get($base, $this->stranger, $q), 403, 'forbidden');
     }
+
+    // ---- dispatch 2: boundary ----------------------------------------------------------------------------------
+
+    public function testBoundaryCasesDispatch2(): void
+    {
+        $this->assertBoundary('listBonusCreditCategoryAdoptions', ['bonus_credit_category_id' => $this->catOrk]);
+        $this->assertBoundary('getKingdomBonusCreditOutsideSetting', ['kingdom_id' => $this->kingdom]);
+        $this->assertBoundary('listKingdomBonusCreditGranters', ['kingdom_id' => $this->kingdom]);
+        $this->assertBoundary('listPlayerBonusCredits', ['player_id' => $this->target]);
+    }
+
+    // ---- read_adoptions ----------------------------------------------------------------------------------------
+
+    public function testAdoptionsAreAdminOnly(): void
+    {
+        $this->fx->insert('bonus_credit_adoption', ['category_id' => $this->catOrk, 'kingdom_id' => $this->kingdom, 'adopted_by' => $this->definer, 'adopted_at' => '2026-11-01 09:00:00']);
+        $path = "/v2/bonus-credit-categories/{$this->catOrk}/adoptions";
+        $r = $this->get($path, $this->admin);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'BonusAdoption');
+        $row = $this->json($r)['data'][0];
+        $this->assertSame($this->kingdom, $row['kingdom_id']);
+        $this->assertSame("BCK{$this->tag}", $row['kingdom_name']);
+        $this->assertSame('2026-11-01T09:00:00', $row['adopted_at']);
+        foreach ([$this->definer, $this->farDefiner, $this->editor, $this->parkOfficer, $this->stranger] as $actor) {
+            $this->assertProblem($this->get($path, $actor), 403, 'forbidden');
+        }
+        $this->assertProblem($this->get('/v2/bonus-credit-categories/4294967290/adoptions', $this->admin), 404, 'not_found');
+        $this->assertProblem($this->get('/v2/bonus-credit-categories/4294967290/adoptions', $this->stranger), 403, 'forbidden');
+    }
+
+    // ---- read_outside_setting ----------------------------------------------------------------------------------
+
+    public function testOutsideSettingTiers(): void
+    {
+        $path = "/v2/kingdoms/{$this->kingdom}/bonus-credit-outside-setting";
+        $r = $this->get($path, $this->definer);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'BonusOutsideSetting');
+        $d = $this->json($r)['data'];
+        $this->assertSame(['effective' => true, 'source' => 'default', 'accepts_outside' => null], array_intersect_key($d, array_flip(['effective', 'source', 'accepts_outside'])));
+        foreach ([$this->editor, $this->granterOne, $this->granterAll, $this->admin] as $actor) {
+            $this->assertSame(200, $this->get($path, $actor)->status);
+        }
+        $this->fx->insert('bonus_credit_kingdom_setting', ['kingdom_id' => $this->kingdom, 'accepts_outside' => 0, 'updated_by' => $this->definer, 'updated_at' => '2026-11-05 10:00:00']);
+        $d = $this->json($this->get($path, $this->definer))['data'];
+        $this->assertSame('own', $d['source']);
+        $this->assertFalse($d['effective']);
+        $this->assertFalse($d['accepts_outside']);
+        $this->assertSame('2026-11-05T10:00:00', $d['updated_at']);
+        foreach ([$this->farDefiner, $this->farOfficer, $this->parkOfficer, $this->stranger] as $actor) {
+            $this->assertProblem($this->get($path, $actor), 403, 'forbidden');
+        }
+        $this->assertProblem($this->get('/v2/kingdoms/4294967290/bonus-credit-outside-setting', $this->admin), 404, 'not_found');
+        $this->assertProblem($this->get('/v2/kingdoms/4294967290/bonus-credit-outside-setting', $this->stranger), 403, 'forbidden');
+    }
+
+    // ---- read_granters -----------------------------------------------------------------------------------------
+
+    public function testGrantersNeedTheAppointAuthority(): void
+    {
+        $path = "/v2/kingdoms/{$this->kingdom}/bonus-credit-granters";
+        foreach ([$this->definer, $this->admin] as $actor) {
+            $r = $this->get($path, $actor);
+            $this->assertSame(200, $r->status, (string) $r->body);
+            $this->assertMatchesSchema($r, 'BonusGranter');
+            $rows = array_column($this->json($r)['data'], null, 'player_id');
+            $this->assertEqualsCanonicalizing([$this->granterAll, $this->granterOne], array_keys($rows));
+            $this->assertTrue($rows[$this->granterAll]['all_credits']);
+            $this->assertNull($rows[$this->granterAll]['bonus_credit_category_id']);
+            $this->assertFalse($rows[$this->granterOne]['all_credits']);
+            $this->assertSame($this->catLive, $rows[$this->granterOne]['bonus_credit_category_id']);
+            $this->assertSame("Live{$this->tag}", $rows[$this->granterOne]['category_name']);
+            $this->assertSame($this->definer, $rows[$this->granterOne]['added_by']);
+        }
+        // EDIT does not appoint, and a granter cannot appoint other granters; nor can another kingdom's CREATE holder.
+        foreach ([$this->editor, $this->granterAll, $this->granterOne, $this->parkOfficer, $this->farDefiner, $this->farOfficer, $this->stranger] as $actor) {
+            $this->assertProblem($this->get($path, $actor), 403, 'forbidden');
+        }
+        $this->assertProblem($this->get('/v2/kingdoms/4294967290/bonus-credit-granters', $this->admin), 404, 'not_found');
+    }
+
+    // ---- read_player_credits -----------------------------------------------------------------------------------
+
+    public function testPlayerCreditsSelfAndOfficers(): void
+    {
+        $path = "/v2/players/{$this->target}/bonus-credits";
+        foreach ([$this->target, $this->parkOfficer, $this->editor, $this->definer, $this->admin] as $actor) {
+            $r = $this->get($path, $actor);
+            $this->assertSame(200, $r->status, "actor $actor: " . $r->body);
+            $this->assertMatchesSchema($r, 'BonusCredit');
+            $this->assertSame([$this->creditTarget], $this->ids($r, 'bonus_credit_id'), 'live credits of this player only');
+            $this->assertFalse($this->json($r)['meta']['truncated']);
+        }
+        // Wrong tenant and strangers: a stranger, another player of the same park, the other kingdom's CREATE holder and park officer.
+        foreach ([$this->stranger, $this->other, $this->farDefiner, $this->farOfficer, $this->farPlayer] as $actor) {
+            $r = $this->get($path, $actor);
+            $this->assertProblem($r, 403, 'forbidden');
+            $this->assertStringNotContainsString("Note{$this->tag}", (string) $r->body, 'the refusal carries no credit data');
+        }
+        // A granter who holds no authorization row is not an "officer" for self_or_officer (catalog, P2-07): refused here though the website shows them.
+        $this->assertProblem($this->get($path, $this->granterAll), 403, 'forbidden');
+        $this->assertProblem($this->get('/v2/players/4294967290/bonus-credits', $this->admin), 404, 'not_found');
+    }
+
+    public function testPlayerCreditsIncludeRevokedNeedsAnOfficer(): void
+    {
+        $path = "/v2/players/{$this->target}/bonus-credits";
+        foreach ([$this->parkOfficer, $this->editor, $this->admin] as $actor) {
+            $r = $this->get($path, $actor, ['include_revoked' => 'true']);
+            $this->assertSame(200, $r->status, (string) $r->body);
+            $this->assertEqualsCanonicalizing([$this->creditTarget, $this->creditRevoked], $this->ids($r, 'bonus_credit_id'));
+            $rev = array_column($this->json($r)['data'], null, 'bonus_credit_id')[$this->creditRevoked];
+            $this->assertSame("Why{$this->tag}", $rev['revoke_note']);
+            $this->assertSame('2026-11-03T00:00:00', $rev['revoked_at']);
+        }
+        // The player themself passes self_or_officer but not player.officer: 403, and nothing revoked leaks.
+        $r = $this->get($path, $this->target, ['include_revoked' => 'true']);
+        $this->assertProblem($r, 403, 'forbidden');
+        $this->assertStringNotContainsString("Why{$this->tag}", (string) $r->body);
+        foreach ([$this->stranger, $this->farOfficer, $this->farDefiner, $this->other] as $actor) {
+            $this->assertProblem($this->get($path, $actor, ['include_revoked' => 'true']), 403, 'forbidden');
+        }
+        $this->assertProblem($this->get($path, $this->parkOfficer, ['include_revoked' => 'maybe']), 422, 'validation_failed');
+    }
+
+    public function testWrappersRefuseAMissingActorDirectly(): void
+    {
+        // The wrappers themselves never trust the caller: actor 0 is a refusal for every read, whatever the policy layer did.
+        $w = new ApiDataBonusCredits();
+        $refused = [
+            $w->read_categories(0, 'ork', 0, false), $w->read_categories(0, 'kingdom', $this->kingdom, false),
+            $w->read_category_credits(0, $this->catLive, 0, 0), $w->read_allowance(0, $this->catLive, $this->target, '', 0),
+            $w->read_adoptions(0, $this->catOrk), $w->read_outside_setting(0, $this->kingdom), $w->read_granters(0, $this->kingdom),
+            $w->read_player_credits(0, $this->target, false),
+        ];
+        foreach ($refused as $i => $r) {
+            $this->assertSame(5, $r['Status'], "wrapper #$i");
+            $this->assertArrayNotHasKey('Items', $r);
+        }
+        // And a real actor with no authority over the target is refused (cross-tenant), not given an empty list.
+        $this->assertSame(5, $w->read_player_credits($this->farOfficer, $this->target, false)['Status']);
+        $this->assertSame(5, $w->read_granters($this->farDefiner, $this->kingdom)['Status']);
+        $this->assertSame(0, $w->read_granters($this->definer, $this->kingdom)['Status']);
+    }
 }

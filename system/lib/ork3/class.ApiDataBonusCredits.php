@@ -164,4 +164,81 @@ class ApiDataBonusCredits extends Ork3
         }
         return self::ok(['Allowance' => $bc->allowance($category_id, $player_id)]);
     }
+
+    /**
+     * The kingdoms that adopted an Amtgard-wide category. Mirrors Controller_BonusCreditAjax::adoptions() (lines 108-114):
+     * ORK admins only (is_ork_admin, else 3). The controller does not look the category up; the API answers 404 for an
+     * unknown id AFTER the admin check, so a non-admin never learns whether a category exists.
+     *
+     * @return array{Status:int, Items?:list<array<string,mixed>>}
+     */
+    public function read_adoptions(int $actor, int $category_id): array
+    {
+        $bc = $this->credits();
+        if ($actor <= 0 || !$bc->isOrkAdmin($actor)) {
+            return self::refuse();
+        }
+        if ($bc->category($category_id) === null) {
+            return self::missing('Credit not found.');
+        }
+        return self::ok(['Items' => $bc->adoptions($category_id)]);
+    }
+
+    /**
+     * A kingdom's outside-credit setting. Mirrors Controller_BonusCreditAjax::options() for a kingdom (lines 44-45, 53-54):
+     * the setting travels with the modal, which opens only for can_define OR can_grant_in_kingdom, else 3.
+     *
+     * @return array{Status:int, Setting?:array<string,mixed>}
+     */
+    public function read_outside_setting(int $actor, int $kingdom_id): array
+    {
+        $bc = $this->credits();
+        if ($actor <= 0 || (!$bc->canDefine($actor, 'kingdom', $kingdom_id) && !$bc->canGrantInKingdom($actor, $kingdom_id))) {
+            return self::refuse();
+        }
+        return self::ok(['Setting' => $bc->outsideCreditSetting($kingdom_id)]);
+    }
+
+    /**
+     * A kingdom's granters. Mirrors Controller_BonusCreditAjax::options() for a kingdom (line 51-52): granters are read only
+     * when can_appoint (CREATE on the kingdom, ADMIN passes, EDIT does not, a granter cannot), else the website sends none.
+     * The API refuses (403) where the website sends an empty list.
+     *
+     * @return array{Status:int, Items?:list<array<string,mixed>>}
+     */
+    public function read_granters(int $actor, int $kingdom_id): array
+    {
+        $bc = $this->credits();
+        if ($actor <= 0 || !$bc->canAppoint($actor, $kingdom_id)) {
+            return self::refuse();
+        }
+        return self::ok(['Items' => $bc->granters($kingdom_id)]);
+    }
+
+    /**
+     * A player's bonus credits. Mirrors Controller_BonusCreditAjax::player() (lines 276-290): the player themself, or an actor who
+     * can_grant at the player's home park (a park with EDIT, a kingdom officer above it, or a granter of the park's kingdom or one
+     * above it), else 3. Revoked credits are an officer's view: the controller silently ignores the flag for the player, the API
+     * refuses it (403) so the caller learns it was not honoured. The home park comes from ApiFacts::player_scope (the same
+     * mundane.park_id Player::player_info reads); a player with no home park has no officer.
+     *
+     * @return array{Status:int, Items?:list<array<string,mixed>>}
+     */
+    public function read_player_credits(int $actor, int $player_id, bool $include_revoked): array
+    {
+        $bc = $this->credits();
+        if ($actor <= 0 || $player_id <= 0) {
+            return self::refuse();
+        }
+        $scope = (new ApiFacts())->player_scope($player_id);
+        $parkId = $scope === null ? 0 : (int) $scope['park_id'];
+        $officer = $parkId > 0 && $bc->canGrant($actor, $parkId);
+        if ($actor !== $player_id && !$officer) {
+            return self::refuse();
+        }
+        if ($include_revoked && !$officer) {
+            return self::refuse();
+        }
+        return self::ok(['Items' => $bc->forPlayer($player_id, $include_revoked)]);
+    }
 }
