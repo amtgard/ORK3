@@ -36,7 +36,7 @@ class ApiDataRosters extends Ork3
      * park is the park and whose home kingdom is the park's kingdom (as the website roster).
      *
      * Filters: `include_inactive` (default false: active players only), `include_legends` (default false: Legends are
-     * not current players), `suspended` (null: all; true: only players under a current suspension; false: only
+     * not current players; true adds every Legend, active flag or not), `suspended` (null: all; true: only players under a current suspension; false: only
      * the others). A suspension whose end date has passed counts as lifted.
      *
      * Each row also carries `officer_roles`: the offices (Monarch, Regent, ...) the player holds in the roster's own
@@ -68,11 +68,17 @@ class ApiDataRosters extends Ork3
             $this->db->pid = $scope_id;
             $where[] = 'm.park_id = :pid AND m.kingdom_id = p.kingdom_id';
         }
-        if (empty($filters['include_inactive'])) {
-            $where[] = 'm.active = 1';
-        }
-        if (empty($filters['include_legends'])) {
+        // A Legend is inactive in production (conversion retires the account), so `include_legends` adds Legends
+        // whatever their active flag, and only Legends: other retired players still need `include_inactive`.
+        $inactive = !empty($filters['include_inactive']);
+        $legends = !empty($filters['include_legends']);
+        if (!$legends) {
             $where[] = 'm.is_legend = 0';
+            if (!$inactive) {
+                $where[] = 'm.active = 1';
+            }
+        } elseif (!$inactive) {
+            $where[] = '(m.active = 1 OR m.is_legend = 1)';
         }
         $current = "(m.suspended = 1 AND (m.suspended_until IS NULL OR m.suspended_until = '0000-00-00' OR m.suspended_until >= CURDATE()))";
         if (($filters['suspended'] ?? null) === true) {

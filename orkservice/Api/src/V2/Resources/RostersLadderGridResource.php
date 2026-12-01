@@ -23,12 +23,17 @@ use Ork\Api\Kernel\Subject;
  */
 final class RostersLadderGridResource
 {
+    /** Hard cap on the rows of one grid (production: about 2000 ladder holders in the largest kingdom). */
+    private const MAX_ROWS = 2500;
+
     #[OA\Get(
         path: '/v2/reports/ladder-grid',
         operationId: 'listReportsLadderGrid',
         summary: 'List the ladder award grid of a kingdom or park',
         description: 'Returns one row per active player (and Legend) of the kingdom or park who holds at least one ladder award, with their '
-            . 'standing in each ladder column, ordered by persona; `meta.columns` describes the columns (the kingdom\'s ladders, kingdom-original '
+            . 'standing in each ladder column, ordered by persona, at most 2500 '
+            . '(the largest kingdom has about 2000; when the cap cuts the list `meta.truncated` is true and `meta.count` holds the full number); '
+            . '`meta.columns` describes the columns (the kingdom\'s ladders, kingdom-original '
             . 'ones included) and `meta.scope_name` names the scope. Pass exactly one of `kingdom_id` and `park_id`. Persona-level award data '
             . 'that player profiles already show. Any signed-in caller may call it, as on the website.',
         tags: ['Reports'],
@@ -51,6 +56,7 @@ final class RostersLadderGridResource
             'ork-cost' => 1,
             'ork-replaces' => ['Report/GetLadderAwardGrid'],
             'ork-list-meta' => [
+                'truncated' => ['type' => 'boolean', 'description' => 'True when the grid was cut at 2500 rows; `count` is then the full number of rows.', 'example' => false],
                 'scope_name' => ['type' => 'string', 'description' => 'Name of the kingdom, or "kingdom — park" for a park.', 'example' => 'Rising Winds — Dragonspire'],
                 'columns' => [
                     'type' => 'array', 'description' => 'The ladder columns, in display order.',
@@ -96,8 +102,10 @@ final class RostersLadderGridResource
             ];
         }
         $knights = ['battle', 'sword', 'crown', 'flame', 'serpent'];
+        $rows = (array) ($r['GridRows'] ?? []);
+        $total = count($rows);
         $items = [];
-        foreach ((array) ($r['GridRows'] ?? []) as $row) {
+        foreach (array_slice($rows, 0, self::MAX_ROWS) as $row) {
             $ranks = [];
             foreach ((array) ($row['Awards'] ?? []) as $col => $a) {
                 $ranks[] = [
@@ -123,7 +131,7 @@ final class RostersLadderGridResource
             ];
         }
         return Result::collection($items, 'RosterLadderGridRow', null, self::perPlayer(...), [
-            'count' => count($items), 'scope_name' => (string) ($r['ScopeName'] ?? ''), 'columns' => $columns,
+            'count' => $total, 'truncated' => $total > count($items), 'scope_name' => (string) ($r['ScopeName'] ?? ''), 'columns' => $columns,
         ]);
     }
 

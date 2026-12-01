@@ -33,7 +33,7 @@ final class RostersResource
         summary: 'List a kingdom\'s player roster',
         description: 'Returns the players whose home is in the kingdom (and, when the kingdom counts its principalities in its statistics, '
             . 'in those principalities), ordered by player id, one page at a time: persona, home park, status, last sign-in and the kingdom '
-            . 'offices each holds. Active players only unless `include_inactive=true`; Legends only with `include_legends=true`; `suspended` '
+            . 'offices each holds. Active players only unless `include_inactive=true`; Legends (whatever their active flag) only with `include_legends=true`; `suspended` '
             . 'narrows to players under a current suspension (true) or the others (false). Real names follow each player\'s own rules '
             . '(always for officers over that player\'s home park or kingdom and admins); the waiver and ban flags are for those officers '
             . 'and admins only. There is no email and never a username. A read only: nothing is written. Any application key with '
@@ -43,7 +43,7 @@ final class RostersResource
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/KingdomId'),
             new OA\Parameter(name: 'include_inactive', in: 'query', required: false, description: 'True also lists retired (inactive) players.', schema: new OA\Schema(type: 'boolean', example: false)),
-            new OA\Parameter(name: 'include_legends', in: 'query', required: false, description: 'True also lists Legends (In Memoriam profiles).', schema: new OA\Schema(type: 'boolean', example: false)),
+            new OA\Parameter(name: 'include_legends', in: 'query', required: false, description: 'True also lists Legends (In Memoriam profiles), retired or not; other retired players still need `include_inactive`.', schema: new OA\Schema(type: 'boolean', example: false)),
             new OA\Parameter(name: 'suspended', in: 'query', required: false, description: 'True keeps only players under a current suspension; false keeps only the others.', schema: new OA\Schema(type: 'boolean', example: true)),
             new OA\Parameter(ref: '#/components/parameters/Limit'),
             new OA\Parameter(ref: '#/components/parameters/Cursor'),
@@ -79,7 +79,7 @@ final class RostersResource
         operationId: 'listParkPlayers',
         summary: 'List a park\'s player roster',
         description: 'Returns the players whose home park is the park, ordered by player id, one page at a time: persona, status, last '
-            . 'sign-in and the park offices each holds. Active players only unless `include_inactive=true`; Legends only with '
+            . 'sign-in and the park offices each holds. Active players only unless `include_inactive=true`; Legends (whatever their active flag) only with '
             . '`include_legends=true`; `suspended` narrows to players under a current suspension (true) or the others (false). Real names '
             . 'follow each player\'s own rules (always for officers over that player\'s home park or kingdom and admins); the waiver and '
             . 'ban flags are for those officers and admins only. There is no email and never a username. A read only: nothing is written. '
@@ -89,7 +89,7 @@ final class RostersResource
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/ParkId'),
             new OA\Parameter(name: 'include_inactive', in: 'query', required: false, description: 'True also lists retired (inactive) players.', schema: new OA\Schema(type: 'boolean', example: false)),
-            new OA\Parameter(name: 'include_legends', in: 'query', required: false, description: 'True also lists Legends (In Memoriam profiles).', schema: new OA\Schema(type: 'boolean', example: false)),
+            new OA\Parameter(name: 'include_legends', in: 'query', required: false, description: 'True also lists Legends (In Memoriam profiles), retired or not; other retired players still need `include_inactive`.', schema: new OA\Schema(type: 'boolean', example: false)),
             new OA\Parameter(name: 'suspended', in: 'query', required: false, description: 'True keeps only players under a current suspension; false keeps only the others.', schema: new OA\Schema(type: 'boolean', example: true)),
             new OA\Parameter(ref: '#/components/parameters/Limit'),
             new OA\Parameter(ref: '#/components/parameters/Cursor'),

@@ -269,7 +269,7 @@ final class RostersReportsResource
         x: [
             'ork-scope' => 'reports:read',
             'ork-policy' => ['name' => 'org', 'type' => 'query.scope_type', 'id' => 'query.scope_id', 'role' => 'edit'],
-            'ork-cost' => 1,
+            'ork-cost' => 5,
             'ork-replaces' => ['Report/GetPlayerStatusReconciliation'],
         ]
     )]
