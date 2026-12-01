@@ -4,9 +4,9 @@
   "private": true,
   "description": "ORK3 front-end asset tooling. Install to pull FullCalendar dist files into the static asset directory.",
   "dependencies": {
-    "@fullcalendar/core": "^6.1.15",
-    "@fullcalendar/daygrid": "^6.1.15",
-    "@fullcalendar/interaction": "^6.1.15",
+    "@fullcalendar/core": "6.1.15",
+    "@fullcalendar/daygrid": "6.1.15",
+    "@fullcalendar/interaction": "6.1.15",
     "@zootools/email-spell-checker": "^1.12.0",
     "rapidoc": "12.3.0"
   },
