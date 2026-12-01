@@ -99,3 +99,38 @@ final class WeatherReadFixture
         $this->weatherParks = [];
     }
 }
+
+/**
+ * In-memory stand-in for the Memcached client behind Ghettocache: remembers what is stored and every key asked
+ * for, so a test can pin the archive cache key and pre-load an archive answer without any network.
+ */
+final class ArchiveTestMemcache
+{
+    /** @var array<string,mixed> */
+    public array $store = [];
+    /** @var list<string> */
+    public array $gets = [];
+
+    public function addServer($host, $port): bool
+    {
+        return true;
+    }
+
+    public function get(string $key): mixed
+    {
+        $this->gets[] = $key;
+        return array_key_exists($key, $this->store) ? $this->store[$key] : false;
+    }
+
+    public function set(string $key, mixed $value, int $expiration = 0): bool
+    {
+        $this->store[$key] = $value;
+        return true;
+    }
+
+    public function delete(string $key): bool
+    {
+        unset($this->store[$key]);
+        return true;
+    }
+}
