@@ -373,7 +373,7 @@ Further abuse controls:
 
 ### 6.6 Audit
 
-- `ork_api_audit`: key lifecycle events, and one row per mutating v2 request (request id, key id, actor, operation id, path parameters, status). No bodies, no secrets.
+- `ork_api_audit`: key lifecycle events, and one row per mutating v2 request (request id, key id, actor, operation id, path parameters, status): a row is written only for a mutating request that reached `PolicyCheck` with a verified key (ruling G-07); refusals before that point (keyless 401, 429, scope 403, precondition 412/428, body or input 400/422) mutate nothing and are counted in `ork_api_usage` and `auth.denied_burst` instead. A future keyless write route must audit itself. No bodies, no secrets.
 - **Sensitive reads are audited too**: one `request.read_sensitive` row per successful request to a route with scope `players:sensitive`, `admin:read` or an export or explorer route, and per request that returned officer-tier person data. The ORK has had compromised officer accounts before; reads are where that abuse shows.
 - **Security signals** are aggregated per minute rather than one row per event: `auth.denied_burst` (failed key or token per IP), `auth.login_failed` and `auth.login_locked` (per key, per username bucket, site-wide), `authz.denied_burst` (policy denials per actor, the signature of id-walking), `origin.denied`, `key.secret_in_browser`. H-07 turns them into needs-attention items.
 - **Retention**: `ork_api_audit` rows are kept 400 days; the `ip` column is truncated to /24 (IPv4) or /48 (IPv6) after 90 days. `ApiAudit::purge_expired()` runs daily from `bin/api-maintenance.php`, scheduled by a host cron line in the F-25 runbook (the repository has no shared job runner; each `bin/*.php` job carries its own cron line).
