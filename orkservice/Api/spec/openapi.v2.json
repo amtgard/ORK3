@@ -414,6 +414,629 @@
                 "x-ork-actor-adds": "officer-only and locals-only items the caller may see, and their restriction flags when the caller is an officer"
             }
         },
+        "/v2/court-reports": {
+            "get": {
+                "tags": [
+                    "Courts"
+                ],
+                "summary": "List completed courts with given honors",
+                "description": "Returns the completed courts of a kingdom or park that gave at least one honor, newest first (at most 500), with the number of honors given. Name `kingdom_id` or `park_id`. The window is `from` to `to` (default: the last six months), at most 366 days. A park report includes kingdom courts that honored players whose home is that park. Signed-in callers only, as on the website: a report names its recipients. Draft, published and unfinished courts never appear.\n\nAccess: scope `courts:read`; policy any signed-in user; cost 5.",
+                "operationId": "listCourtReports",
+                "parameters": [
+                    {
+                        "name": "kingdom_id",
+                        "in": "query",
+                        "description": "The kingdom to report on; required unless `park_id` is given.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 14
+                        }
+                    },
+                    {
+                        "name": "park_id",
+                        "in": "query",
+                        "description": "The park to report on; required unless `kingdom_id` is given.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 210
+                        }
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "First court date to include; defaults to six months before `to`.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-06-01"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Last court date to include; defaults to today.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-12-01"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The reported courts.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CourtReportListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "courts:read",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 5,
+                "x-ork-replaces": [
+                    "Court/GetCourtReportList"
+                ]
+            }
+        },
+        "/v2/court-reports/{court_id}": {
+            "get": {
+                "tags": [
+                    "Courts"
+                ],
+                "summary": "Get the report of a completed court",
+                "description": "Returns one completed court and the honors given at it, in running order: recipient, award, rank, the published citation, who gave it and the scroll and regalia makers, with artisans. Honors whose award was revoked are left out and a citation that would reveal a hidden recommendation is withheld. A court that does not exist or is not complete answers 404. Signed-in callers only, as on the website.\n\nAccess: scope `courts:read`; policy any signed-in user; cost 1.",
+                "operationId": "getCourtReport",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CourtId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The court report.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CourtReportDetailEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "courts:read",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Court/GetCourtReportDetail"
+                ]
+            }
+        },
+        "/v2/courts": {
+            "get": {
+                "tags": [
+                    "Courts"
+                ],
+                "summary": "List courts of a kingdom or park",
+                "description": "Returns the courts of one scope, newest date first (at most 500): header, status, mode and line counts. A park request lists that park's courts only; a kingdom request lists the kingdom's own courts, and `include_park_courts` adds every subordinate park's. Name a kingdom (`kingdom_id`), a park (`park_id`), or both when they agree; naming neither, an unknown one or a park outside the kingdom answers 404. Only a manager of that kingdom or park (kingdom or park editor, or its Monarch, Regent or Prime Minister) and ORK admins may call it. A pure read: it sends no reminder notifications.\n\nAccess: scope `courts:read`; policy a court manager for the kingdom or park (kingdom `query.kingdom_id`, park `query.park_id`); cost 1.",
+                "operationId": "listCourts",
+                "parameters": [
+                    {
+                        "name": "kingdom_id",
+                        "in": "query",
+                        "description": "The kingdom whose courts to list.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 14
+                        }
+                    },
+                    {
+                        "name": "park_id",
+                        "in": "query",
+                        "description": "The park whose courts to list.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 210
+                        }
+                    },
+                    {
+                        "name": "include_park_courts",
+                        "in": "query",
+                        "description": "With a kingdom: also list its parks' courts.",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean",
+                            "default": false,
+                            "example": false
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The courts.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CourtSummaryListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "courts:read",
+                "x-ork-policy": {
+                    "name": "court.scope",
+                    "kingdom": "query.kingdom_id",
+                    "park": "query.park_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Court/GetCourtList"
+                ]
+            }
+        },
+        "/v2/courts/stalled": {
+            "get": {
+                "tags": [
+                    "Courts"
+                ],
+                "summary": "List courts with grants marked but never finalized",
+                "description": "Returns the scope's draft or published courts that have lines marked given (staged) but never finalized, once the three-day grace period after the court date has passed: those honors are not on anyone's record yet. Name a kingdom (`kingdom_id`), a park (`park_id`), or both when they agree; naming neither, an unknown one or a park outside the kingdom answers 404. Only a manager of that kingdom or park (kingdom or park editor, or its Monarch, Regent or Prime Minister) and ORK admins may call it. A pure read: it sends no notifications.\n\nAccess: scope `courts:read`; policy a court manager for the kingdom or park (kingdom `query.kingdom_id`, park `query.park_id`); cost 1.",
+                "operationId": "listStalledCourts",
+                "parameters": [
+                    {
+                        "name": "kingdom_id",
+                        "in": "query",
+                        "description": "The kingdom to check.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 14
+                        }
+                    },
+                    {
+                        "name": "park_id",
+                        "in": "query",
+                        "description": "The park to check.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 210
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The stalled courts.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CourtAttentionListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "courts:read",
+                "x-ork-policy": {
+                    "name": "court.scope",
+                    "kingdom": "query.kingdom_id",
+                    "park": "query.park_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Court/GetStalledCourts"
+                ]
+            }
+        },
+        "/v2/courts/unrecorded": {
+            "get": {
+                "tags": [
+                    "Courts"
+                ],
+                "summary": "List published courts with nothing recorded",
+                "description": "Returns the scope's published courts that are dated in the past (or undated) and have no line marked given or staged: the courts nobody has recorded yet. Name a kingdom (`kingdom_id`), a park (`park_id`), or both when they agree; naming neither, an unknown one or a park outside the kingdom answers 404. Only a manager of that kingdom or park (kingdom or park editor, or its Monarch, Regent or Prime Minister) and ORK admins may call it. A pure read: the reminder notifications the website sent from this list are not sent here.\n\nAccess: scope `courts:read`; policy a court manager for the kingdom or park (kingdom `query.kingdom_id`, park `query.park_id`); cost 1.",
+                "operationId": "listUnrecordedCourts",
+                "parameters": [
+                    {
+                        "name": "kingdom_id",
+                        "in": "query",
+                        "description": "The kingdom to check.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 14
+                        }
+                    },
+                    {
+                        "name": "park_id",
+                        "in": "query",
+                        "description": "The park to check.",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 210
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The unrecorded courts.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CourtAttentionListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "courts:read",
+                "x-ork-policy": {
+                    "name": "court.scope",
+                    "kingdom": "query.kingdom_id",
+                    "park": "query.park_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Court/GetUnrecordedCourts"
+                ]
+            }
+        },
+        "/v2/courts/{court_id}": {
+            "get": {
+                "tags": [
+                    "Courts"
+                ],
+                "summary": "Get a court with its agenda",
+                "description": "Returns one court: its header, every line in running order (each with its version as `etag`) and its notes. A line backed by a Monarchy Only recommendation the caller may not see comes back without the reason and recommender, and a manager who is that line's recipient does not learn a hidden recommendation backs it. Only a manager of the court's kingdom or park and ORK admins may call it.\n\nAccess: scope `courts:read`; policy a manager of the court (court `path.court_id`); cost 1.",
+                "operationId": "getCourt",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CourtId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The court.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CourtEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "courts:read",
+                "x-ork-policy": {
+                    "name": "court.manage",
+                    "court": "path.court_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Court/GetCourtDetail",
+                    "Court/GetCourtAwards",
+                    "Court/GetCourtNotes"
+                ]
+            }
+        },
+        "/v2/courts/{court_id}/lines": {
+            "get": {
+                "tags": [
+                    "Courts"
+                ],
+                "summary": "List the lines of a court",
+                "description": "Returns every agenda line of the court in running order (at most 1000), each with its version in the body as `etag` (`\"rv-<n>\"`, the exact value a client sends in `If-Match` when changing the line). The caller is the viewer: a line backed by a Monarchy Only recommendation they may not see comes back without the reason and recommender, and a manager who is the line's recipient does not learn a hidden recommendation backs it. Only a manager of the court's kingdom or park and ORK admins may call it.\n\nAccess: scope `courts:read`; policy a manager of the court (court `path.court_id`); cost 1.",
+                "operationId": "listCourtLines",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CourtId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The lines.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CourtLineListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "courts:read",
+                "x-ork-policy": {
+                    "name": "court.manage",
+                    "court": "path.court_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Court/GetCourtAwards"
+                ]
+            }
+        },
+        "/v2/courts/{court_id}/notes": {
+            "get": {
+                "tags": [
+                    "Courts"
+                ],
+                "summary": "List the notes of a court",
+                "description": "Returns the court's agenda notes in running order (at most 500). Notes share the running order with the lines through `sort_order`. Only a manager of the court's kingdom or park and ORK admins may call it.\n\nAccess: scope `courts:read`; policy a manager of the court (court `path.court_id`); cost 1.",
+                "operationId": "listCourtNotes",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CourtId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The notes.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CourtNoteListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "courts:read",
+                "x-ork-policy": {
+                    "name": "court.manage",
+                    "court": "path.court_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Court/GetCourtNotes"
+                ]
+            }
+        },
+        "/v2/courts/{court_id}/state": {
+            "get": {
+                "tags": [
+                    "Courts"
+                ],
+                "summary": "Get the live state of a court",
+                "description": "Returns the cheap heartbeat the multi-manager planner polls: the court status and mode and, for every line, its status, order, giver and version. `version` changes on any edit, reorder, add or remove of a line or note, and is sent as the ETag, so a client polls with `If-None-Match` and gets 304 while nothing changed. Writes nothing (the website's presence heartbeat is a separate write). Only a manager of the court's kingdom or park and ORK admins may call it.\n\nAccess: scope `courts:read`; policy a manager of the court (court `path.court_id`); cost 1.",
+                "operationId": "getCourtState",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CourtId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The court state.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CourtStateEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "304": {
+                        "description": "Nothing changed since the ETag in If-None-Match."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "courts:read",
+                "x-ork-policy": {
+                    "name": "court.manage",
+                    "court": "path.court_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Court/GetCourtState"
+                ]
+            }
+        },
         "/v2/era-phoenice/dates/{date}": {
             "get": {
                 "tags": [
@@ -6871,6 +7494,1512 @@
                         "description": "The `ClassLevel` items of this page.",
                         "items": {
                             "$ref": "#/components/schemas/ClassLevel"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "Court": {
+                "description": "One court with its agenda: header, lines and notes.",
+                "properties": {
+                    "court_id": {
+                        "description": "Court id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 4101,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "kingdom_id": {
+                        "description": "Owning kingdom.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 14,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "park_id": {
+                        "description": "Owning park; null for a kingdom court.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": null,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "name": {
+                        "description": "Court name.",
+                        "type": "string",
+                        "example": "Crown Court",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "court_date": {
+                        "description": "Date the court is or was held; null when undated.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-12-20",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "held_before_today": {
+                        "description": "True when the court date is in the past.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "status": {
+                        "description": "Court status.",
+                        "type": "string",
+                        "enum": [
+                            "draft",
+                            "published",
+                            "complete"
+                        ],
+                        "example": "published",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "mode": {
+                        "description": "Planning mode.",
+                        "type": "string",
+                        "enum": [
+                            "run",
+                            "plan"
+                        ],
+                        "example": "plan",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "occurrence_id": {
+                        "description": "The event occurrence the court belongs to; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3301,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "event_name": {
+                        "description": "Name of that event; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Midwinter Coronation",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "park_name": {
+                        "description": "Name of the owning park; null for a kingdom court.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "kingdom_name": {
+                        "description": "Name of the owning kingdom.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Crystal Groves",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "created_by_id": {
+                        "description": "Player id of the court's creator; null when unknown.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7006,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "recorder_id": {
+                        "description": "Player id of the designated recorder; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7005,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "recorder_persona": {
+                        "description": "Persona of the recorder; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Scribe Ansel",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "last_printed_at": {
+                        "description": "When the agenda was last printed; null when never.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "local-date-time",
+                        "example": "2026-12-01T10:30:00",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "last_printed_award_count": {
+                        "description": "Line count at the last print; null when never printed.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "example": 11,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "lines": {
+                        "description": "The agenda lines in running order. Hidden recommendation text is withheld for this caller.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CourtLine"
+                        },
+                        "maxItems": 1000,
+                        "example": [],
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "notes": {
+                        "description": "The agenda notes in running order.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CourtNote"
+                        },
+                        "maxItems": 500,
+                        "example": [],
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "CourtArtisan": {
+                "description": "A person credited on a court line for its scroll or regalia work.",
+                "properties": {
+                    "artisan_id": {
+                        "description": "Artisan credit id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 5301,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "player_id": {
+                        "description": "The artisan's player id; null when the record has none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7001,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "persona": {
+                        "description": "The artisan's persona; null when unknown.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Maker Brightwater",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "is_legend": {
+                        "description": "True when the artisan is a Legend (In Memoriam).",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "contribution": {
+                        "description": "What the artisan contributed, as typed by the court manager.",
+                        "type": "string",
+                        "example": "Calligraphy",
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "CourtAttention": {
+                "description": "A court that needs recording: nothing recorded yet, or grants marked but never finalized.",
+                "properties": {
+                    "court_id": {
+                        "description": "Court id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 4101,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "name": {
+                        "description": "Court name.",
+                        "type": "string",
+                        "example": "Crown Court",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "court_date": {
+                        "description": "Date of the court; null when undated.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-11-01",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "park_id": {
+                        "description": "The owning park; null for a kingdom court.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": null,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "status": {
+                        "description": "Court status.",
+                        "type": "string",
+                        "enum": [
+                            "draft",
+                            "published",
+                            "complete"
+                        ],
+                        "example": "published",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "staged_count": {
+                        "description": "Lines marked given but not finalized (0 on an unrecorded court).",
+                        "type": "integer",
+                        "example": 0,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "days_since": {
+                        "description": "Days since the court date (0 when undated or today).",
+                        "type": "integer",
+                        "example": 18,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "recorder_id": {
+                        "description": "Player id of the court's recorder; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7005,
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "CourtAttentionListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `CourtAttention`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `CourtAttention` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/CourtAttention"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "CourtEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `Court`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/Court"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "CourtLine": {
+                "description": "One planned or recorded award on a court agenda. Hidden recommendation text is withheld for a manager who may not see it.",
+                "properties": {
+                    "line_id": {
+                        "description": "Court line id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 9101,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "etag": {
+                        "description": "The line's version as an entity tag, exactly the value to send in If-Match on a write.",
+                        "type": "string",
+                        "example": "\"rv-4\"",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "recipient_id": {
+                        "description": "The recipient's player id; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7002,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "recipient_persona": {
+                        "description": "The recipient's persona; null when unknown.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Sir Alaric",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "recipient_is_legend": {
+                        "description": "True when the recipient is a Legend (In Memoriam).",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "recipient_park_abbreviation": {
+                        "description": "Abbreviation of the recipient's home park; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "DS",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "kingdom_award_id": {
+                        "description": "The kingdom award being given; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 412,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "award_id": {
+                        "description": "The base award id behind the kingdom award; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "award_name": {
+                        "description": "Name of the award; null when unknown.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Order of the Griffin",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "is_ladder": {
+                        "description": "True when the award is a ladder (ranked) award.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "is_title": {
+                        "description": "True when the award is a title.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "peerage": {
+                        "description": "Peerage the award belongs to; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Knight",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "rank": {
+                        "description": "Rank being given (0 for a non-ladder award).",
+                        "type": "integer",
+                        "example": 3,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "recommendation_id": {
+                        "description": "The recommendation backing the line; null for a walk-on or when hidden from this manager.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 6001,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "is_walk_on": {
+                        "description": "True when no recommendation backs the line.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "sort_order": {
+                        "description": "Position in the running order, shared with the notes.",
+                        "type": "integer",
+                        "example": 2,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "given_by_id": {
+                        "description": "Player id of the giver captured for the line; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7003,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "given_by_persona": {
+                        "description": "Persona of the giver; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "King Aurelian",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "pass_to_local": {
+                        "description": "True when the line is marked to be passed to the recipient's local park.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "notes": {
+                        "description": "Private planning notes; null when empty.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Bring the green scroll.",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "public_comment": {
+                        "description": "The citation to publish; null when empty. A hidden recommendation reason is never returned here.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "For service to the realm.",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "public_comment_cleared": {
+                        "description": "True when a manager deliberately cleared the citation.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "status": {
+                        "description": "Line status.",
+                        "type": "string",
+                        "enum": [
+                            "planned",
+                            "announced",
+                            "staged",
+                            "given",
+                            "cancelled"
+                        ],
+                        "example": "planned",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "scroll_status": {
+                        "description": "Scroll tracking: 0 not started, 1 in progress, 2 done.",
+                        "type": "integer",
+                        "example": 1,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "regalia_status": {
+                        "description": "Regalia tracking: 0 not started, 1 in progress, 2 done.",
+                        "type": "integer",
+                        "example": 0,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "scroll_maker_id": {
+                        "description": "Player id of the scroll maker; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7004,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "scroll_maker_persona": {
+                        "description": "Persona of the scroll maker; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Maker Brightwater",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "regalia_maker_id": {
+                        "description": "Player id of the regalia maker; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": null,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "regalia_maker_persona": {
+                        "description": "Persona of the regalia maker; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "rec_reason": {
+                        "description": "The backing recommendation's reason; null when none or when the recommendation is hidden from this manager.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Ran the feast.",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "rec_monarchy_only": {
+                        "description": "True when the backing recommendation is Monarchy Only and hidden from this manager (false for the recipient).",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "rec_by_persona": {
+                        "description": "Persona of the recommender; null when masked, hidden or none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Lady Brigid",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "artisans": {
+                        "description": "Artisans credited on the line.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CourtArtisan"
+                        },
+                        "maxItems": 50,
+                        "example": [],
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "CourtLineListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `CourtLine`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `CourtLine` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/CourtLine"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "CourtNote": {
+                "description": "A free-text note on a court agenda, ordered with the lines by sort order.",
+                "properties": {
+                    "court_note_id": {
+                        "description": "Court note id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 8101,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "title": {
+                        "description": "Note title.",
+                        "type": "string",
+                        "example": "Opening address",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "details": {
+                        "description": "Note body; null when empty.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Welcome the visiting monarch.",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "sort_order": {
+                        "description": "Position in the running order, shared with the lines.",
+                        "type": "integer",
+                        "example": 3,
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "CourtNoteListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `CourtNote`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `CourtNote` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/CourtNote"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "CourtReport": {
+                "description": "A completed court in the court report list.",
+                "properties": {
+                    "court_id": {
+                        "description": "Court id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 4101,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "name": {
+                        "description": "Court name.",
+                        "type": "string",
+                        "example": "Crown Court",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "court_date": {
+                        "description": "Date the court was held; null when undated.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-11-08",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "kingdom_id": {
+                        "description": "Owning kingdom.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 14,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "park_id": {
+                        "description": "Owning park; null for a kingdom court.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": null,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "park_name": {
+                        "description": "Name of the owning park; null for a kingdom court.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "event_name": {
+                        "description": "Name of the event the court belonged to; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Midwinter Coronation",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "given_count": {
+                        "description": "Honors given at the court (revoked ones excluded).",
+                        "type": "integer",
+                        "example": 9,
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "CourtReportArtisan": {
+                "description": "An artisan credited on a reported honor.",
+                "properties": {
+                    "player_id": {
+                        "description": "The artisan's player id; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7001,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "persona": {
+                        "description": "The artisan's persona; null when unknown.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Maker Brightwater",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "contribution": {
+                        "description": "What the artisan contributed.",
+                        "type": "string",
+                        "example": "Calligraphy",
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "CourtReportAward": {
+                "description": "One honor given at a completed court.",
+                "properties": {
+                    "line_id": {
+                        "description": "Court line id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 9101,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "recipient_id": {
+                        "description": "The recipient's player id; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7002,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "recipient_persona": {
+                        "description": "The recipient's persona; null when unknown.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Sir Alaric",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "recipient_park_abbreviation": {
+                        "description": "Abbreviation of the recipient's home park; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "DS",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "award_name": {
+                        "description": "Name of the award; null when unknown.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Order of the Griffin",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "is_ladder": {
+                        "description": "True when the award is a ladder (ranked) award.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "rank": {
+                        "description": "Rank given (0 for a non-ladder award).",
+                        "type": "integer",
+                        "example": 3,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "citation": {
+                        "description": "The published citation; null when empty or when it would reveal a hidden recommendation.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "For service to the realm.",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "given_by_id": {
+                        "description": "Player id of the giver; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7003,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "given_by_persona": {
+                        "description": "Persona of the giver; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "King Aurelian",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "scroll_maker_persona": {
+                        "description": "Persona of the scroll maker; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Maker Brightwater",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "regalia_maker_persona": {
+                        "description": "Persona of the regalia maker; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "artisans": {
+                        "description": "Artisans credited on the honor.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CourtReportArtisan"
+                        },
+                        "maxItems": 50,
+                        "example": [],
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "CourtReportDetail": {
+                "description": "A completed court and the honors given at it.",
+                "properties": {
+                    "court_id": {
+                        "description": "Court id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 4101,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "name": {
+                        "description": "Court name.",
+                        "type": "string",
+                        "example": "Crown Court",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "court_date": {
+                        "description": "Date the court was held; null when undated.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-11-08",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "kingdom_id": {
+                        "description": "Owning kingdom.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 14,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "kingdom_name": {
+                        "description": "Name of the owning kingdom.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Crystal Groves",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "park_id": {
+                        "description": "Owning park; null for a kingdom court.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": null,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "park_name": {
+                        "description": "Name of the owning park; null for a kingdom court.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "event_name": {
+                        "description": "Name of the event the court belonged to; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Midwinter Coronation",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "awards": {
+                        "description": "The honors given, in running order (revoked ones excluded).",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CourtReportAward"
+                        },
+                        "maxItems": 1000,
+                        "example": [],
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "CourtReportDetailEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `CourtReportDetail`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/CourtReportDetail"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "CourtReportListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `CourtReport`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `CourtReport` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/CourtReport"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "CourtState": {
+                "description": "The live state of a court for the multi-manager poll. Its version is also the response ETag.",
+                "properties": {
+                    "version": {
+                        "description": "Hash of the court status, mode, lines and notes; changes on any edit, reorder, add or remove.",
+                        "type": "string",
+                        "example": "5d41402abc4b2a76b9719d911017c592",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "mode": {
+                        "description": "Planning mode.",
+                        "type": "string",
+                        "enum": [
+                            "run",
+                            "plan"
+                        ],
+                        "example": "plan",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "court_status": {
+                        "description": "Court status; empty when the court row is gone.",
+                        "type": "string",
+                        "example": "published",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "lines": {
+                        "description": "Every line's state, by line id.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CourtStateLine"
+                        },
+                        "maxItems": 1000,
+                        "example": [],
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "CourtStateEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `CourtState`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/CourtState"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "CourtStateLine": {
+                "description": "A line's state in the live court heartbeat.",
+                "properties": {
+                    "line_id": {
+                        "description": "Court line id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 9101,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "status": {
+                        "description": "Line status.",
+                        "type": "string",
+                        "enum": [
+                            "planned",
+                            "announced",
+                            "staged",
+                            "given",
+                            "cancelled"
+                        ],
+                        "example": "planned",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "sort_order": {
+                        "description": "Position in the running order.",
+                        "type": "integer",
+                        "example": 2,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "given_by_id": {
+                        "description": "Player id of the giver; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 7003,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "etag": {
+                        "description": "The line's version as an entity tag.",
+                        "type": "string",
+                        "example": "\"rv-4\"",
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "CourtSummary": {
+                "description": "A court in a list: header and counts.",
+                "properties": {
+                    "court_id": {
+                        "description": "Court id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 4101,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "name": {
+                        "description": "Court name.",
+                        "type": "string",
+                        "example": "Crown Court",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "court_date": {
+                        "description": "Date the court is or was held; null when undated.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-12-20",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "status": {
+                        "description": "Court status.",
+                        "type": "string",
+                        "enum": [
+                            "draft",
+                            "published",
+                            "complete"
+                        ],
+                        "example": "published",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "mode": {
+                        "description": "Planning mode.",
+                        "type": "string",
+                        "enum": [
+                            "run",
+                            "plan"
+                        ],
+                        "example": "plan",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "award_count": {
+                        "description": "Lines on the court that are not cancelled.",
+                        "type": "integer",
+                        "example": 12,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "staged_count": {
+                        "description": "Lines marked given but not yet finalized.",
+                        "type": "integer",
+                        "example": 0,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "occurrence_id": {
+                        "description": "The event occurrence the court belongs to; null when none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 3301,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "event_name": {
+                        "description": "Name of that event; null when none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Midwinter Coronation",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "park_id": {
+                        "description": "The owning park; null for a kingdom court.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 210,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "park_name": {
+                        "description": "Name of the owning park; null for a kingdom court.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Dragonspire",
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "CourtSummaryListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `CourtSummary`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `CourtSummary` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/CourtSummary"
                         }
                     },
                     "meta": {

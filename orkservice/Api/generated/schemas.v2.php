@@ -551,6 +551,1215 @@ return [
             'credits_required',
         ],
     ],
+    'Court' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'court_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'court_date' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+                'visibility' => 'authenticated',
+            ],
+            'held_before_today' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'status' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'draft',
+                    'published',
+                    'complete',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'mode' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'run',
+                    'plan',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'occurrence_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'event_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'park_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'kingdom_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'created_by_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'recorder_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'recorder_persona' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'last_printed_at' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'local-date-time',
+                'visibility' => 'authenticated',
+            ],
+            'last_printed_award_count' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'lines' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 1000,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'line_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'etag' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'recipient_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'recipient_persona' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'recipient_is_legend' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'recipient_park_abbreviation' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'kingdom_award_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'award_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'award_name' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'is_ladder' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'is_title' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'peerage' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'rank' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'recommendation_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'is_walk_on' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'sort_order' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'given_by_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'given_by_persona' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'pass_to_local' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'notes' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'public_comment' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'public_comment_cleared' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'status' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'planned',
+                                'announced',
+                                'staged',
+                                'given',
+                                'cancelled',
+                            ],
+                            'visibility' => 'authenticated',
+                        ],
+                        'scroll_status' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'regalia_status' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'scroll_maker_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'scroll_maker_persona' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'regalia_maker_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'regalia_maker_persona' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'rec_reason' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'rec_monarchy_only' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'rec_by_persona' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'artisans' => [
+                            'type' => 'array',
+                            'nullable' => false,
+                            'maxItems' => 50,
+                            'items' => [
+                                'type' => 'object',
+                                'nullable' => false,
+                                'properties' => [
+                                    'artisan_id' => [
+                                        'type' => 'integer',
+                                        'nullable' => false,
+                                        'format' => 'int64',
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'player_id' => [
+                                        'type' => 'integer',
+                                        'nullable' => true,
+                                        'format' => 'int64',
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'persona' => [
+                                        'type' => 'string',
+                                        'nullable' => true,
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'is_legend' => [
+                                        'type' => 'boolean',
+                                        'nullable' => false,
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'contribution' => [
+                                        'type' => 'string',
+                                        'nullable' => false,
+                                        'visibility' => 'authenticated',
+                                    ],
+                                ],
+                            ],
+                            'visibility' => 'authenticated',
+                        ],
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'notes' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 500,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'court_note_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'title' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'details' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'sort_order' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'CourtArtisan' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'artisan_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'persona' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'is_legend' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'contribution' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'CourtAttention' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'court_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'court_date' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+                'visibility' => 'authenticated',
+            ],
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'status' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'draft',
+                    'published',
+                    'complete',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'staged_count' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'days_since' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'recorder_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'CourtLine' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'line_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'etag' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'recipient_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'recipient_persona' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'recipient_is_legend' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'recipient_park_abbreviation' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'kingdom_award_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'award_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'award_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'is_ladder' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'is_title' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'peerage' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'rank' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'recommendation_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'is_walk_on' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'sort_order' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'given_by_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'given_by_persona' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'pass_to_local' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'notes' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'public_comment' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'public_comment_cleared' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'status' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'planned',
+                    'announced',
+                    'staged',
+                    'given',
+                    'cancelled',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'scroll_status' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'regalia_status' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'scroll_maker_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'scroll_maker_persona' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'regalia_maker_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'regalia_maker_persona' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'rec_reason' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'rec_monarchy_only' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'rec_by_persona' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'artisans' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 50,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'artisan_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'player_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'persona' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'is_legend' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'contribution' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'CourtNote' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'court_note_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'title' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'details' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'sort_order' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'CourtReport' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'court_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'court_date' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+                'visibility' => 'authenticated',
+            ],
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'park_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'event_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'given_count' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'CourtReportArtisan' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'persona' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'contribution' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'CourtReportAward' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'line_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'recipient_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'recipient_persona' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'recipient_park_abbreviation' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'award_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'is_ladder' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'rank' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'citation' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'given_by_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'given_by_persona' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'scroll_maker_persona' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'regalia_maker_persona' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'artisans' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 50,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'player_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'persona' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'contribution' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'CourtReportDetail' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'court_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'court_date' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+                'visibility' => 'authenticated',
+            ],
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'kingdom_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'park_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'event_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'awards' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 1000,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'line_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'recipient_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'recipient_persona' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'recipient_park_abbreviation' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'award_name' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'is_ladder' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'rank' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'citation' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'given_by_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'given_by_persona' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'scroll_maker_persona' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'regalia_maker_persona' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'artisans' => [
+                            'type' => 'array',
+                            'nullable' => false,
+                            'maxItems' => 50,
+                            'items' => [
+                                'type' => 'object',
+                                'nullable' => false,
+                                'properties' => [
+                                    'player_id' => [
+                                        'type' => 'integer',
+                                        'nullable' => true,
+                                        'format' => 'int64',
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'persona' => [
+                                        'type' => 'string',
+                                        'nullable' => true,
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'contribution' => [
+                                        'type' => 'string',
+                                        'nullable' => false,
+                                        'visibility' => 'authenticated',
+                                    ],
+                                ],
+                            ],
+                            'visibility' => 'authenticated',
+                        ],
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'CourtState' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'version' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'mode' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'run',
+                    'plan',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'court_status' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'lines' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 1000,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'line_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'status' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'planned',
+                                'announced',
+                                'staged',
+                                'given',
+                                'cancelled',
+                            ],
+                            'visibility' => 'authenticated',
+                        ],
+                        'sort_order' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'given_by_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'etag' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'CourtStateLine' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'line_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'status' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'planned',
+                    'announced',
+                    'staged',
+                    'given',
+                    'cancelled',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'sort_order' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'given_by_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'etag' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'CourtSummary' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'court_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'court_date' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+                'visibility' => 'authenticated',
+            ],
+            'status' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'draft',
+                    'published',
+                    'complete',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'mode' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'run',
+                    'plan',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'award_count' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'staged_count' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'occurrence_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'event_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'park_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
     'EraPhoeniceDate' => [
         'type' => 'object',
         'nullable' => false,

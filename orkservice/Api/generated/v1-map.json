@@ -32,6 +32,35 @@
     "Calendar/Next": [
         "listCalendar"
     ],
+    "Court/GetCourtAwards": [
+        "getCourt",
+        "listCourtLines"
+    ],
+    "Court/GetCourtDetail": [
+        "getCourt"
+    ],
+    "Court/GetCourtList": [
+        "listCourts"
+    ],
+    "Court/GetCourtNotes": [
+        "getCourt",
+        "listCourtNotes"
+    ],
+    "Court/GetCourtReportDetail": [
+        "getCourtReport"
+    ],
+    "Court/GetCourtReportList": [
+        "listCourtReports"
+    ],
+    "Court/GetCourtState": [
+        "getCourtState"
+    ],
+    "Court/GetStalledCourts": [
+        "listStalledCourts"
+    ],
+    "Court/GetUnrecordedCourts": [
+        "listUnrecordedCourts"
+    ],
     "EraPhoenice/GetDate": [
         "getEraPhoeniceDate"
     ],
