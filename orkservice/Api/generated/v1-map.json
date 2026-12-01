@@ -122,11 +122,32 @@
     "Search/Kingdom": [
         "listKingdoms"
     ],
+    "Search/Location": [
+        "searchLocations"
+    ],
     "Search/Park": [
         "listParks"
     ],
+    "Search/Player": [
+        "listPlayers"
+    ],
     "Search/Unit": [
         "listUnits"
+    ],
+    "Search/Universal": [
+        "searchAll"
+    ],
+    "SearchService/Location": [
+        "searchLocations"
+    ],
+    "SearchService/Player": [
+        "listPlayers"
+    ],
+    "SearchService/ScopedPlayerSearch": [
+        "listPlayers"
+    ],
+    "SearchService/UniversalSearch": [
+        "searchAll"
     ],
     "Unit/GetUnit": [
         "getUnit"
