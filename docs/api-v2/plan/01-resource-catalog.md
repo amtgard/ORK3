@@ -293,7 +293,7 @@ A principality is a kingdom with `parent_kingdom_id`. There is no separate resou
 | Method and path | Scope | Policy | Notes |
 |---|---|---|---|
 | GET `/calendar` | - | public | `?from=&to=` (max 366 days) `&kingdom_id=&park_id=`. new query, bound dates, published only. cache 300. ← Calendar/Next |
-| GET `/calendar-items/{item_id}` | - | calendar_item.view | 404 when hidden. `calendar_item.view` decides for itself like `link_token`: scope public, security `[[], ['orkKey'=>[]], ['orkKey'=>[],'bearer'=>[]]]`, no bearer forced (lint change in R-00.2, P2-05) |
+| GET `/calendar-items/{item_id}` | - | calendar_item.view | 404 when hidden. `calendar_item.view` decides for itself like `link_token`: scope public, security `[[], ['orkKey'=>[]], ['orkKey'=>[],'bearer'=>[]]]`, no bearer forced, `x-ork-actor-adds` describes what a signed-in caller adds (lint change in R-00.2, P2-05) |
 | POST `/calendar-items` | events:write | org(body scope, create) | `CreateCalendarItem` |
 | PATCH/DELETE `/calendar-items/{item_id}` | events:write | calendar_item.manage | `UpdateCalendarItem` / `DeleteCalendarItem` |
 

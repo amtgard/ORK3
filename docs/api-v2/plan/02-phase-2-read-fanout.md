@@ -37,6 +37,14 @@ A task may reference only R-00's shared schemas or its own; it never references 
 
 **Query parameters are declared inline** on each operation, with bounds; only `Limit` and `Cursor` are shared components (P2-06). Use exactly these names: `from`, `to` (`format: date`); `lat` (−90..90), `lng` (−180..180), `distance_km`; `ids` (`style: form`, `explode: false`, `maxItems` per row); `q` (`maxLength` 100, `minLength` 2 where the row says so); `kingdom_id`, `park_id`, `event_id` (integers 1..4294967295); `scope_type` and `scope_id` for any `org(scope from query)` row; `include_inactive`, `include_revoked`, `include_dismissed` (booleans). A route with a smaller `limit` cap (`/players` ≤ 50) declares its own `limit` instead of `Limit`.
 
+### 1.2a As built by R-00.2 (read before 1.3; overrides older wording in this file)
+
+- **Cache:** handlers use only `$ctx->cached(array $params, int $ttl, callable $compute): array`. The op id comes from the route, the key carries a build-version hash, and the TTL is clamped to 1..86400. `$compute` must not use `$ctx->token()` or `$ctx->actorId()`; cached data is plain arrays and scalars. Wherever this plan says `ResultCache`, `get`/`set` or `resultCache()`, read `cached()`.
+- **Order:** call `$ctx->authorize(...)` **before** `cached()`, so a viewer-gated form is never served from cache to a refused caller.
+- **`$ctx->authorize(array $policy, bool $hidden = false)`:** an id that comes from the request is passed as a fact reference (`['fact'=>'park','id'=>'query.park_id','field'=>'kingdom_id']`), never a pre-resolved literal; otherwise pass `hidden: true` so every refusal answers 404 (this also turns a 401 into 404, so use it only where hiding existence matters).
+- **Semaphore:** use only `$ctx->semaphore()->guard(...)`.
+- **Optional actor on a public route:** the three-element security form `[[], ['orkKey'=>[]], ['orkKey'=>[],'bearer'=>[]]]` needs `x-ork-actor-adds: "<what a signed-in caller additionally sees>"` (required with that form, forbidden otherwise; OP-04). `calendar_item.view` routes with an empty requirement must be scope `public` (OP-07).
+
 ### 1.3 Steps
 
 1. For each catalog row write the handler method with the full attribute set required by `04-standards.md` section 2 (summary, description, tag, operation id, parameters, request body, responses with examples, `x-ork-scope`, `x-ork-policy`, `x-ork-cost`, `x-ork-cache` when the row says cache, `x-ork-replaces` from the `←` list). `x-ork-person-level` (P2-44): `true` on `/players` search and every `/players/{id}/*` `key` route, rosters, `active-players`, the officer directory, park and occurrence attendance, recent attendees, and `/recommendations`; `false` on `voting-eligibility` (badge only) and the reference and org routes.
