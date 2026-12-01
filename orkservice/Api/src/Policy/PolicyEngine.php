@@ -219,8 +219,7 @@ final class PolicyEngine
         if ($problem === null) {
             return null;
         }
-        $env = getenv('ENVIRONMENT');
-        if ($env === 'DEV' || $env === 'TEST') {
+        if (\Ork\Api\Kernel\Env::isDevOrTest()) {
             throw new \LogicException('Policy ' . $policy::NAME . ': ' . $problem);
         }
         return Decision::deny();
