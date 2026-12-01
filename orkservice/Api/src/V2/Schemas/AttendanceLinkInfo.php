@@ -10,9 +10,9 @@ use OpenApi\Attributes as OA;
 #[OA\Schema(
     schema: 'AttendanceLinkInfo',
     description: 'What a sign-in link is for, by its token. Never carries the token itself.',
-    required: ['link_id', 'scope_type', 'credits', 'online', 'park_id', 'kingdom_id', 'event_id', 'event_name', 'occurrence_id', 'expires_at'],
+    required: ['attendance_link_id', 'scope_type', 'credits', 'online', 'park_id', 'kingdom_id', 'event_id', 'event_name', 'occurrence_id', 'expires_at'],
     properties: [
-        new OA\Property(property: 'link_id', type: 'integer', format: 'int64', description: 'Link id.', example: 88, x: ['ork-visibility' => 'public']),
+        new OA\Property(property: 'attendance_link_id', type: 'integer', format: 'int64', description: 'Link id.', example: 88, x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'scope_type', type: 'string', enum: ['park', 'kingdom', 'event'], description: 'What the link signs players in to.', example: 'park', x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'park_id', type: ['integer', 'null'], format: 'int64', description: 'Park, for a park link.', example: 7, x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'kingdom_id', type: ['integer', 'null'], format: 'int64', description: 'Kingdom, for a kingdom link.', example: null, x: ['ork-visibility' => 'public']),
