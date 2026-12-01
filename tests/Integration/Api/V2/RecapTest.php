@@ -65,7 +65,7 @@ final class RecapTest extends ApiTestCase
         $this->assertBoundary('getRecap', ['week_start' => self::WEEK]);
         $this->assertBoundary('listRecapKingdoms', ['week_start' => self::WEEK]);
         $this->assertBoundary('getRecapKingdom', ['week_start' => self::WEEK, 'kingdom_id' => $this->kingdom]);
-        $this->assertBoundary('getRecapTrend', ['series' => 'signins']);
+        $this->assertBoundary('getRecapTrend', [], null, ['series' => 'traffic']);
     }
 
     public function testWeeksListsNewestFirstWithWeekEnd(): void
@@ -151,7 +151,7 @@ final class RecapTest extends ApiTestCase
 
     public function testSeriesTrafficSigninsAndPlayers(): void
     {
-        $r = $this->get('/v2/recap/trends/traffic');
+        $r = $this->get('/v2/recap/trends', ['query' => ['series' => 'traffic']]);
         $this->assertSame(200, $r->status, (string) $r->body);
         $this->assertMatchesSchema($r, 'TrendSeries');
         $d = $this->json($r)['data'];
@@ -163,22 +163,29 @@ final class RecapTest extends ApiTestCase
         $this->assertSame(1000, $byDate[self::WEEK]['requests']);
         $this->assertSame(321, $byDate[self::WEEK]['visitors']);
 
-        $s = $this->json($this->get('/v2/recap/trends/signins'))['data'];
-        $this->assertMatchesSchema($this->get('/v2/recap/trends/signins'), 'TrendSeries');
+        $s = $this->json($this->get('/v2/recap/trends', ['query' => ['series' => 'signins']]))['data'];
+        $this->assertMatchesSchema($this->get('/v2/recap/trends', ['query' => ['series' => 'signins']]), 'TrendSeries');
         $day = array_column($s['points'], null, 'date')[self::DAY];
         $this->assertSame([3, 4, 0, 7], [$day['apps'], $day['browsers'], $day['in_app'], $day['total']]);
         $this->assertNull($day['players']);
 
-        $p = $this->get('/v2/recap/trends/weekly_active_players');
+        $p = $this->get('/v2/recap/trends', ['query' => ['series' => 'weekly_active_players']]);
         $this->assertSame(200, $p->status, (string) $p->body);
         $this->assertMatchesSchema($p, 'TrendSeries');
         $this->assertSame('weekly_active_players', $this->json($p)['data']['series']);
     }
 
-    public function testUnknownSeriesIs404(): void
+    public function testUnknownOrMissingSeriesIs422(): void
     {
-        $this->assertProblem($this->get('/v2/recap/trends/nope'), 404, 'not_found');
-        $this->assertProblem($this->get('/v2/recap/trends/kingdoms'), 404, 'not_found');
+        $this->assertProblem($this->get('/v2/recap/trends', ['query' => ['series' => 'nope']]), 422, 'validation_failed');
+        $this->assertProblem($this->get('/v2/recap/trends'), 422, 'validation_failed');
+    }
+
+    public function testTrendsLiteralBeatsWeekTemplate(): void
+    {
+        $r = $this->get('/v2/recap/trends', ['query' => ['series' => 'traffic']]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame('traffic', $this->json($r)['data']['series'], 'reached the trend handler, not getRecap');
     }
 
     public function testCacheHeadersAndNotModified(): void

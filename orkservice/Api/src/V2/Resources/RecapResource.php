@@ -159,20 +159,19 @@ final class RecapResource
     }
 
     #[OA\Get(
-        path: '/v2/recap/trends/{series}',
+        path: '/v2/recap/trends',
         operationId: 'getRecapTrend',
         summary: 'Get a stored trend series',
         description: 'Returns one series behind the website\'s Platform Trends page, oldest first. `traffic`: the headline traffic figures of every stored '
             . 'recap week (a figure is null for a week whose source was unavailable). `signins`: daily sign-ins from the anonymous tally, split into '
             . 'browsers, in-app browsers and community apps. `weekly_active_players`: distinct players with attendance per week across all recorded '
-            . 'history (a heavy aggregate the server keeps for a day). Any other series name answers 404. Anyone may call it.',
+            . 'history (a heavy aggregate the server keeps for a day). A missing or unknown `series` answers 422. Anyone may call it.',
         tags: ['Recap'],
         security: [[], ['orkKey' => []]],
-        parameters: [new OA\Parameter(ref: '#/components/parameters/Series')],
+        parameters: [new OA\Parameter(name: 'series', in: 'query', required: true, description: 'Which series to return.', schema: new OA\Schema(type: 'string', enum: ['traffic', 'signins', 'weekly_active_players'], example: 'traffic'))],
         responses: [
             new OA\Response(response: 200, description: 'The series.', content: new OA\JsonContent(ref: '#/components/schemas/TrendSeriesEnvelope')),
             new OA\Response(response: 400, ref: '#/components/responses/Problem400'),
-            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
             new OA\Response(response: 503, ref: '#/components/responses/Problem503'),
@@ -181,9 +180,11 @@ final class RecapResource
     )]
     public function trend(Request $request, Context $ctx): Result
     {
-        $series = (string) $request->params['series'];
+        $series = (string) ($request->input['query']['series'] ?? '');
         if (!in_array($series, self::SERIES, true)) {
-            throw new Problem(404, ErrorCodes::NOT_FOUND, 'Series not found', 'The series names are traffic, signins and weekly_active_players.');
+            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Invalid series', null, [
+                ['field' => 'query.series', 'code' => 'invalid', 'message' => 'The series must be traffic, signins or weekly_active_players.'],
+            ]);
         }
         $data = $ctx->cached(['series' => $series], self::TTL, fn (): array => $this->guarded($ctx, function () use ($ctx, $series): array {
             $report = $ctx->domain(\Report::class);
