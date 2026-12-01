@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Tests\Unit\Api\Kernel;
+namespace Tests\Integration\Api\Kernel;
 
 use Ork\Api\Auth\Principal;
 use Ork\Api\Auth\PrincipalFactory;
