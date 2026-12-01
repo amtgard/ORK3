@@ -195,6 +195,15 @@ final class ApiKeyOwnerControllerTest extends TestCase
         $this->assertArrayNotHasKey('key', $again);
     }
 
+    public function testRequesterWhoIsAlsoTheOwnerGetsOneNoticeOnConfirm(): void
+    {
+        $id = $this->acting(['created_by' => $this->owner]);
+        $r = $this->call("confirm/$id", 'POST', ['password' => 'Owner pass 1']);
+        $this->assertSame(0, $r['status'], json_encode($r));
+        $types = $this->pdo->query('SELECT type FROM ' . DB_PREFIX . 'notification WHERE mundane_id = ' . $this->owner . ' ORDER BY notification_id')->fetchAll(PDO::FETCH_COLUMN);
+        $this->assertSame(['api_key_activated'], $types);
+    }
+
     public function testConfirmAfterLapseFails(): void
     {
         $id = $this->acting(['created_at' => gmdate('Y-m-d H:i:s', time() - 8 * 86400)]);
@@ -222,6 +231,17 @@ final class ApiKeyOwnerControllerTest extends TestCase
         $this->assertSame(1, $this->audit($id, 'key.owner_declined'));
         $this->assertSame('api_key_declined', $this->pdo->query('SELECT type FROM ' . DB_PREFIX . 'notification WHERE mundane_id = ' . $this->admin)->fetchColumn());
         $this->assertSame([1, 'conflict'], $this->pair($this->call("decline/$id")));
+    }
+
+    public function testOwnerSeesAndRevokesASuspendedKey(): void
+    {
+        $id = $this->acting(['status' => 'suspended', 'secret_hash' => str_repeat('a', 64)]);
+        $list = $this->call('list', 'GET');
+        $this->assertContains($id, array_column($list['keys'], 'id'), 'a suspended key stays on the owner page');
+        $this->assertSame('suspended', $list['keys'][array_search($id, array_column($list['keys'], 'id'), true)]['status']);
+        $r = $this->call("revoke/$id");
+        $this->assertSame(0, $r['status'], json_encode($r));
+        $this->assertSame('revoked', $this->row($id)['status']);
     }
 
     public function testRevokeWritesAuditAsOwnerAndNeedsNoPassword(): void

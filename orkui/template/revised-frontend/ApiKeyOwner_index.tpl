@@ -37,9 +37,11 @@ $__boot = json_encode(['keys' => $__keys, 'csrf' => $KeyPageCsrf ?? '', 'ajax' =
 .ako-keybox { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; word-break: break-all; background: var(--ork-bg-inset); border: 1px solid var(--ork-border); border-radius: 6px; padding: 10px; user-select: all; color: var(--ork-text); }
 .ako-warn { font-size: 13px; color: var(--ork-text-secondary); margin: 8px 0; }
 .ako-badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--ork-bg-tertiary); color: var(--ork-text-secondary); }
+.ako-badge-suspended { background: #fffaf0; color: #9c4221; border: 1px solid #fbd38d; }
 .ako-lapse-soon { color: #c05621; font-weight: 600; }
 html[data-theme="dark"] .ako-banner-err { background: #3b1d1d; color: #feb2b2; border-color: #7b2d2d; }
 html[data-theme="dark"] .ako-banner-ok { background: #1c3a2b; color: #9ae6b4; border-color: #2f6b4d; }
+html[data-theme="dark"] .ako-badge-suspended { background: #3d2a12; color: #f6ad55; border-color: #7b5a2d; }
 html[data-theme="dark"] .ako-lapse-soon { color: #f6ad55; }
 @media (max-width: 640px) { .ako-actions { justify-content: flex-start; } }
 </style>
@@ -72,7 +74,7 @@ html[data-theme="dark"] .ako-lapse-soon { color: #f6ad55; }
 
   <div class="ako-card">
     <h2>Active acting keys</h2>
-    <p class="ako-sub">Revoking a key stops it at once. This does not need your password.</p>
+    <p class="ako-sub">Revoking a key stops it at once. This does not need your password. A key an admin has suspended stays here so you can still revoke it.</p>
     <div class="rp-table-area"><table id="ako-active" class="display" style="width:100%">
       <thead><tr><th>Key</th><th>Requested by</th><th>Can do</th><th>IP ranges</th><th>Expires</th><th>Requested</th><th>Last used</th><th class="ako-col-actions">Actions</th></tr></thead>
       <tbody></tbody>
@@ -147,7 +149,7 @@ html[data-theme="dark"] .ako-lapse-soon { color: #f6ad55; }
   }
   function common(r) {
     return [
-      '<strong>' + esc(r.name) + '</strong><br><span class="ako-empty">' + esc(r.prefix) + '</span>' + (r.description ? '<br><span class="ako-empty">' + esc(r.description) + '</span>' : ''),
+      '<strong>' + esc(r.name) + '</strong>' + (r.status === 'suspended' ? ' <span class="ako-badge ako-badge-suspended" data-tip="An admin has suspended this key. It does nothing until the admin resumes it, but you can revoke it.">Suspended by an admin</span>' : '') + '<br><span class="ako-empty">' + esc(r.prefix) + '</span>' + (r.description ? '<br><span class="ako-empty">' + esc(r.description) + '</span>' : ''),
       esc(r.requested_by || 'an ORK admin'),
       scopesHtml(r),
       r.allowed_ips.length ? r.allowed_ips.map(esc).join('<br>') : '<span class="ako-empty">any address</span>',
@@ -161,7 +163,7 @@ html[data-theme="dark"] .ako-lapse-soon { color: #f6ad55; }
 
   function render() {
     var pend = keys.filter(function (k) { return k.status === 'pending'; });
-    var act = keys.filter(function (k) { return k.status === 'active'; });
+    var act = keys.filter(function (k) { return k.status === 'active' || k.status === 'suspended'; });
     var pRows = pend.map(function (r) {
       var soon = r.lapses_at && (new Date(String(r.lapses_at).replace(' ', 'T') + 'Z') - Date.now()) < 2 * 86400000;
       return common(r).concat([
