@@ -75,7 +75,7 @@ class ApiDataCalendar extends Ork3
                 'SELECT e.event_id, e.name, e.kingdom_id, e.park_id, cd.event_calendardetail_id, cd.event_start, cd.event_end'
                 . ' FROM ' . DB_PREFIX . 'event e'
                 . ' JOIN ' . DB_PREFIX . 'event_calendardetail cd ON cd.event_id = e.event_id'
-                . " WHERE COALESCE(e.status, 'published') = 'published'"
+                . ' WHERE ' . \ApiDataEvents::PUBLISHED
                 . ' AND cd.event_start >= :f AND cd.event_start < :t'
                 . ' AND (:allk = 1 OR e.kingdom_id = :kid) AND (:allp = 1 OR e.park_id = :pid)'
                 . ' ORDER BY cd.event_start, cd.event_calendardetail_id'
@@ -188,7 +188,7 @@ class ApiDataCalendar extends Ork3
                 . ' FROM ' . DB_PREFIX . 'event e'
                 . ' JOIN ' . DB_PREFIX . 'event_calendardetail cd ON cd.event_id = e.event_id'
                 . ' AND cd.event_start >= CURDATE() AND cd.event_start <= DATE_ADD(NOW(), INTERVAL 12 MONTH)'
-                . " WHERE COALESCE(e.status, 'published') = 'published' AND e.kingdom_id = :kid"
+                . ' WHERE ' . \ApiDataEvents::PUBLISHED . ' AND e.kingdom_id = :kid'
             );
             $this->assertOk($rs, 'ics_fingerprint');
             if ($rs && $rs->Next()) {
@@ -219,7 +219,7 @@ class ApiDataCalendar extends Ork3
                 . ' LEFT JOIN ' . DB_PREFIX . 'park p ON p.park_id = e.park_id'
                 . ' JOIN ' . DB_PREFIX . 'event_calendardetail cd ON cd.event_id = e.event_id'
                 . ' AND cd.event_start >= CURDATE() AND cd.event_start <= DATE_ADD(NOW(), INTERVAL 12 MONTH)'
-                . " WHERE COALESCE(e.status, 'published') = 'published' AND e.kingdom_id = :kid"
+                . ' WHERE ' . \ApiDataEvents::PUBLISHED . ' AND e.kingdom_id = :kid'
                 . ' ORDER BY cd.event_start ASC, cd.event_calendardetail_id ASC LIMIT ' . (int)self::ICS_CAP
             );
             $this->assertOk($rs, 'published_events_for_ics');
