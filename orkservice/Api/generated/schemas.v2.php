@@ -21902,6 +21902,2805 @@ return [
             'count',
         ],
     ],
+    'Survey' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'survey_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'title' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'slug' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'scope_type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'ork',
+                    'kingdom',
+                    'park',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'scope_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'scope_name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'status' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'draft',
+                    'open',
+                    'closed',
+                    'archived',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'description' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'welcome_md' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'welcome_html' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'welcome_image_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'thanks_md' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'thanks_html' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'thanks_image_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'open_at' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'local-date-time',
+                'visibility' => 'authenticated',
+            ],
+            'close_at' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'local-date-time',
+                'visibility' => 'authenticated',
+            ],
+            'audience_kingdom_ids' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 500,
+                'items' => [
+                    'type' => 'integer',
+                    'nullable' => false,
+                    'format' => 'int64',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'audience_active_only' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'audience_min_tenure_months' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'audience_recent_months' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'audience_occurrence_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'data_gate_enabled' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'results_share' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'scoped',
+                    'all',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'results_share_timing' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'ongoing',
+                    'after_close',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'bonus_category_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'show_banner' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'show_progress' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'allow_resume' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'allow_edit' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'edit_available' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'accent_color' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'response_count' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'locked' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'creator_player_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'creator_persona' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'created_at' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'local-date-time',
+                'visibility' => 'authenticated',
+            ],
+            'updated_at' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'local-date-time',
+                'visibility' => 'authenticated',
+            ],
+            'opened_at' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'local-date-time',
+                'visibility' => 'authenticated',
+            ],
+            'closed_at' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'local-date-time',
+                'visibility' => 'authenticated',
+            ],
+            'pages' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 1000,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'page_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'title' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'description_md' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'description_html' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'show_if_question_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'show_if_option_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'questions' => [
+                            'type' => 'array',
+                            'nullable' => false,
+                            'maxItems' => 1000,
+                            'items' => [
+                                'type' => 'object',
+                                'nullable' => false,
+                                'properties' => [
+                                    'question_id' => [
+                                        'type' => 'integer',
+                                        'nullable' => false,
+                                        'format' => 'int64',
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'type' => [
+                                        'type' => 'string',
+                                        'nullable' => false,
+                                        'enum' => [
+                                            'single',
+                                            'multi',
+                                            'dropdown',
+                                            'yesno',
+                                            'rating',
+                                            'nps',
+                                            'matrix',
+                                            'ranking',
+                                            'pairwise',
+                                            'short_text',
+                                            'paragraph',
+                                            'number',
+                                            'date',
+                                            'section',
+                                            'image',
+                                        ],
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'prompt' => [
+                                        'type' => 'string',
+                                        'nullable' => false,
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'help_md' => [
+                                        'type' => 'string',
+                                        'nullable' => true,
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'help_html' => [
+                                        'type' => 'string',
+                                        'nullable' => false,
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'image' => [
+                                        'type' => 'object',
+                                        'nullable' => true,
+                                        'properties' => [
+                                            'image_id' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'format' => 'int64',
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'url' => [
+                                                'type' => 'string',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'small_url' => [
+                                                'type' => 'string',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'width' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'height' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'small_width' => [
+                                                'type' => 'integer',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'small_height' => [
+                                                'type' => 'integer',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                        ],
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'required' => [
+                                        'type' => 'boolean',
+                                        'nullable' => false,
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'settings' => [
+                                        'type' => 'object',
+                                        'nullable' => false,
+                                        'properties' => [
+                                            'randomize' => [
+                                                'type' => 'boolean',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'min_select' => [
+                                                'type' => 'integer',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'max_select' => [
+                                                'type' => 'integer',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'scale_min' => [
+                                                'type' => 'integer',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'scale_max' => [
+                                                'type' => 'integer',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'min_label' => [
+                                                'type' => 'string',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'max_label' => [
+                                                'type' => 'string',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'icon' => [
+                                                'type' => 'string',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'require_all_rows' => [
+                                                'type' => 'boolean',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'rank_all' => [
+                                                'type' => 'boolean',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'max_length' => [
+                                                'type' => 'integer',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'placeholder' => [
+                                                'type' => 'string',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'number_min' => [
+                                                'type' => 'number',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'number_max' => [
+                                                'type' => 'number',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'step' => [
+                                                'type' => 'number',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'unit' => [
+                                                'type' => 'string',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'date_min' => [
+                                                'type' => 'string',
+                                                'nullable' => true,
+                                                'format' => 'date',
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'date_max' => [
+                                                'type' => 'string',
+                                                'nullable' => true,
+                                                'format' => 'date',
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'caption' => [
+                                                'type' => 'string',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                        ],
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'show_if_question_id' => [
+                                        'type' => 'integer',
+                                        'nullable' => true,
+                                        'format' => 'int64',
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'show_if_option_id' => [
+                                        'type' => 'integer',
+                                        'nullable' => true,
+                                        'format' => 'int64',
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'options' => [
+                                        'type' => 'array',
+                                        'nullable' => false,
+                                        'maxItems' => 1000,
+                                        'items' => [
+                                            'type' => 'object',
+                                            'nullable' => false,
+                                            'properties' => [
+                                                'option_id' => [
+                                                    'type' => 'integer',
+                                                    'nullable' => false,
+                                                    'format' => 'int64',
+                                                    'visibility' => 'authenticated',
+                                                ],
+                                                'role' => [
+                                                    'type' => 'string',
+                                                    'nullable' => false,
+                                                    'enum' => [
+                                                        'choice',
+                                                        'row',
+                                                        'column',
+                                                    ],
+                                                    'visibility' => 'authenticated',
+                                                ],
+                                                'label' => [
+                                                    'type' => 'string',
+                                                    'nullable' => false,
+                                                    'visibility' => 'authenticated',
+                                                ],
+                                                'value_num' => [
+                                                    'type' => 'number',
+                                                    'nullable' => true,
+                                                    'visibility' => 'authenticated',
+                                                ],
+                                                'is_other' => [
+                                                    'type' => 'boolean',
+                                                    'nullable' => false,
+                                                    'visibility' => 'authenticated',
+                                                ],
+                                                'is_exclusive' => [
+                                                    'type' => 'boolean',
+                                                    'nullable' => false,
+                                                    'visibility' => 'authenticated',
+                                                ],
+                                            ],
+                                        ],
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'pairwise' => [
+                                        'type' => 'object',
+                                        'nullable' => true,
+                                        'properties' => [
+                                            'possible' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'small' => [
+                                                'type' => 'boolean',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'band_pcts' => [
+                                                'type' => 'array',
+                                                'nullable' => false,
+                                                'maxItems' => 10,
+                                                'items' => [
+                                                    'type' => 'number',
+                                                    'nullable' => false,
+                                                ],
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'tiers' => [
+                                                'type' => 'array',
+                                                'nullable' => false,
+                                                'maxItems' => 10,
+                                                'items' => [
+                                                    'type' => 'integer',
+                                                    'nullable' => false,
+                                                ],
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'gate' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                        ],
+                                        'visibility' => 'authenticated',
+                                    ],
+                                ],
+                            ],
+                            'visibility' => 'authenticated',
+                        ],
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'images' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 1000,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'image_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'url' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'small_url' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'width' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'height' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'small_width' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'small_height' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyActivity' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'activity_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'action' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'create',
+                    'update',
+                    'structure',
+                    'status',
+                    'clone',
+                    'delete',
+                    'rows_view',
+                    'export',
+                    'credit',
+                    'clear_results',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'persona' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'detail' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'created_at' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'local-date-time',
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyAvailable' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'survey_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'slug' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'title' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'scope_type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'ork',
+                    'kingdom',
+                    'park',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'scope_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'scope_label' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'close_at' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'local-date-time',
+                'visibility' => 'authenticated',
+            ],
+            'in_progress' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'credit_available' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'editable' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyConsentBreakdown' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'full' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'partial' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'anonymous' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyCredit' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'survey_title' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'survey_status' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'draft',
+                    'open',
+                    'closed',
+                    'archived',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'gate_enabled' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'category' => [
+                'type' => 'object',
+                'nullable' => true,
+                'properties' => [
+                    'category_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'authenticated',
+                    ],
+                    'name' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'scope_type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'scope_name' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'archived' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'category_name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'configs' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 1000,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'credit_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'grantor_type' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'kingdom',
+                                'park',
+                            ],
+                            'visibility' => 'authenticated',
+                        ],
+                        'grantor_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'grantor_name' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'enabled_at' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'format' => 'local-date-time',
+                            'visibility' => 'authenticated',
+                        ],
+                        'disabled_at' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'format' => 'local-date-time',
+                            'visibility' => 'authenticated',
+                        ],
+                        'enabled' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'granted' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'mine' => [
+                'type' => 'object',
+                'nullable' => true,
+                'properties' => [
+                    'grantor_type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'kingdom',
+                            'park',
+                        ],
+                        'visibility' => 'authenticated',
+                    ],
+                    'grantor_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'authenticated',
+                    ],
+                    'name' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'config_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'visibility' => 'authenticated',
+                    ],
+                    'enabled' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'can_enable' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'can_disable' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'blocked_reason' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'covered_by' => [
+                        'type' => 'object',
+                        'nullable' => true,
+                        'properties' => [
+                            'credit_id' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'format' => 'int64',
+                                'visibility' => 'authenticated',
+                            ],
+                            'name' => [
+                                'type' => 'string',
+                                'nullable' => false,
+                                'visibility' => 'authenticated',
+                            ],
+                        ],
+                        'visibility' => 'authenticated',
+                    ],
+                    'preview' => [
+                        'type' => 'object',
+                        'nullable' => true,
+                        'properties' => [
+                            'eligible_now' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'visibility' => 'authenticated',
+                            ],
+                            'no_notice' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'visibility' => 'authenticated',
+                            ],
+                        ],
+                        'visibility' => 'authenticated',
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'pending' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'held' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyCreditCategory' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'category_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'scope_type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'scope_name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'archived' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyCreditCoveredBy' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'credit_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyCreditMine' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'grantor_type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'kingdom',
+                    'park',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'grantor_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'config_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'enabled' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'can_enable' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'can_disable' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'blocked_reason' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'covered_by' => [
+                'type' => 'object',
+                'nullable' => true,
+                'properties' => [
+                    'credit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'authenticated',
+                    ],
+                    'name' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'preview' => [
+                'type' => 'object',
+                'nullable' => true,
+                'properties' => [
+                    'eligible_now' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'no_notice' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyCreditPreview' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'eligible_now' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'no_notice' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyCreditSwitch' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'credit_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'grantor_type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'kingdom',
+                    'park',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'grantor_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'grantor_name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'enabled_at' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'local-date-time',
+                'visibility' => 'authenticated',
+            ],
+            'disabled_at' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'local-date-time',
+                'visibility' => 'authenticated',
+            ],
+            'enabled' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'granted' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyDefinition' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'survey_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'title' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'scope_type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'ork',
+                    'kingdom',
+                    'park',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'scope_label' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'accent_color' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'eligible' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'reason' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'ok',
+                    'preview',
+                    'closed',
+                    'not_open_yet',
+                    'scope',
+                    'inactive',
+                    'event_attendance',
+                    'recent_attendance',
+                    'tenure',
+                    'completed',
+                    'banned',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'editing' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'runner' => [
+                'type' => 'object',
+                'nullable' => true,
+                'properties' => [
+                    'slug' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'description' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'welcome_html' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'thanks_html' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'welcome_image' => [
+                        'type' => 'object',
+                        'nullable' => true,
+                        'properties' => [
+                            'image_id' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'format' => 'int64',
+                                'visibility' => 'authenticated',
+                            ],
+                            'url' => [
+                                'type' => 'string',
+                                'nullable' => false,
+                                'visibility' => 'authenticated',
+                            ],
+                            'small_url' => [
+                                'type' => 'string',
+                                'nullable' => true,
+                                'visibility' => 'authenticated',
+                            ],
+                            'width' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'visibility' => 'authenticated',
+                            ],
+                            'height' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'visibility' => 'authenticated',
+                            ],
+                            'small_width' => [
+                                'type' => 'integer',
+                                'nullable' => true,
+                                'visibility' => 'authenticated',
+                            ],
+                            'small_height' => [
+                                'type' => 'integer',
+                                'nullable' => true,
+                                'visibility' => 'authenticated',
+                            ],
+                        ],
+                        'visibility' => 'authenticated',
+                    ],
+                    'thanks_image' => [
+                        'type' => 'object',
+                        'nullable' => true,
+                        'properties' => [
+                            'image_id' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'format' => 'int64',
+                                'visibility' => 'authenticated',
+                            ],
+                            'url' => [
+                                'type' => 'string',
+                                'nullable' => false,
+                                'visibility' => 'authenticated',
+                            ],
+                            'small_url' => [
+                                'type' => 'string',
+                                'nullable' => true,
+                                'visibility' => 'authenticated',
+                            ],
+                            'width' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'visibility' => 'authenticated',
+                            ],
+                            'height' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'visibility' => 'authenticated',
+                            ],
+                            'small_width' => [
+                                'type' => 'integer',
+                                'nullable' => true,
+                                'visibility' => 'authenticated',
+                            ],
+                            'small_height' => [
+                                'type' => 'integer',
+                                'nullable' => true,
+                                'visibility' => 'authenticated',
+                            ],
+                        ],
+                        'visibility' => 'authenticated',
+                    ],
+                    'show_progress' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'allow_resume' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'allow_edit' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'data_gate_enabled' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'close_at' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'local-date-time',
+                        'visibility' => 'authenticated',
+                    ],
+                    'manager_label' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'audience_recent_months' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'audience_occurrence_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'visibility' => 'authenticated',
+                    ],
+                    'credit_available' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'pages' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 1000,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'page_id' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'authenticated',
+                                ],
+                                'title' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'description_md' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'description_html' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'show_if_question_id' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'format' => 'int64',
+                                    'visibility' => 'authenticated',
+                                ],
+                                'show_if_option_id' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'format' => 'int64',
+                                    'visibility' => 'authenticated',
+                                ],
+                                'questions' => [
+                                    'type' => 'array',
+                                    'nullable' => false,
+                                    'maxItems' => 1000,
+                                    'items' => [
+                                        'type' => 'object',
+                                        'nullable' => false,
+                                        'properties' => [
+                                            'question_id' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'format' => 'int64',
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'type' => [
+                                                'type' => 'string',
+                                                'nullable' => false,
+                                                'enum' => [
+                                                    'single',
+                                                    'multi',
+                                                    'dropdown',
+                                                    'yesno',
+                                                    'rating',
+                                                    'nps',
+                                                    'matrix',
+                                                    'ranking',
+                                                    'pairwise',
+                                                    'short_text',
+                                                    'paragraph',
+                                                    'number',
+                                                    'date',
+                                                    'section',
+                                                    'image',
+                                                ],
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'prompt' => [
+                                                'type' => 'string',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'help_md' => [
+                                                'type' => 'string',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'help_html' => [
+                                                'type' => 'string',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'image' => [
+                                                'type' => 'object',
+                                                'nullable' => true,
+                                                'properties' => [
+                                                    'image_id' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => false,
+                                                        'format' => 'int64',
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'url' => [
+                                                        'type' => 'string',
+                                                        'nullable' => false,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'small_url' => [
+                                                        'type' => 'string',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'width' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => false,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'height' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => false,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'small_width' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'small_height' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                ],
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'required' => [
+                                                'type' => 'boolean',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'settings' => [
+                                                'type' => 'object',
+                                                'nullable' => false,
+                                                'properties' => [
+                                                    'randomize' => [
+                                                        'type' => 'boolean',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'min_select' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'max_select' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'scale_min' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'scale_max' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'min_label' => [
+                                                        'type' => 'string',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'max_label' => [
+                                                        'type' => 'string',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'icon' => [
+                                                        'type' => 'string',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'require_all_rows' => [
+                                                        'type' => 'boolean',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'rank_all' => [
+                                                        'type' => 'boolean',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'max_length' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'placeholder' => [
+                                                        'type' => 'string',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'number_min' => [
+                                                        'type' => 'number',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'number_max' => [
+                                                        'type' => 'number',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'step' => [
+                                                        'type' => 'number',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'unit' => [
+                                                        'type' => 'string',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'date_min' => [
+                                                        'type' => 'string',
+                                                        'nullable' => true,
+                                                        'format' => 'date',
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'date_max' => [
+                                                        'type' => 'string',
+                                                        'nullable' => true,
+                                                        'format' => 'date',
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'caption' => [
+                                                        'type' => 'string',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                ],
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'show_if_question_id' => [
+                                                'type' => 'integer',
+                                                'nullable' => true,
+                                                'format' => 'int64',
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'show_if_option_id' => [
+                                                'type' => 'integer',
+                                                'nullable' => true,
+                                                'format' => 'int64',
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'options' => [
+                                                'type' => 'array',
+                                                'nullable' => false,
+                                                'maxItems' => 1000,
+                                                'items' => [
+                                                    'type' => 'object',
+                                                    'nullable' => false,
+                                                    'properties' => [
+                                                        'option_id' => [
+                                                            'type' => 'integer',
+                                                            'nullable' => false,
+                                                            'format' => 'int64',
+                                                            'visibility' => 'authenticated',
+                                                        ],
+                                                        'role' => [
+                                                            'type' => 'string',
+                                                            'nullable' => false,
+                                                            'enum' => [
+                                                                'choice',
+                                                                'row',
+                                                                'column',
+                                                            ],
+                                                            'visibility' => 'authenticated',
+                                                        ],
+                                                        'label' => [
+                                                            'type' => 'string',
+                                                            'nullable' => false,
+                                                            'visibility' => 'authenticated',
+                                                        ],
+                                                        'value_num' => [
+                                                            'type' => 'number',
+                                                            'nullable' => true,
+                                                            'visibility' => 'authenticated',
+                                                        ],
+                                                        'is_other' => [
+                                                            'type' => 'boolean',
+                                                            'nullable' => false,
+                                                            'visibility' => 'authenticated',
+                                                        ],
+                                                        'is_exclusive' => [
+                                                            'type' => 'boolean',
+                                                            'nullable' => false,
+                                                            'visibility' => 'authenticated',
+                                                        ],
+                                                    ],
+                                                ],
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'pairwise' => [
+                                                'type' => 'object',
+                                                'nullable' => true,
+                                                'properties' => [
+                                                    'possible' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => false,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'small' => [
+                                                        'type' => 'boolean',
+                                                        'nullable' => false,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'band_pcts' => [
+                                                        'type' => 'array',
+                                                        'nullable' => false,
+                                                        'maxItems' => 10,
+                                                        'items' => [
+                                                            'type' => 'number',
+                                                            'nullable' => false,
+                                                        ],
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'tiers' => [
+                                                        'type' => 'array',
+                                                        'nullable' => false,
+                                                        'maxItems' => 10,
+                                                        'items' => [
+                                                            'type' => 'integer',
+                                                            'nullable' => false,
+                                                        ],
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'gate' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => false,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                ],
+                                                'visibility' => 'authenticated',
+                                            ],
+                                        ],
+                                    ],
+                                    'visibility' => 'authenticated',
+                                ],
+                            ],
+                        ],
+                        'visibility' => 'authenticated',
+                    ],
+                    'draft' => [
+                        'type' => 'object',
+                        'nullable' => true,
+                        'properties' => [
+                            'answers_json' => [
+                                'type' => 'string',
+                                'nullable' => false,
+                                'visibility' => 'authenticated',
+                            ],
+                            'page_index' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'visibility' => 'authenticated',
+                            ],
+                            'started_at' => [
+                                'type' => 'string',
+                                'nullable' => true,
+                                'format' => 'local-date-time',
+                                'visibility' => 'authenticated',
+                            ],
+                        ],
+                        'visibility' => 'authenticated',
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyDraft' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'answers_json' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'page_index' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'started_at' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'local-date-time',
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyEligibility' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'survey_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'eligible' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'reason' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'ok',
+                    'closed',
+                    'not_open_yet',
+                    'scope',
+                    'inactive',
+                    'event_attendance',
+                    'recent_attendance',
+                    'tenure',
+                    'completed',
+                    'banned',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'editing' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyEventOption' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'occurrence_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'label' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyImage' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'image_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'url' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'small_url' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'width' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'height' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'small_width' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'small_height' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyLinkPreview' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'title' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'audience' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'offers_credit' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'close_at' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'local-date-time',
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'title',
+            'audience',
+            'offers_credit',
+            'close_at',
+        ],
+    ],
+    'SurveyOption' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'option_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'role' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'choice',
+                    'row',
+                    'column',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'label' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'value_num' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'is_other' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'is_exclusive' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyPage' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'page_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'title' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'description_md' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'description_html' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'show_if_question_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'show_if_option_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'questions' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 1000,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'question_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'type' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'single',
+                                'multi',
+                                'dropdown',
+                                'yesno',
+                                'rating',
+                                'nps',
+                                'matrix',
+                                'ranking',
+                                'pairwise',
+                                'short_text',
+                                'paragraph',
+                                'number',
+                                'date',
+                                'section',
+                                'image',
+                            ],
+                            'visibility' => 'authenticated',
+                        ],
+                        'prompt' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'help_md' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'help_html' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'image' => [
+                            'type' => 'object',
+                            'nullable' => true,
+                            'properties' => [
+                                'image_id' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'authenticated',
+                                ],
+                                'url' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'small_url' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'width' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'height' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'small_width' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'small_height' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                            ],
+                            'visibility' => 'authenticated',
+                        ],
+                        'required' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'settings' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'randomize' => [
+                                    'type' => 'boolean',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'min_select' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'max_select' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'scale_min' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'scale_max' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'min_label' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'max_label' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'icon' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'require_all_rows' => [
+                                    'type' => 'boolean',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'rank_all' => [
+                                    'type' => 'boolean',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'max_length' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'placeholder' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'number_min' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'number_max' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'step' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'unit' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'date_min' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'format' => 'date',
+                                    'visibility' => 'authenticated',
+                                ],
+                                'date_max' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'format' => 'date',
+                                    'visibility' => 'authenticated',
+                                ],
+                                'caption' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                            ],
+                            'visibility' => 'authenticated',
+                        ],
+                        'show_if_question_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'show_if_option_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'options' => [
+                            'type' => 'array',
+                            'nullable' => false,
+                            'maxItems' => 1000,
+                            'items' => [
+                                'type' => 'object',
+                                'nullable' => false,
+                                'properties' => [
+                                    'option_id' => [
+                                        'type' => 'integer',
+                                        'nullable' => false,
+                                        'format' => 'int64',
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'role' => [
+                                        'type' => 'string',
+                                        'nullable' => false,
+                                        'enum' => [
+                                            'choice',
+                                            'row',
+                                            'column',
+                                        ],
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'label' => [
+                                        'type' => 'string',
+                                        'nullable' => false,
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'value_num' => [
+                                        'type' => 'number',
+                                        'nullable' => true,
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'is_other' => [
+                                        'type' => 'boolean',
+                                        'nullable' => false,
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'is_exclusive' => [
+                                        'type' => 'boolean',
+                                        'nullable' => false,
+                                        'visibility' => 'authenticated',
+                                    ],
+                                ],
+                            ],
+                            'visibility' => 'authenticated',
+                        ],
+                        'pairwise' => [
+                            'type' => 'object',
+                            'nullable' => true,
+                            'properties' => [
+                                'possible' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'small' => [
+                                    'type' => 'boolean',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'band_pcts' => [
+                                    'type' => 'array',
+                                    'nullable' => false,
+                                    'maxItems' => 10,
+                                    'items' => [
+                                        'type' => 'number',
+                                        'nullable' => false,
+                                    ],
+                                    'visibility' => 'authenticated',
+                                ],
+                                'tiers' => [
+                                    'type' => 'array',
+                                    'nullable' => false,
+                                    'maxItems' => 10,
+                                    'items' => [
+                                        'type' => 'integer',
+                                        'nullable' => false,
+                                    ],
+                                    'visibility' => 'authenticated',
+                                ],
+                                'gate' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                            ],
+                            'visibility' => 'authenticated',
+                        ],
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyPairwisePlan' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'possible' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'small' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'band_pcts' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 10,
+                'items' => [
+                    'type' => 'number',
+                    'nullable' => false,
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'tiers' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 10,
+                'items' => [
+                    'type' => 'integer',
+                    'nullable' => false,
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'gate' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyQuestion' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'question_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'single',
+                    'multi',
+                    'dropdown',
+                    'yesno',
+                    'rating',
+                    'nps',
+                    'matrix',
+                    'ranking',
+                    'pairwise',
+                    'short_text',
+                    'paragraph',
+                    'number',
+                    'date',
+                    'section',
+                    'image',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'prompt' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'help_md' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'help_html' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'image' => [
+                'type' => 'object',
+                'nullable' => true,
+                'properties' => [
+                    'image_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'authenticated',
+                    ],
+                    'url' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'small_url' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'width' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'height' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'small_width' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'small_height' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'required' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'settings' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'randomize' => [
+                        'type' => 'boolean',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'min_select' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'max_select' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'scale_min' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'scale_max' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'min_label' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'max_label' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'icon' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'require_all_rows' => [
+                        'type' => 'boolean',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'rank_all' => [
+                        'type' => 'boolean',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'max_length' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'placeholder' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'number_min' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'number_max' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'step' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'unit' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'date_min' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'date',
+                        'visibility' => 'authenticated',
+                    ],
+                    'date_max' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'date',
+                        'visibility' => 'authenticated',
+                    ],
+                    'caption' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'show_if_question_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'show_if_option_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'options' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 1000,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'option_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'role' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'choice',
+                                'row',
+                                'column',
+                            ],
+                            'visibility' => 'authenticated',
+                        ],
+                        'label' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'value_num' => [
+                            'type' => 'number',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'is_other' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'is_exclusive' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'pairwise' => [
+                'type' => 'object',
+                'nullable' => true,
+                'properties' => [
+                    'possible' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'small' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'band_pcts' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 10,
+                        'items' => [
+                            'type' => 'number',
+                            'nullable' => false,
+                        ],
+                        'visibility' => 'authenticated',
+                    ],
+                    'tiers' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 10,
+                        'items' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                        ],
+                        'visibility' => 'authenticated',
+                    ],
+                    'gate' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyQuestionSettings' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'randomize' => [
+                'type' => 'boolean',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'min_select' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'max_select' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'scale_min' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'scale_max' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'min_label' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'max_label' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'icon' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'require_all_rows' => [
+                'type' => 'boolean',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'rank_all' => [
+                'type' => 'boolean',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'max_length' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'placeholder' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'number_min' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'number_max' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'step' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'unit' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'date_min' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+                'visibility' => 'authenticated',
+            ],
+            'date_max' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+                'visibility' => 'authenticated',
+            ],
+            'caption' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
     'SurveyQuestionType' => [
         'type' => 'object',
         'nullable' => false,
@@ -21936,6 +24735,4873 @@ return [
             'answerable',
             'show_if_source',
             'option_roles',
+        ],
+    ],
+    'SurveyResponseAnswer' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'question_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'answer' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyResponseRow' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'ordinal' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'consent' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'full',
+                    'partial',
+                    'anonymous',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'is_test' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'persona' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'kingdom_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'tenure_years' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'tenure_label' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'masked' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'submitted_on' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+                'visibility' => 'authenticated',
+            ],
+            'submitted_at' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'local-date-time',
+                'visibility' => 'authenticated',
+            ],
+            'time_withheld' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'duration_seconds' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'answers' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 1000,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'question_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'answer' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyResultAggregate' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'suppressed' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'n' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'counts' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 1000,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'option_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'label' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'count' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'pct' => [
+                            'type' => 'number',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'is_other' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'other_texts' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 500,
+                'items' => [
+                    'type' => 'string',
+                    'nullable' => false,
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'other_count' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'mean_selected' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'mean' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'median' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'min' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'max' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'date_min' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+                'visibility' => 'authenticated',
+            ],
+            'date_max' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+                'visibility' => 'authenticated',
+            ],
+            'distribution' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 1000,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'value' => [
+                            'type' => 'number',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'count' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'detractors' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'passives' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'promoters' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'score' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'columns' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 1000,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'option_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'label' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'value_num' => [
+                            'type' => 'number',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'rows' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 1000,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'row_option_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'label' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'n' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'counts' => [
+                            'type' => 'array',
+                            'nullable' => false,
+                            'maxItems' => 1000,
+                            'items' => [
+                                'type' => 'object',
+                                'nullable' => false,
+                                'properties' => [
+                                    'option_id' => [
+                                        'type' => 'integer',
+                                        'nullable' => false,
+                                        'format' => 'int64',
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'label' => [
+                                        'type' => 'string',
+                                        'nullable' => false,
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'count' => [
+                                        'type' => 'integer',
+                                        'nullable' => false,
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'pct' => [
+                                        'type' => 'number',
+                                        'nullable' => true,
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'is_other' => [
+                                        'type' => 'boolean',
+                                        'nullable' => false,
+                                        'visibility' => 'authenticated',
+                                    ],
+                                ],
+                            ],
+                            'visibility' => 'authenticated',
+                        ],
+                        'weighted_mean' => [
+                            'type' => 'number',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'mean_n' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'options' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 1000,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'option_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'label' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'n' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'mean_rank' => [
+                            'type' => 'number',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'first_count' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'score' => [
+                            'type' => 'number',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'appearances' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'wins' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'ties' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'losses' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'points' => [
+                            'type' => 'number',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'win_pct' => [
+                            'type' => 'number',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'strength' => [
+                            'type' => 'number',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'rank' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'too_few' => [
+                            'type' => 'boolean',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'possible' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'judged' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'avg_count' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'avg_pct' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'mode' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'values' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 1000,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'value' => [
+                            'type' => 'number',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'count' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'bins' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 1000,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'from' => [
+                            'type' => 'number',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'to' => [
+                            'type' => 'number',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'label' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'count' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'granularity' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'periods' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 1000,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'period' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'label' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'count' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'texts' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 500,
+                'items' => [
+                    'type' => 'string',
+                    'nullable' => false,
+                ],
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyResultBin' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'from' => [
+                'type' => 'number',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'to' => [
+                'type' => 'number',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'label' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'count' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyResultColumn' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'option_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'label' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'value_num' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyResultCount' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'option_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'label' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'count' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'pct' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'is_other' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyResultCrosstab' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'question_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'prompt' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'groups' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 1000,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'option_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'label' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'n' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'suppressed' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'agg' => [
+                            'type' => 'object',
+                            'nullable' => true,
+                            'properties' => [
+                                'suppressed' => [
+                                    'type' => 'boolean',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'n' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'counts' => [
+                                    'type' => 'array',
+                                    'nullable' => false,
+                                    'maxItems' => 1000,
+                                    'items' => [
+                                        'type' => 'object',
+                                        'nullable' => false,
+                                        'properties' => [
+                                            'option_id' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'format' => 'int64',
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'label' => [
+                                                'type' => 'string',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'count' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'pct' => [
+                                                'type' => 'number',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'is_other' => [
+                                                'type' => 'boolean',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                        ],
+                                    ],
+                                    'visibility' => 'authenticated',
+                                ],
+                                'other_texts' => [
+                                    'type' => 'array',
+                                    'nullable' => false,
+                                    'maxItems' => 500,
+                                    'items' => [
+                                        'type' => 'string',
+                                        'nullable' => false,
+                                    ],
+                                    'visibility' => 'authenticated',
+                                ],
+                                'other_count' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'mean_selected' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'mean' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'median' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'min' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'max' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'date_min' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'format' => 'date',
+                                    'visibility' => 'authenticated',
+                                ],
+                                'date_max' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'format' => 'date',
+                                    'visibility' => 'authenticated',
+                                ],
+                                'distribution' => [
+                                    'type' => 'array',
+                                    'nullable' => false,
+                                    'maxItems' => 1000,
+                                    'items' => [
+                                        'type' => 'object',
+                                        'nullable' => false,
+                                        'properties' => [
+                                            'value' => [
+                                                'type' => 'number',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'count' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                        ],
+                                    ],
+                                    'visibility' => 'authenticated',
+                                ],
+                                'detractors' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'passives' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'promoters' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'score' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'columns' => [
+                                    'type' => 'array',
+                                    'nullable' => false,
+                                    'maxItems' => 1000,
+                                    'items' => [
+                                        'type' => 'object',
+                                        'nullable' => false,
+                                        'properties' => [
+                                            'option_id' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'format' => 'int64',
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'label' => [
+                                                'type' => 'string',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'value_num' => [
+                                                'type' => 'number',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                        ],
+                                    ],
+                                    'visibility' => 'authenticated',
+                                ],
+                                'rows' => [
+                                    'type' => 'array',
+                                    'nullable' => false,
+                                    'maxItems' => 1000,
+                                    'items' => [
+                                        'type' => 'object',
+                                        'nullable' => false,
+                                        'properties' => [
+                                            'row_option_id' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'format' => 'int64',
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'label' => [
+                                                'type' => 'string',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'n' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'counts' => [
+                                                'type' => 'array',
+                                                'nullable' => false,
+                                                'maxItems' => 1000,
+                                                'items' => [
+                                                    'type' => 'object',
+                                                    'nullable' => false,
+                                                    'properties' => [
+                                                        'option_id' => [
+                                                            'type' => 'integer',
+                                                            'nullable' => false,
+                                                            'format' => 'int64',
+                                                            'visibility' => 'authenticated',
+                                                        ],
+                                                        'label' => [
+                                                            'type' => 'string',
+                                                            'nullable' => false,
+                                                            'visibility' => 'authenticated',
+                                                        ],
+                                                        'count' => [
+                                                            'type' => 'integer',
+                                                            'nullable' => false,
+                                                            'visibility' => 'authenticated',
+                                                        ],
+                                                        'pct' => [
+                                                            'type' => 'number',
+                                                            'nullable' => true,
+                                                            'visibility' => 'authenticated',
+                                                        ],
+                                                        'is_other' => [
+                                                            'type' => 'boolean',
+                                                            'nullable' => false,
+                                                            'visibility' => 'authenticated',
+                                                        ],
+                                                    ],
+                                                ],
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'weighted_mean' => [
+                                                'type' => 'number',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'mean_n' => [
+                                                'type' => 'integer',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                        ],
+                                    ],
+                                    'visibility' => 'authenticated',
+                                ],
+                                'options' => [
+                                    'type' => 'array',
+                                    'nullable' => false,
+                                    'maxItems' => 1000,
+                                    'items' => [
+                                        'type' => 'object',
+                                        'nullable' => false,
+                                        'properties' => [
+                                            'option_id' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'format' => 'int64',
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'label' => [
+                                                'type' => 'string',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'n' => [
+                                                'type' => 'integer',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'mean_rank' => [
+                                                'type' => 'number',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'first_count' => [
+                                                'type' => 'integer',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'score' => [
+                                                'type' => 'number',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'appearances' => [
+                                                'type' => 'integer',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'wins' => [
+                                                'type' => 'integer',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'ties' => [
+                                                'type' => 'integer',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'losses' => [
+                                                'type' => 'integer',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'points' => [
+                                                'type' => 'number',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'win_pct' => [
+                                                'type' => 'number',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'strength' => [
+                                                'type' => 'number',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'rank' => [
+                                                'type' => 'integer',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'too_few' => [
+                                                'type' => 'boolean',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                        ],
+                                    ],
+                                    'visibility' => 'authenticated',
+                                ],
+                                'possible' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'judged' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'avg_count' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'avg_pct' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'mode' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'values' => [
+                                    'type' => 'array',
+                                    'nullable' => false,
+                                    'maxItems' => 1000,
+                                    'items' => [
+                                        'type' => 'object',
+                                        'nullable' => false,
+                                        'properties' => [
+                                            'value' => [
+                                                'type' => 'number',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'count' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                        ],
+                                    ],
+                                    'visibility' => 'authenticated',
+                                ],
+                                'bins' => [
+                                    'type' => 'array',
+                                    'nullable' => false,
+                                    'maxItems' => 1000,
+                                    'items' => [
+                                        'type' => 'object',
+                                        'nullable' => false,
+                                        'properties' => [
+                                            'from' => [
+                                                'type' => 'number',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'to' => [
+                                                'type' => 'number',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'label' => [
+                                                'type' => 'string',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'count' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                        ],
+                                    ],
+                                    'visibility' => 'authenticated',
+                                ],
+                                'granularity' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'periods' => [
+                                    'type' => 'array',
+                                    'nullable' => false,
+                                    'maxItems' => 1000,
+                                    'items' => [
+                                        'type' => 'object',
+                                        'nullable' => false,
+                                        'properties' => [
+                                            'period' => [
+                                                'type' => 'string',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'label' => [
+                                                'type' => 'string',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'count' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                        ],
+                                    ],
+                                    'visibility' => 'authenticated',
+                                ],
+                                'texts' => [
+                                    'type' => 'array',
+                                    'nullable' => false,
+                                    'maxItems' => 500,
+                                    'items' => [
+                                        'type' => 'string',
+                                        'nullable' => false,
+                                    ],
+                                    'visibility' => 'authenticated',
+                                ],
+                            ],
+                            'visibility' => 'authenticated',
+                        ],
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyResultCrosstabGroup' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'option_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'label' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'n' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'suppressed' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'agg' => [
+                'type' => 'object',
+                'nullable' => true,
+                'properties' => [
+                    'suppressed' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'n' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'counts' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 1000,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'option_id' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'authenticated',
+                                ],
+                                'label' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'count' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'pct' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'is_other' => [
+                                    'type' => 'boolean',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                            ],
+                        ],
+                        'visibility' => 'authenticated',
+                    ],
+                    'other_texts' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 500,
+                        'items' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                        ],
+                        'visibility' => 'authenticated',
+                    ],
+                    'other_count' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'mean_selected' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'mean' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'median' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'min' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'max' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'date_min' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'date',
+                        'visibility' => 'authenticated',
+                    ],
+                    'date_max' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'date',
+                        'visibility' => 'authenticated',
+                    ],
+                    'distribution' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 1000,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'value' => [
+                                    'type' => 'number',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'count' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                            ],
+                        ],
+                        'visibility' => 'authenticated',
+                    ],
+                    'detractors' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'passives' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'promoters' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'score' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'columns' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 1000,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'option_id' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'authenticated',
+                                ],
+                                'label' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'value_num' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                            ],
+                        ],
+                        'visibility' => 'authenticated',
+                    ],
+                    'rows' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 1000,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'row_option_id' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'authenticated',
+                                ],
+                                'label' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'n' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'counts' => [
+                                    'type' => 'array',
+                                    'nullable' => false,
+                                    'maxItems' => 1000,
+                                    'items' => [
+                                        'type' => 'object',
+                                        'nullable' => false,
+                                        'properties' => [
+                                            'option_id' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'format' => 'int64',
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'label' => [
+                                                'type' => 'string',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'count' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'pct' => [
+                                                'type' => 'number',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'is_other' => [
+                                                'type' => 'boolean',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                        ],
+                                    ],
+                                    'visibility' => 'authenticated',
+                                ],
+                                'weighted_mean' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'mean_n' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                            ],
+                        ],
+                        'visibility' => 'authenticated',
+                    ],
+                    'options' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 1000,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'option_id' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'authenticated',
+                                ],
+                                'label' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'n' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'mean_rank' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'first_count' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'score' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'appearances' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'wins' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'ties' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'losses' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'points' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'win_pct' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'strength' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'rank' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'too_few' => [
+                                    'type' => 'boolean',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                            ],
+                        ],
+                        'visibility' => 'authenticated',
+                    ],
+                    'possible' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'judged' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'avg_count' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'avg_pct' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'mode' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'values' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 1000,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'value' => [
+                                    'type' => 'number',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'count' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                            ],
+                        ],
+                        'visibility' => 'authenticated',
+                    ],
+                    'bins' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 1000,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'from' => [
+                                    'type' => 'number',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'to' => [
+                                    'type' => 'number',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'label' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'count' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                            ],
+                        ],
+                        'visibility' => 'authenticated',
+                    ],
+                    'granularity' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'periods' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 1000,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'period' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'label' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'count' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                            ],
+                        ],
+                        'visibility' => 'authenticated',
+                    ],
+                    'texts' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 500,
+                        'items' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                        ],
+                        'visibility' => 'authenticated',
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyResultDay' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'day' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date',
+                'visibility' => 'authenticated',
+            ],
+            'count' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyResultKingdom' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'count' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyResultMatrixRow' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'row_option_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'label' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'n' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'counts' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 1000,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'option_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'label' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'count' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'pct' => [
+                            'type' => 'number',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'is_other' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'weighted_mean' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'mean_n' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyResultOptionStat' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'option_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'label' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'n' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'mean_rank' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'first_count' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'score' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'appearances' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'wins' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'ties' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'losses' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'points' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'win_pct' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'strength' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'rank' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'too_few' => [
+                'type' => 'boolean',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyResultPeriod' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'period' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'label' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'count' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyResultQuestion' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'question_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'prompt' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'n' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'reached' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'agg' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'suppressed' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'n' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'counts' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 1000,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'option_id' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'authenticated',
+                                ],
+                                'label' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'count' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'pct' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'is_other' => [
+                                    'type' => 'boolean',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                            ],
+                        ],
+                        'visibility' => 'authenticated',
+                    ],
+                    'other_texts' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 500,
+                        'items' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                        ],
+                        'visibility' => 'authenticated',
+                    ],
+                    'other_count' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'mean_selected' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'mean' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'median' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'min' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'max' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'date_min' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'date',
+                        'visibility' => 'authenticated',
+                    ],
+                    'date_max' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'date',
+                        'visibility' => 'authenticated',
+                    ],
+                    'distribution' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 1000,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'value' => [
+                                    'type' => 'number',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'count' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                            ],
+                        ],
+                        'visibility' => 'authenticated',
+                    ],
+                    'detractors' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'passives' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'promoters' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'score' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'columns' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 1000,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'option_id' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'authenticated',
+                                ],
+                                'label' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'value_num' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                            ],
+                        ],
+                        'visibility' => 'authenticated',
+                    ],
+                    'rows' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 1000,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'row_option_id' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'authenticated',
+                                ],
+                                'label' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'n' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'counts' => [
+                                    'type' => 'array',
+                                    'nullable' => false,
+                                    'maxItems' => 1000,
+                                    'items' => [
+                                        'type' => 'object',
+                                        'nullable' => false,
+                                        'properties' => [
+                                            'option_id' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'format' => 'int64',
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'label' => [
+                                                'type' => 'string',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'count' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'pct' => [
+                                                'type' => 'number',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'is_other' => [
+                                                'type' => 'boolean',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                        ],
+                                    ],
+                                    'visibility' => 'authenticated',
+                                ],
+                                'weighted_mean' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'mean_n' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                            ],
+                        ],
+                        'visibility' => 'authenticated',
+                    ],
+                    'options' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 1000,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'option_id' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'authenticated',
+                                ],
+                                'label' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'n' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'mean_rank' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'first_count' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'score' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'appearances' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'wins' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'ties' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'losses' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'points' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'win_pct' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'strength' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'rank' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'too_few' => [
+                                    'type' => 'boolean',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                            ],
+                        ],
+                        'visibility' => 'authenticated',
+                    ],
+                    'possible' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'judged' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'avg_count' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'avg_pct' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'mode' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'values' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 1000,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'value' => [
+                                    'type' => 'number',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'count' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                            ],
+                        ],
+                        'visibility' => 'authenticated',
+                    ],
+                    'bins' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 1000,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'from' => [
+                                    'type' => 'number',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'to' => [
+                                    'type' => 'number',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'label' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'count' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                            ],
+                        ],
+                        'visibility' => 'authenticated',
+                    ],
+                    'granularity' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'periods' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 1000,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'period' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'label' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'count' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                            ],
+                        ],
+                        'visibility' => 'authenticated',
+                    ],
+                    'texts' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 500,
+                        'items' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                        ],
+                        'visibility' => 'authenticated',
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'crosstab' => [
+                'type' => 'object',
+                'nullable' => true,
+                'properties' => [
+                    'question_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'authenticated',
+                    ],
+                    'prompt' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'groups' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 1000,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'option_id' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'authenticated',
+                                ],
+                                'label' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'n' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'suppressed' => [
+                                    'type' => 'boolean',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'agg' => [
+                                    'type' => 'object',
+                                    'nullable' => true,
+                                    'properties' => [
+                                        'suppressed' => [
+                                            'type' => 'boolean',
+                                            'nullable' => false,
+                                            'visibility' => 'authenticated',
+                                        ],
+                                        'n' => [
+                                            'type' => 'integer',
+                                            'nullable' => true,
+                                            'visibility' => 'authenticated',
+                                        ],
+                                        'counts' => [
+                                            'type' => 'array',
+                                            'nullable' => false,
+                                            'maxItems' => 1000,
+                                            'items' => [
+                                                'type' => 'object',
+                                                'nullable' => false,
+                                                'properties' => [
+                                                    'option_id' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => false,
+                                                        'format' => 'int64',
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'label' => [
+                                                        'type' => 'string',
+                                                        'nullable' => false,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'count' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => false,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'pct' => [
+                                                        'type' => 'number',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'is_other' => [
+                                                        'type' => 'boolean',
+                                                        'nullable' => false,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                ],
+                                            ],
+                                            'visibility' => 'authenticated',
+                                        ],
+                                        'other_texts' => [
+                                            'type' => 'array',
+                                            'nullable' => false,
+                                            'maxItems' => 500,
+                                            'items' => [
+                                                'type' => 'string',
+                                                'nullable' => false,
+                                            ],
+                                            'visibility' => 'authenticated',
+                                        ],
+                                        'other_count' => [
+                                            'type' => 'integer',
+                                            'nullable' => true,
+                                            'visibility' => 'authenticated',
+                                        ],
+                                        'mean_selected' => [
+                                            'type' => 'number',
+                                            'nullable' => true,
+                                            'visibility' => 'authenticated',
+                                        ],
+                                        'mean' => [
+                                            'type' => 'number',
+                                            'nullable' => true,
+                                            'visibility' => 'authenticated',
+                                        ],
+                                        'median' => [
+                                            'type' => 'number',
+                                            'nullable' => true,
+                                            'visibility' => 'authenticated',
+                                        ],
+                                        'min' => [
+                                            'type' => 'number',
+                                            'nullable' => true,
+                                            'visibility' => 'authenticated',
+                                        ],
+                                        'max' => [
+                                            'type' => 'number',
+                                            'nullable' => true,
+                                            'visibility' => 'authenticated',
+                                        ],
+                                        'date_min' => [
+                                            'type' => 'string',
+                                            'nullable' => true,
+                                            'format' => 'date',
+                                            'visibility' => 'authenticated',
+                                        ],
+                                        'date_max' => [
+                                            'type' => 'string',
+                                            'nullable' => true,
+                                            'format' => 'date',
+                                            'visibility' => 'authenticated',
+                                        ],
+                                        'distribution' => [
+                                            'type' => 'array',
+                                            'nullable' => false,
+                                            'maxItems' => 1000,
+                                            'items' => [
+                                                'type' => 'object',
+                                                'nullable' => false,
+                                                'properties' => [
+                                                    'value' => [
+                                                        'type' => 'number',
+                                                        'nullable' => false,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'count' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => false,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                ],
+                                            ],
+                                            'visibility' => 'authenticated',
+                                        ],
+                                        'detractors' => [
+                                            'type' => 'integer',
+                                            'nullable' => true,
+                                            'visibility' => 'authenticated',
+                                        ],
+                                        'passives' => [
+                                            'type' => 'integer',
+                                            'nullable' => true,
+                                            'visibility' => 'authenticated',
+                                        ],
+                                        'promoters' => [
+                                            'type' => 'integer',
+                                            'nullable' => true,
+                                            'visibility' => 'authenticated',
+                                        ],
+                                        'score' => [
+                                            'type' => 'number',
+                                            'nullable' => true,
+                                            'visibility' => 'authenticated',
+                                        ],
+                                        'columns' => [
+                                            'type' => 'array',
+                                            'nullable' => false,
+                                            'maxItems' => 1000,
+                                            'items' => [
+                                                'type' => 'object',
+                                                'nullable' => false,
+                                                'properties' => [
+                                                    'option_id' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => false,
+                                                        'format' => 'int64',
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'label' => [
+                                                        'type' => 'string',
+                                                        'nullable' => false,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'value_num' => [
+                                                        'type' => 'number',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                ],
+                                            ],
+                                            'visibility' => 'authenticated',
+                                        ],
+                                        'rows' => [
+                                            'type' => 'array',
+                                            'nullable' => false,
+                                            'maxItems' => 1000,
+                                            'items' => [
+                                                'type' => 'object',
+                                                'nullable' => false,
+                                                'properties' => [
+                                                    'row_option_id' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => false,
+                                                        'format' => 'int64',
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'label' => [
+                                                        'type' => 'string',
+                                                        'nullable' => false,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'n' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => false,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'counts' => [
+                                                        'type' => 'array',
+                                                        'nullable' => false,
+                                                        'maxItems' => 1000,
+                                                        'items' => [
+                                                            'type' => 'object',
+                                                            'nullable' => false,
+                                                            'properties' => [
+                                                                'option_id' => [
+                                                                    'type' => 'integer',
+                                                                    'nullable' => false,
+                                                                    'format' => 'int64',
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                                'label' => [
+                                                                    'type' => 'string',
+                                                                    'nullable' => false,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                                'count' => [
+                                                                    'type' => 'integer',
+                                                                    'nullable' => false,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                                'pct' => [
+                                                                    'type' => 'number',
+                                                                    'nullable' => true,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                                'is_other' => [
+                                                                    'type' => 'boolean',
+                                                                    'nullable' => false,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                            ],
+                                                        ],
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'weighted_mean' => [
+                                                        'type' => 'number',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'mean_n' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                ],
+                                            ],
+                                            'visibility' => 'authenticated',
+                                        ],
+                                        'options' => [
+                                            'type' => 'array',
+                                            'nullable' => false,
+                                            'maxItems' => 1000,
+                                            'items' => [
+                                                'type' => 'object',
+                                                'nullable' => false,
+                                                'properties' => [
+                                                    'option_id' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => false,
+                                                        'format' => 'int64',
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'label' => [
+                                                        'type' => 'string',
+                                                        'nullable' => false,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'n' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'mean_rank' => [
+                                                        'type' => 'number',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'first_count' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'score' => [
+                                                        'type' => 'number',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'appearances' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'wins' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'ties' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'losses' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'points' => [
+                                                        'type' => 'number',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'win_pct' => [
+                                                        'type' => 'number',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'strength' => [
+                                                        'type' => 'number',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'rank' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'too_few' => [
+                                                        'type' => 'boolean',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                ],
+                                            ],
+                                            'visibility' => 'authenticated',
+                                        ],
+                                        'possible' => [
+                                            'type' => 'integer',
+                                            'nullable' => true,
+                                            'visibility' => 'authenticated',
+                                        ],
+                                        'judged' => [
+                                            'type' => 'integer',
+                                            'nullable' => true,
+                                            'visibility' => 'authenticated',
+                                        ],
+                                        'avg_count' => [
+                                            'type' => 'number',
+                                            'nullable' => true,
+                                            'visibility' => 'authenticated',
+                                        ],
+                                        'avg_pct' => [
+                                            'type' => 'number',
+                                            'nullable' => true,
+                                            'visibility' => 'authenticated',
+                                        ],
+                                        'mode' => [
+                                            'type' => 'string',
+                                            'nullable' => true,
+                                            'visibility' => 'authenticated',
+                                        ],
+                                        'values' => [
+                                            'type' => 'array',
+                                            'nullable' => false,
+                                            'maxItems' => 1000,
+                                            'items' => [
+                                                'type' => 'object',
+                                                'nullable' => false,
+                                                'properties' => [
+                                                    'value' => [
+                                                        'type' => 'number',
+                                                        'nullable' => false,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'count' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => false,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                ],
+                                            ],
+                                            'visibility' => 'authenticated',
+                                        ],
+                                        'bins' => [
+                                            'type' => 'array',
+                                            'nullable' => false,
+                                            'maxItems' => 1000,
+                                            'items' => [
+                                                'type' => 'object',
+                                                'nullable' => false,
+                                                'properties' => [
+                                                    'from' => [
+                                                        'type' => 'number',
+                                                        'nullable' => false,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'to' => [
+                                                        'type' => 'number',
+                                                        'nullable' => false,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'label' => [
+                                                        'type' => 'string',
+                                                        'nullable' => false,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'count' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => false,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                ],
+                                            ],
+                                            'visibility' => 'authenticated',
+                                        ],
+                                        'granularity' => [
+                                            'type' => 'string',
+                                            'nullable' => true,
+                                            'visibility' => 'authenticated',
+                                        ],
+                                        'periods' => [
+                                            'type' => 'array',
+                                            'nullable' => false,
+                                            'maxItems' => 1000,
+                                            'items' => [
+                                                'type' => 'object',
+                                                'nullable' => false,
+                                                'properties' => [
+                                                    'period' => [
+                                                        'type' => 'string',
+                                                        'nullable' => false,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'label' => [
+                                                        'type' => 'string',
+                                                        'nullable' => false,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'count' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => false,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                ],
+                                            ],
+                                            'visibility' => 'authenticated',
+                                        ],
+                                        'texts' => [
+                                            'type' => 'array',
+                                            'nullable' => false,
+                                            'maxItems' => 500,
+                                            'items' => [
+                                                'type' => 'string',
+                                                'nullable' => false,
+                                            ],
+                                            'visibility' => 'authenticated',
+                                        ],
+                                    ],
+                                    'visibility' => 'authenticated',
+                                ],
+                            ],
+                        ],
+                        'visibility' => 'authenticated',
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyResultValueCount' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'value' => [
+                'type' => 'number',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'count' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyResults' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'survey_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'access' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'manage',
+                    'shared',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'lens' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'summary' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'responses' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'starts' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'completion' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'median_duration' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'consent_breakdown' => [
+                        'type' => 'object',
+                        'nullable' => true,
+                        'properties' => [
+                            'full' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'visibility' => 'authenticated',
+                            ],
+                            'partial' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'visibility' => 'authenticated',
+                            ],
+                            'anonymous' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'visibility' => 'authenticated',
+                            ],
+                        ],
+                        'visibility' => 'authenticated',
+                    ],
+                    'excluded_anonymous' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'by_day' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 5000,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'day' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'format' => 'date',
+                                    'visibility' => 'authenticated',
+                                ],
+                                'count' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                            ],
+                        ],
+                        'visibility' => 'authenticated',
+                    ],
+                    'audience' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'response_rate' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'suppressed' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'min_cell' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'narrowing' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'partial_cell_rule' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'held' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'questions' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 1000,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'question_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'type' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'prompt' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'n' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'reached' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'agg' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'suppressed' => [
+                                    'type' => 'boolean',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'n' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'counts' => [
+                                    'type' => 'array',
+                                    'nullable' => false,
+                                    'maxItems' => 1000,
+                                    'items' => [
+                                        'type' => 'object',
+                                        'nullable' => false,
+                                        'properties' => [
+                                            'option_id' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'format' => 'int64',
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'label' => [
+                                                'type' => 'string',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'count' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'pct' => [
+                                                'type' => 'number',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'is_other' => [
+                                                'type' => 'boolean',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                        ],
+                                    ],
+                                    'visibility' => 'authenticated',
+                                ],
+                                'other_texts' => [
+                                    'type' => 'array',
+                                    'nullable' => false,
+                                    'maxItems' => 500,
+                                    'items' => [
+                                        'type' => 'string',
+                                        'nullable' => false,
+                                    ],
+                                    'visibility' => 'authenticated',
+                                ],
+                                'other_count' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'mean_selected' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'mean' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'median' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'min' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'max' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'date_min' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'format' => 'date',
+                                    'visibility' => 'authenticated',
+                                ],
+                                'date_max' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'format' => 'date',
+                                    'visibility' => 'authenticated',
+                                ],
+                                'distribution' => [
+                                    'type' => 'array',
+                                    'nullable' => false,
+                                    'maxItems' => 1000,
+                                    'items' => [
+                                        'type' => 'object',
+                                        'nullable' => false,
+                                        'properties' => [
+                                            'value' => [
+                                                'type' => 'number',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'count' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                        ],
+                                    ],
+                                    'visibility' => 'authenticated',
+                                ],
+                                'detractors' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'passives' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'promoters' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'score' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'columns' => [
+                                    'type' => 'array',
+                                    'nullable' => false,
+                                    'maxItems' => 1000,
+                                    'items' => [
+                                        'type' => 'object',
+                                        'nullable' => false,
+                                        'properties' => [
+                                            'option_id' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'format' => 'int64',
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'label' => [
+                                                'type' => 'string',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'value_num' => [
+                                                'type' => 'number',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                        ],
+                                    ],
+                                    'visibility' => 'authenticated',
+                                ],
+                                'rows' => [
+                                    'type' => 'array',
+                                    'nullable' => false,
+                                    'maxItems' => 1000,
+                                    'items' => [
+                                        'type' => 'object',
+                                        'nullable' => false,
+                                        'properties' => [
+                                            'row_option_id' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'format' => 'int64',
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'label' => [
+                                                'type' => 'string',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'n' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'counts' => [
+                                                'type' => 'array',
+                                                'nullable' => false,
+                                                'maxItems' => 1000,
+                                                'items' => [
+                                                    'type' => 'object',
+                                                    'nullable' => false,
+                                                    'properties' => [
+                                                        'option_id' => [
+                                                            'type' => 'integer',
+                                                            'nullable' => false,
+                                                            'format' => 'int64',
+                                                            'visibility' => 'authenticated',
+                                                        ],
+                                                        'label' => [
+                                                            'type' => 'string',
+                                                            'nullable' => false,
+                                                            'visibility' => 'authenticated',
+                                                        ],
+                                                        'count' => [
+                                                            'type' => 'integer',
+                                                            'nullable' => false,
+                                                            'visibility' => 'authenticated',
+                                                        ],
+                                                        'pct' => [
+                                                            'type' => 'number',
+                                                            'nullable' => true,
+                                                            'visibility' => 'authenticated',
+                                                        ],
+                                                        'is_other' => [
+                                                            'type' => 'boolean',
+                                                            'nullable' => false,
+                                                            'visibility' => 'authenticated',
+                                                        ],
+                                                    ],
+                                                ],
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'weighted_mean' => [
+                                                'type' => 'number',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'mean_n' => [
+                                                'type' => 'integer',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                        ],
+                                    ],
+                                    'visibility' => 'authenticated',
+                                ],
+                                'options' => [
+                                    'type' => 'array',
+                                    'nullable' => false,
+                                    'maxItems' => 1000,
+                                    'items' => [
+                                        'type' => 'object',
+                                        'nullable' => false,
+                                        'properties' => [
+                                            'option_id' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'format' => 'int64',
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'label' => [
+                                                'type' => 'string',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'n' => [
+                                                'type' => 'integer',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'mean_rank' => [
+                                                'type' => 'number',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'first_count' => [
+                                                'type' => 'integer',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'score' => [
+                                                'type' => 'number',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'appearances' => [
+                                                'type' => 'integer',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'wins' => [
+                                                'type' => 'integer',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'ties' => [
+                                                'type' => 'integer',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'losses' => [
+                                                'type' => 'integer',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'points' => [
+                                                'type' => 'number',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'win_pct' => [
+                                                'type' => 'number',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'strength' => [
+                                                'type' => 'number',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'rank' => [
+                                                'type' => 'integer',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'too_few' => [
+                                                'type' => 'boolean',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                        ],
+                                    ],
+                                    'visibility' => 'authenticated',
+                                ],
+                                'possible' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'judged' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'avg_count' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'avg_pct' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'mode' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'values' => [
+                                    'type' => 'array',
+                                    'nullable' => false,
+                                    'maxItems' => 1000,
+                                    'items' => [
+                                        'type' => 'object',
+                                        'nullable' => false,
+                                        'properties' => [
+                                            'value' => [
+                                                'type' => 'number',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'count' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                        ],
+                                    ],
+                                    'visibility' => 'authenticated',
+                                ],
+                                'bins' => [
+                                    'type' => 'array',
+                                    'nullable' => false,
+                                    'maxItems' => 1000,
+                                    'items' => [
+                                        'type' => 'object',
+                                        'nullable' => false,
+                                        'properties' => [
+                                            'from' => [
+                                                'type' => 'number',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'to' => [
+                                                'type' => 'number',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'label' => [
+                                                'type' => 'string',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'count' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                        ],
+                                    ],
+                                    'visibility' => 'authenticated',
+                                ],
+                                'granularity' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'periods' => [
+                                    'type' => 'array',
+                                    'nullable' => false,
+                                    'maxItems' => 1000,
+                                    'items' => [
+                                        'type' => 'object',
+                                        'nullable' => false,
+                                        'properties' => [
+                                            'period' => [
+                                                'type' => 'string',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'label' => [
+                                                'type' => 'string',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'count' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                        ],
+                                    ],
+                                    'visibility' => 'authenticated',
+                                ],
+                                'texts' => [
+                                    'type' => 'array',
+                                    'nullable' => false,
+                                    'maxItems' => 500,
+                                    'items' => [
+                                        'type' => 'string',
+                                        'nullable' => false,
+                                    ],
+                                    'visibility' => 'authenticated',
+                                ],
+                            ],
+                            'visibility' => 'authenticated',
+                        ],
+                        'crosstab' => [
+                            'type' => 'object',
+                            'nullable' => true,
+                            'properties' => [
+                                'question_id' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'authenticated',
+                                ],
+                                'prompt' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'authenticated',
+                                ],
+                                'groups' => [
+                                    'type' => 'array',
+                                    'nullable' => false,
+                                    'maxItems' => 1000,
+                                    'items' => [
+                                        'type' => 'object',
+                                        'nullable' => false,
+                                        'properties' => [
+                                            'option_id' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'format' => 'int64',
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'label' => [
+                                                'type' => 'string',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'n' => [
+                                                'type' => 'integer',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'suppressed' => [
+                                                'type' => 'boolean',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'agg' => [
+                                                'type' => 'object',
+                                                'nullable' => true,
+                                                'properties' => [
+                                                    'suppressed' => [
+                                                        'type' => 'boolean',
+                                                        'nullable' => false,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'n' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'counts' => [
+                                                        'type' => 'array',
+                                                        'nullable' => false,
+                                                        'maxItems' => 1000,
+                                                        'items' => [
+                                                            'type' => 'object',
+                                                            'nullable' => false,
+                                                            'properties' => [
+                                                                'option_id' => [
+                                                                    'type' => 'integer',
+                                                                    'nullable' => false,
+                                                                    'format' => 'int64',
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                                'label' => [
+                                                                    'type' => 'string',
+                                                                    'nullable' => false,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                                'count' => [
+                                                                    'type' => 'integer',
+                                                                    'nullable' => false,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                                'pct' => [
+                                                                    'type' => 'number',
+                                                                    'nullable' => true,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                                'is_other' => [
+                                                                    'type' => 'boolean',
+                                                                    'nullable' => false,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                            ],
+                                                        ],
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'other_texts' => [
+                                                        'type' => 'array',
+                                                        'nullable' => false,
+                                                        'maxItems' => 500,
+                                                        'items' => [
+                                                            'type' => 'string',
+                                                            'nullable' => false,
+                                                        ],
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'other_count' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'mean_selected' => [
+                                                        'type' => 'number',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'mean' => [
+                                                        'type' => 'number',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'median' => [
+                                                        'type' => 'number',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'min' => [
+                                                        'type' => 'number',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'max' => [
+                                                        'type' => 'number',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'date_min' => [
+                                                        'type' => 'string',
+                                                        'nullable' => true,
+                                                        'format' => 'date',
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'date_max' => [
+                                                        'type' => 'string',
+                                                        'nullable' => true,
+                                                        'format' => 'date',
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'distribution' => [
+                                                        'type' => 'array',
+                                                        'nullable' => false,
+                                                        'maxItems' => 1000,
+                                                        'items' => [
+                                                            'type' => 'object',
+                                                            'nullable' => false,
+                                                            'properties' => [
+                                                                'value' => [
+                                                                    'type' => 'number',
+                                                                    'nullable' => false,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                                'count' => [
+                                                                    'type' => 'integer',
+                                                                    'nullable' => false,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                            ],
+                                                        ],
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'detractors' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'passives' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'promoters' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'score' => [
+                                                        'type' => 'number',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'columns' => [
+                                                        'type' => 'array',
+                                                        'nullable' => false,
+                                                        'maxItems' => 1000,
+                                                        'items' => [
+                                                            'type' => 'object',
+                                                            'nullable' => false,
+                                                            'properties' => [
+                                                                'option_id' => [
+                                                                    'type' => 'integer',
+                                                                    'nullable' => false,
+                                                                    'format' => 'int64',
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                                'label' => [
+                                                                    'type' => 'string',
+                                                                    'nullable' => false,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                                'value_num' => [
+                                                                    'type' => 'number',
+                                                                    'nullable' => true,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                            ],
+                                                        ],
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'rows' => [
+                                                        'type' => 'array',
+                                                        'nullable' => false,
+                                                        'maxItems' => 1000,
+                                                        'items' => [
+                                                            'type' => 'object',
+                                                            'nullable' => false,
+                                                            'properties' => [
+                                                                'row_option_id' => [
+                                                                    'type' => 'integer',
+                                                                    'nullable' => false,
+                                                                    'format' => 'int64',
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                                'label' => [
+                                                                    'type' => 'string',
+                                                                    'nullable' => false,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                                'n' => [
+                                                                    'type' => 'integer',
+                                                                    'nullable' => false,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                                'counts' => [
+                                                                    'type' => 'array',
+                                                                    'nullable' => false,
+                                                                    'maxItems' => 1000,
+                                                                    'items' => [
+                                                                        'type' => 'object',
+                                                                        'nullable' => false,
+                                                                        'properties' => [
+                                                                            'option_id' => [
+                                                                                'type' => 'integer',
+                                                                                'nullable' => false,
+                                                                                'format' => 'int64',
+                                                                                'visibility' => 'authenticated',
+                                                                            ],
+                                                                            'label' => [
+                                                                                'type' => 'string',
+                                                                                'nullable' => false,
+                                                                                'visibility' => 'authenticated',
+                                                                            ],
+                                                                            'count' => [
+                                                                                'type' => 'integer',
+                                                                                'nullable' => false,
+                                                                                'visibility' => 'authenticated',
+                                                                            ],
+                                                                            'pct' => [
+                                                                                'type' => 'number',
+                                                                                'nullable' => true,
+                                                                                'visibility' => 'authenticated',
+                                                                            ],
+                                                                            'is_other' => [
+                                                                                'type' => 'boolean',
+                                                                                'nullable' => false,
+                                                                                'visibility' => 'authenticated',
+                                                                            ],
+                                                                        ],
+                                                                    ],
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                                'weighted_mean' => [
+                                                                    'type' => 'number',
+                                                                    'nullable' => true,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                                'mean_n' => [
+                                                                    'type' => 'integer',
+                                                                    'nullable' => true,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                            ],
+                                                        ],
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'options' => [
+                                                        'type' => 'array',
+                                                        'nullable' => false,
+                                                        'maxItems' => 1000,
+                                                        'items' => [
+                                                            'type' => 'object',
+                                                            'nullable' => false,
+                                                            'properties' => [
+                                                                'option_id' => [
+                                                                    'type' => 'integer',
+                                                                    'nullable' => false,
+                                                                    'format' => 'int64',
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                                'label' => [
+                                                                    'type' => 'string',
+                                                                    'nullable' => false,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                                'n' => [
+                                                                    'type' => 'integer',
+                                                                    'nullable' => true,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                                'mean_rank' => [
+                                                                    'type' => 'number',
+                                                                    'nullable' => true,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                                'first_count' => [
+                                                                    'type' => 'integer',
+                                                                    'nullable' => true,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                                'score' => [
+                                                                    'type' => 'number',
+                                                                    'nullable' => true,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                                'appearances' => [
+                                                                    'type' => 'integer',
+                                                                    'nullable' => true,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                                'wins' => [
+                                                                    'type' => 'integer',
+                                                                    'nullable' => true,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                                'ties' => [
+                                                                    'type' => 'integer',
+                                                                    'nullable' => true,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                                'losses' => [
+                                                                    'type' => 'integer',
+                                                                    'nullable' => true,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                                'points' => [
+                                                                    'type' => 'number',
+                                                                    'nullable' => true,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                                'win_pct' => [
+                                                                    'type' => 'number',
+                                                                    'nullable' => true,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                                'strength' => [
+                                                                    'type' => 'number',
+                                                                    'nullable' => true,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                                'rank' => [
+                                                                    'type' => 'integer',
+                                                                    'nullable' => true,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                                'too_few' => [
+                                                                    'type' => 'boolean',
+                                                                    'nullable' => true,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                            ],
+                                                        ],
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'possible' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'judged' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'avg_count' => [
+                                                        'type' => 'number',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'avg_pct' => [
+                                                        'type' => 'number',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'mode' => [
+                                                        'type' => 'string',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'values' => [
+                                                        'type' => 'array',
+                                                        'nullable' => false,
+                                                        'maxItems' => 1000,
+                                                        'items' => [
+                                                            'type' => 'object',
+                                                            'nullable' => false,
+                                                            'properties' => [
+                                                                'value' => [
+                                                                    'type' => 'number',
+                                                                    'nullable' => false,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                                'count' => [
+                                                                    'type' => 'integer',
+                                                                    'nullable' => false,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                            ],
+                                                        ],
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'bins' => [
+                                                        'type' => 'array',
+                                                        'nullable' => false,
+                                                        'maxItems' => 1000,
+                                                        'items' => [
+                                                            'type' => 'object',
+                                                            'nullable' => false,
+                                                            'properties' => [
+                                                                'from' => [
+                                                                    'type' => 'number',
+                                                                    'nullable' => false,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                                'to' => [
+                                                                    'type' => 'number',
+                                                                    'nullable' => false,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                                'label' => [
+                                                                    'type' => 'string',
+                                                                    'nullable' => false,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                                'count' => [
+                                                                    'type' => 'integer',
+                                                                    'nullable' => false,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                            ],
+                                                        ],
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'granularity' => [
+                                                        'type' => 'string',
+                                                        'nullable' => true,
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'periods' => [
+                                                        'type' => 'array',
+                                                        'nullable' => false,
+                                                        'maxItems' => 1000,
+                                                        'items' => [
+                                                            'type' => 'object',
+                                                            'nullable' => false,
+                                                            'properties' => [
+                                                                'period' => [
+                                                                    'type' => 'string',
+                                                                    'nullable' => false,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                                'label' => [
+                                                                    'type' => 'string',
+                                                                    'nullable' => false,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                                'count' => [
+                                                                    'type' => 'integer',
+                                                                    'nullable' => false,
+                                                                    'visibility' => 'authenticated',
+                                                                ],
+                                                            ],
+                                                        ],
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                    'texts' => [
+                                                        'type' => 'array',
+                                                        'nullable' => false,
+                                                        'maxItems' => 500,
+                                                        'items' => [
+                                                            'type' => 'string',
+                                                            'nullable' => false,
+                                                        ],
+                                                        'visibility' => 'authenticated',
+                                                    ],
+                                                ],
+                                                'visibility' => 'authenticated',
+                                            ],
+                                        ],
+                                    ],
+                                    'visibility' => 'authenticated',
+                                ],
+                            ],
+                            'visibility' => 'authenticated',
+                        ],
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyResultsSummary' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'responses' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'starts' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'completion' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'median_duration' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'consent_breakdown' => [
+                'type' => 'object',
+                'nullable' => true,
+                'properties' => [
+                    'full' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'partial' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'anonymous' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'excluded_anonymous' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'by_day' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 5000,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'day' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'format' => 'date',
+                            'visibility' => 'authenticated',
+                        ],
+                        'count' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'audience' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'response_rate' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'suppressed' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'min_cell' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'narrowing' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'partial_cell_rule' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'held' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyRunner' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'slug' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'description' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'welcome_html' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'thanks_html' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'welcome_image' => [
+                'type' => 'object',
+                'nullable' => true,
+                'properties' => [
+                    'image_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'authenticated',
+                    ],
+                    'url' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'small_url' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'width' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'height' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'small_width' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'small_height' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'thanks_image' => [
+                'type' => 'object',
+                'nullable' => true,
+                'properties' => [
+                    'image_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'authenticated',
+                    ],
+                    'url' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'small_url' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'width' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'height' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'small_width' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'small_height' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'show_progress' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'allow_resume' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'allow_edit' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'data_gate_enabled' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'close_at' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'local-date-time',
+                'visibility' => 'authenticated',
+            ],
+            'manager_label' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'audience_recent_months' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'audience_occurrence_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'credit_available' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'pages' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 1000,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'page_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'title' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'description_md' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'description_html' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'show_if_question_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'show_if_option_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'questions' => [
+                            'type' => 'array',
+                            'nullable' => false,
+                            'maxItems' => 1000,
+                            'items' => [
+                                'type' => 'object',
+                                'nullable' => false,
+                                'properties' => [
+                                    'question_id' => [
+                                        'type' => 'integer',
+                                        'nullable' => false,
+                                        'format' => 'int64',
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'type' => [
+                                        'type' => 'string',
+                                        'nullable' => false,
+                                        'enum' => [
+                                            'single',
+                                            'multi',
+                                            'dropdown',
+                                            'yesno',
+                                            'rating',
+                                            'nps',
+                                            'matrix',
+                                            'ranking',
+                                            'pairwise',
+                                            'short_text',
+                                            'paragraph',
+                                            'number',
+                                            'date',
+                                            'section',
+                                            'image',
+                                        ],
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'prompt' => [
+                                        'type' => 'string',
+                                        'nullable' => false,
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'help_md' => [
+                                        'type' => 'string',
+                                        'nullable' => true,
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'help_html' => [
+                                        'type' => 'string',
+                                        'nullable' => false,
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'image' => [
+                                        'type' => 'object',
+                                        'nullable' => true,
+                                        'properties' => [
+                                            'image_id' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'format' => 'int64',
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'url' => [
+                                                'type' => 'string',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'small_url' => [
+                                                'type' => 'string',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'width' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'height' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'small_width' => [
+                                                'type' => 'integer',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'small_height' => [
+                                                'type' => 'integer',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                        ],
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'required' => [
+                                        'type' => 'boolean',
+                                        'nullable' => false,
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'settings' => [
+                                        'type' => 'object',
+                                        'nullable' => false,
+                                        'properties' => [
+                                            'randomize' => [
+                                                'type' => 'boolean',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'min_select' => [
+                                                'type' => 'integer',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'max_select' => [
+                                                'type' => 'integer',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'scale_min' => [
+                                                'type' => 'integer',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'scale_max' => [
+                                                'type' => 'integer',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'min_label' => [
+                                                'type' => 'string',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'max_label' => [
+                                                'type' => 'string',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'icon' => [
+                                                'type' => 'string',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'require_all_rows' => [
+                                                'type' => 'boolean',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'rank_all' => [
+                                                'type' => 'boolean',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'max_length' => [
+                                                'type' => 'integer',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'placeholder' => [
+                                                'type' => 'string',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'number_min' => [
+                                                'type' => 'number',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'number_max' => [
+                                                'type' => 'number',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'step' => [
+                                                'type' => 'number',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'unit' => [
+                                                'type' => 'string',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'date_min' => [
+                                                'type' => 'string',
+                                                'nullable' => true,
+                                                'format' => 'date',
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'date_max' => [
+                                                'type' => 'string',
+                                                'nullable' => true,
+                                                'format' => 'date',
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'caption' => [
+                                                'type' => 'string',
+                                                'nullable' => true,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                        ],
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'show_if_question_id' => [
+                                        'type' => 'integer',
+                                        'nullable' => true,
+                                        'format' => 'int64',
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'show_if_option_id' => [
+                                        'type' => 'integer',
+                                        'nullable' => true,
+                                        'format' => 'int64',
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'options' => [
+                                        'type' => 'array',
+                                        'nullable' => false,
+                                        'maxItems' => 1000,
+                                        'items' => [
+                                            'type' => 'object',
+                                            'nullable' => false,
+                                            'properties' => [
+                                                'option_id' => [
+                                                    'type' => 'integer',
+                                                    'nullable' => false,
+                                                    'format' => 'int64',
+                                                    'visibility' => 'authenticated',
+                                                ],
+                                                'role' => [
+                                                    'type' => 'string',
+                                                    'nullable' => false,
+                                                    'enum' => [
+                                                        'choice',
+                                                        'row',
+                                                        'column',
+                                                    ],
+                                                    'visibility' => 'authenticated',
+                                                ],
+                                                'label' => [
+                                                    'type' => 'string',
+                                                    'nullable' => false,
+                                                    'visibility' => 'authenticated',
+                                                ],
+                                                'value_num' => [
+                                                    'type' => 'number',
+                                                    'nullable' => true,
+                                                    'visibility' => 'authenticated',
+                                                ],
+                                                'is_other' => [
+                                                    'type' => 'boolean',
+                                                    'nullable' => false,
+                                                    'visibility' => 'authenticated',
+                                                ],
+                                                'is_exclusive' => [
+                                                    'type' => 'boolean',
+                                                    'nullable' => false,
+                                                    'visibility' => 'authenticated',
+                                                ],
+                                            ],
+                                        ],
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'pairwise' => [
+                                        'type' => 'object',
+                                        'nullable' => true,
+                                        'properties' => [
+                                            'possible' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'small' => [
+                                                'type' => 'boolean',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'band_pcts' => [
+                                                'type' => 'array',
+                                                'nullable' => false,
+                                                'maxItems' => 10,
+                                                'items' => [
+                                                    'type' => 'number',
+                                                    'nullable' => false,
+                                                ],
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'tiers' => [
+                                                'type' => 'array',
+                                                'nullable' => false,
+                                                'maxItems' => 10,
+                                                'items' => [
+                                                    'type' => 'integer',
+                                                    'nullable' => false,
+                                                ],
+                                                'visibility' => 'authenticated',
+                                            ],
+                                            'gate' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'visibility' => 'authenticated',
+                                            ],
+                                        ],
+                                        'visibility' => 'authenticated',
+                                    ],
+                                ],
+                            ],
+                            'visibility' => 'authenticated',
+                        ],
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'draft' => [
+                'type' => 'object',
+                'nullable' => true,
+                'properties' => [
+                    'answers_json' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'page_index' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'started_at' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'local-date-time',
+                        'visibility' => 'authenticated',
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyScope' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'scope_type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'ork',
+                    'kingdom',
+                    'park',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'scope_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'kingdom_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveySummary' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'survey_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'title' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'slug' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'scope_type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'ork',
+                    'kingdom',
+                    'park',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'scope_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'scope_name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'status' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'draft',
+                    'open',
+                    'closed',
+                    'archived',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'open_at' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'local-date-time',
+                'visibility' => 'authenticated',
+            ],
+            'close_at' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'local-date-time',
+                'visibility' => 'authenticated',
+            ],
+            'opens_scheduled' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'closed_scheduled' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'locked' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'access' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'manage',
+                    'shared',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'response_count' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'can_view_results' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'results_opens_at' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'local-date-time',
+                'visibility' => 'authenticated',
+            ],
+            'creator_player_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'creator_persona' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'created_at' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'local-date-time',
+                'visibility' => 'authenticated',
+            ],
+            'updated_at' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'local-date-time',
+                'visibility' => 'authenticated',
+            ],
         ],
     ],
     'TrendPoint' => [

@@ -45,73 +45,76 @@ return [
         'GET /v2/me/notifications' => 83,
         'GET /v2/me/rsvps' => 84,
         'GET /v2/me/sessions' => 85,
-        'GET /v2/occurrences/rsvp-counts' => 89,
-        'GET /v2/openapi.json' => 91,
-        'GET /v2/parks' => 92,
-        'GET /v2/parks/nearby' => 93,
-        'GET /v2/ping' => 110,
-        'GET /v2/players' => 111,
-        'GET /v2/recap/trends' => 140,
-        'GET /v2/recap/weeks' => 141,
-        'GET /v2/recommendations' => 145,
-        'GET /v2/recommendations/count' => 146,
-        'GET /v2/recommendations/deleted' => 147,
-        'GET /v2/recommendations/export.csv' => 148,
-        'GET /v2/recommendations/peers' => 149,
-        'GET /v2/reference/attendance-classes' => 152,
-        'GET /v2/reference/class-levels' => 153,
-        'GET /v2/reference/pride-flags' => 154,
-        'GET /v2/reference/pronouns' => 155,
-        'GET /v2/reference/schedule-categories' => 156,
-        'GET /v2/reference/survey-question-types' => 157,
-        'GET /v2/reference/voting-rules' => 158,
-        'GET /v2/reports/active-kingdoms' => 159,
-        'GET /v2/reports/active-players' => 160,
-        'GET /v2/reports/attendance-summary' => 161,
-        'GET /v2/reports/awards/registry' => 163,
-        'GET /v2/reports/beltline' => 164,
-        'GET /v2/reports/class-masters' => 165,
-        'GET /v2/reports/closest-parks' => 166,
-        'GET /v2/reports/corpora-qualified' => 167,
-        'GET /v2/reports/crown-qualified' => 168,
-        'GET /v2/reports/custom-awards' => 169,
-        'GET /v2/reports/distinct-player-stats' => 170,
-        'GET /v2/reports/event-attendance' => 171,
-        'GET /v2/reports/guilds' => 172,
-        'GET /v2/reports/heraldry' => 173,
-        'GET /v2/reports/ladder-grid' => 177,
-        'GET /v2/reports/monthly-chart' => 178,
-        'GET /v2/reports/new-player-attendance' => 179,
-        'GET /v2/reports/officer-directory' => 180,
-        'GET /v2/reports/park-attendance' => 181,
-        'GET /v2/reports/park-distance-matrix' => 182,
-        'GET /v2/reports/player-awards' => 183,
-        'GET /v2/reports/player-status-reconciliation' => 184,
-        'GET /v2/reports/population/registry' => 187,
-        'GET /v2/reports/reeve-qualified' => 188,
-        'GET /v2/reports/rosters/authorizations' => 189,
-        'GET /v2/reports/rosters/dues-paid' => 190,
-        'GET /v2/reports/state-of-amtgard/bootstrap' => 191,
-        'GET /v2/reports/top-parks' => 193,
-        'GET /v2/reports/tournaments' => 194,
-        'GET /v2/reports/unit-summary' => 195,
-        'GET /v2/reports/voting-eligible' => 196,
-        'GET /v2/search' => 197,
-        'GET /v2/search/locations' => 198,
-        'GET /v2/units' => 200,
-        'GET /v2/units/activity' => 201,
-        'GET /v2/weather/archive' => 205,
-        'GET /v2/weather/freshness' => 206,
-        'GET /v2/weather/play' => 207,
-        'GET /v2/weather/severities' => 208,
-        'GET /v2/weather/summary' => 209,
-        'GET /v2/weather/upcoming-events' => 210,
+        'GET /v2/me/surveys/available' => 89,
+        'GET /v2/occurrences/rsvp-counts' => 90,
+        'GET /v2/openapi.json' => 92,
+        'GET /v2/parks' => 93,
+        'GET /v2/parks/nearby' => 94,
+        'GET /v2/ping' => 111,
+        'GET /v2/players' => 112,
+        'GET /v2/recap/trends' => 141,
+        'GET /v2/recap/weeks' => 142,
+        'GET /v2/recommendations' => 146,
+        'GET /v2/recommendations/count' => 147,
+        'GET /v2/recommendations/deleted' => 148,
+        'GET /v2/recommendations/export.csv' => 149,
+        'GET /v2/recommendations/peers' => 150,
+        'GET /v2/reference/attendance-classes' => 153,
+        'GET /v2/reference/class-levels' => 154,
+        'GET /v2/reference/pride-flags' => 155,
+        'GET /v2/reference/pronouns' => 156,
+        'GET /v2/reference/schedule-categories' => 157,
+        'GET /v2/reference/survey-question-types' => 158,
+        'GET /v2/reference/voting-rules' => 159,
+        'GET /v2/reports/active-kingdoms' => 160,
+        'GET /v2/reports/active-players' => 161,
+        'GET /v2/reports/attendance-summary' => 162,
+        'GET /v2/reports/awards/registry' => 164,
+        'GET /v2/reports/beltline' => 165,
+        'GET /v2/reports/class-masters' => 166,
+        'GET /v2/reports/closest-parks' => 167,
+        'GET /v2/reports/corpora-qualified' => 168,
+        'GET /v2/reports/crown-qualified' => 169,
+        'GET /v2/reports/custom-awards' => 170,
+        'GET /v2/reports/distinct-player-stats' => 171,
+        'GET /v2/reports/event-attendance' => 172,
+        'GET /v2/reports/guilds' => 173,
+        'GET /v2/reports/heraldry' => 174,
+        'GET /v2/reports/ladder-grid' => 178,
+        'GET /v2/reports/monthly-chart' => 179,
+        'GET /v2/reports/new-player-attendance' => 180,
+        'GET /v2/reports/officer-directory' => 181,
+        'GET /v2/reports/park-attendance' => 182,
+        'GET /v2/reports/park-distance-matrix' => 183,
+        'GET /v2/reports/player-awards' => 184,
+        'GET /v2/reports/player-status-reconciliation' => 185,
+        'GET /v2/reports/population/registry' => 188,
+        'GET /v2/reports/reeve-qualified' => 189,
+        'GET /v2/reports/rosters/authorizations' => 190,
+        'GET /v2/reports/rosters/dues-paid' => 191,
+        'GET /v2/reports/state-of-amtgard/bootstrap' => 192,
+        'GET /v2/reports/top-parks' => 194,
+        'GET /v2/reports/tournaments' => 195,
+        'GET /v2/reports/unit-summary' => 196,
+        'GET /v2/reports/voting-eligible' => 197,
+        'GET /v2/search' => 198,
+        'GET /v2/search/locations' => 199,
+        'GET /v2/survey-scopes' => 201,
+        'GET /v2/surveys' => 202,
+        'GET /v2/units' => 214,
+        'GET /v2/units/activity' => 215,
+        'GET /v2/weather/archive' => 219,
+        'GET /v2/weather/freshness' => 220,
+        'GET /v2/weather/play' => 221,
+        'GET /v2/weather/severities' => 222,
+        'GET /v2/weather/summary' => 223,
+        'GET /v2/weather/upcoming-events' => 224,
         'POST /v2/me/authorization-checks' => 80,
         'POST /v2/me/sessions/current/rotate' => 88,
-        'POST /v2/reports/awards/query' => 162,
-        'POST /v2/reports/population/exports' => 185,
-        'POST /v2/reports/population/query' => 186,
-        'POST /v2/sessions' => 199,
+        'POST /v2/reports/awards/query' => 163,
+        'POST /v2/reports/population/exports' => 186,
+        'POST /v2/reports/population/query' => 187,
+        'POST /v2/sessions' => 200,
     ],
     'dynamic' => [
         'DELETE' => [
@@ -120,7 +123,7 @@ return [
                 [
                     'player_id',
                 ],
-                129,
+                130,
             ],
             [
                 '#^/v2/players/(\\d+)/notes/(\\d+)$#D',
@@ -128,7 +131,7 @@ return [
                     'player_id',
                     'note_id',
                 ],
-                130,
+                131,
             ],
         ],
         'GET' => [
@@ -158,28 +161,35 @@ return [
                 [
                     'section',
                 ],
-                192,
+                193,
             ],
             [
                 '#^/v2/reports/kingdoms/(\\d+)/extended\\-park\\-averages$#D',
                 [
                     'kingdom_id',
                 ],
-                174,
+                175,
             ],
             [
                 '#^/v2/reports/kingdoms/(\\d+)/park\\-averages$#D',
                 [
                     'kingdom_id',
                 ],
-                175,
+                176,
             ],
             [
                 '#^/v2/reports/kingdoms/(\\d+)/park\\-monthly\\-averages$#D',
                 [
                     'kingdom_id',
                 ],
-                176,
+                177,
+            ],
+            [
+                '#^/v2/surveys/by\\-slug/([^/]+)/preview$#D',
+                [
+                    'slug',
+                ],
+                203,
             ],
             [
                 '#^/v2/attendance\\-links/by\\-token/([^/]+)/sign\\-ins/me$#D',
@@ -228,56 +238,63 @@ return [
                 [
                     'occurrence_id',
                 ],
-                90,
+                91,
             ],
             [
                 '#^/v2/parks/(\\d+)$#D',
                 [
                     'park_id',
                 ],
-                94,
+                95,
             ],
             [
                 '#^/v2/players/(\\d+)$#D',
                 [
                     'player_id',
                 ],
-                112,
+                113,
             ],
             [
                 '#^/v2/qual\\-attempts/(\\d+)$#D',
                 [
                     'qual_attempt_id',
                 ],
-                136,
+                137,
             ],
             [
                 '#^/v2/qual\\-questions/(\\d+)$#D',
                 [
                     'qual_question_id',
                 ],
-                137,
+                138,
             ],
             [
                 '#^/v2/recap/([^/]+)$#D',
                 [
                     'week_start',
                 ],
-                142,
+                143,
             ],
             [
                 '#^/v2/recommendations/(\\d+)$#D',
                 [
                     'recommendation_id',
                 ],
-                150,
+                151,
+            ],
+            [
+                '#^/v2/surveys/(\\d+)$#D',
+                [
+                    'survey_id',
+                ],
+                204,
             ],
             [
                 '#^/v2/units/(\\d+)$#D',
                 [
                     'unit_id',
                 ],
-                202,
+                216,
             ],
             [
                 '#^/v2/bonus\\-credit\\-categories/(\\d+)/adoptions$#D',
@@ -459,280 +476,343 @@ return [
                 [
                     'park_id',
                 ],
-                95,
+                96,
             ],
             [
                 '#^/v2/parks/(\\d+)/calendar$#D',
                 [
                     'park_id',
                 ],
-                101,
+                102,
             ],
             [
                 '#^/v2/parks/(\\d+)/day\\-type$#D',
                 [
                     'park_id',
                 ],
-                102,
+                103,
             ],
             [
                 '#^/v2/parks/(\\d+)/days$#D',
                 [
                     'park_id',
                 ],
-                103,
+                104,
             ],
             [
                 '#^/v2/parks/(\\d+)/events$#D',
                 [
                     'park_id',
                 ],
-                104,
+                105,
             ],
             [
                 '#^/v2/parks/(\\d+)/heraldry$#D',
                 [
                     'park_id',
                 ],
-                105,
+                106,
             ],
             [
                 '#^/v2/parks/(\\d+)/officers$#D',
                 [
                     'park_id',
                 ],
-                106,
+                107,
             ],
             [
                 '#^/v2/parks/(\\d+)/players$#D',
                 [
                     'park_id',
                 ],
-                107,
+                108,
             ],
             [
                 '#^/v2/parks/(\\d+)/weather$#D',
                 [
                     'park_id',
                 ],
-                108,
+                109,
             ],
             [
                 '#^/v2/players/(\\d+)/attendance$#D',
                 [
                     'player_id',
                 ],
-                113,
+                114,
             ],
             [
                 '#^/v2/players/(\\d+)/authorizations$#D',
                 [
                     'player_id',
                 ],
-                114,
+                115,
             ],
             [
                 '#^/v2/players/(\\d+)/awards$#D',
                 [
                     'player_id',
                 ],
-                115,
+                116,
             ],
             [
                 '#^/v2/players/(\\d+)/beltline$#D',
                 [
                     'player_id',
                 ],
-                118,
+                119,
             ],
             [
                 '#^/v2/players/(\\d+)/bonus\\-credits$#D',
                 [
                     'player_id',
                 ],
-                119,
+                120,
             ],
             [
                 '#^/v2/players/(\\d+)/classes$#D',
                 [
                     'player_id',
                 ],
-                120,
+                121,
             ],
             [
                 '#^/v2/players/(\\d+)/dietary\\-preferences$#D',
                 [
                     'player_id',
                 ],
-                121,
+                122,
             ],
             [
                 '#^/v2/players/(\\d+)/dues$#D',
                 [
                     'player_id',
                 ],
-                122,
+                123,
             ],
             [
                 '#^/v2/players/(\\d+)/heraldry$#D',
                 [
                     'player_id',
                 ],
-                124,
+                125,
             ],
             [
                 '#^/v2/players/(\\d+)/ladder\\-progress$#D',
                 [
                     'player_id',
                 ],
-                125,
+                126,
             ],
             [
                 '#^/v2/players/(\\d+)/milestones$#D',
                 [
                     'player_id',
                 ],
-                126,
+                127,
             ],
             [
                 '#^/v2/players/(\\d+)/notes$#D',
                 [
                     'player_id',
                 ],
-                127,
+                128,
             ],
             [
                 '#^/v2/players/(\\d+)/officer\\-roles$#D',
                 [
                     'player_id',
                 ],
-                132,
+                133,
             ],
             [
                 '#^/v2/players/(\\d+)/qual\\-attempts$#D',
                 [
                     'player_id',
                 ],
-                133,
+                134,
             ],
             [
                 '#^/v2/players/(\\d+)/qual\\-results$#D',
                 [
                     'player_id',
                 ],
-                134,
+                135,
             ],
             [
                 '#^/v2/players/(\\d+)/voting\\-eligibility$#D',
                 [
                     'player_id',
                 ],
-                135,
+                136,
             ],
             [
                 '#^/v2/qual\\-questions/(\\d+)/reports$#D',
                 [
                     'qual_question_id',
                 ],
-                138,
+                139,
             ],
             [
                 '#^/v2/qual\\-sets/(\\d+)/export\\.txt$#D',
                 [
                     'qual_set_id',
                 ],
-                139,
+                140,
             ],
             [
                 '#^/v2/recap/([^/]+)/kingdoms$#D',
                 [
                     'week_start',
                 ],
-                143,
+                144,
             ],
             [
                 '#^/v2/recommendations/(\\d+)/seconds$#D',
                 [
                     'recommendation_id',
                 ],
-                151,
+                152,
+            ],
+            [
+                '#^/v2/surveys/(\\d+)/activity$#D',
+                [
+                    'survey_id',
+                ],
+                205,
+            ],
+            [
+                '#^/v2/surveys/(\\d+)/credit$#D',
+                [
+                    'survey_id',
+                ],
+                206,
+            ],
+            [
+                '#^/v2/surveys/(\\d+)/definition$#D',
+                [
+                    'survey_id',
+                ],
+                207,
+            ],
+            [
+                '#^/v2/surveys/(\\d+)/eligibility$#D',
+                [
+                    'survey_id',
+                ],
+                208,
+            ],
+            [
+                '#^/v2/surveys/(\\d+)/event\\-options$#D',
+                [
+                    'survey_id',
+                ],
+                209,
+            ],
+            [
+                '#^/v2/surveys/(\\d+)/export\\.csv$#D',
+                [
+                    'survey_id',
+                ],
+                210,
+            ],
+            [
+                '#^/v2/surveys/(\\d+)/responses$#D',
+                [
+                    'survey_id',
+                ],
+                211,
+            ],
+            [
+                '#^/v2/surveys/(\\d+)/results$#D',
+                [
+                    'survey_id',
+                ],
+                212,
             ],
             [
                 '#^/v2/units/(\\d+)/heraldry$#D',
                 [
                     'unit_id',
                 ],
-                203,
+                217,
             ],
             [
                 '#^/v2/units/(\\d+)/members$#D',
                 [
                     'unit_id',
                 ],
-                204,
+                218,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/adjacent\\-dates$#D',
                 [
                     'park_id',
                 ],
-                96,
+                97,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/averages$#D',
                 [
                     'park_id',
                 ],
-                97,
+                98,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/dates$#D',
                 [
                     'park_id',
                 ],
-                98,
+                99,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/field\\-count$#D',
                 [
                     'park_id',
                 ],
-                99,
+                100,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/recent\\-attendees$#D',
                 [
                     'park_id',
                 ],
-                100,
+                101,
             ],
             [
                 '#^/v2/parks/(\\d+)/weather/archive$#D',
                 [
                     'park_id',
                 ],
-                109,
+                110,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/reconciliation$#D',
                 [
                     'player_id',
                 ],
-                116,
+                117,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/revoked$#D',
                 [
                     'player_id',
                 ],
-                117,
+                118,
             ],
             [
                 '#^/v2/players/(\\d+)/dues/standing$#D',
                 [
                     'player_id',
                 ],
-                123,
+                124,
+            ],
+            [
+                '#^/v2/surveys/(\\d+)/results/kingdoms$#D',
+                [
+                    'survey_id',
+                ],
+                213,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)$#D',
@@ -748,7 +828,7 @@ return [
                     'week_start',
                     'kingdom_id',
                 ],
-                144,
+                145,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)/attendance$#D',
@@ -862,7 +942,7 @@ return [
                     'player_id',
                     'note_id',
                 ],
-                131,
+                132,
             ],
         ],
         'POST' => [
@@ -871,7 +951,7 @@ return [
                 [
                     'player_id',
                 ],
-                128,
+                129,
             ],
         ],
     ],
@@ -5602,6 +5682,44 @@ return [
             'response' => [
                 'schema' => 'Session',
                 'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listMeSurveysAvailable',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveysRespondentResource',
+                'listMeSurveysAvailable',
+            ],
+            'scope' => 'surveys:respond',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'SurveyAvailable',
+                'collection' => true,
+                'meta' => [
+                    'truncated',
+                ],
             ],
             'replaces' => [],
             'deprecated' => false,
@@ -12412,6 +12530,836 @@ return [
             'deprecated' => false,
             'sunset' => null,
             'person_level' => false,
+        ],
+        [
+            'id' => 'listSurveyScopes',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveysReadResource',
+                'listSurveyScopes',
+            ],
+            'scope' => 'surveys:read',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'SurveyScope',
+                'collection' => true,
+                'meta' => [
+                    'truncated',
+                ],
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listSurveys',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveysReadResource',
+                'listSurveys',
+            ],
+            'scope' => 'surveys:read',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'scope_type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'ork',
+                            'kingdom',
+                            'park',
+                        ],
+                    ],
+                    'scope_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'SurveySummary',
+                'collection' => true,
+                'meta' => [
+                    'truncated',
+                ],
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'getSurveysBySlugPreview',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveysRespondentResource',
+                'getSurveysBySlugPreview',
+            ],
+            'scope' => 'public',
+            'policy' => [
+                'name' => 'public',
+            ],
+            'cost' => 1,
+            'cache' => 300,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'slug' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '^[a-z0-9][a-z0-9-]{0,99}$',
+                        'maxLength' => 100,
+                    ],
+                ],
+                'required' => [
+                    'slug',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'SurveyLinkPreview',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => false,
+        ],
+        [
+            'id' => 'getSurvey',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveysReadResource',
+                'getSurvey',
+            ],
+            'scope' => 'surveys:read',
+            'policy' => [
+                'name' => 'survey.manage',
+                'survey' => 'path.survey_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'Survey',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listSurveyActivity',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveysReadResource',
+                'listSurveyActivity',
+            ],
+            'scope' => 'surveys:read',
+            'policy' => [
+                'name' => 'survey.manage',
+                'survey' => 'path.survey_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'limit' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 200,
+                        'default' => 50,
+                    ],
+                    'cursor' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 1024,
+                    ],
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'SurveyActivity',
+                'collection' => true,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'getSurveyCredit',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveysRespondentResource',
+                'getSurveyCredit',
+            ],
+            'scope' => 'surveys:read',
+            'policy' => [
+                'name' => 'domain',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'grantor_type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'kingdom',
+                            'park',
+                        ],
+                    ],
+                    'grantor_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'SurveyCredit',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'getSurveyDefinition',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveysRespondentResource',
+                'getSurveyDefinition',
+            ],
+            'scope' => 'surveys:respond',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'preview' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'default' => false,
+                    ],
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'SurveyDefinition',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'getSurveyEligibility',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveysRespondentResource',
+                'getSurveyEligibility',
+            ],
+            'scope' => 'surveys:respond',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'SurveyEligibility',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listSurveyEventOptions',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveysReadResource',
+                'listSurveyEventOptions',
+            ],
+            'scope' => 'surveys:read',
+            'policy' => [
+                'name' => 'survey.manage',
+                'survey' => 'path.survey_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'SurveyEventOption',
+                'collection' => true,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'getSurveyExportCsv',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveyResultsResource',
+                'getSurveyExportCsv',
+            ],
+            'scope' => 'surveys:read',
+            'policy' => [
+                'name' => 'survey.manage',
+                'survey' => 'path.survey_id',
+            ],
+            'cost' => 25,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'format' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'raw',
+                            'analysis',
+                            'codebook',
+                        ],
+                        'default' => 'raw',
+                    ],
+                    'kingdom_ids' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 50,
+                        'items' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'minimum' => 1,
+                            'maximum' => 4294967295,
+                        ],
+                    ],
+                    'consent' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'any',
+                            'full',
+                            'partial',
+                            'anonymous',
+                        ],
+                        'default' => 'any',
+                    ],
+                    'from' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'maxLength' => 10,
+                    ],
+                    'to' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'maxLength' => 10,
+                    ],
+                    'include_test' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'default' => false,
+                    ],
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'stream' => 'text/csv',
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listSurveyResponses',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveyResultsResource',
+                'listSurveyResponses',
+            ],
+            'scope' => 'surveys:read',
+            'policy' => [
+                'name' => 'survey.manage',
+                'survey' => 'path.survey_id',
+            ],
+            'cost' => 5,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_ids' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 50,
+                        'items' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'minimum' => 1,
+                            'maximum' => 4294967295,
+                        ],
+                    ],
+                    'consent' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'any',
+                            'full',
+                            'partial',
+                            'anonymous',
+                        ],
+                        'default' => 'any',
+                    ],
+                    'from' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'maxLength' => 10,
+                    ],
+                    'to' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'maxLength' => 10,
+                    ],
+                    'include_test' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'default' => false,
+                    ],
+                    'limit' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 200,
+                        'default' => 50,
+                    ],
+                    'cursor' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 1024,
+                    ],
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'SurveyResponseRow',
+                'collection' => true,
+                'meta' => [
+                    'partial_cell_rule',
+                ],
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'getSurveyResults',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveyResultsResource',
+                'getSurveyResults',
+            ],
+            'scope' => 'surveys:read',
+            'policy' => [
+                'name' => 'survey.results',
+                'survey' => 'path.survey_id',
+                'context_type' => 'query.context_type',
+                'context_id' => 'query.context_id',
+            ],
+            'cost' => 5,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'context_type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'kingdom',
+                            'park',
+                        ],
+                    ],
+                    'context_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'kingdom_ids' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 50,
+                        'items' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'minimum' => 1,
+                            'maximum' => 4294967295,
+                        ],
+                    ],
+                    'consent' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'any',
+                            'full',
+                            'partial',
+                            'anonymous',
+                        ],
+                        'default' => 'any',
+                    ],
+                    'from' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'maxLength' => 10,
+                    ],
+                    'to' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                        'maxLength' => 10,
+                    ],
+                    'crosstab_question_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'include_test' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'default' => false,
+                    ],
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'SurveyResults',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listSurveyResultsKingdoms',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveyResultsResource',
+                'listSurveyResultsKingdoms',
+            ],
+            'scope' => 'surveys:read',
+            'policy' => [
+                'name' => 'survey.results',
+                'survey' => 'path.survey_id',
+                'context_type' => 'query.context_type',
+                'context_id' => 'query.context_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'context_type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'kingdom',
+                            'park',
+                        ],
+                    ],
+                    'context_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'SurveyResultKingdom',
+                'collection' => true,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
         ],
         [
             'id' => 'listUnits',
