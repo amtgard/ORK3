@@ -262,7 +262,7 @@ Sizes are changed lines including tests. Catalog references are to `01-resource-
 
 **R-14 Recap** · ~250
 - Rows: section 13 recap routes. Files: `RecapResource.php`; schemas `RecapWeek`, `RecapKingdom`, `TrendSeries`. Stored recap only (`ReadWeeklyRecap`, `GetWeeklyRecapForKingdom`, series readers); never `GetWeeklyRecap` (Cloudflare and GA fetch) or the writers.
-- Special (P2-36): `GetWeeklyRecapForKingdom` live-computes DB aggregates on a cache miss (no third-party fetch) and is accepted, run through the report semaphore with the R-12 cost and cache rules (P2-35). The `{series}` enum is `traffic` (`GetRecapTrendSeries`), `signins` (`GetSigninTrendSeries`) and `weekly_active_players` (`GetWeeklyActivePlayersSeries`, a 2 s cold scan, under the semaphore); any other value is 404. `week_start` is a schema date, 404 when no stored row exists. `/recap/weeks` caps `ListRecapWeeks` at 260 (P2-33). (1 dispatch)
+- Special (P2-36): `GetWeeklyRecapForKingdom` live-computes DB aggregates on a cache miss (no third-party fetch) and is accepted, run through the report semaphore with the R-12 cost and cache rules (P2-35). The `series` query enum (required; missing or unknown is 422) is `traffic` (`GetRecapTrendSeries`), `signins` (`GetSigninTrendSeries`) and `weekly_active_players` (`GetWeeklyActivePlayersSeries`, a 2 s cold scan, under the semaphore); any other value is 422. `week_start` is a schema date, 404 when no stored row exists. `/recap/weeks` caps `ListRecapWeeks` at 260 (P2-33). (1 dispatch)
 
 **R-15 Recommendations read** · **Opus** · ~400
 - Rows: section 10 GET routes.
