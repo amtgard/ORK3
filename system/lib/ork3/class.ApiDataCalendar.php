@@ -13,6 +13,9 @@ class ApiDataCalendar extends Ork3
     /** Most entries one range answer holds; a window holding more is reported as truncated. */
     public const RANGE_CAP = 2000;
 
+    /** Most events one ICS feed holds. */
+    public const ICS_CAP = 2000;
+
     public function __construct()
     {
         parent::__construct();
@@ -165,6 +168,68 @@ class ApiDataCalendar extends Ork3
             ];
         }
         return $out;
+    }
+
+    /**
+     * Cheap fingerprint of the published ICS set: the newest modification and the row count, so that a deletion
+     * (count falls) and an edit (modified rises) both change it. The window is the one published_events_for_ics uses.
+     *
+     * @return array{max_modified: string, count: int}
+     */
+    public function ics_fingerprint(int $kingdom_id): array
+    {
+        $count = 0;
+        $max = '';
+        foreach ($this->family_ids($kingdom_id) as $kid) {
+            $this->db->Clear();
+            $this->db->kid = (int)$kid;
+            $rs = $this->db->DataSet(
+                'SELECT COUNT(*) AS n, MAX(GREATEST(e.modified, cd.modified)) AS m'
+                . ' FROM ' . DB_PREFIX . 'event e'
+                . ' JOIN ' . DB_PREFIX . 'event_calendardetail cd ON cd.event_id = e.event_id'
+                . ' AND cd.event_start >= CURDATE() AND cd.event_start <= DATE_ADD(NOW(), INTERVAL 12 MONTH)'
+                . " WHERE COALESCE(e.status, 'published') = 'published' AND e.kingdom_id = :kid"
+            );
+            $this->assertOk($rs, 'ics_fingerprint');
+            if ($rs && $rs->Next()) {
+                $count += (int)$rs->n;
+                $max = max($max, (string)$rs->m);
+            }
+        }
+        return ['max_modified' => $max, 'count' => $count];
+    }
+
+    /**
+     * Published event occurrences of the kingdom (and its counted principalities) starting from today and within
+     * twelve months, soonest first: the window of the website's calendar subscription.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function published_events_for_ics(int $kingdom_id): array
+    {
+        $rows = [];
+        foreach ($this->family_ids($kingdom_id) as $kid) {
+            $this->db->Clear();
+            $this->db->kid = (int)$kid;
+            $rs = $this->db->DataSet(
+                'SELECT e.event_id, e.name, p.name AS park_name, GREATEST(e.modified, cd.modified) AS modified,'
+                . ' cd.event_calendardetail_id, cd.event_start, cd.event_end, cd.description, cd.url,'
+                . ' cd.address, cd.city, cd.province, cd.postal_code, cd.country'
+                . ' FROM ' . DB_PREFIX . 'event e'
+                . ' LEFT JOIN ' . DB_PREFIX . 'park p ON p.park_id = e.park_id'
+                . ' JOIN ' . DB_PREFIX . 'event_calendardetail cd ON cd.event_id = e.event_id'
+                . ' AND cd.event_start >= CURDATE() AND cd.event_start <= DATE_ADD(NOW(), INTERVAL 12 MONTH)'
+                . " WHERE COALESCE(e.status, 'published') = 'published' AND e.kingdom_id = :kid"
+                . ' ORDER BY cd.event_start ASC, cd.event_calendardetail_id ASC LIMIT ' . (int)self::ICS_CAP
+            );
+            $this->assertOk($rs, 'published_events_for_ics');
+            while ($rs && $rs->Next()) {
+                $rows[] = $rs->CurrentFieldSet();
+            }
+        }
+        usort($rows, static fn (array $a, array $b): int => [(string)$a['event_start'], (int)$a['event_calendardetail_id']]
+            <=> [(string)$b['event_start'], (int)$b['event_calendardetail_id']]);
+        return array_slice($rows, 0, self::ICS_CAP);
     }
 
     /** db->DataSet() never returns false: a failed query is visible only in its SQLSTATE (and would read as "no rows"). */

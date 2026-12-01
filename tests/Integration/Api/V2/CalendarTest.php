@@ -339,4 +339,118 @@ final class CalendarTest extends ApiTestCase
     {
         $this->assertBoundary('listParkCalendar', ['park_id' => $this->park]);
     }
+
+    // ---- /kingdoms/{id}/events.ics ----
+
+    private function ics(array $opts = []): \Ork\Api\Kernel\Response
+    {
+        return $this->call('GET', '/v2/kingdoms/' . $this->kingdom . '/events.ics', $opts + ['key' => self::KEY]);
+    }
+
+    private function body(\Ork\Api\Kernel\Response $r): string
+    {
+        ob_start();
+        ($r->emit)();
+        return (string) ob_get_clean();
+    }
+
+    public function testIcsListsPublishedEventsOnly(): void
+    {
+        $r = $this->ics();
+        $this->assertSame(200, $r->status);
+        $this->assertStringStartsWith('text/calendar', $this->header($r, 'Content-Type'));
+        $body = $this->body($r);
+        $this->assertStringStartsWith("BEGIN:VCALENDAR\r\n", $body);
+        $this->assertStringEndsWith("END:VCALENDAR\r\n", $body);
+        $this->assertStringContainsString("UID:event-{$this->eventK}-", $body);
+        $this->assertStringContainsString("UID:event-{$this->eventP}-", $body);
+        $this->assertStringNotContainsString("UID:event-{$this->eventF}-", $body, 'another kingdom');
+        $this->assertStringNotContainsString("UID:event-{$this->draft}-", $body, 'a draft is never listed');
+        $this->assertStringNotContainsString('Draft', $body);
+    }
+
+    public function testIcsNeverListsADraftEvenToItsCreator(): void
+    {
+        $body = $this->body($this->ics(['actor' => $this->creator]));
+        $this->assertStringNotContainsString("UID:event-{$this->draft}-", $body);
+        $this->assertStringContainsString("UID:event-{$this->eventK}-", $body);
+    }
+
+    public function testIcsEscapesTextAndFoldsLines(): void
+    {
+        $body = $this->body($this->ics());
+        // description "<b>Fun</b>; bring, things\nline two": tags stripped, ; and , escaped, newline as \n
+        $this->assertStringContainsString('DESCRIPTION:Fun\\; bring\\, things\\nline two', $body);
+        $this->assertStringContainsString('LOCATION:1 Main St\\, Town\\, ST\\, 12345\\, US', $body);
+        foreach (explode("\r\n", $body) as $line) {
+            $this->assertLessThanOrEqual(75, strlen($line), 'a content line is at most 75 octets');
+            $this->assertDoesNotMatchRegularExpression('/[\r\n]/', $line);
+        }
+        // a long, multi-byte name folds without splitting a character and unfolds back to the original
+        $long = rtrim(str_repeat('Ünï;cødé, ', 6));
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'event SET name = ? WHERE event_id = ?')->execute([$long, $this->eventK]);
+        $folded = $this->body($this->ics());
+        $this->assertTrue(mb_check_encoding($folded, 'UTF-8'), 'no UTF-8 sequence was split');
+        $unfolded = str_replace("\r\n ", '', $folded);
+        $this->assertStringContainsString('SUMMARY:' . str_replace([';', ','], ['\\;', '\\,'], $long), $unfolded);
+        $this->assertStringContainsString("\r\n ", $folded);
+    }
+
+    public function testIcsTimesAreWallClockAndHaveAStableStamp(): void
+    {
+        $a = $this->body($this->ics());
+        $this->assertMatchesRegularExpression('/DTSTART:\d{8}T100000\r\n/', $a);
+        $this->assertMatchesRegularExpression('/DTEND:\d{8}T180000\r\n/', $a);
+        $this->assertSame($a, $this->body($this->ics()), 'the feed is deterministic between edits');
+    }
+
+    public function testIcsEtagCacheAndNotModified(): void
+    {
+        $r = $this->ics();
+        $this->assertSame('public, max-age=900', $this->header($r, 'Cache-Control'));
+        $etag = $this->header($r, 'ETag');
+        $this->assertNotSame('', $etag);
+        $this->assertSame(304, $this->ics(['headers' => ['If-None-Match' => $etag]])->status);
+        $this->assertSame('private, no-store', $this->header($this->ics(['actor' => $this->stranger]), 'Cache-Control'));
+    }
+
+    public function testIcsEtagChangesOnEditAndOnDeletion(): void
+    {
+        $etag = fn (): string => $this->header($this->ics(), 'ETag');
+        $before = $etag();
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . "event_calendardetail SET modified = '2031-01-01 00:00:00' WHERE event_id = ?")->execute([$this->eventK]);
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . "event SET modified = '2031-01-01 00:00:00' WHERE event_id = ?")->execute([$this->eventK]);
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . "event_calendardetail SET modified = '2031-01-01 00:00:00' WHERE event_id = ?")->execute([$this->eventP]);
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . "event SET modified = '2031-01-01 00:00:00' WHERE event_id = ?")->execute([$this->eventP]);
+        $edited = $etag();
+        $this->assertNotSame($before, $edited, 'an edit changes the tag');
+
+        // Delete the event that is NOT the newest modified: MAX(modified) is unchanged, only the count falls.
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . "event_calendardetail SET modified = '2030-01-01 00:00:00' WHERE event_id = ?")->execute([$this->eventP]);
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . "event SET modified = '2030-01-01 00:00:00' WHERE event_id = ?")->execute([$this->eventP]);
+        $beforeDelete = $etag();
+        $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'event_calendardetail WHERE event_id = ?')->execute([$this->eventP]);
+        $this->assertNotSame($beforeDelete, $etag(), 'a deletion changes the tag although MAX(modified) is unchanged');
+    }
+
+    public function testIcsEtagIgnoresDrafts(): void
+    {
+        $before = $this->header($this->ics(), 'ETag');
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . "event SET modified = '2036-01-01 00:00:00', name = 'edited draft' WHERE event_id = ?")->execute([$this->draft]);
+        $this->assertSame($before, $this->header($this->ics(), 'ETag'), 'editing a draft does not move the published set');
+        // Publishing it adds a row to the set.
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . "event SET status = 'published' WHERE event_id = ?")->execute([$this->draft]);
+        $this->assertNotSame($before, $this->header($this->ics(), 'ETag'));
+        $this->assertStringContainsString("UID:event-{$this->draft}-", $this->body($this->ics()));
+    }
+
+    public function testIcsUnknownKingdom(): void
+    {
+        $this->assertProblem($this->call('GET', '/v2/kingdoms/2147000000/events.ics', ['key' => self::KEY]), 404, 'not_found');
+    }
+
+    public function testIcsBoundary(): void
+    {
+        $this->assertBoundary('getKingdomEventsIcs', ['kingdom_id' => $this->kingdom]);
+    }
 }
