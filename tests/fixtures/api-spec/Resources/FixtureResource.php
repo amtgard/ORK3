@@ -105,6 +105,7 @@ final class FixtureResource
             'ork-cost' => 1,
             'ork-if-match' => true,
             'ork-sunset' => '2027-06-01',
+            'ork-successor' => 'getFixturePlayer',
         ]
     )]
     public function deleteNote(Request $request, Context $ctx): Result

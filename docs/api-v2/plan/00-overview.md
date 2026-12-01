@@ -319,7 +319,7 @@ Each schema property declares a tier. The Presenter computes the viewer's tier f
 | `authenticated` | any valid actor |
 | `self` | the actor is the subject player |
 | `officer` | the actor has edit authority over the subject's home park or kingdom (cascading as `HasAuthority` does), or is an ORK admin |
-| `admin` | ORK admin |
+| `admin` | ORK admin, and only when the request's effective scopes include `admin:read`; an admin acting through a key without that scope is capped at `officer` |
 | named rule | e.g. `player.given_name` / `player.surname` (one per opt-in): `officer`/`self`/admin always, otherwise `authenticated` when the player opted in to that field on their profile and is not restricted; `player.email` likewise with its own opt-in; `player.self_or_officer` for fields only the player and their officers see |
 
 The target is parity with the website: a field is public in v2 only if the corresponding page shows it to a logged-out visitor. Starting assignments (prior art: the gate and filter tables of unmerged PR #552) are in the catalog. Usernames, password metadata and email addresses are never `public`. Notes, dues history, dietary preferences and revocation reasons are `officer` or `self`. Every family task includes a parity audit step against its page template.
@@ -353,7 +353,7 @@ Additional visibility rules:
 
 Each route has a cost class (`x-ork-cost`: 1, 5 or 25). Explorer queries, distance matrices, geocoding and weather archive fetches cost 25 and have their own hard daily caps per actor. Explorer runs keep the existing per-player single-flight lock, 10 second statement timeout and 5,000 row cap, surfaced as `429` with `Retry-After` and `503`.
 
-Responses carry `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset`; `429` adds `Retry-After`. If memcached is unreachable the limiter fails open and logs, except the login, self-registration and failed-authentication buckets, which fail closed; authentication itself always fails closed.
+Responses carry `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset`; `429` adds `Retry-After`. If memcached is unreachable the limiter fails open and logs, except the login, self-registration and username-availability buckets, which fail closed; the failed-authentication bucket fails open like the others (ruling I3). Authentication itself always fails closed.
 
 Further abuse controls:
 
@@ -373,7 +373,7 @@ Further abuse controls:
 
 ### 6.6 Audit
 
-- `ork_api_audit`: key lifecycle events, and one row per mutating v2 request (request id, key id, actor, operation id, path parameters, status). No bodies, no secrets.
+- `ork_api_audit`: key lifecycle events, and one row per mutating v2 request (request id, key id, actor, operation id, path parameters, status): a row is written only for a mutating request that reached `PolicyCheck` with a verified key (ruling G-07); refusals before that point (keyless 401, 429, scope 403, precondition 412/428, body or input 400/422) mutate nothing and are counted in `ork_api_usage` and `auth.denied_burst` instead. A future keyless write route must audit itself. No bodies, no secrets.
 - **Sensitive reads are audited too**: one `request.read_sensitive` row per successful request to a route with scope `players:sensitive`, `admin:read` or an export or explorer route, and per request that returned officer-tier person data. The ORK has had compromised officer accounts before; reads are where that abuse shows.
 - **Security signals** are aggregated per minute rather than one row per event: `auth.denied_burst` (failed key or token per IP), `auth.login_failed` and `auth.login_locked` (per key, per username bucket, site-wide), `authz.denied_burst` (policy denials per actor, the signature of id-walking), `origin.denied`, `key.secret_in_browser`. H-07 turns them into needs-attention items.
 - **Retention**: `ork_api_audit` rows are kept 400 days; the `ip` column is truncated to /24 (IPv4) or /48 (IPv6) after 90 days. `ApiAudit::purge_expired()` runs daily from `bin/api-maintenance.php`, scheduled by a host cron line in the F-25 runbook (the repository has no shared job runner; each `bin/*.php` job carries its own cron line).

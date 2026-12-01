@@ -788,4 +788,145 @@ final class ApiKeyTest extends TestCase
         $this->assertNull($this->rawRow($oldId)['expires_at']);
         $this->assertSame(['key.issued'], $this->events($oldId));
     }
+
+    // ---- F-30 hardening: G-09 (to_record), G-10 to G-14 ----------------------------
+
+    public function testParseKeyRefusesATrailingNewline(): void   // G-10
+    {
+        $g = ApiKey::generate_key('secret', 'test');
+        $this->assertNotNull(ApiKey::parse_key($g['key']));
+        $this->assertNull(ApiKey::parse_key($g['key'] . "\n"));
+        $this->assertNull(ApiKey::parse_key($g['key'] . "\r\n"));
+    }
+
+    public function testGenerateKeyAcceptsAValidatedPrefixAndConfirmUsesIt(): void   // G-11
+    {
+        $g = ApiKey::generate_key('secret', 'live', 'abcdefABCDEF');
+        $this->assertStringStartsWith('ork_sk_live_abcdefABCDEF_', $g['key']);
+        $this->assertSame('abcdefABCDEF', $g['prefix']);
+        foreach (['short', 'abcdefABCDE!', "abcdefABCDE\n", 'abcdefABCDEFG', ''] as $bad) {
+            try {
+                ApiKey::generate_key('secret', 'live', $bad);
+                $this->fail('prefix "' . $bad . '" should be refused');
+            } catch (\InvalidArgumentException $e) {
+                $this->assertTrue(true);
+            }
+        }
+        $r = $this->request();
+        $c = $this->api->confirm_owner_key($r['record']['api_key_id'], $this->owner);
+        $this->assertTrue($c['ok'], json_encode($c));
+        $this->assertSame($r['record']['key_prefix'], ApiKey::parse_key($c['key'])['prefix']);
+    }
+
+    public function testRotatingAnActingKeyIsOneTransactionAndAConflictForTheSecondSubmit(): void   // G-12
+    {
+        $oldId = $this->request()['record']['api_key_id'];
+        $this->api->confirm_owner_key($oldId, $this->owner);
+        // a failed insert rolls the whole rotation back: no pending successor, old key untouched
+        $api = $this->faulty();
+        $api->hook = fn (string $sql) => strpos($sql, 'INSERT INTO') !== false ? 'fail' : null;
+        $this->assertFalse($api->rotate_key($oldId, 3, $this->admin)['ok']);
+        $n = $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'api_key WHERE rotated_from_id = ' . $oldId)->fetchColumn();
+        $this->assertSame(0, (int)$n);
+        $first = $this->api->rotate_key($oldId, 3, $this->admin);
+        $this->assertTrue($first['ok'], json_encode($first));
+        $this->kf->track($first['record']['api_key_id']);
+        $second = $this->api->rotate_key($oldId, 3, $this->admin);
+        $this->assertSame('conflict', $second['error'] ?? null);
+        $n = $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'api_key WHERE rotated_from_id = ' . $oldId . " AND status = 'pending'")->fetchColumn();
+        $this->assertSame(1, (int)$n);
+        $this->assertContains('key.rotated', $this->events($oldId));
+    }
+
+    public function testUpdateKeyLosingAConcurrentEditIsAConflict(): void   // G-13
+    {
+        $id = $this->request(['scopes' => ['players:read', 'attendance:read']])['record']['api_key_id'];
+        $api = $this->faulty();
+        $pdo = $this->pdo;
+        $api->hook = function (string $sql) use ($pdo, $id) {
+            if (strpos($sql, 'SET scopes') !== false) {
+                $pdo->exec('UPDATE ' . DB_PREFIX . 'api_key SET scopes = \'["attendance:read"]\' WHERE api_key_id = ' . (int)$id);
+            }
+            return null;
+        };
+        $r = $api->update_key($id, ['scopes' => ['players:read']], $this->admin);
+        $this->assertFalse($r['ok']);
+        $this->assertSame('conflict', $r['error']);
+        $this->assertSame('["attendance:read"]', $this->rawRow($id)['scopes'], 'the other edit stands; ours did not re-add anything');
+        $this->assertNotContains('key.updated', $this->events($id));
+        // and an unraced edit still works
+        $ok = $this->api->update_key($id, ['scopes' => ['attendance:read']], $this->admin);
+        $this->assertTrue($ok['ok'] ?? false, json_encode($ok));
+    }
+
+    public function testPreviousPepperIsValidatedOutsideDevAndTest(): void   // G-14
+    {
+        $dev = ORK_API_DEV_PEPPER;
+        $good = str_repeat('n', 40);
+        foreach ([$dev, 'short', str_repeat('p', 31)] as $bad) {
+            ApiKey::override_config_(['environment' => 'PROD', 'version' => 2, 'pepper' => $good, 'previous' => $bad, 'dev_pepper' => $dev]);
+            try {
+                ApiKey::hash_key('x', 1);
+                $this->fail('previous pepper "' . $bad . '" must be treated as absent');
+            } catch (\InvalidArgumentException $e) {
+                $this->assertTrue(true);
+            }
+        }
+        ApiKey::override_config_(['environment' => 'PROD', 'version' => 2, 'pepper' => $good, 'previous' => str_repeat('o', 40), 'dev_pepper' => $dev]);
+        $this->assertSame(hash_hmac('sha256', 'x', str_repeat('o', 40)), ApiKey::hash_key('x', 1));
+        ApiKey::override_config_(['environment' => 'DEV', 'version' => 2, 'pepper' => $good, 'previous' => $dev, 'dev_pepper' => $dev]);
+        $this->assertSame(hash_hmac('sha256', 'x', $dev), ApiKey::hash_key('x', 1), 'dev and test keep the old behaviour');
+    }
+
+    public function testUndecodableAllowedIpsMeansDenyAll(): void   // G-09 (to_record half)
+    {
+        $id = $this->request()['record']['api_key_id'];
+        foreach (['not json', '', '{"a":', '"str"'] as $bad) {
+            $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'api_key SET allowed_ips = ? WHERE api_key_id = ?')->execute([$bad, $id]);
+            $ips = $this->api->find_by_id($id)['allowed_ips'];
+            $this->assertNotSame([], $ips, 'undecodable "' . $bad . '" must not read as "any address"');
+            $this->assertCount(1, $ips);
+            // no client address, including the unspecified and mapped forms, can match the sentinel
+            foreach (['0.0.0.0', '::ffff:0.0.0.0', '::ffff:0:0', '::', '203.0.113.9', '2001:db8::1'] as $client) {
+                $this->assertFalse(\Ork\Api\Auth\KeyAuthenticator::ipInCidr($client, $ips[0]), $client . ' vs ' . $ips[0]);
+            }
+        }
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'api_key SET allowed_ips = ? WHERE api_key_id = ?')->execute(['[]', $id]);
+        $this->assertSame([], $this->api->find_by_id($id)['allowed_ips'], 'a stored empty list is still an empty list');
+    }
+
+    public function testRotatingACorruptActingKeyIsRefusedByValidation(): void
+    {
+        $id = $this->request()['record']['api_key_id'];
+        $this->api->confirm_owner_key($id, $this->owner);
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'api_key SET allowed_ips = ? WHERE api_key_id = ?')->execute(['corrupt', $id]);
+        $r = $this->api->rotate_key($id, 3, $this->admin);
+        $this->assertFalse($r['ok']);
+        $this->assertSame('validation_failed', $r['error']);
+        $n = $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'api_key WHERE rotated_from_id = ' . $id)->fetchColumn();
+        $this->assertSame(0, (int)$n, 'the sentinel is not copied into a successor');
+    }
+
+    public function testRotateRollsBackAndRethrowsOnAnException(): void   // G-12
+    {
+        $oldId = $this->request()['record']['api_key_id'];
+        $this->api->confirm_owner_key($oldId, $this->owner);
+        $api = $this->faulty();
+        $api->hook = function (string $sql) {
+            if (strpos($sql, 'INSERT INTO') !== false) {
+                throw new RuntimeException('lock wait timeout');
+            }
+            return null;
+        };
+        try {
+            $api->rotate_key($oldId, 3, $this->admin);
+            $this->fail('the exception must propagate');
+        } catch (RuntimeException $e) {
+            $this->assertSame('lock wait timeout', $e->getMessage());
+        }
+        // the transaction was rolled back: the row lock is gone and a normal rotate succeeds
+        $ok = $this->api->rotate_key($oldId, 3, $this->admin);
+        $this->assertTrue($ok['ok'], json_encode($ok));
+        $this->kf->track($ok['record']['api_key_id']);
+    }
 }

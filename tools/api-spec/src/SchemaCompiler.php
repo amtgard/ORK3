@@ -23,11 +23,17 @@ use Ork\Api\Kernel\Visibility\RuleRegistry;
  */
 final class SchemaCompiler
 {
-    /** Node keys, in the order 3.13 lists them. */
-    private const COPY = [
-        'format', 'enum', 'const', 'pattern', 'minimum', 'maximum', 'minLength', 'maxLength',
-        'minItems', 'maxItems', 'uniqueItems',
-    ];
+    /**
+     * Structural keywords the compiler handles itself; every other validator keyword is copied to the node.
+     * The copied list is derived from SchemaValidator::SUPPORTED_KEYWORDS (one copy of the keyword list, G-21).
+     */
+    private const STRUCTURAL = ['type', 'nullable', 'items', 'properties', 'required', 'additionalProperties', 'default'];
+
+    /** @return list<string> the validator keywords copied as they are, in SUPPORTED_KEYWORDS order */
+    private static function copied(): array
+    {
+        return array_values(array_diff(SchemaValidator::SUPPORTED_KEYWORDS, self::STRUCTURAL));
+    }
 
     /** Accepted and dropped: they document, they do not constrain. */
     private const DOC_KEYS = [
@@ -118,14 +124,14 @@ final class SchemaCompiler
 
         foreach ($schema as $key => $value) {
             $key = (string) $key;
-            if (in_array($key, ['type', 'nullable', 'items', 'properties', 'required', 'additionalProperties', 'default', 'x-ork-visibility'], true)
-                || in_array($key, self::COPY, true) || in_array($key, self::DOC_KEYS, true) || str_starts_with($key, 'x-')) {
+            if (in_array($key, array_merge(self::STRUCTURAL, ['x-ork-visibility']), true)
+                || in_array($key, self::copied(), true) || in_array($key, self::DOC_KEYS, true) || str_starts_with($key, 'x-')) {
                 continue;
             }
             throw new BuildError("$where: keyword '$key' is not supported by the compiled schema shape (plan 3.13)");
         }
 
-        foreach (self::COPY as $key) {
+        foreach (self::copied() as $key) {
             if (array_key_exists($key, $schema)) {
                 $node[$key] = $schema[$key];
             }

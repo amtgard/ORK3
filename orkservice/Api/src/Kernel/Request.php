@@ -14,6 +14,8 @@ final class Request
     public ?array $route = null;
     /** Set by KeyAuth/BearerAuth (F-17); read by Cors, RateLimit, ScopeCheck, PolicyCheck, Context. */
     public ?\Ork\Api\Auth\Principal $principal = null;
+    /** Set by PolicyCheck when the request reaches it with a matched route (WriteAudit, G-07). */
+    public bool $policyReached = false;
     /** Parsed, unvalidated JSON body (BodyLimits, F-10); InputValidation validates it into $input['body']. */
     public mixed $body = null;
     /** Credential-like query names fromGlobals found; CredentialsInQuery throws the 400. */
@@ -57,12 +59,8 @@ final class Request
             $headers['authorization'] = (string) $server['HTTP_AUTHORIZATION'];
         }
 
-        $env = getenv('ENVIRONMENT');
-        if ($env === false || $env === '') {
-            $env = defined('ENVIRONMENT') ? (string) constant('ENVIRONMENT') : '';
-        }
         $path = null;
-        if (($env === 'DEV' || $env === 'TEST') && isset($query['_path']) && is_string($query['_path'])) {
+        if (Env::isDevOrTest() && isset($query['_path']) && is_string($query['_path'])) {
             $path = $query['_path'];
         }
         if ($path === null) {

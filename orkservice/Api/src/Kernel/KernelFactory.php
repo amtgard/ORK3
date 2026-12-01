@@ -123,11 +123,7 @@ final class KernelFactory
 
     private static function defaultStore(): Store
     {
-        $env = getenv('ENVIRONMENT');
-        if (($env === false || $env === '') && defined('ENVIRONMENT')) {
-            $env = (string) constant('ENVIRONMENT');
-        }
-        if ($env === 'TEST') {
+        if (Env::name() === 'TEST') {
             return new ArrayStore();
         }
         return new MemcachedStore(\Ork3::$Lib->ghettocache->memcache);

@@ -666,7 +666,7 @@ return [
             ],
             'cost' => 1,
             'cache' => null,
-            'idempotency' => 'none',
+            'idempotency' => 'optional',
             'if_match' => false,
             'max_body' => 65536,
             'body_types' => [

@@ -21,7 +21,9 @@
 class ApiKey extends Ork3
 {
     private const BASE62 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
-    private const KEY_RE = '/^ork_(pk|sk)_(live|test)_([0-9A-Za-z]{12})_([0-9A-Za-z]{32})$/';
+    private const KEY_RE = '/^ork_(pk|sk)_(live|test)_([0-9A-Za-z]{12})_([0-9A-Za-z]{32})\z/';
+    // Not an address: KeyAuthenticator::ipInCidr never matches it (inet_pton fails), and validate_spec refuses it.
+    private const DENY_ALL_RANGE = 'deny-all';
     private const TOUCH_INTERVAL = 60;
     private const PENDING_DAYS = 7;
     private const ACTING_MAX_DAYS = 365;
@@ -83,8 +85,8 @@ class ApiKey extends Ork3
         $current = (int)self::cfg('version');
         if ($version === $current) {
             $pepper = (string)self::cfg('pepper');
-        } elseif ($version === $current - 1 && (string)self::cfg('previous') !== '') {
-            $pepper = (string)self::cfg('previous');
+        } elseif ($version === $current - 1 && self::previous_pepper() !== '') {
+            $pepper = self::previous_pepper();
         } else {
             throw new \InvalidArgumentException('No pepper for hash version ' . $version);
         }
@@ -102,13 +104,35 @@ class ApiKey extends Ork3
         return strlen($pepper) >= 32 && !hash_equals((string)self::cfg('dev_pepper'), $pepper);
     }
 
-    /** @return array{key:string,prefix:string} */
-    public static function generate_key(string $type, string $env): array
+    /**
+     * The previous pepper, or '' when none is usable: outside DEV/TEST it gets the same length and
+     * dev-default test as the current pepper, and a bad value is treated as absent.
+     */
+    private static function previous_pepper(): string
+    {
+        $prev = (string)self::cfg('previous');
+        $env = (string)self::cfg('environment');
+        if ($prev === '' || $env === 'DEV' || $env === 'TEST') {
+            return $prev;
+        }
+        return strlen($prev) >= 32 && !hash_equals((string)self::cfg('dev_pepper'), $prev) ? $prev : '';
+    }
+
+    /**
+     * The one place the key format is composed. $prefix is given only when the prefix is already
+     * fixed (confirming an acting-key request); it must be 12 base62 characters.
+     *
+     * @return array{key:string,prefix:string}
+     */
+    public static function generate_key(string $type, string $env, ?string $prefix = null): array
     {
         if (!in_array($type, ['publishable', 'secret'], true) || !in_array($env, ['live', 'test'], true)) {
             throw new \InvalidArgumentException('Bad key type or environment');
         }
-        $prefix = self::random_base62(12);
+        if ($prefix !== null && !preg_match('/^[0-9A-Za-z]{12}\z/', $prefix)) {
+            throw new \InvalidArgumentException('Bad key prefix');
+        }
+        $prefix = $prefix ?? self::random_base62(12);
         return [
             'key' => 'ork_' . ($type === 'publishable' ? 'pk' : 'sk') . '_' . $env . '_' . $prefix . '_' . self::random_base62(32),
             'prefix' => $prefix,
@@ -168,7 +192,7 @@ class ApiKey extends Ork3
         }
         $current = (int)self::cfg('version');
         $version = (int)$row['hash_version'];
-        if ($version !== $current && !($version === $current - 1 && (string)self::cfg('previous') !== '')) {
+        if ($version !== $current && !($version === $current - 1 && self::previous_pepper() !== '')) {
             return null;
         }
         $expected = self::hash_key($presented, $version);
@@ -296,8 +320,7 @@ class ApiKey extends Ork3
             return $this->fail('owner_restricted', 'The owner account is restricted');
         }
 
-        $secret = substr(self::generate_key('secret', (string)$row['environment'])['key'], -32);
-        $key = 'ork_sk_' . $row['environment'] . '_' . $row['key_prefix'] . '_' . $secret;
+        $key = self::generate_key('secret', (string)$row['environment'], (string)$row['key_prefix'])['key'];
         $current = (int)self::cfg('version');
         $hash = self::hash_key($key, $current);
         $nowS = gmdate('Y-m-d H:i:s', $this->now());
@@ -338,6 +361,7 @@ class ApiKey extends Ork3
             }
         }
         $this->write_audit('key.owner_confirmed', $id, $owner_id, $this->to_record($row), $record, $extra);
+        $this->notices()->notify_owner_('activated', $record);
         return ['ok' => true, 'key' => $key, 'record' => $record];
     }
 
@@ -386,14 +410,17 @@ class ApiKey extends Ork3
             );
             if ($changed === 1) {
                 $n++;
-                $this->write_audit('key.request_expired', $id, 0, $this->to_record($row), $this->find_by_id($id));
+                $after = $this->find_by_id($id);
+                $this->write_audit('key.request_expired', $id, 0, $this->to_record($row), $after);
+                $this->notices()->notify_owner_('expired', $after ?? $this->to_record($row));
             }
         }
         return $n;
     }
 
     /**
-     * Pending and active acting keys of a player, without key material, each with
+     * Pending, active and suspended acting keys of a player (a suspended key stays visible so
+     * the owner can withdraw consent), without key material, each with
      * created_by and created_by_persona (the requesting admin) and the computed state.
      */
     public function list_owner_keys(int $owner_id): array
@@ -401,7 +428,7 @@ class ApiKey extends Ork3
         $rows = $this->rows(
             'SELECT ' . $this->prefixed_columns('k') . ', m.persona AS requester_persona FROM ' . DB_PREFIX . 'api_key k '
             . 'LEFT JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = k.created_by '
-            . 'WHERE k.owner_mundane_id = :o AND k.acts_as_owner = 1 AND k.status IN (\'pending\', \'active\') '
+            . 'WHERE k.owner_mundane_id = :o AND k.acts_as_owner = 1 AND k.status IN (\'pending\', \'active\', \'suspended\') '
             . 'ORDER BY k.api_key_id ASC',
             ['o' => $owner_id]
         );
@@ -469,8 +496,15 @@ class ApiKey extends Ork3
         if (!$set) {
             return ['ok' => true, 'record' => $before];
         }
+        // Guard on the stored values the narrowing was validated against, so a concurrent edit is a
+        // conflict instead of a lost update (one edit can no longer re-add what another removed).
+        $p['g_scopes'] = (string)$row['scopes'];
+        $p['g_ips'] = (string)$row['allowed_ips'];
+        $p['g_origins'] = (string)$row['allowed_origins'];
+        $p['g_expires'] = $row['expires_at'];
         $n = $this->write(
-            'UPDATE ' . DB_PREFIX . 'api_key SET ' . implode(', ', $set) . ' WHERE api_key_id = :id AND status <> \'revoked\'',
+            'UPDATE ' . DB_PREFIX . 'api_key SET ' . implode(', ', $set) . ' WHERE api_key_id = :id AND status <> \'revoked\' '
+            . 'AND scopes = :g_scopes AND allowed_ips = :g_ips AND allowed_origins = :g_origins AND expires_at <=> :g_expires',
             $p
         );
         if ($n < 1) {
@@ -525,6 +559,11 @@ class ApiKey extends Ork3
             $extra['revoked_by_role'] = $actor_id === (int)$row['owner_mundane_id'] ? 'owner' : 'admin';
         }
         $this->write_audit($event, $id, $actor_id, $before, $after, $extra);
+        $this->notices()->notify_owner_(
+            $status === 'revoked' ? 'revoked' : ($status === 'suspended' ? 'suspended' : 'resumed'),
+            $after ?? $before,
+            ['actor_id' => $actor_id]
+        );
         return ['ok' => true, 'record' => $after];
     }
 
@@ -558,19 +597,45 @@ class ApiKey extends Ork3
             'expires_at' => $old['expires_at'],
         ];
         if ($old['acts_as_owner']) {
-            $pending = $this->rows(
-                'SELECT api_key_id FROM ' . DB_PREFIX . 'api_key WHERE rotated_from_id = :id AND status = \'pending\'',
-                ['id' => $id]
-            );
-            if ($pending) {
-                return $this->fail('conflict', 'A rotation of this key is already awaiting the owner');
-            }
             if ($old['expires_at'] === null || $this->ts($old['expires_at']) <= $this->now()) {
                 $spec['expires_at'] = gmdate('Y-m-d H:i:s', $this->now() + self::ACTING_MAX_DAYS * 86400);
             }
-            $r = $this->create_request($spec, $actor_id, $id, $grace_days);
+            // The "already pending" check and the insert run under a row lock on the old key, so a
+            // double-submitted rotate cannot create two pending successors.
+            $this->db->BeginTrans();
+            try {
+                $locked = $this->rows(
+                    'SELECT api_key_id FROM ' . DB_PREFIX . 'api_key WHERE api_key_id = :id AND status = \'active\' FOR UPDATE',
+                    ['id' => $id]
+                );
+                if (!$locked) {
+                    $this->db->RollbackTrans();
+                    return $this->fail('conflict', 'Only an active key can be rotated');
+                }
+                $pending = $this->rows(
+                    'SELECT api_key_id FROM ' . DB_PREFIX . 'api_key WHERE rotated_from_id = :id AND status = \'pending\'',
+                    ['id' => $id]
+                );
+                if ($pending) {
+                    $this->db->RollbackTrans();
+                    return $this->fail('conflict', 'A rotation of this key is already awaiting the owner');
+                }
+                $r = $this->create_request($spec, $actor_id, $id, $grace_days, true);
+                if (!$r['ok']) {
+                    $this->db->RollbackTrans();
+                    return $r;
+                }
+            } catch (\Throwable $e) {
+                $this->db->RollbackTrans();   // e.g. a lock-wait timeout: nothing half-done survives
+                throw $e;
+            }
+            if (!$this->db->CommitTrans()) {
+                return $this->fail('internal_error', 'The rotation could not be saved');
+            }
+            $this->write_audit('key.requested', $r['record']['api_key_id'], $actor_id, null, $r['record']);
             if ($r['ok']) {
                 $this->write_audit('key.rotated', $id, $actor_id, $old, $r['record'], ['successor_id' => $r['record']['api_key_id'], 'grace_days' => $grace_days]);
+                $this->notices()->notify_owner_('rotated', $r['record']);
             }
             return $r;
         }
@@ -612,7 +677,8 @@ class ApiKey extends Ork3
 
     // ---- internals --------------------------------------------------------
 
-    private function create_request(array $spec, int $actor_id, int $rotated_from, int $grace): array
+    /** @param bool $defer_audit the caller owns a transaction: it audits (key.requested) after commit */
+    private function create_request(array $spec, int $actor_id, int $rotated_from, int $grace, bool $defer_audit = false): array
     {
         $spec['acts_as_owner'] = true;
         if (!self::pepper_ok()) {
@@ -626,7 +692,13 @@ class ApiKey extends Ork3
         if (!$made['ok']) {
             return $made;
         }
+        if ($defer_audit) {
+            return ['ok' => true, 'record' => $made['record']];
+        }
         $this->write_audit('key.requested', $made['record']['api_key_id'], $actor_id, null, $made['record']);
+        if ($rotated_from <= 0) {
+            $this->notices()->notify_owner_('requested', $made['record']);
+        }
         return ['ok' => true, 'record' => $made['record']];
     }
 
@@ -883,6 +955,11 @@ class ApiKey extends Ork3
             $d = json_decode((string)$v, true);
             return is_array($d) ? array_values($d) : [];
         };
+        // An allow-list that does not decode is deny-all (a never-matching range), not "any address".
+        $ips = function ($v) use ($arr) {
+            $d = json_decode((string)$v, true);
+            return is_array($d) ? array_values($d) : [self::DENY_ALL_RANGE];
+        };
         $time = fn ($v) => ($v === null || $v === '' || strpos((string)$v, '0000-00-00') === 0) ? null : (string)$v;
         return [
             'api_key_id' => (int)$row['api_key_id'],
@@ -897,7 +974,7 @@ class ApiKey extends Ork3
             'scopes' => $arr($row['scopes']),
             'acts_as_owner' => (int)$row['acts_as_owner'] === 1,
             'allowed_origins' => $arr($row['allowed_origins']),
-            'allowed_ips' => $arr($row['allowed_ips']),
+            'allowed_ips' => $ips($row['allowed_ips']),
             'rate_per_minute' => (int)$row['rate_per_minute'],
             'quota_per_day' => (int)$row['quota_per_day'],
             'status' => (string)$row['status'],
@@ -993,6 +1070,11 @@ class ApiKey extends Ork3
             'target' => 'api_key:' . $key_id,
             'detail' => $detail,
         ]);
+    }
+
+    private function notices(): ApiKeyNotices
+    {
+        return new ApiKeyNotices();
     }
 
     private function facts(): ApiFacts

@@ -39,7 +39,7 @@ class Controller_ApiKeyOwner extends Controller
         if (!$this->require_login('ApiKeyOwner')) {
             return;
         }
-        $this->template = 'ApiKeyOwner_index.tpl';
+        $this->template = '../revised-frontend/ApiKeyOwner_index.tpl';
         $this->data['page_title'] = 'My acting API keys';
         // No third-party script (spec U18): the shell drops its tag-manager and analytics blocks.
         $this->data['suppress_third_party_scripts'] = true;

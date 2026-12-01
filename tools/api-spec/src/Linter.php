@@ -191,6 +191,7 @@ final class Linter
         $scope = $op['x-ork-scope'] ?? null;
         $this->opAccess($where, $method, $op, $policy, $leaves, $top, $scope);
         $this->opPersonLevel($where, $op, $leaves);
+        $this->opSuccessor($where, $path, $op);
 
         $params = $this->parameters($where, $op, $item);
         $this->opParameters($where, $params);
@@ -309,7 +310,83 @@ final class Linter
             $this->add('OP-06', $where, 'unknown policy ' . json_encode($name) . '; known: ' . implode(', ', PolicyRegistry::NAMES));
             return [];
         }
+        $this->policyArguments($where, $name, $policy);
         return [$name];
+    }
+
+    /**
+     * OP-14: the leaf's arguments against the policy's declared ARGS (required, optional, enum literals),
+     * the same test PolicyEngine::checkArgs runs at request time. Strings holding a path/query/body reference
+     * and fact nodes (arrays) are not literals, so enums apply to literals only.
+     */
+    private function policyArguments(string $where, string $name, array $leaf): void
+    {
+        $spec = self::policyArgs($name);
+        $given = array_values(array_diff(array_map('strval', array_keys($leaf)), ['name']));
+        $unknown = array_diff($given, $spec['required'], $spec['optional']);
+        if ($unknown !== []) {
+            $this->add('OP-14', $where, "policy $name has unknown argument(s) " . implode(', ', $unknown)
+                . '; declared: ' . (implode(', ', array_merge($spec['required'], $spec['optional'])) ?: 'none'));
+        }
+        $missing = array_diff($spec['required'], $given);
+        if ($missing !== []) {
+            $this->add('OP-14', $where, "policy $name is missing required argument(s) " . implode(', ', $missing));
+        }
+        foreach ($leaf as $arg => $v) {
+            if (is_array($v) && array_key_exists('fact', $v)) {
+                $this->factReference($where, $name, (string) $arg, $v);
+            }
+        }
+        foreach ($spec['enum'] as $arg => $allowed) {
+            $v = $leaf[$arg] ?? null;
+            $literal = $v !== null && !is_array($v) && !(is_string($v) && preg_match('/^(path|query|body)\.[A-Za-z0-9_.]+$/', $v) === 1);
+            if ($literal && !in_array($v, $allowed, true)) {
+                $this->add('OP-14', $where, "policy $name argument $arg must be one of " . implode('|', $allowed) . ', got ' . json_encode($v));
+            }
+        }
+    }
+
+    /**
+     * OP-14: the inside of a fact reference. Keys are limited to fact, id, field and parent (a misspelt `parent`
+     * would silently drop the parent-ownership check at request time); fact, id and field are required strings;
+     * id and parent are references (checked by OP-06 with every other reference) and may nest a fact reference.
+     * The kind of fact is not checked here: the engine owns that list.
+     */
+    private function factReference(string $where, string $policy, string $arg, array $fact, int $depth = 0): void
+    {
+        $at = "policy $policy argument $arg fact reference";
+        $unknown = array_diff(array_map('strval', array_keys($fact)), ['fact', 'id', 'field', 'parent']);
+        if ($unknown !== []) {
+            $this->add('OP-14', $where, "$at has unknown key(s) " . implode(', ', $unknown) . '; allowed: fact, id, field, parent');
+        }
+        foreach (['fact', 'id', 'field'] as $key) {
+            if (!isset($fact[$key]) || !is_string($fact[$key]) || $fact[$key] === '') {
+                if (!(($key === 'id') && isset($fact[$key]) && is_array($fact[$key]) && array_key_exists('fact', $fact[$key]))) {
+                    $this->add('OP-14', $where, "$at needs a string $key");
+                }
+            }
+        }
+        if ($depth < 8) {
+            foreach (['id', 'parent'] as $key) {
+                if (isset($fact[$key]) && is_array($fact[$key]) && array_key_exists('fact', $fact[$key])) {
+                    $this->factReference($where, $policy, $arg, $fact[$key], $depth + 1);
+                }
+            }
+        }
+    }
+
+    /**
+     * The declared ARGS of a registered policy, DB-free: the class file only holds constants. The registry's
+     * name => class map is private, so it is read by reflection rather than copied.
+     *
+     * @return array{required: list<string>, optional: list<string>, enum: array<string, list<string>>}
+     */
+    private static function policyArgs(string $name): array
+    {
+        $classes = (new \ReflectionClass(PolicyRegistry::class))->getConstant('CLASSES');
+        $class = 'Ork\\Api\\Policy\\Policies\\' . ($classes[$name] ?? '');
+        $args = defined($class . '::ARGS') ? constant($class . '::ARGS') : ['required' => [], 'optional' => []];
+        return ['required' => $args['required'], 'optional' => $args['optional'], 'enum' => $args['enum'] ?? []];
     }
 
     private function opAccess(string $where, string $method, array $op, mixed $policy, array $leaves, mixed $top, mixed $scope): void
@@ -387,6 +464,49 @@ final class Linter
         } elseif (!$declared && in_array('key', $leaves, true)) {
             $this->add('OP-13', $where, 'operations whose policy includes key declare x-ork-person-level: true|false (anonymous cost 5 on person-level routes)');
         }
+    }
+
+    /**
+     * OP-15: `deprecated: true` operations declare `x-ork-successor` (an operationId or a path of this document),
+     * and `x-ork-successor` appears only on deprecated operations. The kernel sends it as Link rel="successor-version".
+     */
+    private function opSuccessor(string $where, string $path, array $op): void
+    {
+        $deprecated = ($op['deprecated'] ?? false) === true;
+        $declared = array_key_exists('x-ork-successor', $op);
+        if ($deprecated && !$declared) {
+            $this->add('OP-15', $where, 'deprecated operations declare x-ork-successor (an operationId or a path)');
+        } elseif ($declared && !$deprecated) {
+            $this->add('OP-15', $where, 'x-ork-successor is only for operations with deprecated: true');
+        }
+        if (!$declared) {
+            return;
+        }
+        $target = $op['x-ork-successor'];
+        if (!is_string($target) || $this->successorOps($target) === []) {
+            $this->add('OP-15', $where, 'x-ork-successor must be the operationId or the path of another operation in this document, got ' . json_encode($target));
+            return;
+        }
+        if ($target === $path || $target === ($op['operationId'] ?? null)) {
+            $this->add('OP-15', $where, 'x-ork-successor cannot name the operation itself');
+            return;
+        }
+        $live = array_filter($this->successorOps($target), static fn (array $o): bool => ($o['deprecated'] ?? false) !== true);
+        if ($live === []) {
+            $this->add('OP-15', $where, "x-ork-successor $target is itself deprecated; name the live replacement");
+        }
+    }
+
+    /** @return list<array> the operations an operationId (one) or a path (every method) names in this document */
+    private function successorOps(string $target): array
+    {
+        $out = [];
+        foreach ($this->ops as [$path, , $other]) {
+            if ($path === $target || ($other['operationId'] ?? null) === $target) {
+                $out[] = $other;
+            }
+        }
+        return $out;
     }
 
     // ----------------------------------------------------------------- parameters

@@ -766,11 +766,23 @@
                     "Players"
                 ],
                 "summary": "Add an officer note to a player",
-                "description": "Records a new note about the player and returns it. The note is attributed to the signed-in officer. Only officers with edit authority over the player's home park (or its kingdom) and ORK admins may call this; a Legend's notes can only be changed by kingdom officers and admins (403 otherwise).\n\nAccess: scope `players:sensitive`; policy officer with edit authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`); cost 1.",
+                "description": "Records a new note about the player and returns it. The note is attributed to the signed-in officer. Only officers with edit authority over the player's home park (or its kingdom) and ORK admins may call this; a Legend's notes can only be changed by kingdom officers and admins (403 otherwise).\n\nAccess: scope `players:sensitive`; policy officer with edit authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`); cost 1; `Idempotency-Key` optional.",
                 "operationId": "createPlayerNote",
                 "parameters": [
                     {
                         "$ref": "#/components/parameters/PlayerId"
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional client-chosen unique key (a UUID is ideal). A retry with the same key and body replays the stored response with `Idempotent-Replayed: true` and creates no second note; a different body under the same key is `422 idempotency_key_reuse`; a retry while the first request is still running is `409 idempotency_in_progress`.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 128,
+                            "minLength": 8,
+                            "example": "6f1c2a5e-4b7d-4c1e-9a3f-2d8e7b6c5a41"
+                        }
                     }
                 ],
                 "requestBody": {
@@ -792,6 +804,15 @@
                                 "schema": {
                                     "type": "string"
                                 }
+                            },
+                            "Idempotent-Replayed": {
+                                "description": "The string `true`, present only when this response is a replay of an earlier request with the same Idempotency-Key.",
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true"
+                                    ]
+                                }
                             }
                         },
                         "content": {
@@ -810,6 +831,9 @@
                     },
                     "404": {
                         "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
                     },
                     "422": {
                         "$ref": "#/components/responses/Problem422"
@@ -832,6 +856,7 @@
                 },
                 "x-ork-cost": 1,
                 "x-ork-person-level": true,
+                "x-ork-idempotent": "optional",
                 "x-ork-replaces": [
                     "Player/AddNote"
                 ]
@@ -3095,7 +3120,7 @@
                 "required": true,
                 "schema": {
                     "type": "string",
-                    "maxLength": 255,
+                    "maxLength": 128,
                     "minLength": 8,
                     "example": "6f1c2a5e-4b7d-4c1e-9a3f-2d8e7b6c5a41"
                 }

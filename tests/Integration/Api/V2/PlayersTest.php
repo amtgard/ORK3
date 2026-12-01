@@ -432,6 +432,38 @@ final class PlayersTest extends ApiTestCase
         $this->assertSame(0, $this->noteCount($this->target));
     }
 
+    public function testCreateNoteHonoursAnOptionalIdempotencyKey(): void
+    {
+        $idem = 'fxe-' . bin2hex(random_bytes(8));
+        $opts = ['key' => self::KEY, 'actor' => $this->officer, 'body' => self::NOTE, 'headers' => ['Idempotency-Key' => $idem]];
+        $before = $this->noteCount($this->target);
+        try {
+            $first = $this->call('POST', $this->notesPath(), $opts);
+            $this->assertSame(201, $first->status, (string) $first->body);
+            $this->assertSame('', $this->header($first, 'Idempotent-Replayed'));
+
+            $replay = $this->call('POST', $this->notesPath(), $opts);
+            $this->assertSame(201, $replay->status, (string) $replay->body);
+            $this->assertSame('true', $this->header($replay, 'Idempotent-Replayed'));
+            $this->assertSame((string) $first->body, (string) $replay->body, 'the replay is byte-identical');
+            $this->assertSame($this->header($first, 'Location'), $this->header($replay, 'Location'));
+            $this->assertSame($before + 1, $this->noteCount($this->target), 'one row, not two');
+
+            $other = $opts;
+            $other['body']['title'] = 'A different note';
+            $this->assertProblem($this->call('POST', $this->notesPath(), $other), 422, 'idempotency_key_reuse');
+            $this->assertSame($before + 1, $this->noteCount($this->target));
+
+            // Without a key the route is unchanged: every call creates a note.
+            $noKey = ['key' => self::KEY, 'actor' => $this->officer, 'body' => self::NOTE];
+            $this->call('POST', $this->notesPath(), $noKey);
+            $this->call('POST', $this->notesPath(), $noKey);
+            $this->assertSame($before + 3, $this->noteCount($this->target));
+        } finally {
+            $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'api_idempotency WHERE idem_key_hash = ?')->execute([hash('sha256', $idem)]);
+        }
+    }
+
     public function testANoteOfAnotherPlayerIs404UnderThisPlayersPath(): void
     {
         foreach ([['PATCH', ['title' => 'hijack']], ['DELETE', null]] as [$method, $body]) {
