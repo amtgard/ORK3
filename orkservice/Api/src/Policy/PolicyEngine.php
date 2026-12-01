@@ -11,20 +11,24 @@ use Ork\Api\Kernel\Request;
 
 /**
  * Evaluates a route's x-ork-policy (a policy, or an `all`/`any` tree of them) before
- * the handler, in two steps:
+ * the handler, in steps that keep a refused caller from learning which rows exist or
+ * belong together (F-30 G-05, plan 3.6):
  *
  * 1. Every leaf is checked against its policy's declared ARGS and, for an actor policy,
  *    against the caller's actor (missing, gone or restricted). When no branch of the tree
- *    could allow such a caller, the caller is answered there (401 or 403), before any fact
- *    is resolved, so the status never depends on which rows exist or belong together (G-05).
- * 2. Otherwise every fact reference that carries a `parent` is resolved, in every leaf of
- *    the tree (including leaves skipped for the actor), so a child id that does not belong to
- *    its path parent is a 404 whatever any branch would decide (BOLA defence: nothing is
- *    allowed before the parents are verified). Leaves' remaining arguments are resolved only
- *    for leaves that will be evaluated.
- *
- * An actor policy that refuses a subject which came from a fact reference answers 404, not
- * 403 (ActorPolicy::decide), so a refused caller cannot tell an existing row from a missing one.
+ *    could allow such a caller, the caller is answered there (401 or 403), before anything
+ *    from the request is resolved.
+ * 2. The evaluated leaves' arguments are resolved. A fact reference WITH a `parent` is not
+ *    read: a row that belongs to its parent has exactly the parent's value, so the leaf is
+ *    authorised against the parent value, and the child row is read only in step 4. A fact
+ *    reference WITHOUT a parent is read here (an unknown row is 404).
+ * 3. The tree is evaluated. A refusal answers the leaf's own status; but once any parentless
+ *    fact has been read, a denial becomes 404, so neither that leaf nor a sibling's 403 tells
+ *    an existing row from a missing one (a timing channel on that lookup remains).
+ * 4. Only when the tree allows are the parent-bound facts of EVERY leaf (skipped leaves
+ *    included) read and checked against their parents; a missing row or a mismatch is 404,
+ *    even under `any` with an allowing sibling (BOLA defence: nothing is allowed before the
+ *    parents are verified). A refused caller never causes a child-row lookup.
  */
 final class PolicyEngine
 {
@@ -53,15 +57,26 @@ final class PolicyEngine
             $this->refuse(self::firstSkip($tree), $p, $r);
             return;
         }
+        $deferred = [];
+        $readFact = false;
         try {
-            $plan = $this->plan($tree, $r);
+            $plan = $this->plan($tree, $r, $deferred, $readFact);
         } catch (FactMiss $e) {
             $this->refuse(Decision::notFound(), $p, $r);
             return;
         }
         $decision = $this->evaluate($plan, $p, $r);
         if (!$decision->isAllowed()) {
-            $this->refuse($decision, $p, $r);
+            // A parentless fact was read: its row exists, which a 403 would reveal (a missing row is 404).
+            $this->refuse($readFact && $decision->outcome === 'deny' ? Decision::notFound() : $decision, $p, $r);
+            return;
+        }
+        try {
+            foreach ($deferred as $f) {
+                $this->fact($f, $r);
+            }
+        } catch (FactMiss $e) {
+            $this->refuse(Decision::notFound(), $p, $r);
         }
     }
 
@@ -137,33 +152,40 @@ final class PolicyEngine
     }
 
     /**
-     * Step 2: resolves the leaves' arguments. A caller who could not pass a skipped leaf learns
-     * nothing from a 404 on its plain facts, so only its parent-bearing facts are resolved.
+     * Step 2: resolves the arguments of the leaves that will be evaluated. A parent-bound fact
+     * is collected in $deferred (from every leaf) and stands for its parent's value; a
+     * parentless fact is read now and sets $readFact.
      *
+     * @param list<array> $deferred
      * @return array{op:string,nodes:array}|array{op:'leaf',policy:Policy,args:array,skip:?Decision}
      */
-    private function plan(array $n, Request $r): array
+    private function plan(array $n, Request $r, array &$deferred, bool &$readFact): array
     {
         if ($n['op'] !== 'leaf') {
-            return ['op' => $n['op'], 'nodes' => array_map(fn ($c) => $this->plan($c, $r), $n['nodes'])];
+            $nodes = [];
+            foreach ($n['nodes'] as $c) {
+                $nodes[] = $this->plan($c, $r, $deferred, $readFact);
+            }
+            return ['op' => $n['op'], 'nodes' => $nodes];
         }
         $skip = $n['skip'];
         $args = [];
-        $fromFact = [];
         foreach ($n['node'] as $k => $v) {
             if ($k === 'name') {
                 continue;
             }
             $isFact = is_array($v) && array_key_exists('fact', $v);
-            if ($skip === null || ($isFact && array_key_exists('parent', $v))) {
-                $args[$k] = $this->resolve($v, $r);
-                if ($isFact) {
-                    $fromFact[] = (string)$k;
+            if ($isFact && array_key_exists('parent', $v)) {
+                $deferred[] = $v;
+                if ($skip === null) {
+                    $args[$k] = $this->resolve($v['parent'], $r);
                 }
+                continue;
             }
-        }
-        if ($fromFact !== []) {
-            $args['_facts'] = $fromFact;
+            if ($skip === null) {
+                $args[$k] = $this->resolve($v, $r);
+                $readFact = $readFact || $isFact;
+            }
         }
         return ['op' => 'leaf', 'policy' => $n['policy'], 'args' => $args, 'skip' => $skip];
     }

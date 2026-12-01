@@ -12,10 +12,8 @@ use Ork\Api\Kernel\Request;
  * actor (penalty box, effective suspension, Legend, plan 3.5 account_state) holds no
  * authority beyond public and is refused with account_restricted.
  *
- * When any argument came from a fact reference (the engine lists those in `_facts`), the
- * subject is a row the caller named only by its id, so a refusal answers 404, not 403: a
- * refused caller cannot tell someone else's row from a missing one or from a child under the
- * wrong parent (overview 6.1, F-30 G-05).
+ * PolicyEngine turns a refusal into 404 when a parentless fact was read (plan 3.6), so a
+ * policy never needs to know where its arguments came from.
  */
 abstract class ActorPolicy implements Policy
 {
@@ -31,11 +29,7 @@ abstract class ActorPolicy implements Policy
         if ($restricted) {
             return Decision::deny('account_restricted');
         }
-        $decision = $this->authorize($principal->actorId, $args, $request);
-        if ($decision->outcome === 'deny' && ($args['_facts'] ?? []) !== []) {
-            return Decision::notFound();
-        }
-        return $decision;
+        return $this->authorize($principal->actorId, $args, $request);
     }
 
     abstract protected function authorize(int $actor, array $args, Request $request): Decision;
