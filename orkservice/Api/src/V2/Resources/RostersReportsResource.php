@@ -40,8 +40,8 @@ final class RostersReportsResource
         operationId: 'listReportsRostersAuthorizations',
         summary: 'List the authorization grants over a park, kingdom, event or unit',
         description: 'Returns every grant held over the org named by `scope_type` and `scope_id` (at most 500; an org has about 16): the role, '
-            . 'the holder\'s persona and the office it backs, if any. Real names are shown to officers over each holder\'s home park or '
-            . 'kingdom and to admins. Never a username. Only officers with edit authority over the org (and admins) may call it.',
+            . 'the holder\'s persona and the office it backs, if any. Real names are shown to officers over the org the '
+            . 'report is for (whatever the holder\'s home park) and to admins. Never a username. Only officers with edit authority over the org (and admins) may call it.',
         tags: ['Reports'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
@@ -94,7 +94,7 @@ final class RostersReportsResource
                 break;
             }
         }
-        return Result::collection($items, 'RosterAuthorization', null, self::perPlayer(...), ['count' => count($items)]);
+        return Result::collection($items, 'RosterAuthorization', null, self::orgSubject($type, $id), ['count' => count($items)]);
     }
 
     #[OA\Get(
@@ -102,8 +102,8 @@ final class RostersReportsResource
         operationId: 'listReportsRostersDuesPaid',
         summary: 'List the players with dues paid in a park or kingdom',
         description: 'Returns each player whose dues paid to the park or kingdom are current or for life (at most 2000; production has at most '
-            . 'about 300), with the latest paid-through date; Legends and revoked dues are left out. Real names are shown to officers over '
-            . 'each player\'s home park or kingdom and to admins. Only officers with edit authority over the org (and admins) may call it.',
+            . 'about 300), with the latest paid-through date; Legends and revoked dues are left out. Names, waiver and dues are shown to officers '
+            . 'over the org the report is for (whatever the player\'s home park) and to admins. Only officers with edit authority over the org (and admins) may call it.',
         tags: ['Reports'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
@@ -161,7 +161,7 @@ final class RostersReportsResource
                 break;
             }
         }
-        return Result::collection($items, 'DuesPaidEntry', null, self::perPlayer(...), ['count' => count($items)]);
+        return Result::collection($items, 'DuesPaidEntry', null, self::orgSubject($type, $id), ['count' => count($items)]);
     }
 
     #[OA\Get(
@@ -236,7 +236,7 @@ final class RostersReportsResource
                 break;
             }
         }
-        return Result::collection($items, 'VotingEligiblePlayer', null, self::perPlayer(...), ['count' => count($items), 'supported' => true]);
+        return Result::collection($items, 'VotingEligiblePlayer', null, self::orgSubject($type, $id), ['count' => count($items), 'supported' => true]);
     }
 
     #[OA\Get(
@@ -246,8 +246,8 @@ final class RostersReportsResource
         description: 'Returns, one page at a time ordered by player id, the players of the park or kingdom (principalities included where it '
             . 'counts them in its statistics) in one `category`: `inactive_with_attendance` (marked inactive, but signed in during the last 6 '
             . 'months) or `active_without_attendance` (marked active, no sign-in for 24 months, member for longer than that). Legends, '
-            . 'suspended players and players without a persona are left out. Real names are shown to officers over each player\'s home park '
-            . 'or kingdom and to admins. Only officers with edit authority over the org (and admins) may call it.',
+            . 'suspended players and players without a persona are left out. Real names are shown to officers over the org the report is '
+            . 'for (whatever the player\'s home park) and to admins. Only officers with edit authority over the org (and admins) may call it.',
         tags: ['Reports'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
@@ -308,7 +308,7 @@ final class RostersReportsResource
                 'surname' => self::text($r['surname'] ?? null),
             ];
         }, $page['items']);
-        return Result::collection($items, 'RosterStatusEntry', $next, self::perPlayer(...));
+        return Result::collection($items, 'RosterStatusEntry', $next, self::orgSubject($type, $id));
     }
 
     // ---- helpers ------------------------------------------------------------------------------------------------
@@ -337,10 +337,22 @@ final class RostersReportsResource
         return [$type, $id];
     }
 
-    /** P2-16: a list of people is evaluated against each person. */
-    private static function perPlayer(array $item): Subject
+    /**
+     * J-5: these reports are officer-only for the org the route names (`org(edit)`), so every row is evaluated against
+     * that org: a park officer sees the names, waiver and dues of every row of their park's report, wherever the
+     * player is homed.
+     *
+     * @return \Closure(array):Subject
+     */
+    private static function orgSubject(string $type, int $id): \Closure
     {
-        return Subject::player((int) $item['player_id']);
+        $subject = match ($type) {
+            'park' => Subject::park($id),
+            'kingdom' => Subject::kingdom($id),
+            'event' => Subject::event($id),
+            default => Subject::unit($id),
+        };
+        return static fn (array $item): Subject => $subject;
     }
 
     /** A legacy date column: a zero or empty date is null. */

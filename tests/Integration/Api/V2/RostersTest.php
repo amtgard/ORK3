@@ -485,8 +485,11 @@ final class RostersTest extends ApiTestCase
         $k = $this->call('GET', '/v2/reports/rosters/authorizations', ['key' => self::KEY, 'actor' => $this->p['officer'], 'query' => ['scope_type' => 'kingdom', 'scope_id' => $this->kingdom]]);
         $this->assertSame(200, $k->status, (string) $k->body);
         $this->assertContains($this->p['officer'], array_column($this->json($k)['data'], 'player_id'));
-        // The officer is homeless (no home park or kingdom): nobody is officer over them, so no names, even to a kingdom officer.
-        $this->assertNoLeak((string) $k->body, ['officer']);
+        // J-5: the report is judged on the kingdom it is for, so the kingdom officer sees the names of every holder
+        // even though the holder is homeless.
+        $kRow = array_column($this->json($k)['data'], null, 'player_id')[$this->p['officer']];
+        $this->assertSame("Givenofficer{$this->t}", $kRow['given_name']);
+        $this->assertNoLeak((string) $k->body, [], true);
     }
 
     public function testDuesPaidListNamesAtOfficerTier(): void
@@ -660,11 +663,13 @@ final class RostersTest extends ApiTestCase
         }
         $this->assertNoLeak((string) $r->body, array_diff(array_keys($this->p), ['optin']));
 
-        // Self: the player sees their own names (not the officer-tier flags), and no one else's.
+        // Self: the player sees their own names and waiver, and no one else's.
         $r = $this->call('GET', "/v2/kingdoms/{$this->kingdom}/players", ['key' => self::KEY, 'actor' => $this->p['other'], 'query' => ['limit' => 200]]);
         $rows = $this->byPlayer($r);
         $this->assertSame("Givenother{$this->t}", $rows[$this->p['other']]['given_name']);
-        $this->assertArrayNotHasKey('waivered', $rows[$this->p['other']]);
+        // J-5: waiver is `player.self_or_officer`, so the player sees their own and nobody else's.
+        $this->assertTrue($rows[$this->p['other']]['waivered']);
+        $this->assertArrayNotHasKey('waivered', $rows[$this->p['plain']]);
         $this->assertNoLeak((string) $r->body, array_diff(array_keys($this->p), ['optin', 'other']));
 
         // A publishable key (browser key, no Bearer): persona level only.
@@ -729,5 +734,54 @@ final class RostersTest extends ApiTestCase
         $this->assertNull($g['given_name'] ?? null);
         $this->assertNull($g['surname'] ?? null);
         $this->assertNoLeak((string) $auth->body, ['restricted']);
+    }
+
+    /** J-5: an officer report is judged on the org it is for, so a park officer sees every row, wherever it is homed. */
+    public function testDuesPaidIsJudgedOnTheReportOrgNotTheHomePark(): void
+    {
+        [$homeOff, $otherOff] = $this->parkOfficers();
+        // 'other' lives in the other park but paid dues at this park.
+        $this->fx->insert('dues', [
+            'mundane_id' => $this->p['other'], 'kingdom_id' => $this->kingdom, 'park_id' => $this->park, 'created_on' => '2026-06-01', 'created_by' => 0,
+            'dues_from' => '2026-06-01', 'terms' => 1, 'dues_until' => date('Y-m-d', strtotime('+100 days')), 'dues_for_life' => 0, 'revoked' => 0,
+        ]);
+        $park = ['scope_type' => 'park', 'scope_id' => $this->park];
+
+        $r = $this->call('GET', '/v2/reports/rosters/dues-paid', ['key' => self::KEY, 'actor' => $homeOff, 'query' => $park]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'DuesPaidEntry');
+        $rows = array_column($this->json($r)['data'], null, 'player_id');
+        foreach (['plain', 'other'] as $who) {
+            $this->assertArrayHasKey($this->p[$who], $rows);
+            $row = $rows[$this->p[$who]];
+            $this->assertSame("Given$who{$this->t}", $row['given_name'], "$who names");
+            $this->assertSame("Sur$who{$this->t}", $row['surname'], "$who surname");
+            $this->assertTrue($row['waivered'], "$who waiver");
+            $this->assertNotNull($row['dues_until'], "$who dues");
+            $this->assertNotNull($row['dues_from'], "$who dues_from");
+            $this->assertArrayHasKey('dues_for_life', $row);
+        }
+
+        // A stranger, a viewer without authority over the org and the other park's officer see none of it.
+        foreach ([$this->p['stranger'], $otherOff, $this->p['optin']] as $viewer) {
+            $d = $this->call('GET', '/v2/reports/rosters/dues-paid', ['key' => self::KEY, 'actor' => $viewer, 'query' => $park]);
+            $this->assertSame(403, $d->status, (string) $d->body);
+            $this->assertStringNotContainsString("Givenother{$this->t}", (string) $d->body);
+        }
+        // The same stranger sees the roster rows without names, waiver or dues.
+        $ro = $this->byPlayer($this->call('GET', "/v2/kingdoms/{$this->kingdom}/players", ['key' => self::KEY, 'actor' => $this->p['stranger'], 'query' => ['limit' => 200]]));
+        $this->assertArrayNotHasKey('given_name', $ro[$this->p['other']]);
+        $this->assertArrayNotHasKey('waivered', $ro[$this->p['other']]);
+    }
+
+    /** J-5: a player on the roster sees their own waiver, and only theirs. */
+    public function testPlayerSeesOwnWaiverOnTheRoster(): void
+    {
+        $r = $this->call('GET', "/v2/parks/{$this->park}/players", ['key' => self::KEY, 'actor' => $this->p['optin'], 'query' => ['limit' => 200]]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $rows = $this->byPlayer($r);
+        $this->assertTrue($rows[$this->p['optin']]['waivered']);
+        $this->assertArrayNotHasKey('waivered', $rows[$this->p['plain']]);
+        $this->assertArrayNotHasKey('banned', $rows[$this->p['optin']], 'the ban flag stays officer only');
     }
 }
