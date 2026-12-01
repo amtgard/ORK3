@@ -11,11 +11,20 @@ use Ork\Api\Kernel\Request;
 
 /**
  * Evaluates a route's x-ork-policy (a policy, or an `all`/`any` tree of them) before
- * the handler. Every fact reference that carries a `parent` is resolved first, in every
- * leaf of the tree (including leaves that will be skipped for a missing or restricted
- * actor), so a child id that does not belong to its path parent is a 404 whatever any
- * branch would decide (BOLA defence). Leaves' remaining arguments are checked against the
- * policy's declared ARGS and resolved only for leaves that will be evaluated.
+ * the handler, in two steps:
+ *
+ * 1. Every leaf is checked against its policy's declared ARGS and, for an actor policy,
+ *    against the caller's actor (missing, gone or restricted). When no branch of the tree
+ *    could allow such a caller, the caller is answered there (401 or 403), before any fact
+ *    is resolved, so the status never depends on which rows exist or belong together (G-05).
+ * 2. Otherwise every fact reference that carries a `parent` is resolved, in every leaf of
+ *    the tree (including leaves skipped for the actor), so a child id that does not belong to
+ *    its path parent is a 404 whatever any branch would decide (BOLA defence: nothing is
+ *    allowed before the parents are verified). Leaves' remaining arguments are resolved only
+ *    for leaves that will be evaluated.
+ *
+ * An actor policy that refuses a subject which came from a fact reference answers 404, not
+ * 403 (ActorPolicy::decide), so a refused caller cannot tell an existing row from a missing one.
  */
 final class PolicyEngine
 {
@@ -38,8 +47,14 @@ final class PolicyEngine
     /** Throws Problem. */
     public function enforce(array $routePolicy, Principal $p, Request $r): void
     {
+        $tree = $this->prepare($routePolicy, $p);
+        if (!self::canAllow($tree)) {
+            // No branch could allow this caller: answer before any fact is resolved.
+            $this->refuse(self::firstSkip($tree), $p, $r);
+            return;
+        }
         try {
-            $plan = $this->plan($routePolicy, $p, $r);
+            $plan = $this->plan($tree, $r);
         } catch (FactMiss $e) {
             $this->refuse(Decision::notFound(), $p, $r);
             return;
@@ -51,9 +66,12 @@ final class PolicyEngine
     }
 
     /**
-     * @return array{op:string,nodes:array}|array{op:'leaf',policy:Policy,args:array,skip:?Decision}
+     * Step 1: the tree with each leaf's policy and its skip decision (a route-configuration
+     * denial, or the actor refusal of an actor policy). Nothing from the request is resolved.
+     *
+     * @return array{op:string,nodes:array}|array{op:'leaf',policy:Policy,node:array,skip:?Decision}
      */
-    private function plan(array $node, Principal $p, Request $r): array
+    private function prepare(array $node, Principal $p): array
     {
         if (isset($node['all']) || isset($node['any'])) {
             $op = isset($node['all']) ? 'all' : 'any';
@@ -61,17 +79,14 @@ final class PolicyEngine
             if (count($node) !== 1 || !is_array($children) || $children === []) {
                 throw new \InvalidArgumentException('Malformed policy combinator');
             }
-            return ['op' => $op, 'nodes' => array_map(fn ($c) => $this->plan($c, $p, $r), array_values($children))];
+            return ['op' => $op, 'nodes' => array_map(fn ($c) => $this->prepare($c, $p), array_values($children))];
         }
         $name = $node['name'] ?? null;
         if (!is_string($name)) {
             throw new \InvalidArgumentException('A policy entry needs a name');
         }
         $policy = $this->registry->get($name);
-        $bad = $this->checkArgs($policy, $node);
-        // A caller who could not pass the leaf anyway learns nothing from a 404 on its plain facts
-        // (parent-bearing facts are still verified below).
-        $skip = $bad;
+        $skip = $this->checkArgs($policy, $node);
         if ($skip === null && $policy instanceof ActorPolicy) {
             if (!$p->hasActor()) {
                 $skip = Decision::unauthenticated();
@@ -84,9 +99,58 @@ final class PolicyEngine
                 }
             }
         }
+        return ['op' => 'leaf', 'policy' => $policy, 'node' => $node, 'skip' => $skip];
+    }
+
+    /** Whether some branch could still allow: every leaf of an `all`, or one child of an `any`, is not skipped. */
+    private static function canAllow(array $n): bool
+    {
+        if ($n['op'] === 'leaf') {
+            return $n['skip'] === null;
+        }
+        $able = array_map(self::canAllow(...), $n['nodes']);
+        return $n['op'] === 'all' ? !in_array(false, $able, true) : in_array(true, $able, true);
+    }
+
+    /** The answer for a tree that cannot allow: the first skipped leaf's refusal, preferring 401 over 403. */
+    private static function firstSkip(array $n): Decision
+    {
+        $skips = [];
+        $walk = static function (array $n) use (&$walk, &$skips): void {
+            if ($n['op'] === 'leaf') {
+                if ($n['skip'] !== null) {
+                    $skips[] = $n['skip'];
+                }
+                return;
+            }
+            foreach ($n['nodes'] as $c) {
+                $walk($c);
+            }
+        };
+        $walk($n);
+        foreach ($skips as $d) {
+            if ($d->outcome === 'unauthenticated') {
+                return $d;
+            }
+        }
+        return $skips[0];
+    }
+
+    /**
+     * Step 2: resolves the leaves' arguments. A caller who could not pass a skipped leaf learns
+     * nothing from a 404 on its plain facts, so only its parent-bearing facts are resolved.
+     *
+     * @return array{op:string,nodes:array}|array{op:'leaf',policy:Policy,args:array,skip:?Decision}
+     */
+    private function plan(array $n, Request $r): array
+    {
+        if ($n['op'] !== 'leaf') {
+            return ['op' => $n['op'], 'nodes' => array_map(fn ($c) => $this->plan($c, $r), $n['nodes'])];
+        }
+        $skip = $n['skip'];
         $args = [];
         $fromFact = [];
-        foreach ($node as $k => $v) {
+        foreach ($n['node'] as $k => $v) {
             if ($k === 'name') {
                 continue;
             }
@@ -101,7 +165,7 @@ final class PolicyEngine
         if ($fromFact !== []) {
             $args['_facts'] = $fromFact;
         }
-        return ['op' => 'leaf', 'policy' => $policy, 'args' => $args, 'skip' => $skip];
+        return ['op' => 'leaf', 'policy' => $n['policy'], 'args' => $args, 'skip' => $skip];
     }
 
     /**

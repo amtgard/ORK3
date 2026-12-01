@@ -23,10 +23,7 @@ final class SelfPolicy extends ActorPolicy
         if ($player <= 0) {
             return Decision::notFound();
         }
-        if ($actor === $player) {
-            return Decision::allow();
-        }
-        // "Own row" rules (the player came from a fact reference) answer 404 for someone else's row.
-        return in_array('player', $args['_facts'] ?? [], true) ? Decision::notFound() : Decision::deny();
+        // "Own row" rules (the player came from a fact reference) answer 404 for someone else's row (ActorPolicy).
+        return self::allowIf($actor === $player);
     }
 }

@@ -501,11 +501,98 @@ final class PolicyTest extends TestCase
         $note = $this->fx->insert('mundane_note', ['mundane_id' => $this->plainA, 'note' => 'n']);
         $policy = ['name' => 'self_or_officer', 'player' => ['fact' => 'note', 'id' => 'path.note_id', 'field' => 'player_id', 'parent' => 'path.player_id']];
         $this->assertSame(200, $this->http($policy, $this->offA, ['player_id' => $this->plainA, 'note_id' => $note]));
-        // The officer of B is refused on the real parent, and a path parent that is not the note's player is 404 for everyone.
-        $this->assertSame(403, $this->http($policy, $this->offB, ['player_id' => $this->plainA, 'note_id' => $note]));
+        // The officer of B is refused on the real parent with the same 404 as a path parent that is not the note's
+        // player, so the status never tells a refused caller which player a note belongs to (G-05).
+        $this->assertSame(404, $this->http($policy, $this->offB, ['player_id' => $this->plainA, 'note_id' => $note]));
         $this->assertSame(404, $this->http($policy, $this->offB, ['player_id' => $this->plainB, 'note_id' => $note]));
         $this->assertSame(404, $this->http($policy, $this->admin, ['player_id' => $this->plainB, 'note_id' => $note]));
         $this->assertSame(404, $this->http($policy, $this->offA, ['player_id' => $this->plainA, 'note_id' => 2147000000]));
+    }
+
+    /**
+     * G-05 (a): when no leaf of the tree could allow without an actor, a caller without one (or with a restricted or
+     * vanished account) is answered before any fact is resolved, so a matching and a non-matching (player, note) pair,
+     * and a missing note, all give the same status.
+     */
+    public function testActorlessCallerIsAnsweredBeforeAnyFactIsResolved(): void
+    {
+        $note = $this->fx->insert('mundane_note', ['mundane_id' => $this->plainA, 'note' => 'n']);
+        $fact = ['fact' => 'note', 'id' => 'path.note_id', 'field' => 'player_id', 'parent' => 'path.player_id'];
+        $trees = [
+            'player.officer' => ['name' => 'player.officer', 'player' => $fact, 'role' => 'edit'],
+            'self_or_officer' => ['name' => 'self_or_officer', 'player' => $fact],
+            'any of actor policies' => ['any' => [['name' => 'self', 'player' => $fact], ['name' => 'admin']]],
+            'all of actor policies' => ['all' => [['name' => 'authenticated'], ['name' => 'self_or_officer', 'player' => $fact]]],
+        ];
+        $pairs = [
+            'matching' => ['player_id' => $this->plainA, 'note_id' => $note],
+            'non-matching' => ['player_id' => $this->plainB, 'note_id' => $note],
+            'missing note' => ['player_id' => $this->plainA, 'note_id' => 2147000000],
+        ];
+        $box = $this->fx->player(['penalty_box' => 1]);
+        $callers = [
+            'no actor' => [0, 401, 'actor_required'],
+            'restricted actor' => [$box, 403, 'account_restricted'],
+            'vanished account' => [2147000001, 401, 'actor_required'],
+        ];
+        foreach ($trees as $label => $tree) {
+            foreach ($callers as $who => [$actor, $status, $code]) {
+                foreach ($pairs as $pair => $params) {
+                    $this->assertSame($status, $this->http($tree, $actor, $params), "$label, $who, $pair");
+                    $this->assertSame($code, $this->code($tree, $actor, $params), "$label, $who, $pair");
+                }
+            }
+        }
+        // No fact is even looked up for an actorless caller: a facts source that throws on any row lookup is never reached.
+        PolicySupport::useFacts(new class () {
+            public function __call(string $m, array $a): never
+            {
+                throw new LogicException("fact $m looked up");
+            }
+        });
+        try {
+            foreach ($trees as $label => $tree) {
+                foreach ($pairs as $params) {
+                    $this->assertSame(401, $this->http($tree, 0, $params), $label);
+                }
+            }
+        } finally {
+            PolicySupport::useFacts(null);
+        }
+    }
+
+    /**
+     * G-05 (b): an actor policy whose subject came from a fact reference answers 404, not 403, to a signed-in caller
+     * it refuses, the same status as a child under the wrong parent or a missing row.
+     */
+    public function testFactDerivedSubjectRefusesWith404(): void
+    {
+        $note = $this->fx->insert('mundane_note', ['mundane_id' => $this->plainA, 'note' => 'n']);
+        $fact = ['fact' => 'note', 'id' => 'path.note_id', 'field' => 'player_id', 'parent' => 'path.player_id'];
+        $officer = ['name' => 'player.officer', 'player' => $fact, 'role' => 'edit'];
+        foreach ([$this->plainB, $this->offB, $this->plainA] as $actor) {
+            foreach ([
+                ['player_id' => $this->plainA, 'note_id' => $note],
+                ['player_id' => $this->plainB, 'note_id' => $note],
+                ['player_id' => $this->plainA, 'note_id' => 2147000000],
+            ] as $params) {
+                $this->assertSame(404, $this->http($officer, $actor, $params), "actor $actor");
+            }
+        }
+        $this->assertSame(200, $this->http($officer, $this->offParkA, ['player_id' => $this->plainA, 'note_id' => $note]));
+        // Without a parent the rule is the same: the row's existence is not revealed to a refused caller.
+        $court = $this->fx->insert('court', ['kingdom_id' => $this->kA, 'park_id' => $this->parkA, 'status' => 'draft']);
+        $line = $this->fx->insert('court_award', ['court_id' => $court]);
+        $viaLine = ['name' => 'court.manage', 'court' => ['fact' => 'court_line', 'id' => 'path.line_id', 'field' => 'court_id']];
+        $this->assertSame(404, $this->http($viaLine, $this->offB, ['line_id' => $line]));
+        $this->assertSame(404, $this->http($viaLine, $this->offB, ['line_id' => 2147000000]));
+        $this->assertSame(200, $this->http($viaLine, $this->offA, ['line_id' => $line]));
+        // A plain path reference keeps 403: the caller named the subject itself.
+        $this->assertSame(403, $this->http(['name' => 'player.officer', 'player' => 'path.player_id'], $this->offB, ['player_id' => $this->plainA]));
+        // The 404 is still counted as a denial of an authenticated actor.
+        $this->denials = [];
+        $this->http($officer, $this->offB, ['player_id' => $this->plainA, 'note_id' => $note]);
+        $this->assertSame([['not_found', $this->offB]], $this->denials);
     }
 
     public function testMismatchedChildIsNotMaskedByAnAnyBranch(): void
