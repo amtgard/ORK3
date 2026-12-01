@@ -26,3 +26,9 @@ defined('ORK_API_WEATHER_ARCHIVE_DAILY_GLOBAL') || define('ORK_API_WEATHER_ARCHI
 defined('ORK_API_V2_ENABLED') || define('ORK_API_V2_ENABLED', 1);
 defined('ORK_API_DOCS_KEY') || define('ORK_API_DOCS_KEY', '');
 defined('ORK_API_V1_DEPRECATION_DATE') || define('ORK_API_V1_DEPRECATION_DATE', '');
+
+// KeyAuthenticator reads the ApiKey constants (one copy). The class file only defines the class, so it loads DB-free.
+if (!class_exists('ApiKey', false)) {
+    require_once ORK3_ROOT . '/system/lib/ork3/class.Ork3.php';
+    require_once ORK3_ROOT . '/system/lib/ork3/class.ApiKey.php';
+}

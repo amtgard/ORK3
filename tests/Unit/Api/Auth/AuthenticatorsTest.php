@@ -231,6 +231,7 @@ final class AuthenticatorsTest extends TestCase
             'undecodable allow-list' => [$this->acting(['allowed_ips' => '{not json']), 'no_allowed_ips'],
             'no expiry' => [$this->acting(['expires_at' => null]), 'no_expiry'],
             'empty expiry' => [$this->acting(['expires_at' => '']), 'no_expiry'],
+            'zero-date expiry' => [$this->acting(['expires_at' => '0000-00-00 00:00:00']), 'no_expiry'],
             'unparseable expiry' => [$this->acting(['expires_at' => 'soon']), 'no_expiry'],
             // M-5: to_record's sentinel for an allow-list that did not decode
             'corrupt allow-list sentinel' => [$this->acting(['allowed_ips' => ['deny-all']]), 'no_allowed_ips'],
