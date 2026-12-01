@@ -254,7 +254,7 @@ final class UnitsTest extends ApiTestCase
         $this->assertSame([$this->m1, $this->m2, $this->legend], array_column(array_column($body['data'], 'player'), 'player_id'));
         $this->assertSame(3, $body['meta']['count']);
         $first = $body['data'][0];
-        $this->assertSame($this->um['m1'], $first['member_id']);
+        $this->assertSame($this->um['m1'], $first['unit_member_id']);
         $this->assertSame('captain', $first['role']);
         $this->assertSame('Quartermaster', $first['title']);
         $this->assertNull($body['data'][1]['title']);

@@ -228,7 +228,7 @@ final class UnitsResource
     private static function mapMember(array $r): array
     {
         return [
-            'member_id' => (int) $r['unit_mundane_id'],
+            'unit_member_id' => (int) $r['unit_mundane_id'],
             'role' => (string) $r['role'],
             'title' => self::text($r['title'] ?? null),
             'player' => [
