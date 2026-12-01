@@ -17,7 +17,7 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'total_parks', type: 'integer', description: 'Active parks with an in-person park day on that date.', example: 41, x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'badge_counts', type: 'array', maxItems: 20, description: 'Warning badges present that day, each with its park count; empty when none.', items: new OA\Items(ref: '#/components/schemas/WeatherBadgeCount'), x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'standout_park', description: 'The worst-hit park; null when no park carries a warning.', oneOf: [new OA\Schema(ref: '#/components/schemas/WeatherStandoutPark'), new OA\Schema(type: 'null')], x: ['ork-visibility' => 'public']),
-        new OA\Property(property: 'event_count', type: 'integer', description: 'Events scheduled in the next seven days. The count comes from the shared weather cache and includes events not yet published.', example: 6, x: ['ork-visibility' => 'public']),
+        new OA\Property(property: 'event_count', type: 'integer', description: 'Events scheduled in the next seven days. It counts every scheduled event, drafts included.', example: 6, x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'event_concerning', type: 'integer', description: 'Of those, events whose start day carries a warning.', example: 1, x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'no_play_today', type: 'boolean', description: 'True when no park has an in-person park day on that date.', example: false, x: ['ork-visibility' => 'public']),
     ]
