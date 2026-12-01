@@ -181,7 +181,7 @@ Open it beside this list and copy its shape.
 Request schemas (query, path and body) may use only these (`SchemaValidator::SUPPORTED_KEYWORDS`, lint RB-02):
 `type`, `enum`, `const`, `format`, `pattern`, `minimum`, `maximum`, `minLength`, `maxLength`, `minItems`, `maxItems`,
 `uniqueItems`, `items`, `properties`, `required`, `additionalProperties` (false), `default`. Formats: `date`,
-`date-time`, `local-date-time`, `time`, `email`, `uri` (http, https, mailto), `int32`, `int64`. A `pattern` must stay
+`date-time`, `local-date-time`, `time` (not used for wall-clock `HH:MM`: use a string with the `HH:MM` pattern, see the standard), `email`, `uri` (http, https, mailto), `int32`, `int64`. A `pattern` must stay
 inside the subset PCRE and ECMA-262 agree on (no lookbehind, no possessive quantifiers, no `\A` or `\z`).
 
 ## Pages that reveal or accept a key (shell and vendored assets)
