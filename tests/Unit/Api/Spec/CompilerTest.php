@@ -676,6 +676,9 @@ final class CompilerTest extends TestCase
         $params = self::spec()['components']['parameters'];
         $byName = [];
         foreach ($params as $component => $p) {
+            if ($component === 'ConfirmOptional') {
+                continue; // W-00.2 fix round 2: the one allowed twin, the optional form of Confirm; a route uses one or the other
+            }
             $this->assertArrayNotHasKey($p['in'] . ':' . $p['name'], $byName, "$component duplicates a name");
             $byName[$p['in'] . ':' . $p['name']] = $component;
         }
@@ -712,6 +715,8 @@ final class CompilerTest extends TestCase
         // W-00.2 (P3-17): the shared ?confirm=true of mass-destructive routes, read by WriteSupport::requireConfirm.
         $this->assertSame(['query', 'confirm', true], [$params['Confirm']['in'], $params['Confirm']['name'], $params['Confirm']['required']]);
         $this->assertSame('boolean', $params['Confirm']['schema']['type']);
+        // Fix round 2: the optional form, for a route whose default is a dry run (W-18).
+        $this->assertSame(['query', 'confirm', false, 'boolean'], [$params['ConfirmOptional']['in'], $params['ConfirmOptional']['name'], $params['ConfirmOptional']['required'] ?? false, $params['ConfirmOptional']['schema']['type']]);
     }
 
     // -------------------------------------------------- F-16.2: access line

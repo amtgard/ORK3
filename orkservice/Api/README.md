@@ -239,7 +239,14 @@ Rules the policy layer applies to every write (W-00.2); a handler does nothing t
   HasAuthority without the admin short-circuit) **and** in `\Ork3::$Lib->authorization`, `->authorizationgate` and what
   `$ctx->domain(\Authorization::class)` / `(\AuthorizationGate::class)` return, so the handler's domain call sees the
   same thing. Never build your own `new \Authorization()` in `src/V2` (`AdminMaskGuardTest` fails). On a `domain`
-  route the refusal therefore comes from the domain (its own 403). Test with an
+  route the refusal therefore comes from the domain (its own 403). Only the **actor's** global grant is masked:
+  every check about another player (a target admin in "Only an Admin may update an Admin", `Legend::holdsRoleBeyond`)
+  sees the real grants. An admin who also holds a real grant passes the policy, but on a write without `admin:write`
+  they also lose the domain-level admin extras for the whole request: the admin tier (`Context::tierFor` caps them at
+  officer where they hold a grant), the design keys an admin may set on another player, draft visibility as an admin,
+  and any domain branch that asks `HasAuthority(actor, 'admin', …)`. They act exactly as the officer their grants make
+  them. Note `Player::UpdatePlayer` `die()`s when a non-admin updates an admin; W-01 must refuse that case before the
+  call. Test with an
   admin who holds no grant over the fixture: a publishable key is 403 `insufficient_scope`, a secret key owned by an
   admin with `admin:write` passes (`tests/Integration/Api/AdminWriteGateTest.php` shows the key shapes).
 - **Read-only POSTs are reads.** `PolicySupport::READ_ONLY_OPERATIONS` lists, by operation id with the reason, the

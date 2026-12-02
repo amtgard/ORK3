@@ -381,6 +381,46 @@ final class PolicyWriteRulesTest extends TestCase
         }
     }
 
+    /**
+     * Fix round 2, C1 (review probe MaskTargetProbeTest): the mask hides the ACTOR's global grant only. Domain guards
+     * that protect an admin TARGET still see that target as an admin, so a masked admin holding a park grant cannot get
+     * past "Only an Admin may update an Admin" (Player::UpdatePlayer) or Legend::holdsRoleBeyond.
+     */
+    public function testTheMaskHidesOnlyTheActorsGlobalGrant(): void
+    {
+        $target = $this->fx->player(['kingdom_id' => $this->kA, 'park_id' => $this->parkA]);
+        $this->grant($target, [], 'admin');
+        $guardFires = fn (int $requester): bool => (bool) \Ork3::$Lib->authorization->HasAuthority($target, AUTH_ADMIN, 0, AUTH_EDIT)
+            && !(bool) \Ork3::$Lib->authorization->HasAuthority($requester, AUTH_ADMIN, 0, AUTH_EDIT);
+        $this->assertTrue($guardFires($this->offParkA), 'unmasked: a park officer may not update an admin');
+
+        // A masked write by the admin holding a park A grant (the policy passes on that grant).
+        $this->assertSame('200', $this->answer(['name' => 'park', 'id' => $this->parkA, 'role' => 'edit'], $this->adminPark, 'PATCH', 'pub'));
+        $this->assertTrue(PolicySupport::adminMasked());
+        $this->assertSame($this->adminPark, PolicySupport::maskedActor());
+
+        $auth = \Ork3::$Lib->authorization;
+        $this->assertTrue((bool) $auth->HasAuthority($target, AUTH_ADMIN, 0, AUTH_EDIT), 'the TARGET admin is still an admin');
+        $this->assertFalse((bool) $auth->HasAuthority($this->adminPark, AUTH_ADMIN, 0, AUTH_EDIT), 'the actor is masked');
+        $this->assertTrue($guardFires($this->adminPark), 'UpdatePlayer\'s "Only an Admin may update an Admin" still fires for the masked admin');
+        $this->assertTrue((bool) $auth->HasAuthority($target, 'Park', $this->parkB, 'edit'), 'another admin keeps reach everywhere');
+        $this->assertTrue((bool) \Ork3::$Lib->authorizationgate->check($target, 'admin', 0, 'edit'));
+        $this->assertTrue(PolicySupport::isAdmin($target));
+        $this->assertFalse(PolicySupport::isAdmin($this->adminPark));
+        $this->assertTrue(PolicySupport::gate($target, 'Park', $this->parkB, 'edit'));
+        $this->assertFalse(PolicySupport::gate($this->adminPark, 'Park', $this->parkB, 'edit'));
+        $ctx = new \Ork\Api\Kernel\Context($this->request('PATCH'), $this->principal($this->adminPark, 'pub'));
+        $this->assertTrue((bool) $ctx->domain(\Authorization::class)->HasAuthority($target, AUTH_ADMIN, 0, AUTH_EDIT));
+        $this->assertTrue((bool) \Ork3::$Lib->bonuscredit->isOrkAdmin($target));
+        // Legend::holdsRoleBeyond: the target admin holds a role beyond the masked actor.
+        $m = new ReflectionMethod(\Legend::class, 'holdsRoleBeyond');
+        $m->setAccessible(true);
+        $this->assertTrue((bool) $m->invoke(null, $this->adminPark, $target));
+        // A non-admin target is unaffected either way, and the actor's own real grant still counts.
+        $this->assertFalse((bool) $auth->HasAuthority($this->plainB, 'Park', $this->parkA, 'edit'));
+        $this->assertTrue((bool) $auth->HasAuthority($this->adminPark, 'Park', $this->parkA, 'edit'));
+    }
+
     public function testARefusedMaskedWriteLeavesTheMaskOn(): void
     {
         $this->assertSame('403 insufficient_scope', $this->answer(['name' => 'park', 'id' => $this->parkB, 'role' => 'edit'], $this->admin, 'POST', 'pub'));

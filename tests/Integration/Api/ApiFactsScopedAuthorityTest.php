@@ -21,6 +21,8 @@ final class ApiFactsScopedAuthorityTest extends TestCase
     private array $ids = [];
     /** @var array<string,int> */
     private array $who = [];
+    /** @var array<string,int> the all-zero (global) admin authorization row of each admin caller */
+    private array $globalRows = [];
 
     protected function setUp(): void
     {
@@ -78,8 +80,8 @@ final class ApiFactsScopedAuthorityTest extends TestCase
         $g('unitEdit', ['unit_id' => $this->ids['u']], 'edit');
         $g('boxed', ['kingdom_id' => $this->ids['kA']], 'create');
         $g('cycleEdit', ['kingdom_id' => $this->ids['kD']], 'edit');
-        $g('admin', [], 'admin');
-        $g('adminPark', [], 'admin');
+        $this->globalRows['admin'] = $g('admin', [], 'admin');
+        $this->globalRows['adminPark'] = $g('adminPark', [], 'admin');
         $g('adminPark', ['park_id' => $this->ids['pA']], 'edit');
         // A scoped admin row only (kingdom B): not a global admin.
         $g('adminScopedOnly', ['kingdom_id' => $this->ids['kB']], 'admin');
@@ -172,6 +174,34 @@ final class ApiFactsScopedAuthorityTest extends TestCase
         $this->assertTrue($f->scoped_authority($this->who['adminPark'], 'Event', $this->ids['eA'], 'edit'), 'and cascades to the park\'s event');
         $this->assertFalse($f->scoped_authority($this->who['adminPark'], 'Park', $this->ids['pA'], 'create'));
         $this->assertFalse($f->scoped_authority($this->who['adminPark'], 'Park', $this->ids['pA2'], 'edit'), 'a park grant does not climb to the kingdom');
+    }
+
+    /**
+     * Fix round 2: for each global admin, scoped_authority must equal HasAuthority for the same person once their
+     * all-zero admin row is gone, over the whole matrix (the global grant is the only difference).
+     */
+    public function testForAnAdminItMatchesHasAuthorityWithoutTheirGlobalRow(): void
+    {
+        $auth = new Authorization();
+        $checked = 0;
+        foreach (['admin', 'adminPark'] as $name) {
+            $actor = $this->who[$name];
+            $scoped = [];
+            foreach ($this->targets() as [$type, $id]) {
+                foreach (['edit', 'create', 'admin'] as $role) {
+                    $scoped["$type $id $role"] = $this->facts->scoped_authority($actor, $type, $id, $role);
+                }
+            }
+            $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'authorization WHERE authorization_id = ?')->execute([$this->globalRows[$name]]);
+            $this->assertFalse((bool) $auth->HasAuthority($actor, 'admin', 0, 'edit'), "$name is no longer a global admin");
+            foreach ($this->targets() as [$type, $id]) {
+                foreach (['edit', 'create', 'admin'] as $role) {
+                    $this->assertSame((bool) $auth->HasAuthority($actor, $type, $id, $role), $scoped["$type $id $role"], "$name $type $id $role");
+                    $checked++;
+                }
+            }
+        }
+        $this->assertGreaterThan(100, $checked);
     }
 
     public function testNeverMemoisesAGrantChangeWithinTheRequest(): void

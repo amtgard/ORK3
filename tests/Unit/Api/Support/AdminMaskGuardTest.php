@@ -11,21 +11,29 @@ use PHPUnit\Framework\TestCase;
  */
 final class AdminMaskGuardTest extends TestCase
 {
-    public function testNoV2CodeBuildsItsOwnAuthorizationObject(): void
+    /** `new \Authorization` / `new AuthorizationGate` with or without parentheses, a Lib slot assignment, a subclass. */
+    private const PATTERN = '/new\s+\\\\?Authorization(Gate)?\b|Lib->authorization(gate)?\s*=(?!=)|extends\s+\\\\?Authorization(Gate)?\b/i';
+
+    /** src/V2 and the API's own data classes (system/lib/ork3/class.ApiData*.php; fix round 2, I1). */
+    public function testNoV2OrApiDataCodeBuildsItsOwnAuthorizationObject(): void
     {
-        $root = dirname(__DIR__, 4) . '/orkservice/Api/src/V2';
-        $hits = [];
-        $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
+        $repo = dirname(__DIR__, 4);
+        $files = [];
+        $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($repo . '/orkservice/Api/src/V2', FilesystemIterator::SKIP_DOTS));
         foreach ($it as $file) {
-            if ($file->getExtension() !== 'php') {
-                continue;
-            }
-            $src = (string) file_get_contents($file->getPathname());
-            if (preg_match('/new\s+\\\\?Authorization(Gate)?\s*\(|Lib->authorization(gate)?\s*=(?!=)|extends\s+\\\\?Authorization(Gate)?\b/i', $src, $m) === 1) {
-                $hits[] = substr($file->getPathname(), strlen($root) + 1) . ': ' . $m[0];
+            if ($file->getExtension() === 'php') {
+                $files[] = $file->getPathname();
             }
         }
-        $this->assertSame([], $hits, 'use $ctx->domain(\Authorization::class) or PolicySupport; never a private Authorization');
+        $data = glob($repo . '/system/lib/ork3/class.ApiData*.php') ?: [];
+        $this->assertNotSame([], $data, 'the ApiData classes are scanned');
+        $hits = [];
+        foreach ([...$files, ...$data] as $path) {
+            if (preg_match(self::PATTERN, (string) file_get_contents($path), $m) === 1) {
+                $hits[] = substr($path, strlen($repo) + 1) . ': ' . $m[0];
+            }
+        }
+        $this->assertSame([], $hits, 'use $ctx->domain(\Authorization::class) or \Ork3::$Lib->authorization; never a private Authorization');
     }
 
     /** Only the policy engine may lift or reset the mask: unmasked(), beginRequest() and useFacts() lift it. */
@@ -78,11 +86,12 @@ final class AdminMaskGuardTest extends TestCase
 
     public function testTheGuardPatternCatchesTheForms(): void
     {
-        $re = '/new\s+\\\\?Authorization(Gate)?\s*\(|Lib->authorization(gate)?\s*=(?!=)|extends\s+\\\\?Authorization(Gate)?\b/i';
-        foreach (['new \Authorization()', 'new Authorization ()', 'new \AuthorizationGate()', '\Ork3::$Lib->authorization = $x', 'class X extends \Authorization {'] as $bad) {
+        $re = self::PATTERN;
+        foreach (['new \Authorization()', 'new Authorization ()', 'new \AuthorizationGate()', 'new \Authorization;', '$a = new Authorization', 'new \AuthorizationGate',
+            '\Ork3::$Lib->authorization = $x', 'class X extends \Authorization {'] as $bad) {
             $this->assertSame(1, preg_match($re, $bad), $bad);
         }
-        foreach (['$ctx->domain(\Authorization::class)', '\Ork3::$Lib->authorization->HasAuthority(', '$a === \Ork3::$Lib->authorization == $b'] as $ok) {
+        foreach (['$ctx->domain(\Authorization::class)', '\Ork3::$Lib->authorization->HasAuthority(', '$a === \Ork3::$Lib->authorization == $b', 'new AuthorizationFixture()'] as $ok) {
             $this->assertSame(0, preg_match($re, $ok), $ok);
         }
     }

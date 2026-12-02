@@ -75,6 +75,8 @@ Request schemas may use only the keywords the kernel validator supports (see `or
 - Any method but GET and HEAD is a write: authority resting only on the global-admin grant needs `admin:write`
   (U-P3-2). A POST that changes nothing is a read only when listed, with its reason, in
   `PolicySupport::READ_ONLY_OPERATIONS`; adding one is a deliberate, reviewed decision (see `orkservice/Api/README.md`).
+  Only the actor's global grant is masked; an admin who also holds a real grant passes the policy but, on such a write,
+  loses every domain-level admin extra (admin tier, admin-only fields such as another player's design keys).
 - Errors are thrown as `Problem` with a code from `ErrorCodes`. Never echo, never `die`, never return an error inside a 200.
 - No server-side fetch of a caller-supplied URL. No credentials in URLs.
 - Input normalisers and existence checks come from `Support/Values` (`id`, `text`, `date`, `dateTime`) and

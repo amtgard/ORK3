@@ -14,13 +14,18 @@ namespace Ork\Api\Policy;
  * scopes. PolicyEngine::enforce calls beginRequest() first on every request; when the request is a write, has an actor
  * who is a global admin, and the key lacks `admin:write`, the global-admin grant is MASKED for the rest of the request:
  *
- *   - gate() answers from ApiFacts::scoped_authority (HasAuthority without the admin short-circuit), isAdmin() is false;
+ *   - for the actor, gate() answers from ApiFacts::scoped_authority (HasAuthority without the admin short-circuit) and
+ *     isAdmin() is false; for anyone else both answer as usual;
  *   - `\Ork3::$Lib->authorization` is swapped for a subclass whose HasAuthority does the same, so every domain check a
  *     policy or the handler calls (CanManageEventDetail, Court/QualTest/Survey::canManage, BonusCredit predicates,
  *     HasUnitOfficerAuthority, IsDraftBlockedForViewer, a domain write that re-checks the token) judges the admin by
  *     their own grants only. A `domain` route and a domain check broader than its route's policy are covered too;
  *   - `\Ork3::$Lib->authorizationgate` is swapped the same way, so a handler that asks the gate directly (as
  *     `POST /me/authorization-checks` does) gets the answer the write would get.
+ *
+ * The mask hides the ACTOR's global grant only (fix round 2, C1): every check about any other player (a target
+ * admin in "only an admin may update an admin", Legend::holdsRoleBeyond, ...) is answered by the real objects, so
+ * the domain's protections of admin targets keep working against a masked admin.
  *
  * So the admin keeps exactly the authority of their real grants, nothing is threaded through call sites, and a new
  * policy cannot forget the rule. The mask lasts until the next beginRequest() (one request per PHP process in
@@ -55,6 +60,12 @@ final class PolicySupport
     /** Whether the global-admin grant is masked for the current request. */
     private static bool $adminMasked = false;
 
+    /** The actor whose global grant is masked (0 when no mask is on). Only this id is ever masked. */
+    private static int $maskedActor = 0;
+
+    /** A real Authorization of our own, for delegation when the Lib had none to set aside. */
+    private static ?object $realAuthorization = null;
+
     /** The real `\Ork3::$Lib->authorization` and `->authorizationgate` while they are swapped out. */
     private static ?object $unmaskedAuthorization = null;
     private static ?object $unmaskedGate = null;
@@ -77,7 +88,7 @@ final class PolicySupport
     {
         self::$facts = $facts;
         if ($facts === null) {
-            self::setMask(false);
+            self::setMask(0);
         }
     }
 
@@ -87,19 +98,30 @@ final class PolicySupport
      */
     public static function beginRequest(\Ork\Api\Auth\Principal $principal, \Ork\Api\Kernel\Request $request): void
     {
-        self::setMask(
-            !in_array($request->method, self::READ_METHODS, true)
+        $mask = !in_array($request->method, self::READ_METHODS, true)
             && !isset(self::READ_ONLY_OPERATIONS[(string)($request->route['id'] ?? '')])
             && $principal->hasActor()
             && !$principal->hasScope(self::ADMIN_WRITE_SCOPE)
-            && self::globalAdmin($principal->actorId)
-        );
+            && self::globalAdmin($principal->actorId);
+        self::setMask($mask ? $principal->actorId : 0);
     }
 
     /** Whether the current request runs with the global-admin grant masked. */
     public static function adminMasked(): bool
     {
         return self::$adminMasked;
+    }
+
+    /** The actor whose global grant is masked, 0 when none. */
+    public static function maskedActor(): int
+    {
+        return self::$maskedActor;
+    }
+
+    /** Whether $player is the actor whose grant is masked for this request. */
+    private static function isMasked(int $player): bool
+    {
+        return self::$adminMasked && $player > 0 && $player === self::$maskedActor;
     }
 
     /**
@@ -112,8 +134,8 @@ final class PolicySupport
      */
     public static function unmasked(callable $fn): mixed
     {
-        $was = self::$adminMasked;
-        self::setMask(false);
+        $was = self::$maskedActor;
+        self::setMask(0);
         try {
             return $fn();
         } finally {
@@ -121,12 +143,13 @@ final class PolicySupport
         }
     }
 
+    /** AuthorizationGate::check; for the masked actor only, without their global grant. */
     public static function gate(int $actor, string $type, int $id, string $role): bool
     {
-        if (self::$adminMasked) {
+        if (self::isMasked($actor)) {
             return self::scopedAuthority($actor, $type, $id, $role);
         }
-        return (bool)\Ork3::$Lib->authorizationgate->check($actor, $type, $id, $role);
+        return (bool)self::realGate()->check($actor, $type, $id, $role);
     }
 
     /**
@@ -145,10 +168,29 @@ final class PolicySupport
         };
     }
 
-    /** A global admin, unless the grant is masked for this request. */
-    public static function isAdmin(int $actor): bool
+    /** A global admin, unless $player is the actor whose grant is masked for this request. */
+    public static function isAdmin(int $player): bool
     {
-        return !self::$adminMasked && self::globalAdmin($actor);
+        return !self::isMasked($player) && self::globalAdmin($player);
+    }
+
+    /** The masked Authorization's HasAuthority: the actor without the global grant, anyone else unchanged. @internal */
+    public static function maskedHasAuthority(mixed $mundaneId, mixed $type, mixed $id, mixed $role, array $visited): bool
+    {
+        if (self::isMasked((int)$mundaneId)) {
+            return self::scopedAuthority((int)$mundaneId, (string)$type, (int)$id, (string)$role);
+        }
+        $real = self::$unmaskedAuthorization ?? (self::$realAuthorization ??= new \Authorization());
+        return (bool)$real->HasAuthority($mundaneId, $type, $id, $role, $visited);
+    }
+
+    /** The masked AuthorizationGate's check: the actor without the global grant, anyone else unchanged. @internal */
+    public static function maskedCheck(int $mundaneId, string $type, mixed $id, ?string $role): bool
+    {
+        if (self::isMasked($mundaneId)) {
+            return self::scopedAuthority($mundaneId, $type, (int)$id, (string)$role);
+        }
+        return (bool)self::realGate()->check($mundaneId, $type, $id, $role);
     }
 
     /**
@@ -169,20 +211,31 @@ final class PolicySupport
      */
     private static function globalAdmin(int $actor): bool
     {
-        if ($actor <= 0) {
-            return false;
-        }
-        $gate = self::$adminMasked
-            ? (self::$unmaskedGate ?? (self::$realGate ??= new \AuthorizationGate()))
-            : \Ork3::$Lib->authorizationgate;
-        return (bool)$gate->check($actor, 'admin', 0, 'edit');
+        return $actor > 0 && (bool)self::realGate()->check($actor, 'admin', 0, 'edit');
     }
 
-    private static function setMask(bool $on): void
+    /** The unmasked gate: the Lib gate when no mask is on, the one the mask set aside while it is. */
+    private static function realGate(): object
     {
-        if ($on === self::$adminMasked) {
+        if (self::$adminMasked) {
+            return self::$unmaskedGate ?? (self::$realGate ??= new \AuthorizationGate());
+        }
+        return \Ork3::$Lib->authorizationgate;
+    }
+
+    /** @param int $actor the actor whose grant to mask, 0 to lift the mask */
+    private static function setMask(int $actor): void
+    {
+        $actor = max(0, $actor);
+        if ($actor === self::$maskedActor) {
             return;
         }
+        if (self::$adminMasked && $actor > 0) {
+            // Already masked: only the actor changes; the swapped objects stay.
+            self::$maskedActor = $actor;
+            return;
+        }
+        $on = $actor > 0;
         $lib = \Ork3::$Lib ?? null;
         if ($on) {
             if (is_object($lib)) {
@@ -196,6 +249,7 @@ final class PolicySupport
                 }
             }
             self::$adminMasked = true;
+            self::$maskedActor = $actor;
             return;
         }
         // Put back only a slot that still holds our masked instance: whatever replaced it since stays.
@@ -210,26 +264,27 @@ final class PolicySupport
         self::$unmaskedAuthorization = null;
         self::$unmaskedGate = null;
         self::$adminMasked = false;
+        self::$maskedActor = 0;
     }
 
-    /** An Authorization whose HasAuthority ignores the global-admin grant; every other method is inherited unchanged. */
+    /** An Authorization whose HasAuthority ignores the masked actor's global grant; every other id and method is unchanged. */
     private static function maskedAuthorization(): object
     {
         return self::$maskedAuthorization ??= new class () extends \Authorization {
             public function HasAuthority($mundane_id, $type, $id, $role, $visited = array())
             {
-                return PolicySupport::scopedAuthority((int)$mundane_id, (string)$type, (int)$id, (string)$role);
+                return PolicySupport::maskedHasAuthority($mundane_id, $type, $id, $role, is_array($visited) ? $visited : []);
             }
         };
     }
 
-    /** An AuthorizationGate whose check ignores the global-admin grant. */
+    /** An AuthorizationGate whose check ignores the masked actor's global grant; any other id is unchanged. */
     private static function maskedGate(): object
     {
         return self::$maskedGate ??= new class () extends \AuthorizationGate {
             public function check(int $mundaneId, string $type, $id, ?string $role): bool
             {
-                return PolicySupport::scopedAuthority($mundaneId, $type, (int)$id, (string)$role);
+                return PolicySupport::maskedCheck($mundaneId, $type, $id, $role);
             }
         };
     }
