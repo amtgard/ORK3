@@ -463,11 +463,17 @@
     "Player/AddAward": [
         "createPlayerAward"
     ],
+    "Player/AddAwardRecommendation": [
+        "createRecommendation"
+    ],
     "Player/AddDues": [
         "createPlayerDues"
     ],
     "Player/AddNote": [
         "createPlayerNote"
+    ],
+    "Player/AddSecondToRecommendation": [
+        "createRecommendationSecond"
     ],
     "Player/AttendanceForPlayer": [
         "listPlayerAttendance"
@@ -481,8 +487,17 @@
     "Player/CreatePlayer": [
         "createPlayer"
     ],
+    "Player/DeleteAwardRecommendation": [
+        "deleteRecommendation"
+    ],
+    "Player/EditAwardRecommendationReason": [
+        "updateRecommendation"
+    ],
     "Player/EditNote": [
         "updatePlayerNote"
+    ],
+    "Player/EditSecondNotes": [
+        "updateRecommendationSecond"
     ],
     "Player/GetBeltlineForPlayer": [
         "getPlayerBeltline"
@@ -557,6 +572,12 @@
         "resetKingdomWaivers",
         "resetParkWaivers"
     ],
+    "Player/ResolveRecommendationCluster": [
+        "createRecommendationClusterResolution"
+    ],
+    "Player/RestoreAwardRecommendation": [
+        "restoreRecommendation"
+    ],
     "Player/RevokeAllAwards": [
         "createPlayerAwardRevocations"
     ],
@@ -584,17 +605,32 @@
     "Player/SetPlayerSuspension": [
         "setPlayerSuspension"
     ],
+    "Player/SetRecommendationMonarchyOnly": [
+        "setRecommendationVisibility"
+    ],
+    "Player/SetRecommendationPassedToLocal": [
+        "passRecommendationToLocal"
+    ],
     "Player/SetRestriction": [
         "setPlayerRestriction"
     ],
     "Player/SetWaiver": [
         "setPlayerWaiver"
     ],
+    "Player/SnoozeAwardRecommendation": [
+        "setRecommendationSnooze"
+    ],
+    "Player/UnsnoozeAwardRecommendation": [
+        "deleteRecommendationSnooze"
+    ],
     "Player/UpdateAward": [
         "updatePlayerAward"
     ],
     "Player/UpdatePlayer": [
         "updatePlayer"
+    ],
+    "Player/WithdrawSecond": [
+        "deleteRecommendationSecond"
     ],
     "QualTest/addManager": [
         "setKingdomQualTestManager"

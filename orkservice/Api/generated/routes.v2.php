@@ -57,60 +57,60 @@ return [
         'GET /v2/recap/trends' => 293,
         'GET /v2/recap/weeks' => 294,
         'GET /v2/recommendations' => 298,
-        'GET /v2/recommendations/count' => 299,
-        'GET /v2/recommendations/deleted' => 300,
-        'GET /v2/recommendations/export.csv' => 301,
-        'GET /v2/recommendations/peers' => 302,
-        'GET /v2/reference/attendance-classes' => 305,
-        'GET /v2/reference/class-levels' => 306,
-        'GET /v2/reference/pride-flags' => 307,
-        'GET /v2/reference/pronouns' => 308,
-        'GET /v2/reference/schedule-categories' => 309,
-        'GET /v2/reference/survey-question-types' => 310,
-        'GET /v2/reference/voting-rules' => 311,
-        'GET /v2/reports/active-kingdoms' => 312,
-        'GET /v2/reports/active-players' => 313,
-        'GET /v2/reports/attendance-summary' => 314,
-        'GET /v2/reports/awards/registry' => 316,
-        'GET /v2/reports/beltline' => 317,
-        'GET /v2/reports/class-masters' => 318,
-        'GET /v2/reports/closest-parks' => 319,
-        'GET /v2/reports/corpora-qualified' => 320,
-        'GET /v2/reports/crown-qualified' => 321,
-        'GET /v2/reports/custom-awards' => 322,
-        'GET /v2/reports/distinct-player-stats' => 323,
-        'GET /v2/reports/event-attendance' => 324,
-        'GET /v2/reports/guilds' => 325,
-        'GET /v2/reports/heraldry' => 326,
-        'GET /v2/reports/ladder-grid' => 330,
-        'GET /v2/reports/monthly-chart' => 331,
-        'GET /v2/reports/new-player-attendance' => 332,
-        'GET /v2/reports/officer-directory' => 333,
-        'GET /v2/reports/park-attendance' => 334,
-        'GET /v2/reports/park-distance-matrix' => 335,
-        'GET /v2/reports/player-awards' => 336,
-        'GET /v2/reports/player-status-reconciliation' => 337,
-        'GET /v2/reports/population/registry' => 340,
-        'GET /v2/reports/reeve-qualified' => 341,
-        'GET /v2/reports/rosters/authorizations' => 342,
-        'GET /v2/reports/rosters/dues-paid' => 343,
-        'GET /v2/reports/state-of-amtgard/bootstrap' => 344,
-        'GET /v2/reports/top-parks' => 346,
-        'GET /v2/reports/tournaments' => 347,
-        'GET /v2/reports/unit-summary' => 348,
-        'GET /v2/reports/voting-eligible' => 349,
-        'GET /v2/search' => 350,
-        'GET /v2/search/locations' => 351,
-        'GET /v2/survey-scopes' => 364,
-        'GET /v2/surveys' => 365,
-        'GET /v2/units' => 386,
-        'GET /v2/units/activity' => 388,
-        'GET /v2/weather/archive' => 411,
-        'GET /v2/weather/freshness' => 412,
-        'GET /v2/weather/play' => 413,
-        'GET /v2/weather/severities' => 414,
-        'GET /v2/weather/summary' => 415,
-        'GET /v2/weather/upcoming-events' => 416,
+        'GET /v2/recommendations/count' => 302,
+        'GET /v2/recommendations/deleted' => 303,
+        'GET /v2/recommendations/export.csv' => 304,
+        'GET /v2/recommendations/peers' => 305,
+        'GET /v2/reference/attendance-classes' => 318,
+        'GET /v2/reference/class-levels' => 319,
+        'GET /v2/reference/pride-flags' => 320,
+        'GET /v2/reference/pronouns' => 321,
+        'GET /v2/reference/schedule-categories' => 322,
+        'GET /v2/reference/survey-question-types' => 323,
+        'GET /v2/reference/voting-rules' => 324,
+        'GET /v2/reports/active-kingdoms' => 325,
+        'GET /v2/reports/active-players' => 326,
+        'GET /v2/reports/attendance-summary' => 327,
+        'GET /v2/reports/awards/registry' => 329,
+        'GET /v2/reports/beltline' => 330,
+        'GET /v2/reports/class-masters' => 331,
+        'GET /v2/reports/closest-parks' => 332,
+        'GET /v2/reports/corpora-qualified' => 333,
+        'GET /v2/reports/crown-qualified' => 334,
+        'GET /v2/reports/custom-awards' => 335,
+        'GET /v2/reports/distinct-player-stats' => 336,
+        'GET /v2/reports/event-attendance' => 337,
+        'GET /v2/reports/guilds' => 338,
+        'GET /v2/reports/heraldry' => 339,
+        'GET /v2/reports/ladder-grid' => 343,
+        'GET /v2/reports/monthly-chart' => 344,
+        'GET /v2/reports/new-player-attendance' => 345,
+        'GET /v2/reports/officer-directory' => 346,
+        'GET /v2/reports/park-attendance' => 347,
+        'GET /v2/reports/park-distance-matrix' => 348,
+        'GET /v2/reports/player-awards' => 349,
+        'GET /v2/reports/player-status-reconciliation' => 350,
+        'GET /v2/reports/population/registry' => 353,
+        'GET /v2/reports/reeve-qualified' => 354,
+        'GET /v2/reports/rosters/authorizations' => 355,
+        'GET /v2/reports/rosters/dues-paid' => 356,
+        'GET /v2/reports/state-of-amtgard/bootstrap' => 357,
+        'GET /v2/reports/top-parks' => 359,
+        'GET /v2/reports/tournaments' => 360,
+        'GET /v2/reports/unit-summary' => 361,
+        'GET /v2/reports/voting-eligible' => 362,
+        'GET /v2/search' => 363,
+        'GET /v2/search/locations' => 364,
+        'GET /v2/survey-scopes' => 377,
+        'GET /v2/surveys' => 378,
+        'GET /v2/units' => 399,
+        'GET /v2/units/activity' => 401,
+        'GET /v2/weather/archive' => 424,
+        'GET /v2/weather/freshness' => 425,
+        'GET /v2/weather/play' => 426,
+        'GET /v2/weather/severities' => 427,
+        'GET /v2/weather/summary' => 428,
+        'GET /v2/weather/upcoming-events' => 429,
         'POST /v2/attendance' => 16,
         'POST /v2/attendance-links' => 18,
         'POST /v2/calendar-items' => 31,
@@ -121,13 +121,16 @@ return [
         'POST /v2/me/sessions/current/rotate' => 179,
         'POST /v2/parks' => 185,
         'POST /v2/players' => 224,
-        'POST /v2/reports/awards/query' => 315,
-        'POST /v2/reports/population/exports' => 338,
-        'POST /v2/reports/population/query' => 339,
-        'POST /v2/sessions' => 352,
-        'POST /v2/survey-markdown-previews' => 354,
-        'POST /v2/surveys' => 366,
-        'POST /v2/units' => 387,
+        'POST /v2/recommendations' => 299,
+        'POST /v2/recommendations/batches' => 300,
+        'POST /v2/recommendations/cluster-resolutions' => 301,
+        'POST /v2/reports/awards/query' => 328,
+        'POST /v2/reports/population/exports' => 351,
+        'POST /v2/reports/population/query' => 352,
+        'POST /v2/sessions' => 365,
+        'POST /v2/survey-markdown-previews' => 367,
+        'POST /v2/surveys' => 379,
+        'POST /v2/units' => 400,
         'PUT /v2/me/email' => 173,
     ],
     'dynamic' => [
@@ -168,32 +171,39 @@ return [
                 287,
             ],
             [
+                '#^/v2/recommendations/(\\d+)$#D',
+                [
+                    'recommendation_id',
+                ],
+                307,
+            ],
+            [
                 '#^/v2/survey\\-images/(\\d+)$#D',
                 [
                     'survey_image_id',
                 ],
-                353,
+                366,
             ],
             [
                 '#^/v2/survey\\-pages/(\\d+)$#D',
                 [
                     'survey_page_id',
                 ],
-                355,
+                368,
             ],
             [
                 '#^/v2/survey\\-questions/(\\d+)$#D',
                 [
                     'survey_question_id',
                 ],
-                359,
+                372,
             ],
             [
                 '#^/v2/surveys/(\\d+)$#D',
                 [
                     'survey_id',
                 ],
-                369,
+                382,
             ],
             [
                 '#^/v2/events/(\\d+)/banner$#D',
@@ -273,32 +283,39 @@ return [
                 285,
             ],
             [
+                '#^/v2/recommendations/(\\d+)/snooze$#D',
+                [
+                    'recommendation_id',
+                ],
+                316,
+            ],
+            [
                 '#^/v2/surveys/(\\d+)/responses$#D',
                 [
                     'survey_id',
                 ],
-                382,
+                395,
             ],
             [
                 '#^/v2/units/(\\d+)/banner$#D',
                 [
                     'unit_id',
                 ],
-                395,
+                408,
             ],
             [
                 '#^/v2/units/(\\d+)/heraldry$#D',
                 [
                     'unit_id',
                 ],
-                401,
+                414,
             ],
             [
                 '#^/v2/units/(\\d+)/retirement$#D',
                 [
                     'unit_id',
                 ],
-                409,
+                422,
             ],
             [
                 '#^/v2/courts/(\\d+)/lines/(\\d+)$#D',
@@ -413,12 +430,20 @@ return [
                 292,
             ],
             [
+                '#^/v2/recommendations/(\\d+)/seconds/(\\d+)$#D',
+                [
+                    'recommendation_id',
+                    'second_id',
+                ],
+                313,
+            ],
+            [
                 '#^/v2/units/(\\d+)/authorizations/(\\d+)$#D',
                 [
                     'unit_id',
                     'authorization_id',
                 ],
-                393,
+                406,
             ],
             [
                 '#^/v2/units/(\\d+)/members/(\\d+)$#D',
@@ -426,7 +451,7 @@ return [
                     'unit_id',
                     'unit_member_id',
                 ],
-                404,
+                417,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/retakes$#D',
@@ -534,35 +559,35 @@ return [
                 [
                     'section',
                 ],
-                345,
+                358,
             ],
             [
                 '#^/v2/reports/kingdoms/(\\d+)/extended\\-park\\-averages$#D',
                 [
                     'kingdom_id',
                 ],
-                327,
+                340,
             ],
             [
                 '#^/v2/reports/kingdoms/(\\d+)/park\\-averages$#D',
                 [
                     'kingdom_id',
                 ],
-                328,
+                341,
             ],
             [
                 '#^/v2/reports/kingdoms/(\\d+)/park\\-monthly\\-averages$#D',
                 [
                     'kingdom_id',
                 ],
-                329,
+                342,
             ],
             [
                 '#^/v2/surveys/by\\-slug/([^/]+)/preview$#D',
                 [
                     'slug',
                 ],
-                367,
+                380,
             ],
             [
                 '#^/v2/attendance\\-links/by\\-token/([^/]+)/sign\\-ins/me$#D',
@@ -653,21 +678,21 @@ return [
                 [
                     'recommendation_id',
                 ],
-                303,
+                306,
             ],
             [
                 '#^/v2/surveys/(\\d+)$#D',
                 [
                     'survey_id',
                 ],
-                368,
+                381,
             ],
             [
                 '#^/v2/units/(\\d+)$#D',
                 [
                     'unit_id',
                 ],
-                389,
+                402,
             ],
             [
                 '#^/v2/bonus\\-credit\\-categories/(\\d+)/adoptions$#D',
@@ -1066,84 +1091,84 @@ return [
                 [
                     'recommendation_id',
                 ],
-                304,
+                311,
             ],
             [
                 '#^/v2/surveys/(\\d+)/activity$#D',
                 [
                     'survey_id',
                 ],
-                371,
+                384,
             ],
             [
                 '#^/v2/surveys/(\\d+)/credit$#D',
                 [
                     'survey_id',
                 ],
-                373,
+                386,
             ],
             [
                 '#^/v2/surveys/(\\d+)/definition$#D',
                 [
                     'survey_id',
                 ],
-                374,
+                387,
             ],
             [
                 '#^/v2/surveys/(\\d+)/eligibility$#D',
                 [
                     'survey_id',
                 ],
-                375,
+                388,
             ],
             [
                 '#^/v2/surveys/(\\d+)/event\\-options$#D',
                 [
                     'survey_id',
                 ],
-                376,
+                389,
             ],
             [
                 '#^/v2/surveys/(\\d+)/export\\.csv$#D',
                 [
                     'survey_id',
                 ],
-                377,
+                390,
             ],
             [
                 '#^/v2/surveys/(\\d+)/responses$#D',
                 [
                     'survey_id',
                 ],
-                381,
+                394,
             ],
             [
                 '#^/v2/surveys/(\\d+)/results$#D',
                 [
                     'survey_id',
                 ],
-                383,
+                396,
             ],
             [
                 '#^/v2/units/(\\d+)/authorizations$#D',
                 [
                     'unit_id',
                 ],
-                391,
+                404,
             ],
             [
                 '#^/v2/units/(\\d+)/heraldry$#D',
                 [
                     'unit_id',
                 ],
-                399,
+                412,
             ],
             [
                 '#^/v2/units/(\\d+)/members$#D',
                 [
                     'unit_id',
                 ],
-                402,
+                415,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/adjacent\\-dates$#D',
@@ -1213,7 +1238,7 @@ return [
                 [
                     'survey_id',
                 ],
-                384,
+                397,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)$#D',
@@ -1408,32 +1433,39 @@ return [
                 288,
             ],
             [
+                '#^/v2/recommendations/(\\d+)$#D',
+                [
+                    'recommendation_id',
+                ],
+                308,
+            ],
+            [
                 '#^/v2/survey\\-pages/(\\d+)$#D',
                 [
                     'survey_page_id',
                 ],
-                356,
+                369,
             ],
             [
                 '#^/v2/survey\\-questions/(\\d+)$#D',
                 [
                     'survey_question_id',
                 ],
-                360,
+                373,
             ],
             [
                 '#^/v2/surveys/(\\d+)$#D',
                 [
                     'survey_id',
                 ],
-                370,
+                383,
             ],
             [
                 '#^/v2/units/(\\d+)$#D',
                 [
                     'unit_id',
                 ],
-                390,
+                403,
             ],
             [
                 '#^/v2/events/(\\d+)/banner$#D',
@@ -1475,7 +1507,7 @@ return [
                 [
                     'unit_id',
                 ],
-                396,
+                409,
             ],
             [
                 '#^/v2/courts/(\\d+)/lines/(\\d+)$#D',
@@ -1542,12 +1574,20 @@ return [
                 272,
             ],
             [
+                '#^/v2/recommendations/(\\d+)/seconds/(\\d+)$#D',
+                [
+                    'recommendation_id',
+                    'second_id',
+                ],
+                314,
+            ],
+            [
                 '#^/v2/units/(\\d+)/members/(\\d+)$#D',
                 [
                     'unit_id',
                     'unit_member_id',
                 ],
-                405,
+                418,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/questions/status$#D',
@@ -1730,74 +1770,95 @@ return [
                 290,
             ],
             [
+                '#^/v2/recommendations/(\\d+)/pass\\-to\\-local$#D',
+                [
+                    'recommendation_id',
+                ],
+                309,
+            ],
+            [
+                '#^/v2/recommendations/(\\d+)/restore$#D',
+                [
+                    'recommendation_id',
+                ],
+                310,
+            ],
+            [
+                '#^/v2/recommendations/(\\d+)/seconds$#D',
+                [
+                    'recommendation_id',
+                ],
+                312,
+            ],
+            [
                 '#^/v2/survey\\-pages/(\\d+)/questions$#D',
                 [
                     'survey_page_id',
                 ],
-                357,
+                370,
             ],
             [
                 '#^/v2/survey\\-questions/(\\d+)/duplicate$#D',
                 [
                     'survey_question_id',
                 ],
-                361,
+                374,
             ],
             [
                 '#^/v2/survey\\-questions/(\\d+)/moves$#D',
                 [
                     'survey_question_id',
                 ],
-                362,
+                375,
             ],
             [
                 '#^/v2/surveys/(\\d+)/clone$#D',
                 [
                     'survey_id',
                 ],
-                372,
+                385,
             ],
             [
                 '#^/v2/surveys/(\\d+)/images$#D',
                 [
                     'survey_id',
                 ],
-                378,
+                391,
             ],
             [
                 '#^/v2/surveys/(\\d+)/pages$#D',
                 [
                     'survey_id',
                 ],
-                379,
+                392,
             ],
             [
                 '#^/v2/units/(\\d+)/authorizations$#D',
                 [
                     'unit_id',
                 ],
-                392,
+                405,
             ],
             [
                 '#^/v2/units/(\\d+)/claims$#D',
                 [
                     'unit_id',
                 ],
-                398,
+                411,
             ],
             [
                 '#^/v2/units/(\\d+)/members$#D',
                 [
                     'unit_id',
                 ],
-                403,
+                416,
             ],
             [
                 '#^/v2/units/(\\d+)/merges$#D',
                 [
                     'unit_id',
                 ],
-                406,
+                419,
             ],
             [
                 '#^/v2/events/(\\d+)/banner/copies$#D',
@@ -1839,7 +1900,7 @@ return [
                 [
                     'unit_id',
                 ],
-                397,
+                410,
             ],
             [
                 '#^/v2/courts/(\\d+)/lines/(\\d+)/artisans$#D',
@@ -2108,46 +2169,60 @@ return [
                 279,
             ],
             [
+                '#^/v2/recommendations/(\\d+)/snooze$#D',
+                [
+                    'recommendation_id',
+                ],
+                315,
+            ],
+            [
+                '#^/v2/recommendations/(\\d+)/visibility$#D',
+                [
+                    'recommendation_id',
+                ],
+                317,
+            ],
+            [
                 '#^/v2/surveys/(\\d+)/status$#D',
                 [
                     'survey_id',
                 ],
-                385,
+                398,
             ],
             [
                 '#^/v2/units/(\\d+)/banner$#D',
                 [
                     'unit_id',
                 ],
-                394,
+                407,
             ],
             [
                 '#^/v2/units/(\\d+)/heraldry$#D',
                 [
                     'unit_id',
                 ],
-                400,
+                413,
             ],
             [
                 '#^/v2/units/(\\d+)/owner$#D',
                 [
                     'unit_id',
                 ],
-                407,
+                420,
             ],
             [
                 '#^/v2/units/(\\d+)/retirement$#D',
                 [
                     'unit_id',
                 ],
-                408,
+                421,
             ],
             [
                 '#^/v2/units/(\\d+)/type$#D',
                 [
                     'unit_id',
                 ],
-                410,
+                423,
             ],
             [
                 '#^/v2/courts/(\\d+)/lines/order$#D',
@@ -2168,14 +2243,14 @@ return [
                 [
                     'survey_page_id',
                 ],
-                358,
+                371,
             ],
             [
                 '#^/v2/surveys/(\\d+)/pages/order$#D',
                 [
                     'survey_id',
                 ],
-                380,
+                393,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/officers/([^/]+)$#D',
@@ -2207,7 +2282,7 @@ return [
                     'survey_question_id',
                     'option_role',
                 ],
-                363,
+                376,
             ],
             [
                 '#^/v2/courts/(\\d+)/lines/(\\d+)/status$#D',
@@ -23022,6 +23097,273 @@ return [
             'person_level' => true,
         ],
         [
+            'id' => 'createRecommendation',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\RecommendationsWriteResource',
+                'create',
+            ],
+            'scope' => 'recommendations:write',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'optional',
+            'if_match' => false,
+            'max_body' => 4096,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'kingdom_award_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'rank' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 99,
+                    ],
+                    'reason' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '[^ \\t\\r\\n]',
+                        'minLength' => 1,
+                        'maxLength' => 400,
+                    ],
+                    'anonymous' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'default' => false,
+                    ],
+                    'monarchy_only' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'default' => false,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                    'kingdom_award_id',
+                    'reason',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Recommendation',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/AddAwardRecommendation',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'createRecommendationBatch',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\RecommendationsBatchWriteResource',
+                'batch',
+            ],
+            'scope' => 'recommendations:write',
+            'policy' => [
+                'name' => 'court.scope',
+                'kingdom' => 'body.kingdom_id',
+                'park' => 'body.park_id',
+            ],
+            'cost' => 25,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 32768,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'action' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'dismiss',
+                            'restore',
+                            'snooze',
+                            'unsnooze',
+                            'pass_to_local',
+                            'unpass_to_local',
+                            'hide',
+                            'unhide',
+                        ],
+                    ],
+                    'recommendation_ids' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'minItems' => 1,
+                        'maxItems' => 1000,
+                        'uniqueItems' => true,
+                        'items' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'minimum' => 1,
+                            'maximum' => 4294967295,
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'action',
+                    'recommendation_ids',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'RecommendationBatchResult',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'createRecommendationClusterResolution',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\RecommendationsBatchWriteResource',
+                'resolveCluster',
+            ],
+            'scope' => 'recommendations:write',
+            'policy' => [
+                'any' => [
+                    [
+                        'name' => 'kingdom',
+                        'id' => [
+                            'fact' => 'player',
+                            'id' => 'body.player_id',
+                            'field' => 'kingdom_id',
+                        ],
+                        'role' => 'create',
+                    ],
+                    [
+                        'name' => 'park',
+                        'id' => [
+                            'fact' => 'player',
+                            'id' => 'body.player_id',
+                            'field' => 'park_id',
+                        ],
+                        'role' => 'create',
+                    ],
+                ],
+            ],
+            'cost' => 5,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 4096,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'kingdom_award_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'rank' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 99,
+                        'default' => 0,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                    'kingdom_award_id',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'RecommendationClusterResolution',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/ResolveRecommendationCluster',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'getRecommendationsCount',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\RecommendationsReadResource',
@@ -23303,6 +23645,228 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'deleteRecommendation',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\RecommendationsWriteResource',
+                'delete',
+            ],
+            'scope' => 'recommendations:write',
+            'policy' => [
+                'name' => 'domain',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'recommendation_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'recommendation_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/DeleteAwardRecommendation',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'updateRecommendation',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\RecommendationsWriteResource',
+                'update',
+            ],
+            'scope' => 'recommendations:write',
+            'policy' => [
+                'name' => 'domain',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 4096,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'recommendation_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'recommendation_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'reason' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '[^ \\t\\r\\n]',
+                        'minLength' => 1,
+                        'maxLength' => 400,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Recommendation',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/EditAwardRecommendationReason',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'passRecommendationToLocal',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\RecommendationsStateWriteResource',
+                'passToLocal',
+            ],
+            'scope' => 'recommendations:write',
+            'policy' => [
+                'name' => 'domain',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'recommendation_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'recommendation_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'passed' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                ],
+                'required' => [
+                    'passed',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Recommendation',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/SetRecommendationPassedToLocal',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'restoreRecommendation',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\RecommendationsWriteResource',
+                'restore',
+            ],
+            'scope' => 'recommendations:write',
+            'policy' => [
+                'name' => 'domain',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'recommendation_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'recommendation_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'Recommendation',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/RestoreAwardRecommendation',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'listRecommendationSeconds',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\RecommendationsItemResource',
@@ -23346,6 +23910,419 @@ return [
             ],
             'replaces' => [
                 'Player/GetSecondsForRecommendations',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'createRecommendationSecond',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\RecommendationsSecondsWriteResource',
+                'create',
+            ],
+            'scope' => 'recommendations:write',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 4096,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'recommendation_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'recommendation_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'notes' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 400,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'RecommendationSecond',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/AddSecondToRecommendation',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteRecommendationSecond',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\RecommendationsSecondsWriteResource',
+                'delete',
+            ],
+            'scope' => 'recommendations:write',
+            'policy' => [
+                'any' => [
+                    [
+                        'name' => 'self',
+                        'player' => [
+                            'fact' => 'rec_second',
+                            'id' => 'path.second_id',
+                            'field' => 'author_id',
+                        ],
+                    ],
+                    [
+                        'name' => 'park',
+                        'id' => [
+                            'fact' => 'recommendation',
+                            'id' => [
+                                'fact' => 'rec_second',
+                                'id' => 'path.second_id',
+                                'field' => 'rec_id',
+                                'parent' => 'path.recommendation_id',
+                            ],
+                            'field' => 'park_id',
+                        ],
+                        'role' => 'create',
+                    ],
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'recommendation_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'second_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'recommendation_id',
+                    'second_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/WithdrawSecond',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'updateRecommendationSecond',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\RecommendationsSecondsWriteResource',
+                'update',
+            ],
+            'scope' => 'recommendations:write',
+            'policy' => [
+                'any' => [
+                    [
+                        'name' => 'self',
+                        'player' => [
+                            'fact' => 'rec_second',
+                            'id' => 'path.second_id',
+                            'field' => 'author_id',
+                        ],
+                    ],
+                    [
+                        'name' => 'park',
+                        'id' => [
+                            'fact' => 'recommendation',
+                            'id' => [
+                                'fact' => 'rec_second',
+                                'id' => 'path.second_id',
+                                'field' => 'rec_id',
+                                'parent' => 'path.recommendation_id',
+                            ],
+                            'field' => 'park_id',
+                        ],
+                        'role' => 'create',
+                    ],
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 4096,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'recommendation_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'second_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'recommendation_id',
+                    'second_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'notes' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 400,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'RecommendationSecond',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/EditSecondNotes',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setRecommendationSnooze',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\RecommendationsStateWriteResource',
+                'snooze',
+            ],
+            'scope' => 'recommendations:write',
+            'policy' => [
+                'name' => 'domain',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'recommendation_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'recommendation_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/SnoozeAwardRecommendation',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteRecommendationSnooze',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\RecommendationsStateWriteResource',
+                'unsnooze',
+            ],
+            'scope' => 'recommendations:write',
+            'policy' => [
+                'name' => 'domain',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'recommendation_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'recommendation_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/UnsnoozeAwardRecommendation',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setRecommendationVisibility',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\RecommendationsStateWriteResource',
+                'visibility',
+            ],
+            'scope' => 'recommendations:write',
+            'policy' => [
+                'name' => 'domain',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'recommendation_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'recommendation_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'monarchy_only' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                ],
+                'required' => [
+                    'monarchy_only',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/SetRecommendationMonarchyOnly',
             ],
             'deprecated' => false,
             'sunset' => null,

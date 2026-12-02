@@ -98,7 +98,7 @@
         },
         {
             "name": "Recommendations",
-            "description": "Award recommendations, from any player to the crown. [List recommendations](#recommendations--list-recommendations) for a kingdom, park or player, [count the live ones](#recommendations--get-recommendations-count), and check [existing recommendations for the same award](#recommendations--list-recommendations-peers). [Get one recommendation](#recommendations--get-recommendation) with [its seconds](#recommendations--list-recommendation-seconds). Officers review [dismissed recommendations](#recommendations--list-recommendations-deleted) and [export the list as CSV](#recommendations--get-recommendations-export-csv) when planning court.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+            "description": "Award recommendations, from any player to the crown. [List recommendations](#recommendations--list-recommendations) for a kingdom, park or player, [count the live ones](#recommendations--get-recommendations-count), and check [existing recommendations for the same award](#recommendations--list-recommendations-peers). [Get one recommendation](#recommendations--get-recommendation) with [its seconds](#recommendations--list-recommendation-seconds). Any signed-in player can [recommend](#recommendations--create-recommendation) another for an award of that player's kingdom (or its parent kingdom), [second](#recommendations--create-recommendation-second) someone else's recommendation, and, as its recommender, [change the reason](#recommendations--update-recommendation). Officers triage: [snooze until the next reign](#recommendations--set-recommendation-snooze), [make it Monarchy Only](#recommendations--set-recommendation-visibility), [pass it to the player's park](#recommendations--pass-recommendation-to-local), [dismiss](#recommendations--delete-recommendation) it (its recommender and the player may too) and [restore](#recommendations--restore-recommendation) a dismissed one, one at a time or [many at once](#recommendations--create-recommendation-batch). They review [dismissed recommendations](#recommendations--list-recommendations-deleted) and [export the list as CSV](#recommendations--get-recommendations-export-csv) when planning court. A recommendation is closed as granted when the award is granted from it ([grant an award](#player-awards--create-player-award) with `recommendation_id`), when a court line drawn from it is finalized, or, after a grant that did not name it, by [closing the recommendations the grant fulfilled](#recommendations--create-recommendation-cluster-resolution). A recommendation you may not see (Monarchy Only above your level, or in a kingdom that keeps recommendations private) answers 404 to every operation.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         },
         {
             "name": "Courts",
@@ -14874,6 +14874,95 @@
                 "tags": [
                     "Recommendations"
                 ]
+            },
+            "post": {
+                "summary": "Recommend a player for an award",
+                "description": "Records your recommendation of another player for an award of their kingdom (or of its parent kingdom) and returns it. Any signed-in player may recommend; you are always the recommender. A ladder award takes a rank up to the ladder's top rank; an award without ranks takes none. `anonymous` hides your name from everyone but ORK admins. `monarchy_only` is for officers of the player's park or kingdom only: the level is set by your own authority over the player (park or kingdom). Answers 409 when you already recommended the same award and rank, the player already holds it, or a ladder is complete; 403 for a Legend (In Memoriam), who is honored through their profile page. A player of a kingdom that keeps recommendations private may be recommended; the recommendation is then visible to you and that kingdom's officers. Send an optional `Idempotency-Key` so a retry records no second recommendation.\n\nAccess: scope `recommendations:write`; policy any signed-in user; cost 1; `Idempotency-Key` optional; body at most 4 KiB.",
+                "operationId": "createRecommendation",
+                "parameters": [
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional client-chosen unique key (a UUID is ideal). A retry with the same key and body replays the stored response with `Idempotent-Replayed: true`; a different body under the same key is `422 idempotency_key_reuse`.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 128,
+                            "minLength": 8,
+                            "example": "6f1c2a5e-4b7d-4c1e-9a3f-2d8e7b6c5a41"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RecommendationInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The recommendation was recorded.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the new recommendation.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecommendationEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "recommendations:write",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "optional",
+                "x-ork-max-body": 4096,
+                "x-ork-replaces": [
+                    "Player/AddAwardRecommendation"
+                ],
+                "tags": [
+                    "Recommendations"
+                ]
             }
         },
         "/v2/recommendations/count": {
@@ -15076,6 +15165,364 @@
                 "tags": [
                     "Recommendations"
                 ]
+            },
+            "delete": {
+                "summary": "Dismiss a recommendation",
+                "description": "Dismisses a live recommendation (a soft delete: officers see it among the dismissed ones and can restore it); its seconds are withdrawn with it. Its recommender, the recommended player, and officers with create authority over the player's park may dismiss it (403 for anyone else who can see it). A dismissal here is never recorded as a grant: no \"granted\" notice is sent. 404 when it does not exist, is already dismissed, or you may not see it.\n\nAccess: scope `recommendations:write`; policy a signed-in user; the domain method enforces its own rule; cost 1.",
+                "operationId": "deleteRecommendation",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/RecommendationId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The recommendation was dismissed."
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "recommendations:write",
+                "x-ork-policy": {
+                    "name": "domain"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/DeleteAwardRecommendation"
+                ],
+                "tags": [
+                    "Recommendations"
+                ]
+            },
+            "patch": {
+                "summary": "Change the reason of my recommendation",
+                "description": "Changes the reason of a live recommendation and returns it. Only its recommender may (403 for anyone else who can see it); 404 when it does not exist, is dismissed, or you may not see it. Nothing else changes here: Monarchy Only, snooze, pass-to-local and dismissal have their own operations.\n\nAccess: scope `recommendations:write`; policy a signed-in user; the domain method enforces its own rule; cost 1; body at most 4 KiB.",
+                "operationId": "updateRecommendation",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/RecommendationId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RecommendationPatch"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The recommendation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecommendationEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "recommendations:write",
+                "x-ork-policy": {
+                    "name": "domain"
+                },
+                "x-ork-cost": 1,
+                "x-ork-max-body": 4096,
+                "x-ork-replaces": [
+                    "Player/EditAwardRecommendationReason"
+                ],
+                "tags": [
+                    "Recommendations"
+                ]
+            }
+        },
+        "/v2/recommendations/{recommendation_id}/snooze": {
+            "put": {
+                "summary": "Snooze a recommendation until the next reign",
+                "description": "Hides a live recommendation from the officers' working list until the Monarch or Regent of the chosen scope changes: a kingdom (the recommended player's, or its parent kingdom's) or the player's park; with neither, the player's park. Officers with edit authority over the player's park may (403 otherwise). 409 when the scope has no Monarch or Regent recorded, since such a snooze could never lift; 422 for a scope that is not the player's. Snoozing again replaces the snooze. 404 when the recommendation does not exist, is dismissed, or you may not see it.\n\nAccess: scope `recommendations:write`; policy a signed-in user; the domain method enforces its own rule; cost 1.",
+                "operationId": "setRecommendationSnooze",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/RecommendationId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RecommendationSnoozeInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "The recommendation is snoozed."
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "recommendations:write",
+                "x-ork-policy": {
+                    "name": "domain"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/SnoozeAwardRecommendation"
+                ],
+                "tags": [
+                    "Recommendations"
+                ]
+            },
+            "delete": {
+                "summary": "Wake a snoozed recommendation",
+                "description": "Ends the snooze of a live recommendation now, so it is back on the officers' working list. Officers with edit authority over the recommended player's park may (403 otherwise). A recommendation that is not snoozed is left as it is (204). 404 when the recommendation does not exist, is dismissed, or you may not see it.\n\nAccess: scope `recommendations:write`; policy a signed-in user; the domain method enforces its own rule; cost 1.",
+                "operationId": "deleteRecommendationSnooze",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/RecommendationId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The recommendation is not snoozed."
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "recommendations:write",
+                "x-ork-policy": {
+                    "name": "domain"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/UnsnoozeAwardRecommendation"
+                ],
+                "tags": [
+                    "Recommendations"
+                ]
+            }
+        },
+        "/v2/recommendations/{recommendation_id}/visibility": {
+            "put": {
+                "summary": "Make a recommendation Monarchy Only, or visible again",
+                "description": "Sets whether a live recommendation is Monarchy Only. Hiding uses your own level (a park officer of the recommended player hides it for park and kingdom officers, a kingdom officer for kingdom officers only) and never lowers a higher hide already set. Making it visible again needs an officer at its stored level. Only officers of the player's park or kingdom (and ORK admins) may (403 for anyone else who can see it; the recommended player never sees a hidden one). Setting the state it already has changes nothing. 404 when the recommendation does not exist, is dismissed, or you may not see it.\n\nAccess: scope `recommendations:write`; policy a signed-in user; the domain method enforces its own rule; cost 1.",
+                "operationId": "setRecommendationVisibility",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/RecommendationId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RecommendationVisibilityInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "The visibility is set."
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "recommendations:write",
+                "x-ork-policy": {
+                    "name": "domain"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/SetRecommendationMonarchyOnly"
+                ],
+                "tags": [
+                    "Recommendations"
+                ]
+            }
+        },
+        "/v2/recommendations/{recommendation_id}/pass-to-local": {
+            "post": {
+                "summary": "Pass a recommendation to the player's park, or take it back",
+                "description": "Hands a live recommendation from the kingdom to the recommended player's park to award (`passed: true`; the park's officers are notified the first time), or takes it back (`passed: false`), and returns it. A kingdom-level Monarchy Only recommendation passed down is seen by the park's officers too, until taken back. Officers with create authority over the player's kingdom (or its parent kingdom) may (403 otherwise). 404 when the recommendation does not exist, is dismissed, or you may not see it.\n\nAccess: scope `recommendations:write`; policy a signed-in user; the domain method enforces its own rule; cost 1.",
+                "operationId": "passRecommendationToLocal",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/RecommendationId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RecommendationPassToLocalInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The recommendation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecommendationEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "recommendations:write",
+                "x-ork-policy": {
+                    "name": "domain"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/SetRecommendationPassedToLocal"
+                ],
+                "tags": [
+                    "Recommendations"
+                ]
             }
         },
         "/v2/recommendations/{recommendation_id}/seconds": {
@@ -15125,6 +15572,257 @@
                 "x-ork-cost": 1,
                 "x-ork-replaces": [
                     "Player/GetSecondsForRecommendations"
+                ],
+                "tags": [
+                    "Recommendations"
+                ]
+            },
+            "post": {
+                "summary": "Second a recommendation",
+                "description": "Adds your second (a supporting voice, with optional notes) to a live recommendation and returns it. Any signed-in player who can see the recommendation may, once: 409 when you already seconded it, wrote it (change its reason instead), or have your own recommendation for the same award and rank; 403 for the recommended player. A second you withdrew comes back with the new notes. 404 when the recommendation does not exist, is dismissed, or you may not see it.\n\nAccess: scope `recommendations:write`; policy any signed-in user; cost 1; body at most 4 KiB.",
+                "operationId": "createRecommendationSecond",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/RecommendationId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RecommendationSecondInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The second was recorded.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the new second.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecommendationSecondEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "recommendations:write",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1,
+                "x-ork-max-body": 4096,
+                "x-ork-replaces": [
+                    "Player/AddSecondToRecommendation"
+                ],
+                "tags": [
+                    "Recommendations"
+                ]
+            }
+        },
+        "/v2/recommendations/{recommendation_id}/seconds/{second_id}": {
+            "delete": {
+                "summary": "Withdraw a second",
+                "description": "Withdraws a second on a live recommendation. Its supporter, and officers with create authority over the recommended player's park, may. 404 for a second that does not exist, is already withdrawn, belongs to another recommendation, or whose recommendation you may not see, and for anyone else.\n\nAccess: scope `recommendations:write`; policy any of: the player themself (player rec_second.author_id of `path.second_id`); or create authority over the park (id recommendation.park_id of rec_second.rec_id of `path.second_id`, which must match `path.recommendation_id`); cost 1.",
+                "operationId": "deleteRecommendationSecond",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/RecommendationId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/SecondId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The second was withdrawn."
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "recommendations:write",
+                "x-ork-policy": {
+                    "any": [
+                        {
+                            "name": "self",
+                            "player": {
+                                "fact": "rec_second",
+                                "id": "path.second_id",
+                                "field": "author_id"
+                            }
+                        },
+                        {
+                            "name": "park",
+                            "id": {
+                                "fact": "recommendation",
+                                "id": {
+                                    "fact": "rec_second",
+                                    "id": "path.second_id",
+                                    "field": "rec_id",
+                                    "parent": "path.recommendation_id"
+                                },
+                                "field": "park_id"
+                            },
+                            "role": "create"
+                        }
+                    ]
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/WithdrawSecond"
+                ],
+                "tags": [
+                    "Recommendations"
+                ]
+            },
+            "patch": {
+                "summary": "Change the notes of my second",
+                "description": "Changes the notes of your own second on a live recommendation and returns it. Only its supporter may (403 for the recommended player's park officers, who may withdraw it but not reword it). 404 for a second that does not exist, is withdrawn, belongs to another recommendation or someone else, or whose recommendation you may not see.\n\nAccess: scope `recommendations:write`; policy any of: the player themself (player rec_second.author_id of `path.second_id`); or create authority over the park (id recommendation.park_id of rec_second.rec_id of `path.second_id`, which must match `path.recommendation_id`); cost 1; body at most 4 KiB.",
+                "operationId": "updateRecommendationSecond",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/RecommendationId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/SecondId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RecommendationSecondPatch"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The second.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecommendationSecondEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "recommendations:write",
+                "x-ork-policy": {
+                    "any": [
+                        {
+                            "name": "self",
+                            "player": {
+                                "fact": "rec_second",
+                                "id": "path.second_id",
+                                "field": "author_id"
+                            }
+                        },
+                        {
+                            "name": "park",
+                            "id": {
+                                "fact": "recommendation",
+                                "id": {
+                                    "fact": "rec_second",
+                                    "id": "path.second_id",
+                                    "field": "rec_id",
+                                    "parent": "path.recommendation_id"
+                                },
+                                "field": "park_id"
+                            },
+                            "role": "create"
+                        }
+                    ]
+                },
+                "x-ork-cost": 1,
+                "x-ork-max-body": 4096,
+                "x-ork-replaces": [
+                    "Player/EditSecondNotes"
                 ],
                 "tags": [
                     "Recommendations"
@@ -15220,6 +15918,62 @@
                 ]
             }
         },
+        "/v2/recommendations/{recommendation_id}/restore": {
+            "post": {
+                "summary": "Restore a dismissed recommendation",
+                "description": "Makes a dismissed recommendation live again, with the seconds that were withdrawn together with it, and returns it. Officers with create authority over the recommended player's park may. A live recommendation is returned unchanged. For a dismissed recommendation anyone else gets 404, as for one that does not exist; for a live one they can see, 403.\n\nAccess: scope `recommendations:write`; policy a signed-in user; the domain method enforces its own rule; cost 1.",
+                "operationId": "restoreRecommendation",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/RecommendationId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The recommendation, live.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecommendationEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "recommendations:write",
+                "x-ork-policy": {
+                    "name": "domain"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/RestoreAwardRecommendation"
+                ],
+                "tags": [
+                    "Recommendations"
+                ]
+            }
+        },
         "/v2/recommendations/export.csv": {
             "get": {
                 "summary": "Export a kingdom's or park's recommendations as CSV",
@@ -15305,6 +16059,160 @@
                 },
                 "x-ork-cost": 25,
                 "x-ork-stream": true,
+                "tags": [
+                    "Recommendations"
+                ]
+            }
+        },
+        "/v2/recommendations/batches": {
+            "post": {
+                "summary": "Apply one action to many recommendations",
+                "description": "Applies one triage action (dismiss, restore, snooze, unsnooze, pass to local, take back from local, hide as Monarchy Only, make visible) to up to 1000 recommendations of one kingdom or park, as the Recommendations Manager does. Needs court authority over that kingdom or park. Each recommendation is handled as its single operation would handle it and gets its own outcome, so some may be refused while the rest are applied: one outside the kingdom or park, unknown, not live (except for `restore`) or not visible to you reads `not_found`, and the single operation's own authority rule still applies (for example, passing to local needs kingdom authority). A kingdom batch snoozes until the kingdom's next Crown, a park batch until the park's next monarchy. A kingdom batch reaches its principalities' recommendations only when the kingdom's statistics include them (the kingdom setting that rolls principalities into its lists); otherwise they read `not_found`. Send `kingdom_id`, `park_id`, or both (the park must lie in the kingdom); neither is 404.\n\nAccess: scope `recommendations:write`; policy a court manager for the kingdom or park (kingdom `body.kingdom_id`, park `body.park_id`); cost 25; body at most 32 KiB.",
+                "operationId": "createRecommendationBatch",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RecommendationBatchInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The outcome for each recommendation.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecommendationBatchResultEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "recommendations:write",
+                "x-ork-policy": {
+                    "name": "court.scope",
+                    "kingdom": "body.kingdom_id",
+                    "park": "body.park_id"
+                },
+                "x-ork-cost": 25,
+                "x-ork-max-body": 32768,
+                "tags": [
+                    "Recommendations"
+                ]
+            }
+        },
+        "/v2/recommendations/cluster-resolutions": {
+            "post": {
+                "summary": "Close the recommendations an award fulfilled",
+                "description": "After granting an award without naming the recommendation it came from, closes the open recommendations for that honor (the player, the kingdom award and the rank) that the grant fulfilled, as granted; their recommenders and seconds are notified. Granting with `recommendation_id` does this already. Needs create authority over the player's kingdom or park, and, when the player's kingdom keeps recommendations private, over that kingdom; anyone else gets 404. The kingdom award must be one of the player's own kingdom or its parent kingdom (422). The player must hold the honor, not revoked, given on or after the oldest open recommendation you can see (409): an older instance of a repeatable award fulfils nothing recommended since, and nobody is told an award was granted that was not. Only recommendations made on or before the newest grant are closed; newer ones, and Monarchy Only ones above your level, stay open (`remaining` counts the newer ones you can see). Running it again closes nothing more.\n\nAccess: scope `recommendations:write`; policy any of: create authority over the kingdom (id player.kingdom_id of `body.player_id`); or create authority over the park (id player.park_id of `body.player_id`); cost 5; body at most 4 KiB.",
+                "operationId": "createRecommendationClusterResolution",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RecommendationClusterResolutionInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The recommendations closed and left.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RecommendationClusterResolutionEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "recommendations:write",
+                "x-ork-policy": {
+                    "any": [
+                        {
+                            "name": "kingdom",
+                            "id": {
+                                "fact": "player",
+                                "id": "body.player_id",
+                                "field": "kingdom_id"
+                            },
+                            "role": "create"
+                        },
+                        {
+                            "name": "park",
+                            "id": {
+                                "fact": "player",
+                                "id": "body.player_id",
+                                "field": "park_id"
+                            },
+                            "role": "create"
+                        }
+                    ]
+                },
+                "x-ork-cost": 5,
+                "x-ork-max-body": 4096,
+                "x-ork-replaces": [
+                    "Player/ResolveRecommendationCluster"
+                ],
                 "tags": [
                     "Recommendations"
                 ]
@@ -57477,6 +58385,301 @@
                 },
                 "type": "object"
             },
+            "RecommendationBatchInput": {
+                "description": "One triage action applied to many recommendations of one kingdom or park, as on the Recommendations Manager.",
+                "required": [
+                    "action",
+                    "recommendation_ids"
+                ],
+                "properties": {
+                    "kingdom_id": {
+                        "description": "The kingdom whose recommendations you manage. Send it, `park_id`, or both (the park must lie in the kingdom).",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 3
+                    },
+                    "park_id": {
+                        "description": "The park whose recommendations you manage.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 7
+                    },
+                    "action": {
+                        "description": "`dismiss` (never as granted), `restore` a dismissed one, `snooze` until the scope's next reign (the park's, or the kingdom's Crown), `unsnooze`, `pass_to_local` or `unpass_to_local` (kingdom officers), `hide` (Monarchy Only at your level) or `unhide`.",
+                        "type": "string",
+                        "enum": [
+                            "dismiss",
+                            "restore",
+                            "snooze",
+                            "unsnooze",
+                            "pass_to_local",
+                            "unpass_to_local",
+                            "hide",
+                            "unhide"
+                        ],
+                        "example": "snooze"
+                    },
+                    "recommendation_ids": {
+                        "description": "The recommendations (1 to 1000, no repeats).",
+                        "type": "array",
+                        "items": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1
+                        },
+                        "maxItems": 1000,
+                        "minItems": 1,
+                        "uniqueItems": true,
+                        "example": [
+                            40211,
+                            40212
+                        ]
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "kingdom_id": 3,
+                    "action": "snooze",
+                    "recommendation_ids": [
+                        40211,
+                        40212
+                    ]
+                },
+                "additionalProperties": false
+            },
+            "RecommendationBatchResult": {
+                "description": "The outcome of a recommendation batch: each recommendation is handled on its own, so some may fail while the rest succeed.",
+                "required": [
+                    "action",
+                    "ok",
+                    "failed",
+                    "results"
+                ],
+                "properties": {
+                    "action": {
+                        "description": "The action that was applied.",
+                        "type": "string",
+                        "example": "snooze",
+                        "x-ork-visibility": "public"
+                    },
+                    "ok": {
+                        "description": "How many recommendations the action was applied to.",
+                        "type": "integer",
+                        "example": 2,
+                        "x-ork-visibility": "public"
+                    },
+                    "failed": {
+                        "description": "How many were refused.",
+                        "type": "integer",
+                        "example": 0,
+                        "x-ork-visibility": "public"
+                    },
+                    "results": {
+                        "description": "One outcome per recommendation, in the order sent.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RecommendationBatchResultItem"
+                        },
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "RecommendationBatchResultEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `RecommendationBatchResult`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/RecommendationBatchResult"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "RecommendationBatchResultItem": {
+                "description": "The outcome for one recommendation of a batch.",
+                "required": [
+                    "recommendation_id",
+                    "ok",
+                    "code",
+                    "detail"
+                ],
+                "properties": {
+                    "recommendation_id": {
+                        "description": "The recommendation.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 40211,
+                        "x-ork-visibility": "public"
+                    },
+                    "ok": {
+                        "description": "True when the action was applied.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    },
+                    "code": {
+                        "description": "Why it was refused, as the single operation would answer: `not_found` (unknown, outside the batch's kingdom or park, not live, or not visible to you), `forbidden`, `conflict`, `validation_failed`, `busy` or `internal_error`; null when applied.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "detail": {
+                        "description": "A human-readable reason for a refusal; null when applied.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "RecommendationClusterResolution": {
+                "description": "How many open recommendations for the honor were closed as granted, and how many are left.",
+                "required": [
+                    "player_id",
+                    "kingdom_award_id",
+                    "rank",
+                    "resolved",
+                    "remaining"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "The player.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_award_id": {
+                        "description": "The kingdom award.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 512,
+                        "x-ork-visibility": "public"
+                    },
+                    "rank": {
+                        "description": "The rank; 0 for an award without ranks.",
+                        "type": "integer",
+                        "example": 4,
+                        "x-ork-visibility": "public"
+                    },
+                    "resolved": {
+                        "description": "Recommendations closed as granted now (their recommenders and seconds are notified).",
+                        "type": "integer",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "remaining": {
+                        "description": "Open recommendations for this honor that you can see and that are still left, because they were made after the newest grant.",
+                        "type": "integer",
+                        "example": 0,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "RecommendationClusterResolutionEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `RecommendationClusterResolution`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/RecommendationClusterResolution"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "RecommendationClusterResolutionInput": {
+                "description": "The honor that was granted: the player, the kingdom award and the rank whose open recommendations are now fulfilled.",
+                "required": [
+                    "player_id",
+                    "kingdom_award_id"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "The player who was granted the award.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 12
+                    },
+                    "kingdom_award_id": {
+                        "description": "The kingdom award granted, of the player's kingdom or its parent kingdom.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 512
+                    },
+                    "rank": {
+                        "description": "The rank granted; 0 or absent for an award without ranks.",
+                        "type": "integer",
+                        "default": 0,
+                        "maximum": 99,
+                        "minimum": 0,
+                        "example": 4
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "player_id": 12,
+                    "kingdom_award_id": 512,
+                    "rank": 4
+                },
+                "additionalProperties": false
+            },
             "RecommendationCount": {
                 "description": "How many live recommendations of a kingdom the caller may see.",
                 "required": [
@@ -58097,6 +59300,105 @@
                     }
                 }
             },
+            "RecommendationInput": {
+                "description": "A new award recommendation: who, for which award and rank, and why.",
+                "required": [
+                    "player_id",
+                    "kingdom_award_id",
+                    "reason"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "The player recommended. Not yourself.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 12
+                    },
+                    "kingdom_award_id": {
+                        "description": "The award, as one of the kingdom awards of the player's kingdom or of its parent kingdom.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 512
+                    },
+                    "rank": {
+                        "description": "Rank for a ladder award, at most the ladder's top rank; 0 or absent for an award without ranks.",
+                        "type": "integer",
+                        "maximum": 99,
+                        "minimum": 0,
+                        "example": 4
+                    },
+                    "reason": {
+                        "description": "Why the player deserves it (1 to 400 characters).",
+                        "type": "string",
+                        "maxLength": 400,
+                        "minLength": 1,
+                        "pattern": "[^ \\t\\r\\n]",
+                        "example": "Ran the feast hall all weekend."
+                    },
+                    "anonymous": {
+                        "description": "True hides your name as the recommender from everyone but ORK admins.",
+                        "type": "boolean",
+                        "default": false,
+                        "example": false
+                    },
+                    "monarchy_only": {
+                        "description": "True hides the recommendation from everyone but the officers it is meant for (and you). Only an officer of the player's park or kingdom may ask; the level (park or kingdom) is set by your own authority over the player.",
+                        "type": "boolean",
+                        "default": false,
+                        "example": false
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "player_id": 12,
+                    "kingdom_award_id": 512,
+                    "rank": 4,
+                    "reason": "Ran the feast hall all weekend.",
+                    "anonymous": false,
+                    "monarchy_only": false
+                },
+                "additionalProperties": false
+            },
+            "RecommendationPassToLocalInput": {
+                "description": "Whether the kingdom hands the recommendation to the recommended player's park to award.",
+                "required": [
+                    "passed"
+                ],
+                "properties": {
+                    "passed": {
+                        "description": "True passes it to the park (its officers are notified the first time); false takes it back.",
+                        "type": "boolean",
+                        "example": true
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "passed": true
+                },
+                "additionalProperties": false
+            },
+            "RecommendationPatch": {
+                "description": "The recommendation's reason, changed by its recommender. Other state has its own operations.",
+                "properties": {
+                    "reason": {
+                        "description": "The new reason (1 to 400 characters).",
+                        "type": "string",
+                        "maxLength": 400,
+                        "minLength": 1,
+                        "pattern": "[^ \\t\\r\\n]",
+                        "example": "Ran the feast hall all weekend, and cleaned up after."
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "reason": "Ran the feast hall all weekend, and cleaned up after."
+                },
+                "additionalProperties": false
+            },
             "RecommendationPeer": {
                 "description": "A live recommendation another player already made for the same player, award and rank.",
                 "required": [
@@ -58263,6 +59565,53 @@
                 },
                 "type": "object"
             },
+            "RecommendationSecondEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `RecommendationSecond`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/RecommendationSecond"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "RecommendationSecondInput": {
+                "description": "Your second (supporting voice) on a recommendation, with optional notes.",
+                "properties": {
+                    "notes": {
+                        "description": "Why you support it (at most 400 characters); empty or absent for none.",
+                        "type": "string",
+                        "maxLength": 400,
+                        "example": "Saw it myself."
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "notes": "Saw it myself."
+                },
+                "additionalProperties": false
+            },
             "RecommendationSecondListEnvelope": {
                 "type": "object",
                 "description": "Envelope of a list of `RecommendationSecond`.",
@@ -58326,6 +59675,69 @@
                         }
                     }
                 }
+            },
+            "RecommendationSecondPatch": {
+                "description": "The notes of your second.",
+                "properties": {
+                    "notes": {
+                        "description": "The new notes (at most 400 characters); null or empty clears them.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 400,
+                        "example": "Saw it myself, twice."
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "notes": "Saw it myself, twice."
+                },
+                "additionalProperties": false
+            },
+            "RecommendationSnoozeInput": {
+                "description": "Whose next reign the snooze waits for: a kingdom's Crown or a park's monarchy. Send one of the two, or neither for the recommended player's park.",
+                "properties": {
+                    "kingdom_id": {
+                        "description": "Snooze until this kingdom's Monarch or Regent changes: the recommended player's kingdom, or its parent kingdom when it is a principality.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 3
+                    },
+                    "park_id": {
+                        "description": "Snooze until this park's Monarch or Regent changes: the recommended player's own park.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 7
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "kingdom_id": 3
+                },
+                "additionalProperties": false
+            },
+            "RecommendationVisibilityInput": {
+                "description": "Whether the recommendation is Monarchy Only (seen only by the officers it is meant for and its recommender).",
+                "required": [
+                    "monarchy_only"
+                ],
+                "properties": {
+                    "monarchy_only": {
+                        "description": "True hides it at your own level (park or kingdom officer; an existing higher level is kept); false makes it visible again, which needs an officer at its level.",
+                        "type": "boolean",
+                        "example": true
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "monarchy_only": true
+                },
+                "additionalProperties": false
             },
             "ReportActiveKingdom": {
                 "description": "One active kingdom or principality with its attendance figures (GET /v2/reports/active-kingdoms).",

@@ -20511,6 +20511,229 @@ return [
             'dismissed_at',
         ],
     ],
+    'RecommendationBatchInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'action' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'dismiss',
+                    'restore',
+                    'snooze',
+                    'unsnooze',
+                    'pass_to_local',
+                    'unpass_to_local',
+                    'hide',
+                    'unhide',
+                ],
+            ],
+            'recommendation_ids' => [
+                'type' => 'array',
+                'nullable' => false,
+                'minItems' => 1,
+                'maxItems' => 1000,
+                'uniqueItems' => true,
+                'items' => [
+                    'type' => 'integer',
+                    'nullable' => false,
+                    'format' => 'int64',
+                    'minimum' => 1,
+                    'maximum' => 4294967295,
+                ],
+            ],
+        ],
+        'required' => [
+            'action',
+            'recommendation_ids',
+        ],
+        'additionalProperties' => false,
+    ],
+    'RecommendationBatchResult' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'action' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'ok' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'failed' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'results' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'recommendation_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'public',
+                        ],
+                        'ok' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'code' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                        'detail' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                    ],
+                    'required' => [
+                        'recommendation_id',
+                        'ok',
+                        'code',
+                        'detail',
+                    ],
+                ],
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'action',
+            'ok',
+            'failed',
+            'results',
+        ],
+    ],
+    'RecommendationBatchResultItem' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'recommendation_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'ok' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'code' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'detail' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'recommendation_id',
+            'ok',
+            'code',
+            'detail',
+        ],
+    ],
+    'RecommendationClusterResolution' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'kingdom_award_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'rank' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'resolved' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'remaining' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'player_id',
+            'kingdom_award_id',
+            'rank',
+            'resolved',
+            'remaining',
+        ],
+    ],
+    'RecommendationClusterResolutionInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'kingdom_award_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'rank' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 99,
+                'default' => 0,
+            ],
+        ],
+        'required' => [
+            'player_id',
+            'kingdom_award_id',
+        ],
+        'additionalProperties' => false,
+    ],
     'RecommendationCount' => [
         'type' => 'object',
         'nullable' => false,
@@ -21006,6 +21229,83 @@ return [
             'members',
         ],
     ],
+    'RecommendationInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'kingdom_award_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'rank' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 99,
+            ],
+            'reason' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 400,
+            ],
+            'anonymous' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+            'monarchy_only' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+        ],
+        'required' => [
+            'player_id',
+            'kingdom_award_id',
+            'reason',
+        ],
+        'additionalProperties' => false,
+    ],
+    'RecommendationPassToLocalInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'passed' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+        ],
+        'required' => [
+            'passed',
+        ],
+        'additionalProperties' => false,
+    ],
+    'RecommendationPatch' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'reason' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 400,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
     'RecommendationPeer' => [
         'type' => 'object',
         'nullable' => false,
@@ -21080,6 +21380,65 @@ return [
             'created_at',
             'updated_at',
         ],
+    ],
+    'RecommendationSecondInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'notes' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 400,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
+    'RecommendationSecondPatch' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'notes' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 400,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
+    'RecommendationSnoozeInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
+    'RecommendationVisibilityInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'monarchy_only' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+        ],
+        'required' => [
+            'monarchy_only',
+        ],
+        'additionalProperties' => false,
     ],
     'ReportActiveKingdom' => [
         'type' => 'object',
