@@ -55,7 +55,7 @@ final class UseProfileTest extends TestCase
             'ORK3_DB_PROFILE=dev' . PHP_EOL,
             file_get_contents($this->tempRoot . '/.ork3-db.local')
         );
-        putenv('ENVIRONMENT');
+        putenv('ENVIRONMENT=TEST'); // restore the suite's value (unsetting it broke later TEST-only seams)
     }
 
     public function testRunProdIsNoOpOnProductionTier(): void
@@ -94,7 +94,7 @@ final class UseProfileTest extends TestCase
 
         $this->expectException(ValidationException::class);
         $use->run('staging');
-        putenv('ENVIRONMENT');
+        putenv('ENVIRONMENT=TEST'); // restore the suite's value (unsetting it broke later TEST-only seams)
     }
 
     public function testReadCurrentProfileDefaultsToProd(): void
@@ -127,7 +127,7 @@ final class UseProfileTest extends TestCase
 
         $this->assertFalse($result['changed']);
         $this->assertSame(1, $restartCount);
-        putenv('ENVIRONMENT');
+        putenv('ENVIRONMENT=TEST'); // restore the suite's value (unsetting it broke later TEST-only seams)
     }
 
     private function makeLocalTier(): DeploymentTier

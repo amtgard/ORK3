@@ -11,7 +11,7 @@ require_once dirname(__DIR__, 3) . '/Support/AttendanceWriteFixture.php';
  * player and a published and a draft event with an occurrence today). Dates come from the DATABASE clock (dbDate), because
  * the code under test compares with CURDATE() while PHP runs in another zone. Counts are scoped to the fixture's own ids.
  */
-final class AttendanceWriteTest extends ApiTestCase
+final class AttendanceWriteApiTest extends ApiTestCase
 {
     private const KEY = ['key_type' => 'secret', 'scopes' => ['attendance:write']];
 
