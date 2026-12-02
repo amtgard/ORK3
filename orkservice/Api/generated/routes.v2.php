@@ -4843,13 +4843,6 @@ return [
                         'minimum' => 1,
                         'maximum' => 4294967295,
                     ],
-                    'unit_id' => [
-                        'type' => 'integer',
-                        'nullable' => false,
-                        'format' => 'int64',
-                        'minimum' => 1,
-                        'maximum' => 4294967295,
-                    ],
                     'status' => [
                         'type' => 'string',
                         'nullable' => false,

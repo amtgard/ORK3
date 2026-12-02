@@ -74,7 +74,7 @@
         },
         {
             "name": "Events",
-            "description": "Events and their occurrences (each date an event runs). [List events](#events--list-events), or a [kingdom's](#events--list-kingdom-events) or [park's](#events--list-park-events) events, and [get one](#events--get-event). Planning a new event starts from [past events to copy](#events--list-events-copy-sources) or [a kingdom's events as templates](#events--list-kingdom-event-templates). [Create an event](#events--create-event) (optionally copying an earlier one), [rename it](#events--update-event), [publish or hide it](#events--set-event-status) as a draft, or [delete it](#events--delete-event) once it has no occurrences. [List an event's occurrences](#events--list-event-occurrences), [add one](#events--create-event-occurrence) with its fees and links, [get one with its page details](#events--get-event-occurrence), [change it](#events--update-event-occurrence), [make it the current one](#events--set-event-occurrence-current) or [delete it](#events--delete-event-occurrence) while it has no RSVPs or attendance; an occurrence can also be [read by its id alone](#events--get-occurrence). Event times are local to the event, without an offset.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+            "description": "Events and their occurrences (each date an event runs). [List events](#events--list-events), or a [kingdom's](#events--list-kingdom-events) or [park's](#events--list-park-events) events, and [get one](#events--get-event). Planning a new event starts from [past events to copy](#events--list-events-copy-sources) or [a kingdom's events as templates](#events--list-kingdom-event-templates). [Create an event](#events--create-event) for a kingdom or a park (officers only; optionally copying an earlier one), [rename it](#events--update-event), [publish or hide it](#events--set-event-status) as a draft, or [delete it](#events--delete-event) once it has no occurrences. [List an event's occurrences](#events--list-event-occurrences), [add one](#events--create-event-occurrence) with its fees and links, [get one with its page details](#events--get-event-occurrence), [change it](#events--update-event-occurrence), [make it the current one](#events--set-event-occurrence-current) or [delete it](#events--delete-event-occurrence) while it has no RSVPs or attendance; an occurrence can also be [read by its id alone](#events--get-occurrence). Event times are local to the event, without an offset.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         },
         {
             "name": "Event schedule and staff",
@@ -10222,7 +10222,7 @@
             },
             "post": {
                 "summary": "Create an event",
-                "description": "Creates an event and returns it. The owner is exactly one of `kingdom_id`, `park_id` or `unit_id`, and the caller needs create authority over it (a park's kingdom is derived from the park); with none of the three the event is personal, owned by the caller, and needs no authority. There is no owner field in the body. `status: draft` hides the event from everyone who cannot manage it. With `copy_from` the new event starts from an earlier event of the same kingdom or park (visible to the caller): its latest occurrence is copied to the new dates, with the parts named in `modules`; the new event then has that one occurrence. An event has no occurrence until one is added or copied; dates, fees and links are set with the occurrence routes. An `Idempotency-Key` is required, so a retry never creates a second event.\n\nAccess: scope `events:write`; policy any signed-in user; cost 1; `Idempotency-Key` required.",
+                "description": "Creates an event and returns it. The owner is exactly one of `kingdom_id` or `park_id`, and the caller needs create authority over it (a park's kingdom is derived from the park). Events are for officers: there are no personal or unit events, and sending neither owner, both, or `unit_id` is 422. `status: draft` hides the event from everyone who cannot manage it. With `copy_from` the new event starts from an earlier event of the same kingdom or park (visible to the caller): its latest occurrence is copied to the new dates, with the parts named in `modules`; the new event then has that one occurrence. An event has no occurrence until one is added or copied; dates, fees and links are set with the occurrence routes. An `Idempotency-Key` is required, so a retry never creates a second event.\n\nAccess: scope `events:write`; policy any signed-in user; cost 1; `Idempotency-Key` required.",
                 "operationId": "createEvent",
                 "parameters": [
                     {
@@ -10674,7 +10674,7 @@
             },
             "delete": {
                 "summary": "Delete an event",
-                "description": "Deletes an event that has no occurrences; delete or move its occurrences first (409 while any exist, of any date). Needs create authority over the event, which is stricter than renaming it (as on the website). A draft the caller may not see is 404.\n\nAccess: scope `events:write`; policy create authority over the event (id `path.event_id`); cost 1.",
+                "description": "Deletes an event that has no occurrences; delete or move its occurrences first (409 while any exist, of any date). The grants held on the event go with it. Needs create authority over the event, which is stricter than renaming it (as on the website). A draft the caller may not see is 404.\n\nAccess: scope `events:write`; policy create authority over the event (id `path.event_id`); cost 1.",
                 "operationId": "deleteEvent",
                 "parameters": [
                     {
@@ -10903,7 +10903,7 @@
             },
             "post": {
                 "summary": "Add an occurrence to an event",
-                "description": "Adds a dated occurrence to the event and returns it with its page details. `start` and `end` are wall-clock times at the event, never converted. By default the new occurrence becomes the current one (`current: true`), which retires the others. With neither `at_park_id` nor an address the event's own park is used as the venue. Fees and links are lists of at most 20, in display order; a link target is an http, https or mailto address. A given address is looked up on the map, which sets the coordinates; the lookup is not guaranteed, and a failed one leaves the coordinates empty. Needs create authority over the event. A draft the caller may not see is 404. An `Idempotency-Key` makes a retry safe.\n\nAccess: scope `events:write`; policy create authority over the event (id `path.event_id`); cost 1; `Idempotency-Key` optional.",
+                "description": "Adds a dated occurrence to the event and returns it with its page details. `start` and `end` are wall-clock times at the event, never converted. By default the new occurrence becomes the current one (`current: true`), which retires the others. With neither `at_park_id` nor an address the event's own park is used as the venue. Fees and links are lists of at most 20, in display order; a link target is an http, https or mailto address. A given address is looked up on the map, which sets the coordinates; the lookup is not guaranteed, and a failed one leaves the coordinates empty. Needs create authority over the event. An event owned by a player or a unit (an old record) is 409: manage it on the website. A draft the caller may not see is 404. An `Idempotency-Key` makes a retry safe.\n\nAccess: scope `events:write`; policy create authority over the event (id `path.event_id`); cost 1; `Idempotency-Key` optional.",
                 "operationId": "createEventOccurrence",
                 "parameters": [
                     {
@@ -10959,6 +10959,9 @@
                     },
                     "404": {
                         "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
                     },
                     "422": {
                         "$ref": "#/components/responses/Problem422"
@@ -12782,7 +12785,7 @@
             },
             "post": {
                 "summary": "Record a sign-in at an occurrence",
-                "description": "Records one sign-in of `player_id` at the occurrence and returns it, as the event page's \"add attendance\" does: the sign-in takes the occurrence's own date, is credited to the occurrence's park, and reactivates an inactive player. Sign-ins open 24 hours before the occurrence starts (422, code `sign_in_not_open`, before that). The class must be an active one, credits are above 0 and at most 99.99 (default 1), and the player must exist and must not be a Legend. Recording the identical sign-in twice is 409. Needs the event's officers or staff holding the attendance flag; a draft the caller may not see is 404. The row is attributed to the caller. Requires an Idempotency-Key, because clients retry on a lost response. The Location header names the player's attendance list.\n\nAccess: scope `attendance:write`; policy an event planning capability on the event or occurrence (event `path.event_id`, occurrence `path.occurrence_id`, cap attendance); cost 1; `Idempotency-Key` required.",
+                "description": "Records one sign-in of `player_id` at the occurrence and returns it, as the event page's \"add attendance\" does: the sign-in takes the occurrence's own date, is credited to the occurrence's park, and reactivates an inactive player. Sign-ins open 24 hours before the occurrence starts (422, code `sign_in_not_open`, before that). The class must be an active one, credits are above 0 and at most 99.99 (default 1), and the player must exist and must not be a Legend. Recording the identical sign-in twice is 409, and so is a sign-in at an event owned by a player or a unit (an old record; manage it on the website). Needs the event's officers or staff holding the attendance flag; a draft the caller may not see is 404. The row is attributed to the caller. Requires an Idempotency-Key, because clients retry on a lost response. The Location header names the player's attendance list.\n\nAccess: scope `attendance:write`; policy an event planning capability on the event or occurrence (event `path.event_id`, occurrence `path.occurrence_id`, cap attendance); cost 1; `Idempotency-Key` required.",
                 "operationId": "createEventOccurrenceAttendance",
                 "parameters": [
                     {
@@ -35797,7 +35800,7 @@
                 }
             },
             "EventInput": {
-                "description": "A new event. Give at most one owner scope; give none for a personal event owned by the caller.",
+                "description": "A new event. Give exactly one owner scope: a kingdom or a park.",
                 "required": [
                     "name"
                 ],
@@ -35810,7 +35813,7 @@
                         "pattern": "[^ \\t\\r\\n]"
                     },
                     "kingdom_id": {
-                        "description": "Host the event at this kingdom. Needs create authority over the kingdom. Not with `park_id` or `unit_id`.",
+                        "description": "Host the event at this kingdom. Needs create authority over the kingdom. Not with `park_id`.",
                         "type": "integer",
                         "format": "int64",
                         "maximum": 4294967295,
@@ -35818,19 +35821,11 @@
                         "example": 3
                     },
                     "park_id": {
-                        "description": "Host the event at this park (its kingdom is derived). Needs create authority over the park. Not with `kingdom_id` or `unit_id`.",
+                        "description": "Host the event at this park (its kingdom is derived). Needs create authority over the park. Not with `kingdom_id`.",
                         "type": "integer",
                         "format": "int64",
                         "maximum": 4294967295,
                         "minimum": 1
-                    },
-                    "unit_id": {
-                        "description": "Host the event at this unit (company or household). Needs create authority over the unit. Not with `kingdom_id` or `park_id`.",
-                        "type": "integer",
-                        "format": "int64",
-                        "maximum": 4294967295,
-                        "minimum": 1,
-                        "example": 21
                     },
                     "status": {
                         "description": "Whether the event starts as a draft (visible only to people who manage it) or published. Default `published`.",
@@ -35843,7 +35838,7 @@
                     },
                     "copy_from": {
                         "$ref": "#/components/schemas/EventCopyFrom",
-                        "description": "Start from an earlier event of the same kingdom or park: its latest occurrence is copied to the new dates. Not for unit or personal events."
+                        "description": "Start from an earlier event of the same kingdom (a kingdom-level event) or park: its latest occurrence is copied to the new dates. "
                     }
                 },
                 "type": "object",
