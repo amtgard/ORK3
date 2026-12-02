@@ -286,7 +286,8 @@ class ApiDataUnits extends Ork3
     /**
      * `Unit::RetireMember` plus the clean-up the domain leaves out: it deletes only the FIRST unit grant of the player, so a
      * player holding more than one (a merge moves every source grant over) kept a live grant after being retired. Inside one
-     * transaction every remaining unit grant of that player on that unit is deleted too. Returns the domain's flat result.
+     * transaction (READ COMMITTED, see `begin_read_committed`) every remaining unit grant of that player on that unit is
+     * deleted too. Returns the domain's flat result.
      *
      * @param array<string,mixed> $request Token, UnitMundaneId, UnitId
      * @return array<string,mixed>
@@ -305,43 +306,40 @@ class ApiDataUnits extends Ork3
     /**
      * Merges unit $from into unit $into (`Unit::MergeUnits`, which deletes $from), resolving what the domain cannot: a player
      * on both rosters would collide on the unique (unit, player) key and roll the merge back. For each such player the
-     * destination row is kept, becomes Active when either row was, and the source row is deleted first. If the domain then
-     * refuses or fails, the deleted rows are put back as they were and the destination rows reset. After the domain moves the
-     * grants, a player who held a grant on both units is left with one (the lowest id). Returns the domain's flat result.
+     * destination row is kept, becomes Active when either row was, and the source row is deleted. After the domain moves the
+     * grants, a player who held a grant on both units is left with one (`dedupe_unit_grants`). Returns the domain's flat result.
      *
-     * Not one transaction: the domain opens its own, and its statement `update mundane set company_id` scans the whole
-     * table, which InnoDB's snapshot isolation refuses ("record has changed since last read", 1020) once a transaction that
-     * began earlier has seen other writers. Compensation keeps the failure path clean instead.
+     * All of it is ONE transaction (`begin_read_committed`): the roster resolution, the domain's statements (its own
+     * Begin/Commit nest inside, and its Rollback marks the outer transaction failed) and the de-duplication. A refusal, a
+     * failed statement or an exception anywhere rolls every step back, except the domain's `participant` update: that legacy
+     * tournament table is MyISAM and ignores transactions.
      *
      * @return array<string,mixed>
      */
     public function merge_units(int $from, int $into, string $token): array
     {
-        $shared = $this->shared_rows($from, $into);
+        $this->begin_read_committed();
         try {
+            $shared = $this->shared_rows($from, $into);
             foreach ($shared as $row) {
                 if ($row['src_active'] === 'Active' && $row['dest_active'] !== 'Active') {
                     $this->exec('UPDATE ' . DB_PREFIX . "unit_mundane SET active = 'Active' WHERE unit_mundane_id = :id", ['id' => $row['dest_id']]);
                 }
                 $this->exec('DELETE FROM ' . DB_PREFIX . 'unit_mundane WHERE unit_mundane_id = :id', ['id' => $row['src_id']]);
             }
+            $r = (new Unit())->MergeUnits(['Token' => $token, 'FromUnitId' => $from, 'ToUnitId' => $into]);
+            if (!is_array($r) || (int)($r['Status'] ?? 1) !== 0) {
+                $this->db->RollbackTrans();
+                return is_array($r) ? $r : ProcessingError('The units could not be merged.');
+            }
+            $this->dedupe_unit_grants($into);
         } catch (\Throwable $e) {
-            $this->restore_rosters($shared, $from);
-            return ['Status' => 1, 'Error' => 'MergeUnits failed', 'Detail' => 'The rosters could not be prepared.'];
+            $this->rollback_all();
+            error_log('ApiDataUnits::merge_units rolled back: ' . $e->getMessage());
+            return ['Status' => 1, 'Error' => 'MergeUnits failed', 'Detail' => 'The merge was rolled back.'];
         }
-        $r = (new Unit())->MergeUnits(['Token' => $token, 'FromUnitId' => $from, 'ToUnitId' => $into]);
-        if (!is_array($r) || (int)($r['Status'] ?? 1) !== 0) {
-            $this->restore_rosters($shared, $from);
-            return is_array($r) ? $r : ProcessingError('The units could not be merged.');
-        }
-        try {
-            $this->exec(
-                'DELETE a FROM ' . DB_PREFIX . 'authorization a JOIN ' . DB_PREFIX . 'authorization b'
-                . ' ON b.mundane_id = a.mundane_id AND b.unit_id = a.unit_id AND b.authorization_id < a.authorization_id WHERE a.unit_id = :into',
-                ['into' => $into]
-            );
-        } catch (\Throwable $e) {
-            error_log('ApiDataUnits::merge_units could not de-duplicate grants of unit ' . $into);
+        if (!$this->db->CommitTrans()) {
+            return ['Status' => 1, 'Error' => 'MergeUnits failed', 'Detail' => 'The merge was rolled back.'];
         }
         // The domain busts the unit-summary cache of the members it moved; the shared players' source rows were deleted first.
         foreach ($shared as $row) {
@@ -349,6 +347,43 @@ class ApiDataUnits extends Ork3
             Ork3::$Lib->ghettocache->bust('Report.UnitSummary', $ck);
         }
         return $r;
+    }
+
+    /**
+     * Leaves each player one unit grant on $into: the strongest role (admin over create over edit), the lowest id among equals.
+     * A merge moves every source grant over, so a player who held a grant on both units has two. Runs inside the merge's
+     * transaction; a failed statement throws and the whole merge rolls back. Protected so a test can make it fail.
+     */
+    protected function dedupe_unit_grants(int $into): void
+    {
+        $rank = static fn (string $t): string => "CASE $t.role WHEN 'admin' THEN 3 WHEN 'create' THEN 2 WHEN 'edit' THEN 1 ELSE 0 END";
+        $this->exec(
+            'DELETE a FROM ' . DB_PREFIX . 'authorization a JOIN ' . DB_PREFIX . 'authorization b'
+            . ' ON b.mundane_id = a.mundane_id AND b.unit_id = a.unit_id AND b.authorization_id <> a.authorization_id'
+            . ' AND (' . $rank('b') . ' > ' . $rank('a') . ' OR (' . $rank('b') . ' = ' . $rank('a') . ' AND b.authorization_id < a.authorization_id))'
+            . ' WHERE a.unit_id = :into',
+            ['into' => $into]
+        );
+    }
+
+    /**
+     * Opens a transaction at READ COMMITTED, for that transaction only (`SET TRANSACTION` without SESSION applies to the next
+     * transaction and nothing after it, so the connection is back at the session default once it ends), the way
+     * `EventPlanning` opens its schedule batches. Under the server's REPEATABLE READ with MariaDB's `innodb_snapshot_isolation`
+     * the domain's whole-table statements (`update mundane set company_id = ... where company_id = ...`) fail with 1020
+     * "Record has changed since last read" once another writer committed after the snapshot; READ COMMITTED has no
+     * transaction-wide snapshot. The SET is issued immediately before the BEGIN: an autocommit statement between them would
+     * use it up. Inside a caller's transaction the level cannot change, and the caller's transaction is joined (nested).
+     */
+    private function begin_read_committed(): void
+    {
+        if (!$this->db->InTrans()) {
+            $this->db->Clear();
+            if (!$this->db->ExecuteChecked('SET TRANSACTION ISOLATION LEVEL READ COMMITTED')) {
+                throw new \RuntimeException('ApiDataUnits could not set the isolation level');
+            }
+        }
+        $this->db->BeginTrans();
     }
 
     /**
@@ -379,37 +414,32 @@ class ApiDataUnits extends Ork3
         return $rows;
     }
 
-    /** Puts back what `merge_units` deleted or revived when the domain did not merge. @param list<array<string,mixed>> $shared */
-    private function restore_rosters(array $shared, int $from): void
+    /**
+     * Unwinds every open level after an exception: one escaping from inside the domain's own Begin (it catches `Exception`
+     * only) leaves the nesting one deeper than ours, and a single RollbackTrans would only mark the transaction failed.
+     */
+    private function rollback_all(): void
     {
-        foreach ($shared as $row) {
-            try {
-                $this->exec('INSERT IGNORE INTO ' . DB_PREFIX . 'unit_mundane (unit_mundane_id, unit_id, mundane_id, role, title, active)'
-                    . ' VALUES (:id, :uid, :mid, :role, :title, :active)', [
-                    'id' => $row['src_id'], 'uid' => $from, 'mid' => $row['mundane_id'], 'role' => $row['src_role'], 'title' => $row['src_title'], 'active' => $row['src_active'],
-                ]);
-                $this->exec('UPDATE ' . DB_PREFIX . 'unit_mundane SET active = :active WHERE unit_mundane_id = :id', ['active' => $row['dest_active'], 'id' => $row['dest_id']]);
-            } catch (\Throwable $e) {
-                error_log('ApiDataUnits::merge_units could not restore roster row ' . $row['src_id']);
-            }
+        while ($this->db->InTrans() && $this->db->RollbackTrans()) {
         }
     }
 
     /** @param array<string,mixed> $request @return array<string,mixed> */
     private function member_then_strip(string $method, array $request, int $unit_id, int $mundane_id): array
     {
-        $this->db->BeginTrans();
-        $unit = new Unit();
-        $r = $unit->$method($request);
-        if (!is_array($r) || (int)($r['Status'] ?? 1) !== 0) {
-            $this->db->RollbackTrans();
-            return is_array($r) ? $r : ProcessingError('The member could not be changed.');
-        }
+        $this->begin_read_committed();
         try {
+            $r = (new Unit())->$method($request);
+            if (!is_array($r) || (int)($r['Status'] ?? 1) !== 0) {
+                $this->db->RollbackTrans();
+                return is_array($r) ? $r : ProcessingError('The member could not be changed.');
+            }
             $this->exec('DELETE FROM ' . DB_PREFIX . 'authorization WHERE unit_id = :uid AND mundane_id = :mid', ['uid' => $unit_id, 'mid' => $mundane_id]);
-            $this->db->CommitTrans();
         } catch (\Throwable $e) {
-            $this->db->RollbackTrans();
+            $this->rollback_all();
+            return ['Status' => 1, 'Error' => $method . ' failed', 'Detail' => 'The change was rolled back.'];
+        }
+        if (!$this->db->CommitTrans()) {
             return ['Status' => 1, 'Error' => $method . ' failed', 'Detail' => 'The change was rolled back.'];
         }
         return $r;
