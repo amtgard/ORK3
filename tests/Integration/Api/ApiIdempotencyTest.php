@@ -181,4 +181,68 @@ final class ApiIdempotencyTest extends TestCase
         $this->assertSame('"v1"', $replay->headers['ETag']);
         $this->assertSame('true', $replay->headers['Idempotent-Replayed']);
     }
+
+    /** CL-IDEM: through the middleware into the real table, no stored column holds a credential or an unkeyed hash of one. */
+    public function testSensitiveFieldNeverReachesTheTable(): void
+    {
+        $password = 'clidem-PLAINTEXT-' . bin2hex(random_bytes(4));
+        $body = ['persona' => 'Sir Test', 'username' => 'clidem', 'password' => $password];
+        $mw = new Idempotency($this->store);
+        $mk = function () use ($body): Request {
+            $r = new Request('POST', '/v2/players', [], ['idempotency-key' => 'int-clidem-01'], '', [], '127.0.0.1', '01HZZZZZZZZZZZZZZZZZZZZZZZ');
+            $r->route = ['id' => 'createPlayer', 'idempotency' => 'required'];
+            $r->input = ['query' => [], 'body' => $body];
+            $r->principal = new Principal(['api_key_id' => $this->keyId], 11, 'session', null, []);
+            return $r;
+        };
+        // a handler that wrongly echoes the password: the row keeps status and Location, never the body
+        $calls = 0;
+        $leaky = function () use (&$calls, $password) {
+            $calls++;
+            return Response::json(['player_id' => 5, 'password' => $password], 201, ['Location' => '/v2/players/5']);
+        };
+        $mw->handle($mk(), $leaky);
+        $replay = $mw->handle($mk(), $leaky);
+        $this->assertSame(1, $calls);
+        $this->assertSame(201, $replay->status);
+        $this->assertSame('/v2/players/5', $replay->headers['Location']);
+
+        global $DB;
+        $DB->Clear();
+        $DB->k = $this->keyId;
+        $rs = $DB->DataSet('SELECT request_hash, response_body, response_headers FROM ' . DB_PREFIX . 'api_idempotency WHERE api_key_id = :k');
+        $this->assertTrue($rs->Next());
+        $stored = $rs->request_hash . "\n" . $rs->response_body . "\n" . $rs->response_headers;
+        $this->assertStringNotContainsString($password, $stored);
+        $this->assertStringNotContainsString(hash('sha256', $password), $stored);
+        ksort($body);
+        $unkeyed = hash('sha256', "POST\n/v2/players\n" . json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        $this->assertNotSame($unkeyed, (string) $rs->request_hash, 'the pre-CL-IDEM unkeyed oracle no longer matches');
+        $this->assertSame('', (string) $rs->response_body);
+    }
+
+    /**
+     * CL-IDEM rollout: a row written before the deploy holds the old unkeyed SHA-256, which the keyed hash never
+     * equals, so a retry of that key across the deploy is a 422 mismatch (never a second write). Such rows expire
+     * within 24 h.
+     */
+    public function testRowHashedBeforeTheDeployIsAMismatch(): void
+    {
+        $body = ['n' => 1];
+        $legacy = hash('sha256', "POST\n/v2/things\n" . json_encode($body));
+        $a = $this->store->begin_request($this->keyId, 11, 'createThing', 'int-clidem-02', $legacy);
+        $this->store->complete_request($a['id'], 201, '{"id":1}', []);
+
+        $r = new Request('POST', '/v2/things', [], ['idempotency-key' => 'int-clidem-02'], '', [], '127.0.0.1', '01HZZZZZZZZZZZZZZZZZZZZZZZ');
+        $r->route = ['id' => 'createThing', 'idempotency' => 'required'];
+        $r->input = ['query' => [], 'body' => $body];
+        $r->principal = new Principal(['api_key_id' => $this->keyId], 11, 'session', null, []);
+        try {
+            (new Idempotency($this->store))->handle($r, fn () => $this->fail('must not run the write again'));
+            $this->fail('expected 422');
+        } catch (\Ork\Api\Kernel\Problem $p) {
+            $this->assertSame(422, $p->status);
+            $this->assertSame('idempotency_key_reuse', $p->errorCode);
+        }
+    }
 }

@@ -3,6 +3,7 @@
 **This phase is not scheduled.** On 2026-11-24 the maintainer accepted the v1 exposure in writing (overview header and section 12, decision U1): the critical and high v1 findings stay open until v1 is retired or a later decision schedules this phase. No v1 hotfix is planned. The phase is kept intact and ready to run, so it can start within a day if the decision changes.
 
 - 10 tasks (S-01 to S-10), 2 waves; not scheduled.
+  - Waiver PDFs (W-00.1 review, W-02): stored bytes are unchanged and may carry active content; any download route sends `Content-Type: application/pdf`, `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: sandbox`, after an authority check; never pass a stored waiver path to a file function a `phar://` wrapper could reach; v2 never returns a waiver URL.
 
 Nothing in Phases 1 to 5 or 7 depends on it, and neither v2 GA (H-14) nor publishing the plan waits on it. If it is never run, the same issues are closed only when v1 is retired, and v1 retirement is itself deferred (Phase 7, U2).
 

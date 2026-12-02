@@ -13,6 +13,7 @@ use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
+use Ork\Api\V2\Support\PlayerAwardMapping;
 
 /**
  * Players read II, the records every profile visitor sees (catalog section 3, task R-09): awards, classes,
@@ -26,8 +27,6 @@ use Ork\Api\Kernel\Subject;
 final class PlayerRecordsResource
 {
     private const DEFAULT_LIMIT = 50;
-    private const PEERAGE = ['none', 'knight', 'squire', 'man_at_arms', 'page', 'lords_page', 'master', 'paragon', 'apprentice', 'kingdom_level_award'];
-    private const OFFICER_ROLE = ['none', 'kingdom', 'park', 'principality', 'bod', 'other_officer'];
 
     #[OA\Get(
         path: '/v2/players/{player_id}/awards',
@@ -83,7 +82,7 @@ final class PlayerRecordsResource
         $next = $page['next'] === null ? null : Cursor::encode($page['next'], 'listPlayerAwards', $filters);
 
         return Result::collection(
-            array_map(self::mapAward(...), $page['rows']),
+            array_map(PlayerAwardMapping::mapAward(...), $page['rows']),
             'PlayerAward',
             $next,
             static fn (): Subject => Subject::player($playerId)
@@ -290,45 +289,6 @@ final class PlayerRecordsResource
     }
 
     // ---- mapping ----------------------------------------------------------------------------------------------
-
-    private static function mapAward(array $r): array
-    {
-        $peerage = self::slug($r['peerage'] ?? null, self::PEERAGE);
-        $role = self::slug($r['officer_role'] ?? null, self::OFFICER_ROLE);
-        $rank = (int) ($r['rank'] ?? 0);
-        $title = (int) ($r['title_class'] ?? 0);
-        return [
-            'player_award_id' => (int) $r['awards_id'],
-            'award_id' => self::id($r['award_id'] ?? null),
-            'kingdom_award_id' => self::id($r['kingdomaward_id'] ?? null),
-            'name' => (string) ($r['display_name'] ?? ''),
-            'rank' => $rank > 0 ? $rank : null,
-            'date' => self::text($r['date'] ?? null),
-            'given_by_id' => self::id($r['given_by_id'] ?? null),
-            'given_by' => self::text($r['given_by'] ?? null),
-            'entered_by_id' => self::id($r['by_whom_id'] ?? null),
-            'entered_by' => self::text($r['entered_by'] ?? null),
-            'note' => self::text($r['note'] ?? null),
-            'park_id' => self::id($r['at_park_id'] ?? null),
-            'park_name' => self::text($r['park_name'] ?? null),
-            'kingdom_id' => self::id($r['at_kingdom_id'] ?? null),
-            'kingdom_name' => self::text($r['kingdom_name'] ?? null),
-            'event_id' => self::id($r['at_event_id'] ?? null),
-            'event_name' => self::text($r['event_name'] ?? null),
-            'is_ladder' => (int) ($r['is_ladder'] ?? 0) === 1,
-            'is_title' => (int) ($r['is_title'] ?? 0) === 1,
-            'title_class' => $title > 0 ? $title : null,
-            'officer_role' => $role,
-            'peerage' => $peerage,
-        ];
-    }
-
-    /** A domain enum word ('Man-At-Arms', 'other-officer') as the API's snake_case value; anything unknown is 'none'. */
-    private static function slug(mixed $v, array $allowed): string
-    {
-        $s = str_replace('-', '_', strtolower(trim((string) $v)));
-        return in_array($s, $allowed, true) ? $s : 'none';
-    }
 
     private static function id(mixed $v): ?int
     {

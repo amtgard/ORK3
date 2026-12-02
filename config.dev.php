@@ -191,7 +191,7 @@ define('IDP_CLIENT_SECRET', 'tt8TTMfSkVUf9fwCdmi8b6G6BCnwVUgB');
 define('SURVEY_EDIT_SECRET', getenv('SURVEY_EDIT_SECRET') ?: 'dev-only-survey-edit-secret-0123456789abcdef');
 
 // ---- API v2 (see orkservice/Api/ and the README table "API v2 settings") ----
-// The two non-secret dev defaults live in exactly one place.
+// The three non-secret dev defaults live in exactly one place.
 require_once __DIR__ . '/system/lib/ork3/api_dev_defaults.php';
 
 // HMAC pepper for API key hashes. Outside DEV/TEST an empty, short (< 32 bytes)
@@ -203,6 +203,9 @@ define('ORK_API_KEY_PEPPER_VERSION', (int) (getenv('ORK_API_KEY_PEPPER_VERSION')
 define('ORK_API_KEY_PEPPER_PREVIOUS', getenv('ORK_API_KEY_PEPPER_PREVIOUS') ?: '');
 // HMAC secret for pagination cursors; same fail-closed rule as the pepper.
 define('ORK_API_CURSOR_SECRET', getenv('ORK_API_CURSOR_SECRET') ?: ORK_API_DEV_CURSOR_SECRET);
+// HMAC secret for the idempotency request hash (CL-IDEM); same fail-closed rule:
+// outside DEV/TEST a weak value makes keyed writes answer 503.
+define('ORK_API_IDEMPOTENCY_SECRET', getenv('ORK_API_IDEMPOTENCY_SECRET') ?: ORK_API_DEV_IDEMPOTENCY_SECRET);
 // Absolute session age accepted on v2, in days; 0 = off.
 define('ORK_API_SESSION_MAX_AGE_DAYS', (int) (getenv('ORK_API_SESSION_MAX_AGE_DAYS') === false || getenv('ORK_API_SESSION_MAX_AGE_DAYS') === '' ? 180 : getenv('ORK_API_SESSION_MAX_AGE_DAYS')));
 // Site-wide daily caps on paid upstreams.

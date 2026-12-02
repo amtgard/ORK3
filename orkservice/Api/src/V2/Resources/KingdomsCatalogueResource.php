@@ -12,7 +12,8 @@ use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
-use Ork\Api\V2\Support\OfficerRoles;
+use Ork\Api\V2\Support\KingdomMapping;
+use Ork\Api\V2\Support\Values;
 
 /**
  * Kingdoms family, part 2 (catalog section 4): park titles, officers, the award catalogue and the award picker
@@ -47,18 +48,7 @@ final class KingdomsCatalogueResource
         $kingdomId = $request->params['kingdom_id'];
         $this->requireKingdom($ctx, $kingdomId);
         $payload = DomainResult::nested($ctx->domain(\Kingdom::class)->GetKingdomParkTitles(['KingdomId' => $kingdomId]))->orThrow()->payload();
-        $titles = (array) ($payload['ParkTitles'] ?? []);
-        // The domain's "class desc" ordering is not applied by its reader; highest class first is part of the contract.
-        usort($titles, static fn (array $a, array $b): int => [(int) $b['Class'], (string) $a['Title']] <=> [(int) $a['Class'], (string) $b['Title']]);
-        $items = array_map(static fn (array $t): array => [
-            'park_title_id' => (int) $t['ParkTitleId'],
-            'title' => (string) $t['Title'],
-            'class' => (int) $t['Class'],
-            'minimum_attendance' => (int) $t['MinimumAttendance'],
-            'minimum_cutoff' => (int) $t['MinimumCutoff'],
-            'period' => (string) $t['Period'],
-            'period_length' => (int) $t['Length'],
-        ], $titles);
+        $items = KingdomMapping::parkTitles((array) ($payload['ParkTitles'] ?? []));
 
         return Result::collection($items, 'KingdomParkTitle', null, null, ['count' => count($items)]);
     }
@@ -104,18 +94,10 @@ final class KingdomsCatalogueResource
 
         $items = [];
         foreach ($rows as $o) {
-            $playerId = (int) ($o['MundaneId'] ?? 0);
-            $role = OfficerRoles::map($o['OfficerRole'] ?? null);
-            if ($role === null || $playerId <= 0) {
-                continue; // an office outside the five shared roles, or a row whose holder is gone
+            $officer = KingdomMapping::officer($o);
+            if ($officer !== null) { // an office outside the five shared roles, or a row whose holder is gone, is dropped
+                $items[] = $officer;
             }
-            $items[] = [
-                'role' => $role,
-                'player_id' => $playerId,
-                'persona' => (string) ($o['Persona'] ?? ''),
-                'given_name' => self::text($o['GivenName'] ?? null),
-                'surname' => self::text($o['Surname'] ?? null),
-            ];
         }
 
         // The officer tier of the real names is edit authority over the kingdom, so the Subject is the kingdom.
@@ -202,11 +184,11 @@ final class KingdomsCatalogueResource
 
         $groups = [];
         foreach ((array) ($payload['Groups'] ?? []) as $g) {
-            $groups[] = ['label' => (string) $g['Label'], 'standalone' => false, 'items' => self::mapAwards((array) $g['Items'], $pseudo)];
+            $groups[] = ['label' => (string) $g['Label'], 'standalone' => false, 'items' => KingdomMapping::awards((array) $g['Items'], $pseudo)];
         }
         $custom = (array) ($payload['StandaloneOptions'] ?? []);
         if ($custom !== []) {
-            $groups[] = ['label' => 'Custom', 'standalone' => true, 'items' => self::mapAwards($custom, $pseudo)];
+            $groups[] = ['label' => 'Custom', 'standalone' => true, 'items' => KingdomMapping::awards($custom, $pseudo)];
         }
 
         return Result::collection($groups, 'KingdomAwardOptionGroup', null, null, ['count' => count($groups)]);
@@ -220,44 +202,5 @@ final class KingdomsCatalogueResource
         if ($ctx->domain(\ApiFacts::class)->kingdom_scope($kingdomId) === null) {
             throw new Problem(404, ErrorCodes::NOT_FOUND, 'Kingdom not found');
         }
-    }
-
-    /**
-     * Domain award rows (PascalCase, as Kingdom::GetAwardList returns them) to KingdomAward.
-     *
-     * @param list<int> $pseudoLadderIds kingdom original ladders, which the catalogue does not mark
-     */
-    private static function mapAwards(array $awards, array $pseudoLadderIds): array
-    {
-        $out = [];
-        foreach ($awards as $a) {
-            $awardId = (int) ($a['AwardId'] ?? 0);
-            $role = (string) ($a['OfficerRole'] ?? 'none');
-            $peerage = (string) ($a['Peerage'] ?? 'None');
-            $out[] = [
-                'kingdom_award_id' => (int) $a['KingdomAwardId'],
-                'name' => (string) $a['KingdomAwardName'],
-                'award_id' => $awardId > 0 ? $awardId : null,
-                'award_name' => self::text($a['AwardName'] ?? null),
-                'reign_limit' => (int) ($a['ReignLimit'] ?? 0),
-                'month_limit' => (int) ($a['MonthLimit'] ?? 0),
-                'is_ladder' => (int) ($a['IsLadder'] ?? 0) === 1 || in_array((int) $a['KingdomAwardId'], $pseudoLadderIds, true),
-                'is_title' => (int) ($a['IsTitle'] ?? 0) === 1,
-                'title_class' => (int) ($a['TitleClass'] ?? 0),
-                'officer_role' => in_array($role, ['', 'none'], true) ? null : $role,
-                'peerage' => in_array($peerage, ['', 'None'], true) ? null : $peerage,
-            ];
-        }
-        return $out;
-    }
-
-    /** A legacy text column: '' means "none". */
-    private static function text(mixed $v): ?string
-    {
-        if ($v === null) {
-            return null;
-        }
-        $s = (string) $v;
-        return trim($s) === '' ? null : $s;
     }
 }

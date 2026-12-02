@@ -78,6 +78,12 @@ Open it beside this list and copy its shape.
    the response shows named people's whereabouts, awards, rosters or profiles), `ork-replaces` (`['Class/Method']` of
    the v1 method), and where they apply `ork-cache` (seconds; `GET` only, public or `key` policy), `ork-idempotent`,
    `ork-if-match`, `ork-max-body`, `ork-stream`, `ork-sunset`.
+   **Idempotent writes and credentials (CL-IDEM).** The stored request hash is keyed (`ORK_API_IDEMPOTENCY_SECRET`)
+   and body fields named like a credential (`Kernel\SensitiveName::matches`: password, token, secret, ...) enter it only
+   as a keyed digest, so a write that takes a password may be `ork-idempotent`. Its response must never echo a
+   credential: one that does (`SensitiveName::isCredential`, non-empty string) is stored without its body, and a
+   replay returns only the status, `Location` and `ETag`. An operation whose response is meant to carry a secret
+   belongs in `Idempotency::NEVER_STORE` instead.
    **Extra list meta.** A list's `meta` is `next_cursor` and `count` only. Any other key the handler puts in
    `Result::collection(..., $meta)` is declared per operation with `ork-list-meta`, a map of meta key to property
    schema, each with `type` (nullable as `['T', 'null']`), a `description` of at least 10 characters and an `example`:

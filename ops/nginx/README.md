@@ -108,14 +108,27 @@ Environment variables read by `config.php` (defaults in `config.dist.php`):
 |---|---|---|
 | `ORK_API_KEY_PEPPER`, `ORK_API_KEY_PEPPER_VERSION`, `ORK_API_KEY_PEPPER_PREVIOUS` | Key-hash pepper, its version, and the prior pepper during rotation | dev pepper / 1 / empty |
 | `ORK_API_CURSOR_SECRET` | Signs pagination cursors | dev secret |
+| `ORK_API_IDEMPOTENCY_SECRET` | Keys the stored idempotency request hash (CL-IDEM) | dev secret |
 | `ORK_API_SESSION_MAX_AGE_DAYS` | Absolute session age accepted on v2; 0 = off | 180 |
 | `ORK_API_GEOCODE_DAILY_GLOBAL`, `ORK_API_WEATHER_ARCHIVE_DAILY_GLOBAL` | Site-wide daily caps on paid upstreams | 500 / 1000 |
 | `ORK_API_V2_ENABLED` | v2 on/off switch | 1 |
 | `ORK_API_DOCS_KEY` | Publishable docs key shown to the explorer | empty |
 | `ORK_API_V1_DEPRECATION_DATE` | v1 deprecation date header | empty |
 
-Generate the pepper and the cursor secret with `openssl rand -base64 48` (production
-must set both; the dev fallbacks apply only when `ENVIRONMENT` is DEV/TEST).
+Generate the pepper, the cursor secret and the idempotency secret with
+`openssl rand -base64 48` (production must set all three; the dev fallbacks apply only when
+`ENVIRONMENT` is DEV/TEST). Outside DEV/TEST an empty, under-32-byte or dev-default
+`ORK_API_IDEMPOTENCY_SECRET` makes every write sent with an `Idempotency-Key` answer 503
+`unavailable`, with one `ORK_API_IDEMPOTENCY_SECRET is empty...` line in the PHP error log.
+
+**Idempotency secret (CL-IDEM):** `ork_api_idempotency.request_hash` is an HMAC under this
+secret, and credential-named body fields (password, token, secret, ...) are replaced by a keyed
+digest before hashing; a response carrying such a field is stored without its body. Rotating
+the secret needs no migration: a retry whose original row was hashed under the old secret gets
+422 `idempotency_key_reuse` (never a second write) until the row expires (24 h). The same holds
+for rows written before CL-IDEM shipped (unkeyed SHA-256). Do not truncate the table on deploy:
+that would turn those retries into cache misses that repeat the write. Treat the secret like the
+pepper: a database reader who also has it can again test guesses offline.
 
 **Pepper rotation:** set `ORK_API_KEY_PEPPER_PREVIOUS` to the current pepper, set
 `ORK_API_KEY_PEPPER` to the new one, increment `ORK_API_KEY_PEPPER_VERSION`, deploy. Rows
@@ -158,9 +171,9 @@ requests also runs hourly, on its own line:
 
 Staging runs `ENVIRONMENT=DEV` (`Dockerfile.nginx-php8`, `docker-compose.staging.yml`)
 behind Cloudflare Access (an email allow-list, which also blocks API clients). The DEV
-exemptions (the `_path` fallback, pepper and cursor-secret fail-open) therefore apply on a
-publicly reachable host. Recommended: set a real `ORK_API_KEY_PEPPER` and
-`ORK_API_CURSOR_SECRET` there, and consider making the DEV exemptions also require a
+exemptions (the `_path` fallback, pepper, cursor-secret and idempotency-secret fail-open) therefore apply on a
+publicly reachable host. Recommended: set a real `ORK_API_KEY_PEPPER`,
+`ORK_API_CURSOR_SECRET` and `ORK_API_IDEMPOTENCY_SECRET` there, and consider making the DEV exemptions also require a
 non-staging host (`default.theme` already recognises `staging.amtgard.com`). No code
 changes here.
 
