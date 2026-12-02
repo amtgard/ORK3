@@ -85,8 +85,8 @@ class ApiDataGrants extends Ork3
      */
     public function roster_authorizations(string $type, int $id, int $viewer_id): array
     {
-        $column = ['park' => 'a.park_id', 'kingdom' => 'a.kingdom_id', 'event' => 'a.event_id', 'unit' => 'a.unit_id'][$type] ?? null;
-        if ($column === null || $id <= 0) {
+        $column = $this->scopeColumn($type);
+        if ($column === '' || $id <= 0) {
             return [];
         }
         $names = $viewer_id > 0 && Ork3::$Lib->authorization->HasAuthority($viewer_id, self::DOMAIN_TYPE[$type], $id, AUTH_EDIT);
@@ -358,6 +358,24 @@ class ApiDataGrants extends Ork3
             return 'a.kingdom_id = :sid AND a.park_id = 0 AND a.event_id = 0 AND a.unit_id = 0';
         }
         return '1 = 0';
+    }
+
+    /** The one scope column the roster report filters on (any row naming the scope, whatever else it names); '' for none. */
+    private function scopeColumn(string $type): string
+    {
+        if ($type === 'park') {
+            return 'a.park_id';
+        }
+        if ($type === 'kingdom') {
+            return 'a.kingdom_id';
+        }
+        if ($type === 'event') {
+            return 'a.event_id';
+        }
+        if ($type === 'unit') {
+            return 'a.unit_id';
+        }
+        return '';
     }
 
     /** The list query over one WHERE clause built only from this class's constants and bound names. */
