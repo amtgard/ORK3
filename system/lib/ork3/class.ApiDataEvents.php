@@ -269,6 +269,17 @@ class ApiDataEvents extends Ork3
         return $this->rows($rs, 'copy_sources');
     }
 
+    /** How many occurrences (dated rows) an event has, of any date. Served by idx_eventcd_event_start. */
+    public function occurrence_count(int $event_id): int
+    {
+        $this->db->Clear();
+        $this->db->eid = $event_id;
+        $rs = $this->db->DataSet('SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'event_calendardetail WHERE event_id = :eid');
+        $rows = $this->rows($rs, 'occurrence_count');
+
+        return (int)($rows[0]['n'] ?? 0);
+    }
+
     /** `\`, `%` and `_` are literal in a LIKE pattern built from caller text (the value itself is bound). */
     private static function likeEscape(string $s): string
     {

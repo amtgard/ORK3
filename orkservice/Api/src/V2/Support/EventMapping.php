@@ -4,8 +4,16 @@ declare(strict_types=1);
 
 namespace Ork\Api\V2\Support;
 
+use Ork\Api\Kernel\Context;
+use Ork\Api\Kernel\DomainResult;
+use Ork\Api\Kernel\ErrorCodes;
+use Ork\Api\Kernel\Problem;
+
 /**
- * Output mapping shared by the Events resources (R-05): legacy values to schema values (P2-31). Pure functions.
+ * Output mapping shared by the Events resources (R-05, W-10): legacy values to schema values (P2-31). The row mappers are
+ * pure; event(), occurrenceRow() and occurrenceDetail() read the stored row through the domain and are used by both the
+ * GET handlers and the write handlers, so a write answers with exactly the body the matching GET gives (P3-14).
+ * None of them decides visibility: the caller has already passed the draft rule or the write policy.
  */
 final class EventMapping
 {
@@ -38,6 +46,16 @@ final class EventMapping
             return null;
         }
         return sprintf('%s-%s-%sT%s:%s:%s', $m[1], $m[2], $m[3], $m[4], $m[5], $m[6] ?? '00');
+    }
+
+    /**
+     * A `local-date-time` input ('Y-m-d\TH:i' or 'Y-m-d\TH:i:s', checked by the schema) as the domain's wall-clock
+     * 'Y-m-d H:i:s', unconverted.
+     */
+    public static function domainDateTime(string $v): string
+    {
+        $v = str_replace('T', ' ', $v);
+        return strlen($v) === 16 ? $v . ':00' : $v;
     }
 
     /** An EventOccurrence from a GetEventDetail / GetEventDetails row (CalendarEventDetails[]). */
@@ -118,6 +136,85 @@ final class EventMapping
             'kingdom_name' => self::text($r['kingdom_name'] ?? null),
             'park_id' => self::id($r['park_id'] ?? null),
             'park_name' => self::text($r['park_name'] ?? null),
+        ];
+    }
+
+    /**
+     * The Event schema body of one event (moved verbatim from EventsResource::get, P3-14). 404 when the event is gone.
+     *
+     * @return array<string,mixed>
+     */
+    public static function event(Context $ctx, int $eventId): array
+    {
+        // GetEvent: ['Status' => Success(), 'Name', 'HeraldryUrl' => ['Url' => ...], ...]; NESTED status.
+        $e = DomainResult::nested($ctx->domain(\Event::class)->GetEvent(['EventId' => $eventId]))->orThrow()->payload();
+        $row = $ctx->domain(\ApiDataEvents::class)->event_rows([$eventId])[$eventId] ?? null;
+        if (!is_array($row)) {
+            throw new Problem(404, ErrorCodes::NOT_FOUND, 'Event not found');
+        }
+        $heraldry = (int) ($e['HasHeraldry'] ?? 0) === 1 ? self::text($e['HeraldryUrl']['Url'] ?? null) : null;
+
+        return [
+            'event_id' => $eventId,
+            'name' => (string) $row['name'],
+            'kingdom_id' => self::id($row['kingdom_id'] ?? null),
+            'kingdom_name' => self::text($row['kingdom_name'] ?? null),
+            'park_id' => self::id($row['park_id'] ?? null),
+            'park_name' => self::text($row['park_name'] ?? null),
+            'unit_id' => self::id($row['unit_id'] ?? null),
+            'unit_name' => self::text($row['unit_name'] ?? null),
+            'heraldry_url' => $heraldry,
+            'creator_player_id' => self::id($row['mundane_id'] ?? null),
+        ];
+    }
+
+    /** One occurrence through GetEventDetail (NESTED status), moved verbatim from EventOccurrencesResource (P3-14). */
+    public static function occurrenceRow(Context $ctx, int $occurrenceId): array
+    {
+        $r = DomainResult::nested($ctx->domain(\Event::class)->GetEventDetail(['EventCalendarDetailId' => $occurrenceId]));
+        $row = $r->isOk() ? ($r->payload()['CalendarEventDetails'][0] ?? null) : null;
+        if (!is_array($row)) {
+            throw new Problem(404, ErrorCodes::NOT_FOUND, 'Occurrence not found');
+        }
+        return self::occurrence($row);
+    }
+
+    /**
+     * The EventOccurrenceDetail body of one occurrence under its event (moved verbatim from
+     * EventOccurrencesResource::getForEvent, P3-14): the event, the venue, fees, links, staff and schedule.
+     *
+     * @return array<string,mixed>
+     */
+    public static function occurrenceDetail(Context $ctx, int $eventId, int $occurrenceId): array
+    {
+        $page = EventPageData::get($ctx, $eventId, $occurrenceId);
+        $event = $ctx->domain(\ApiDataEvents::class)->event_rows([$eventId])[$eventId] ?? null;
+        if (!is_array($event)) {
+            throw new Problem(404, ErrorCodes::NOT_FOUND, 'Occurrence not found');
+        }
+        $atPark = is_array($page['AtPark'] ?? null) ? $page['AtPark'] : [];
+
+        return [
+            'event' => self::summary($event),
+            'occurrence' => self::occurrenceRow($ctx, $occurrenceId),
+            'occurrence_count' => (int) ($page['CalendarDetailCount'] ?? 1),
+            'venue_name' => self::text($atPark['Name'] ?? null),
+            'venue_address' => self::text($atPark['Address'] ?? null),
+            'venue_city' => self::text($atPark['City'] ?? null),
+            'venue_province' => self::text($atPark['Province'] ?? null),
+            'venue_postal_code' => self::text($atPark['PostalCode'] ?? null),
+            'venue_location' => self::text($atPark['Location'] ?? null),
+            'fees' => array_map(static fn (array $f): array => [
+                'admission_type' => (string) ($f['AdmissionType'] ?? ''),
+                'cost' => (float) ($f['Cost'] ?? 0),
+            ], (array) ($page['EventFees'] ?? [])),
+            'links' => array_map(static fn (array $l): array => [
+                'title' => (string) ($l['Title'] ?? ''),
+                'url' => (string) ($l['Url'] ?? ''),
+                'icon' => self::text($l['Icon'] ?? null),
+            ], (array) ($page['ExternalLinks'] ?? [])),
+            'staff' => array_map(self::staff(...), (array) ($page['StaffList'] ?? [])),
+            'schedule' => array_map(self::scheduleItem(...), (array) ($page['ScheduleList'] ?? [])),
         ];
     }
 }
