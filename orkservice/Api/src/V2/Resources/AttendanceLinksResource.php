@@ -99,7 +99,7 @@ final class AttendanceLinksResource
                 'attendance_link_id' => (int) $l['LinkId'],
                 'link_token' => M::text($l['Token'] ?? null),
                 'credits' => (float) ($l['Credits'] ?? 0),
-                'expires_at' => self::utc($l['ExpiresAt'] ?? null),
+                'expires_at' => M::utc($l['ExpiresAt'] ?? null),
                 'park_id' => M::id($l['ParkId'] ?? null),
                 'park_name' => M::text($l['ParkName'] ?? null),
                 'online' => (int) ($l['Online'] ?? 0) === 1,
@@ -145,7 +145,7 @@ final class AttendanceLinksResource
             'event_name' => M::text($info['EventName'] ?? null),
             'occurrence_id' => M::id($info['EventCalendarDetailId'] ?? null),
             'credits' => (float) ($info['Credits'] ?? 0),
-            'expires_at' => self::utc($info['ExpiresAt'] ?? null),
+            'expires_at' => M::utc($info['ExpiresAt'] ?? null),
             'online' => (int) ($info['Online'] ?? 0) === 1,
         ], 'AttendanceLinkInfo', $subject);
     }
@@ -203,15 +203,5 @@ final class AttendanceLinksResource
         }
 
         return $raw['Detail'];
-    }
-
-    /** A stored UTC `Y-m-d H:i:s` as RFC 3339 UTC; a zero or unparseable value is null (P2-31). */
-    private static function utc(mixed $v): ?string
-    {
-        if (!is_string($v) || preg_match('/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})/', $v, $m) !== 1 || $m[1] < '1000-01-01') {
-            return null;
-        }
-
-        return $m[1] . 'T' . $m[2] . 'Z';
     }
 }
