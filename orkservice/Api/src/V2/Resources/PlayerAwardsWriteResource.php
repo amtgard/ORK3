@@ -12,6 +12,7 @@ use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
+use Ork\Api\V2\Support\EventVisibility;
 use Ork\Api\V2\Support\PlayerAwardMapping;
 use Ork\Api\V2\Support\WriteSupport;
 
@@ -47,15 +48,19 @@ final class PlayerAwardsWriteResource
         operationId: 'createPlayerAward',
         summary: 'Grant an award to a player',
         description: 'Records an award or title for the player and returns the new record with what the grant did besides. The award must '
-            . 'belong to the player\'s kingdom (or a principality of the same kingdom). The record is entered by the signed-in officer; '
-            . '`given_by_id` names who gave it. With `recommendation_id`, the same call does what the website\'s grant from the '
-            . 'Recommendations Manager does: a Monarchy Only recommendation\'s reason is never saved as the note, open court lines for the '
-            . 'honor on courts the caller manages are marked given or cancelled (`court_action`) and linked to the new record, and every live '
-            . 'recommendation for the same player, award and rank is closed as granted (their authors are notified). A recommendation that is '
-            . 'already granted or dismissed is 409, so two officers working the same backlog cannot grant it twice. If the player already has '
-            . 'the same ladder award or title at the same rank on the same date the grant is still saved and `duplicate_warning` says so. '
-            . 'Only officers with create authority over the player\'s home park (or its kingdom) and ORK admins may call this. '
-            . 'Idempotency-Key is required: a retry with the same key replays the first response and never grants twice.',
+            . 'belong to the player\'s kingdom (or a principality of the same kingdom); an `event_id` must be an event the caller may see, '
+            . 'in that kingdom. The record is entered by the signed-in officer; `given_by_id` names who gave it. With `recommendation_id`, '
+            . 'the same call does what the website\'s grant from the Recommendations Manager does: a Monarchy Only recommendation\'s reason is '
+            . 'never saved as the note, open court lines for the honor on courts the caller manages are marked given or cancelled '
+            . '(`court_action`) and linked to the new record, and every live recommendation for the same player, award and rank is closed as '
+            . 'granted (their authors are notified). A grant from a recommendation must be for the recommended award (422); one that is '
+            . 'already granted or dismissed, or an award the player already holds at that rank, is 409 (`already_awarded` on the field). '
+            . 'Grants of the same award and rank to the same player are serialised: two officers working the same backlog cannot grant it '
+            . 'twice, and a grant that waits too long for another is 503 with Retry-After. Without a recommendation, if the player already '
+            . 'has the same ladder award or title at the same rank on the same date the grant is still saved and `duplicate_warning` says so. '
+            . 'Only officers with create authority over the player\'s home park (or its kingdom) and ORK admins may call this; a Legend\'s '
+            . 'awards only kingdom officers and admins (403). Idempotency-Key is required: a retry with the same key replays the first '
+            . 'response and never grants twice.',
         tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
@@ -80,6 +85,7 @@ final class PlayerAwardsWriteResource
             new OA\Response(response: 409, ref: '#/components/responses/Problem409'),
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+            new OA\Response(response: 503, ref: '#/components/responses/Problem503'),
         ],
         x: [
             'ork-scope' => 'awards:write',
@@ -94,6 +100,7 @@ final class PlayerAwardsWriteResource
         $playerId = $request->params['player_id'];
         $in = $request->input['body'];
         self::onePlace($in);
+        self::visibleEvent($ctx, $in);
         $recId = (int) ($in['recommendation_id'] ?? 0);
         if (isset($in['court_action']) && $recId <= 0) {
             throw self::fieldProblem('court_action', 'invalid', 'court_action applies only to a grant from a recommendation (recommendation_id).');
@@ -114,8 +121,10 @@ final class PlayerAwardsWriteResource
         ], $ctx->actorId(), $ctx->token());
         $awardId = (int) self::unwrap($r)->payload()['AwardId'];
 
+        // Built only from what the wrapper read inside its transaction: nothing after the commit may fail this request,
+        // or the idempotency record would be dropped and a retry would grant again.
         return Result::created([
-            'award' => PlayerAwardMapping::mapAward(self::row($ctx, $awardId)),
+            'award' => PlayerAwardMapping::mapAward($r['Row']),
             'duplicate_warning' => isset($r['DuplicateDate'])
                 ? 'This player already had this award recorded on ' . $r['DuplicateDate'] . '. The grant was saved; revoke one of them if it is a duplicate.'
                 : null,
@@ -157,6 +166,7 @@ final class PlayerAwardsWriteResource
         $awardId = $request->params['player_award_id'];
         $in = $request->input['body'];
         self::onePlace($in);
+        self::visibleEvent($ctx, $in);
         self::unwrap($ctx->domain(\ApiDataAwards::class)->update_award($awardId, $in, $ctx->token()));
         return Result::ok(PlayerAwardMapping::mapAward(self::row($ctx, $awardId)), 'PlayerAward', Subject::player($playerId));
     }
@@ -218,6 +228,7 @@ final class PlayerAwardsWriteResource
         $awardId = $request->params['player_award_id'];
         $in = $request->input['body'];
         self::onePlace($in);
+        self::visibleEvent($ctx, $in);
         self::unwrap($ctx->domain(\ApiDataAwards::class)->reconcile_award($awardId, $in, $ctx->token()));
         return Result::ok(PlayerAwardMapping::mapAward(self::row($ctx, $awardId)), 'PlayerAward', Subject::player($playerId));
     }
@@ -318,14 +329,40 @@ final class PlayerAwardsWriteResource
 
     /**
      * An ApiDataAwards result as a DomainResult, or the Problem it stands for. A 422 that names its input becomes a
-     * field error on `body.<field>`; everything else maps through the standard flat vocabulary (3 -> 409, 5 -> 403).
+     * field error on `body.<field>`; a 409 that names its input and a code (`already_awarded`) carries it as a field error;
+     * `Busy` (the honor's lock was not granted in time) is 503 `busy` with Retry-After; everything else maps through
+     * the standard flat vocabulary (3 -> 409, 5 -> 403).
      */
     private static function unwrap(array $r): DomainResult
     {
-        if ((int) ($r['Status'] ?? 1) === 4 && isset($r['Field'])) {
+        if (!empty($r['Busy'])) {
+            throw new Problem(503, ErrorCodes::BUSY, 'Busy', 'Another grant of this award to this player is in progress; retry shortly.', [], [
+                'Retry-After' => (string) \ApiDataAwards::BUSY_RETRY_AFTER,
+            ]);
+        }
+        $status = (int) ($r['Status'] ?? 1);
+        if ($status === 4 && isset($r['Field'])) {
             throw self::fieldProblem((string) $r['Field'], 'invalid', DomainResult::sanitise((string) ($r['Detail'] ?? '')));
         }
+        if ($status === 3 && isset($r['Field'], $r['Code'])) {
+            $detail = DomainResult::sanitise((string) ($r['Detail'] ?? ''));
+            throw new Problem(409, ErrorCodes::CONFLICT, 'Conflict', $detail, [
+                ['field' => 'body.' . $r['Field'], 'code' => (string) $r['Code'], 'message' => $detail],
+            ]);
+        }
         return DomainResult::flat($r)->orThrow();
+    }
+
+    /**
+     * An event_id in the body must be an event the caller may see (P3-26 M4): an unknown event and a draft they may not
+     * see get the same 422. The kingdom-family check is ApiDataAwards'.
+     */
+    private static function visibleEvent(Context $ctx, array $in): void
+    {
+        $eventId = (int) ($in['event_id'] ?? 0);
+        if ($eventId > 0 && !EventVisibility::canView($ctx, $eventId)) {
+            throw self::fieldProblem('event_id', 'invalid', 'No such event.');
+        }
     }
 
     /** park_id and kingdom_id are alternatives (P3 item 7): a park's kingdom is derived from the park. */

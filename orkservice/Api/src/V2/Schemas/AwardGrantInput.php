@@ -25,8 +25,8 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'note', type: 'string', description: 'Note shown on the public profile (plain text). Blanked when it repeats the reason of a Monarchy Only recommendation.', maxLength: 400),
         new OA\Property(property: 'park_id', type: 'integer', format: 'int64', description: 'Park where it was given. Do not send kingdom_id with it: the park\'s kingdom is used.', minimum: 1, maximum: 4294967295),
         new OA\Property(property: 'kingdom_id', type: 'integer', format: 'int64', description: 'Kingdom where it was given, when not at a park.', example: 3, minimum: 1, maximum: 4294967295),
-        new OA\Property(property: 'event_id', type: 'integer', format: 'int64', description: 'Event where it was given.', example: 55, minimum: 1, maximum: 4294967295),
-        new OA\Property(property: 'recommendation_id', type: 'integer', format: 'int64', description: 'The live recommendation this grant fulfils. Its court lines are reconciled and its recommendations closed in the same call.', minimum: 1, maximum: 4294967295),
+        new OA\Property(property: 'event_id', type: 'integer', format: 'int64', description: 'Event where it was given: one the caller may see, in the recipient\'s kingdom (or a principality of it).', example: 55, minimum: 1, maximum: 4294967295),
+        new OA\Property(property: 'recommendation_id', type: 'integer', format: 'int64', description: 'The live recommendation this grant fulfils; kingdom_award_id must be the award it recommends. Its court lines are reconciled and its recommendations closed in the same call.', minimum: 1, maximum: 4294967295),
         new OA\Property(property: 'court_action', type: 'string', enum: ['leave', 'remove'], description: 'With recommendation_id: `leave` marks an open court line for it as given (default), `remove` cancels the line (granted outside court).'),
     ]
 )]

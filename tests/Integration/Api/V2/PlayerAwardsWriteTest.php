@@ -514,4 +514,98 @@ final class PlayerAwardsWriteTest extends ApiTestCase
         );
         $this->assertSame("W03PRose{$this->w->tag}", $this->json($r)['data']['name']);
     }
+
+    // ---- fix round 1 (Opus review) ---------------------------------------------------------------------------------
+
+    /** C1: `ork_recommendations` is MyISAM; the honor's named lock is what serialises grants, for every grant. */
+    public function testAGrantWhileAnotherHoldsTheHonorLockIs503NeverASecondGrant(): void
+    {
+        $rec = $this->w->recommendation($this->w->target, $this->w->ladder, 3, $this->w->plain);
+        $other = new PDO(sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8', DB_HOSTNAME, DB_PORT, DB_DATABASE), DB_USERNAME, DB_PASSWORD, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        $name = \ApiDataAwards::grant_lock_name($this->w->target, $this->w->ladder, 3);
+        $this->assertSame('ork:grant:' . $this->w->target . ':' . $this->w->ladder . ':3', $name);
+        $this->assertSame(1, (int) $other->query("SELECT GET_LOCK('$name', 0)")->fetchColumn(), 'the second connection holds the honor');
+        try {
+            foreach ([$this->grantBody(['recommendation_id' => $rec]), $this->grantBody()] as $body) {
+                $r = $this->grant($this->w->officer, $body);
+                $this->assertProblem($r, 503, 'busy');
+                $this->assertSame((string) \ApiDataAwards::BUSY_RETRY_AFTER, $this->header($r, 'Retry-After'));
+            }
+            $this->assertSame([], $this->w->awardsOf($this->w->target), 'never a grant while another holds the honor');
+            $this->assertNull($this->w->row('recommendations', 'recommendations_id', $rec)['deleted_by']);
+        } finally {
+            $other->query("SELECT RELEASE_LOCK('$name')")->fetchColumn();
+        }
+        // Released: the grant goes through, and the API released its own lock (a third grant is not blocked).
+        $this->assertSame(201, $this->grant($this->w->officer, $this->grantBody(['recommendation_id' => $rec]))->status);
+        $this->assertSame(1, (int) $other->query("SELECT GET_LOCK('$name', 0)")->fetchColumn(), 'the API released the lock');
+        $other->query("SELECT RELEASE_LOCK('$name')")->fetchColumn();
+    }
+
+    /** I1: a park officer may not grant to a Legend (Legend::blocksEdit, as every other award write); a kingdom officer may. */
+    public function testAParkOfficerCannotGrantToALegend(): void
+    {
+        $path = "/v2/players/{$this->w->legend}/awards";
+        $r = $this->call('POST', $path, ['key' => self::KEY, 'actor' => $this->w->officer, 'body' => $this->grantBody()]);
+        $this->assertProblem($r, 403, 'forbidden');
+        $this->assertSame([], $this->w->awardsOf($this->w->legend));
+        $r = $this->call('POST', $path, ['key' => self::KEY, 'actor' => $this->w->kingdomOfficer, 'body' => $this->grantBody()]);
+        $this->assertSame(201, $r->status, (string) $r->body);
+    }
+
+    /** I3: from a recommendation, an honor the player already holds (any date, not revoked) is 409 already_awarded. */
+    public function testAGrantFromARecommendationOfAnHonorAlreadyHeldIs409(): void
+    {
+        $held = $this->w->award($this->w->target, $this->w->ladder, '2024-03-03', 3);
+        $rec = $this->w->recommendation($this->w->target, $this->w->ladder, 3, $this->w->plain);
+        $r = $this->grant($this->w->officer, $this->grantBody(['recommendation_id' => $rec]));
+        $this->assertProblem($r, 409, 'conflict');
+        $this->assertSame([['field' => 'body.recommendation_id', 'code' => 'already_awarded']], array_map(
+            static fn (array $e): array => ['field' => $e['field'], 'code' => $e['code']],
+            $this->json($r)['errors'] ?? []
+        ));
+        $this->assertCount(1, $this->w->awardsOf($this->w->target));
+        $this->assertNull($this->w->row('recommendations', 'recommendations_id', $rec)['deleted_by']);
+        // A revoked one does not count; another rank is another honor.
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "awards SET mundane_id = 0, stripped_from = {$this->w->target}, revoked = 1 WHERE awards_id = $held");
+        $this->assertSame(201, $this->grant($this->w->officer, $this->grantBody(['recommendation_id' => $rec]))->status);
+    }
+
+    /** M3: from a recommendation, the granted award must be the recommended one. */
+    public function testAGrantFromARecommendationMustBeForTheRecommendedAward(): void
+    {
+        $rec = $this->w->recommendation($this->w->target, $this->w->ladder, 3, $this->w->plain);
+        $this->assertField($this->grant($this->w->officer, $this->grantBody(['recommendation_id' => $rec, 'kingdom_award_id' => $this->w->custom, 'rank' => 0])), 'body.kingdom_award_id');
+        $this->assertSame([], $this->w->awardsOf($this->w->target));
+        $this->assertNull($this->w->row('recommendations', 'recommendations_id', $rec)['deleted_by']);
+    }
+
+    /** M4: an event the caller may see, in the recipient's kingdom family; drafts and unknown ids answer alike. */
+    public function testTheEventMustBeVisibleAndInTheRecipientsKingdomFamily(): void
+    {
+        $ev = fn (int $kingdom, int $park, int $owner, string $status): int => $this->w->fx->insert('event', ['kingdom_id' => $kingdom, 'park_id' => $park, 'mundane_id' => $owner, 'unit_id' => 0, 'name' => "W03Ev$status{$this->w->tag}", 'status' => $status]);
+        $farDraft = $ev($this->w->farKingdom, $this->w->farPark, $this->w->farOfficer, 'draft');
+        $farPublished = $ev($this->w->farKingdom, $this->w->farPark, $this->w->farOfficer, 'published');
+        $prince = $ev($this->w->principality, $this->w->princePark, $this->w->giver, 'published');
+        $bodies = [];
+        foreach ([$farDraft, $farPublished, 2147000000] as $id) {
+            $r = $this->grant($this->w->officer, $this->grantBody(['event_id' => $id]));
+            $this->assertField($r, 'body.event_id');
+            $bodies[] = $this->json($r)['errors'];
+        }
+        $this->assertSame($bodies[0], $bodies[2], 'a draft and an unknown event answer alike');
+        $this->assertSame([], $this->w->awardsOf($this->w->target));
+        $r = $this->grant($this->w->officer, $this->grantBody(['event_id' => $prince]));
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $this->assertSame($prince, $this->json($r)['data']['award']['event_id']);
+        $id = $this->json($r)['data']['award']['player_award_id'];
+        $this->assertField($this->send('PATCH', "/v2/players/{$this->w->target}/awards/$id", $this->w->officer, ['event_id' => $farPublished]), 'body.event_id');
+    }
+
+    /** M2: the Legend check runs before the zero-awards answer of revoke-all. */
+    public function testRevokeAllOnALegendWithNoAwardsIsStillRefusedToAParkOfficer(): void
+    {
+        $r = $this->call('POST', "/v2/players/{$this->w->legend}/awards/revocations", ['key' => self::KEY, 'actor' => $this->w->editOfficer, 'body' => ['revocation' => 'x'], 'query' => ['confirm' => 'true']]);
+        $this->assertProblem($r, 403, 'forbidden');
+    }
 }

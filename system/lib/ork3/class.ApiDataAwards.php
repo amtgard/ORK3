@@ -13,6 +13,10 @@
  */
 class ApiDataAwards extends Ork3
 {
+    /** Seconds a grant waits for another grant of the same honor before giving up (503 `busy`, Retry-After this long). */
+    public const BUSY_RETRY_AFTER = 5;
+    private const LOCK_WAIT = 5;
+
     public function __construct()
     {
         parent::__construct();
@@ -66,29 +70,39 @@ class ApiDataAwards extends Ork3
 
     /**
      * Grant an award, and when it is given from a recommendation, run the whole website sequence server-side in this
-     * one call (P3-26 b), inside one transaction:
+     * one call (P3-26 b):
      *
-     *   0. checks: the kingdom award exists and belongs to the recipient's kingdom family (their kingdom's root and its
-     *      principalities), the giver exists, the location exists (a park's kingdom is derived from the park); with a
-     *      recommendation, it is about this recipient, the actor may see it, and it is still live: its row is locked
-     *      FOR UPDATE, so two concurrent grants from one recommendation serialise and the second answers 409 instead
-     *      of writing a second permanent award;
-     *   1. the advisory ledger duplicate probe (PlayerAjax::ledgerDuplicateAwardDate's predicate): never refuses, it
-     *      is reported as `DuplicateDate`;
-     *   2. the note gate (RecommendationVisibility::publishable_text_for_rec, the website's publishable_award_note);
-     *   3. the grant: Player::AddAward, whose result is FLAT and whose new id is `AwardId`;
-     *   4. Court::reconcileGrantForRecommendation with the actor and `court_action` (leave|remove);
-     *   5. Player::ResolveRecommendationCluster for the recommendation's own (recipient, kingdom award, rank), which the
-     *      website leaves to a second client POST.
+     *   0. checks: the actor may edit the recipient (Legend::blocksEdit, as every other award write); the kingdom award
+     *      exists and belongs to the recipient's kingdom family (their kingdom's root and its principalities); the giver
+     *      exists; the place exists (a park's kingdom is derived from the park; an event must be in the recipient's
+     *      kingdom family; the handler has already required that the caller may see it).
+     *   1. a NAMED LOCK per honor, `ork:grant:<recipient>:<kingdom award>:<rank>` (GET_LOCK, LOCK_WAIT seconds; for a
+     *      grant from a recommendation also the recommendation's own rank, taken in sorted order), held until the end.
+     *      `ork_recommendations` is MyISAM, so row locks and rollback do not exist for it: the named lock is what
+     *      serialises two grants of the same honor. Not granted in time: `Busy` (503). Every grant takes it.
+     *   2. under the lock, with a recommendation: it is about this recipient, the actor may see it (else 422 on
+     *      recommendation_id), it is for the same kingdom award (else 422 on kingdom_award_id), it is still live (else
+     *      409), and the recipient does not already hold this award at this rank (any date, not revoked; else 409 with
+     *      the field code `already_awarded`). Without a recommendation, the same-date duplicate is advisory only
+     *      (`DuplicateDate`), as on the website.
+     *   3. the note gate (RecommendationVisibility::publishable_text_for_rec).
+     *   4. in ONE InnoDB transaction: Player::AddAward (FLAT; the new id is `AwardId`; the row is read back inside the
+     *      transaction and must be the recipient's), then Court::reconcileGrantForRecommendation (leave|remove). The
+     *      response row is read inside the transaction too, so nothing after the commit can fail the request (a retry
+     *      must never re-grant). If the transaction was lost (a deadlock rolls it back), the result is `Busy` and
+     *      nothing is reported as granted.
+     *   5. after the commit, still under the lock: Player::ResolveRecommendationCluster for the recommendation's
+     *      (recipient, kingdom award, rank). It writes MyISAM rows, so it runs only once the grant is durable.
      *
-     * Step 4 and 5 failures do not undo the grant (the money write is what the officer asked for) but are reported, not
-     * swallowed: `CourtWarning`, `ClusterWarning` (also set when live recommendations of the cluster remain, e.g. ones
-     * the actor may not see). Any refusal up to and including step 3 rolls the transaction back.
+     * Step 4's court reconcile and step 5 never undo the grant; their failures are reported (`CourtWarning`,
+     * `ClusterWarning`, the latter also when live recommendations of the cluster remain, e.g. ones the actor may not
+     * see). Any refusal before the commit writes nothing.
      *
      * @param array{recipient_id:int,kingdom_award_id:int,rank:int,date:string,given_by_id:int,note:string,park_id:int,
      *              kingdom_id:int,event_id:int,recommendation_id:int,court_action:string} $grant validated input
-     * @return array flat status; on success also AwardId, DuplicateDate (?string), NoteWithheld (bool), CourtLines (int),
-     *               CourtWarning (?string), ClusterResolved (int), ClusterWarning (?string)
+     * @return array flat status (`Busy` => true for 503); on success also AwardId, Row (award_row of the new award),
+     *               DuplicateDate (?string), NoteWithheld (bool), CourtLines (int), CourtWarning (?string),
+     *               ClusterResolved (int), ClusterWarning (?string)
      */
     public function grant_with_reconciliation(array $grant, int $actor_id, string $token): array
     {
@@ -104,6 +118,9 @@ class ApiDataAwards extends Ork3
         $recId = (int)($grant['recommendation_id'] ?? 0);
         $courtAction = ($grant['court_action'] ?? 'leave') === 'remove' ? 'remove' : 'leave';
 
+        if (Legend::blocksEdit($actor_id, $recipient)) {
+            return ['Status' => 5, 'Error' => 'No authorization', 'Detail' => Legend::REFUSED];
+        }
         $award = $this->kingdom_award_for($recipient, $kaId);
         if ($award === null) {
             return self::invalid('kingdom_award_id', 'No such award.');
@@ -114,49 +131,87 @@ class ApiDataAwards extends Ork3
         if (!$this->player_exists($givenBy)) {
             return self::invalid('given_by_id', 'No such player.');
         }
-        if ($parkId > 0) {
-            $kingdomId = $this->park_kingdom($parkId);
-            if ($kingdomId <= 0) {
-                return self::invalid('park_id', 'No such park.');
-            }
-        } elseif ($kingdomId > 0 && !$this->kingdom_exists($kingdomId)) {
-            return self::invalid('kingdom_id', 'No such kingdom.');
-        }
-        if ($eventId > 0 && !$this->event_exists($eventId)) {
-            return self::invalid('event_id', 'No such event.');
+        $place = $this->place_of(['park_id' => $parkId, 'kingdom_id' => $kingdomId, 'event_id' => $eventId], [], $recipient);
+        if (isset($place['Status'])) {
+            return $place;
         }
 
+        // The rec's own rank is only known after reading it, so a rec grant locks after a first (unlocked) read and
+        // re-reads everything that matters under the lock.
+        $ranks = [$rank];
+        if ($recId > 0) {
+            $peek = $this->recommendation($recId);
+            if ($peek !== null && (int)$peek['mundane_id'] === $recipient) {
+                $ranks[] = (int)$peek['rec_rank'];
+            }
+        }
+        $ranks = array_values(array_unique($ranks));
+        sort($ranks);
+        $held = [];
+        foreach ($ranks as $r) {
+            $name = self::grant_lock_name($recipient, $kaId, $r);
+            if (!$this->lock($name)) {
+                $this->unlock_all($held);
+                return self::busy();
+            }
+            $held[] = $name;
+        }
+
+        try {
+            return $this->grant_locked($recipient, $kaId, $rank, $date, $givenBy, $note, $place, $recId, $courtAction, $award, $actor_id, $token, $ranks);
+        } finally {
+            $this->unlock_all($held);
+        }
+    }
+
+    /** The named lock that serialises grants of one honor (recipient, kingdom award, rank). Public for the tests. */
+    public static function grant_lock_name(int $recipient, int $ka_id, int $rank): string
+    {
+        return 'ork:grant:' . $recipient . ':' . $ka_id . ':' . $rank;
+    }
+
+    /** Steps 2 to 5 of grant_with_reconciliation, under the honor lock(s). */
+    private function grant_locked(int $recipient, int $kaId, int $rank, string $date, int $givenBy, string $note, array $place, int $recId, string $courtAction, array $award, int $actor_id, string $token, array $lockedRanks): array
+    {
+        $rec = null;
+        $duplicate = null;
+        if ($recId > 0) {
+            $rec = $this->recommendation($recId);
+            $visible = $rec !== null && (int)$rec['mundane_id'] === $recipient
+                && Ork3::$Lib->recommendationvisibility->canSeeRecId($actor_id, $recId);
+            if (!$visible) {
+                return self::invalid('recommendation_id', 'No such recommendation for this player.');
+            }
+            if (!in_array((int)$rec['rec_rank'], $lockedRanks, true)) {
+                return self::busy(); // the rec changed between the first read and the lock: let the client retry
+            }
+            if ((int)$rec['kingdomaward_id'] !== $kaId) {
+                return self::invalid('kingdom_award_id', 'The award must be the one the recommendation is for.');
+            }
+            if ((int)$rec['deleted_by'] > 0) {
+                return ['Status' => 3, 'Error' => 'Conflict', 'Detail' => 'That recommendation has already been granted or dismissed.'];
+            }
+            if ($this->holds($recipient, $kaId, $rank, null)) {
+                return ['Status' => 3, 'Error' => 'Conflict', 'Detail' => 'The player already holds this award at this rank.', 'Field' => 'recommendation_id', 'Code' => 'already_awarded'];
+            }
+        } elseif (($award['is_ladder'] || $award['is_title']) && $this->holds($recipient, $kaId, $rank, $date)) {
+            // Advisory only, read before the write (afterwards the new row would match itself). A custom award (neither
+            // ladder nor title) is legitimately repeatable and never flagged.
+            $duplicate = $date;
+        }
+
+        $noteWithheld = false;
+        if ($recId > 0 && trim($note) !== '') {
+            $gated = Ork3::$Lib->recommendationvisibility->publishable_text_for_rec($note, $recId, $recipient);
+            $noteWithheld = $gated !== $note;
+            $note = $gated;
+        }
+
+        $player = new Player();
+        $courtLines = 0;
+        $courtWarning = null;
         $this->db->BeginTrans();
         try {
-            $rec = null;
-            if ($recId > 0) {
-                $rec = $this->lock_recommendation($recId);
-                $visible = $rec !== null && (int)$rec['mundane_id'] === $recipient
-                    && Ork3::$Lib->recommendationvisibility->canSeeRecId($actor_id, $recId);
-                if (!$visible) {
-                    $this->db->RollbackTrans();
-                    return self::invalid('recommendation_id', 'No such recommendation for this player.');
-                }
-                if ((int)$rec['deleted_by'] > 0) {
-                    $this->db->RollbackTrans();
-                    return ['Status' => 3, 'Error' => 'Conflict', 'Detail' => 'That recommendation has already been granted or dismissed.'];
-                }
-            }
-
-            // 1. Advisory duplicate probe, read BEFORE the write (afterwards the new row would match itself). A custom
-            //    award (neither ladder nor title) is legitimately repeatable and never flagged.
-            $duplicate = ($award['is_ladder'] || $award['is_title']) && $this->ledger_has($recipient, $kaId, $rank, $date) ? $date : null;
-
-            // 2. A Monarchy Only recommendation's reason is never a public note.
-            $noteWithheld = false;
-            if ($recId > 0 && trim($note) !== '') {
-                $gated = Ork3::$Lib->recommendationvisibility->publishable_text_for_rec($note, $recId, $recipient);
-                $noteWithheld = $gated !== $note;
-                $note = $gated;
-            }
-
-            // 3. The grant. AddAward's result is FLAT: Status is an int, the new id is AwardId (never Status['Status']).
-            $player = new Player();
             $r = $player->AddAward([
                 'Token' => $token,
                 'RecipientId' => $recipient,
@@ -168,72 +223,78 @@ class ApiDataAwards extends Ork3
                 'Date' => $date,
                 'GivenById' => $givenBy,
                 'Note' => $note,
-                'ParkId' => $parkId,
-                'KingdomId' => $kingdomId,
-                'EventId' => $eventId,
+                'ParkId' => $place['park_id'],
+                'KingdomId' => $place['kingdom_id'],
+                'EventId' => $place['event_id'],
             ]);
+            // AddAward's result is FLAT: Status is an int, the new id is AwardId (never Status['Status']).
             $status = is_array($r) && isset($r['Status']) && !is_array($r['Status']) ? (int)$r['Status'] : 1;
             $newId = (int)($r['AwardId'] ?? 0);
-            if ($status !== 0 || $newId <= 0) {
+            if ($status !== 0) {
                 $this->db->RollbackTrans();
-                if ($status === 0) {
-                    return ['Status' => 1, 'Error' => 'Processing error', 'Detail' => 'The award was not recorded.'];
-                }
                 return ['Status' => $status, 'Error' => (string)($r['Error'] ?? ''), 'Detail' => $r['Detail'] ?? null];
             }
+            // The statement errors PDO only warns about: prove the row is there, and is the recipient's, in this transaction.
+            $written = $this->award_raw($newId);
+            if ($written === null || (int)$written['mundane_id'] !== $recipient || (int)$written['kingdomaward_id'] !== $kaId) {
+                $this->db->RollbackTrans();
+                return ['Status' => 1, 'Error' => 'Processing error', 'Detail' => 'The award was not recorded.'];
+            }
 
-            // 4. Court lines still open for this honor become given (or cancelled) and link the new award.
-            $courtLines = 0;
-            $courtWarning = null;
-            $clusterResolved = 0;
-            $clusterWarning = null;
             if ($rec !== null) {
                 try {
-                    $courtLines = (int)(new Court())->reconcileGrantForRecommendation(
-                        $recId,
-                        $newId,
-                        $givenBy,
-                        $rank,
-                        $recipient,
-                        $kaId,
-                        $courtAction,
-                        $actor_id
-                    );
+                    $courtLines = (int)(new Court())->reconcileGrantForRecommendation($recId, $newId, $givenBy, $rank, $recipient, $kaId, $courtAction, $actor_id);
                 } catch (\Throwable $e) {
                     error_log('ApiDataAwards::grant_with_reconciliation court reconcile failed (award ' . $newId . ', rec ' . $recId . '): ' . $e->getMessage());
                     $courtWarning = 'The award was recorded, but its court line could not be updated. Check the court plan.';
                 }
-
-                // 5. Resolve the recommendation's own cluster as granted (notifies its advocates).
-                $cluster = ['MundaneId' => (int)$rec['mundane_id'], 'KingdomAwardId' => (int)$rec['kingdomaward_id'], 'Rank' => (int)$rec['rec_rank']];
-                try {
-                    $res = $player->ResolveRecommendationCluster($cluster + ['Token' => $token]);
-                    $clusterResolved = (int)($res['Resolved'] ?? 0);
-                    $left = $this->live_cluster_count($cluster['MundaneId'], $cluster['KingdomAwardId'], $cluster['Rank']);
-                    if ($left > 0) {
-                        $clusterWarning = $left . ' recommendation' . ($left === 1 ? '' : 's') . ' for this award and rank '
-                            . ($left === 1 ? 'is' : 'are') . ' still open: you may not resolve ' . ($left === 1 ? 'it' : 'them') . '.';
-                    }
-                } catch (\Throwable $e) {
-                    error_log('ApiDataAwards::grant_with_reconciliation cluster resolve failed (award ' . $newId . ', rec ' . $recId . '): ' . $e->getMessage());
-                    $clusterWarning = 'The award was recorded, but its recommendations could not be closed. Resolve them by hand.';
-                }
+            }
+            $row = $this->award_row($newId);
+            if ($row === null || !$this->db->InTrans()) {
+                // A deadlock (or a lost connection) rolled the transaction back underneath us: nothing was granted.
+                $this->db->RollbackTrans();
+                return self::busy();
             }
         } catch (\Throwable $e) {
             $this->db->RollbackTrans();
             throw $e;
         }
-
         if (!$this->db->CommitTrans()) {
-            throw new \RuntimeException('ApiDataAwards::grant_with_reconciliation: the transaction did not commit');
+            return self::busy();
         }
-        $player->bustPlayerProfileCaches($recipient);
+
+        // Durable from here on: nothing below may turn the request into an error (a retry would grant again).
+        $clusterResolved = 0;
+        $clusterWarning = null;
+        if ($rec !== null) {
+            $mundane = (int)$rec['mundane_id'];
+            $recKa = (int)$rec['kingdomaward_id'];
+            $recRank = (int)$rec['rec_rank'];
+            try {
+                $res = $player->ResolveRecommendationCluster(['MundaneId' => $mundane, 'KingdomAwardId' => $recKa, 'Rank' => $recRank, 'Token' => $token]);
+                $clusterResolved = (int)($res['Resolved'] ?? 0);
+                $left = $this->live_cluster_count($mundane, $recKa, $recRank);
+                if ($left > 0) {
+                    $clusterWarning = $left . ' recommendation' . ($left === 1 ? '' : 's') . ' for this award and rank '
+                        . ($left === 1 ? 'is' : 'are') . ' still open: you may not resolve ' . ($left === 1 ? 'it' : 'them') . '.';
+                }
+            } catch (\Throwable $e) {
+                error_log('ApiDataAwards::grant_with_reconciliation cluster resolve failed (award ' . $newId . ', rec ' . $recId . '): ' . $e->getMessage());
+                $clusterWarning = 'The award was recorded, but its recommendations could not be closed. Resolve them by hand.';
+            }
+        }
+        try {
+            $player->bustPlayerProfileCaches($recipient);
+        } catch (\Throwable $e) {
+            error_log('ApiDataAwards::grant_with_reconciliation cache bust failed (award ' . $newId . '): ' . $e->getMessage());
+        }
 
         return [
             'Status' => 0,
             'Error' => 'Success',
             'Detail' => $newId,
             'AwardId' => $newId,
+            'Row' => $row,
             'DuplicateDate' => $duplicate,
             'NoteWithheld' => $noteWithheld,
             'CourtLines' => $courtLines,
@@ -265,7 +326,7 @@ class ApiDataAwards extends Ork3
         if (array_key_exists('given_by_id', $changes) && !$this->player_exists($givenBy)) {
             return self::invalid('given_by_id', 'No such player.');
         }
-        $place = $this->place_of($changes, $cur);
+        $place = $this->place_of($changes, $cur, (int)$cur['mundane_id']);
         if (isset($place['Status'])) {
             return $place;
         }
@@ -332,13 +393,18 @@ class ApiDataAwards extends Ork3
     }
 
     /**
-     * Player::RevokeAllAwards in one transaction (the domain revokes row by row with none). A player who holds no award
-     * answers success with `Revoked` 0, not the domain's InvalidParameter (P3-17).
+     * Player::RevokeAllAwards in one transaction (the domain revokes row by row with none; `ork_awards` is InnoDB). A
+     * player who holds no award answers success with `Revoked` 0, not the domain's InvalidParameter (P3-17), after the
+     * Legend check.
      *
      * @return array flat status; on success also Revoked (int)
      */
     public function revoke_all_awards(int $player_id, string $revocation, string $token): array
     {
+        // The domain's Legend refusal, first: the zero-awards answer below must not let a park officer past it.
+        if (Legend::blocksEdit((int)Ork3::$Lib->authorization->IsAuthorized($token), $player_id)) {
+            return ['Status' => 5, 'Error' => 'No authorization', 'Detail' => Legend::REFUSED];
+        }
         if ($this->held_count($player_id) === 0) {
             return ['Status' => 0, 'Error' => 'Success', 'Detail' => 0, 'Revoked' => 0];
         }
@@ -392,7 +458,7 @@ class ApiDataAwards extends Ork3
         if (array_key_exists('given_by_id', $changes) && !$this->player_exists($givenBy)) {
             return self::invalid('given_by_id', 'No such player.');
         }
-        $place = $this->place_of($changes, $cur);
+        $place = $this->place_of($changes, $cur, (int)$cur['mundane_id']);
         if (isset($place['Status'])) {
             return $place;
         }
@@ -434,11 +500,12 @@ class ApiDataAwards extends Ork3
 
     /**
      * The place of an award after a PATCH: the stored one when no place key was sent, else exactly the sent one, checked
-     * (a park's kingdom is derived from the park). Returns a 422 result on an unknown park, kingdom or event.
+     * (a park's kingdom is derived from the park; an event must be in the holder's kingdom family, and the handler has
+     * already required that the caller may see it). Returns a 422 result on an unknown park, kingdom or event.
      *
      * @return array{park_id:int,kingdom_id:int,event_id:int}|array{Status:int}
      */
-    private function place_of(array $changes, array $cur): array
+    private function place_of(array $changes, array $cur, int $holder): array
     {
         $keys = ['park_id', 'kingdom_id', 'event_id'];
         if (array_intersect($keys, array_keys($changes)) === []) {
@@ -455,7 +522,7 @@ class ApiDataAwards extends Ork3
         } elseif ($kingdom > 0 && !$this->kingdom_exists($kingdom)) {
             return self::invalid('kingdom_id', 'No such kingdom.');
         }
-        if ($event > 0 && !$this->event_exists($event)) {
+        if ($event > 0 && !$this->event_in_family($event, $holder)) {
             return self::invalid('event_id', 'No such event.');
         }
         return ['park_id' => $park, 'kingdom_id' => $kingdom, 'event_id' => $event];
@@ -521,36 +588,76 @@ class ApiDataAwards extends Ork3
         ];
     }
 
-    /** Is the same honor already on the player's ledger on that date (not revoked)? Served by idx_awards_mundane_ka_rank_date. */
-    private function ledger_has(int $player_id, int $ka_id, int $rank, string $date): bool
+    /**
+     * Does the player hold this honor (not revoked)? On that date only when $date is given (the website's advisory
+     * ledger probe), any date when null (a grant from a recommendation, P3-26 I3). Served by idx_awards_mundane_ka_rank_date.
+     */
+    private function holds(int $player_id, int $ka_id, int $rank, ?string $date): bool
     {
         $this->db->Clear();
         $this->db->pid = $player_id;
         $this->db->ka = $ka_id;
         $this->db->rnk = $rank;
-        $this->db->d = $date;
+        if ($date !== null) {
+            $this->db->d = $date;
+        }
         $rs = $this->db->DataSet(
             'SELECT aw.awards_id FROM ' . DB_PREFIX . 'awards aw WHERE aw.mundane_id = :pid AND aw.kingdomaward_id = :ka AND aw.rank = :rnk'
-            . ' AND aw.date = :d AND (aw.revoked = 0 OR aw.revoked IS NULL) LIMIT 1'
+            . ($date !== null ? ' AND aw.date = :d' : '') . ' AND (aw.revoked = 0 OR aw.revoked IS NULL) LIMIT 1'
         );
-        $this->assertOk($rs, 'ledger_has');
+        $this->assertOk($rs, 'holds');
         return (bool)($rs && $rs->Next());
     }
 
-    /** The recommendation row, locked for the rest of the transaction. */
-    private function lock_recommendation(int $rec_id): ?array
+    /**
+     * The recommendation row. `ork_recommendations` is MyISAM: no row lock or rollback exists for it, so callers read it
+     * under the honor's named lock (grant_lock_name) to serialise.
+     */
+    private function recommendation(int $rec_id): ?array
     {
         $this->db->Clear();
         $this->db->rid = $rec_id;
         $rs = $this->db->DataSet(
             'SELECT r.recommendations_id, r.mundane_id, r.kingdomaward_id, COALESCE(r.rank, 0) AS rec_rank, COALESCE(r.deleted_by, 0) AS deleted_by'
-            . ' FROM ' . DB_PREFIX . 'recommendations r WHERE r.recommendations_id = :rid FOR UPDATE'
+            . ' FROM ' . DB_PREFIX . 'recommendations r WHERE r.recommendations_id = :rid'
         );
-        $this->assertOk($rs, 'lock_recommendation');
+        $this->assertOk($rs, 'recommendation');
         if (!$rs || !$rs->Next()) {
             return null;
         }
         return $rs->CurrentFieldSet();
+    }
+
+    /** GET_LOCK with LOCK_WAIT seconds; false when not granted in time. */
+    private function lock(string $name): bool
+    {
+        $this->db->Clear();
+        $this->db->lname = $name;
+        $rs = $this->db->DataSet('SELECT GET_LOCK(:lname, ' . (int)self::LOCK_WAIT . ') AS got');
+        $this->assertOk($rs, 'lock');
+        return $rs && $rs->Next() && (int)$rs->CurrentFieldSet()['got'] === 1;
+    }
+
+    /** Releases the named locks; never throws (it runs in `finally`, after a grant may already be durable). */
+    private function unlock_all(array $names): void
+    {
+        foreach (array_reverse($names) as $name) {
+            try {
+                $this->db->Clear();
+                $this->db->lname = (string)$name;
+                $rs = $this->db->DataSet('SELECT RELEASE_LOCK(:lname) AS released');
+                if ($rs) {
+                    $rs->Next();
+                }
+            } catch (\Throwable $e) {
+                error_log('ApiDataAwards: RELEASE_LOCK(' . $name . ') failed: ' . $e->getMessage());
+            }
+        }
+    }
+
+    private static function busy(): array
+    {
+        return ['Status' => 1, 'Error' => 'Busy', 'Detail' => null, 'Busy' => true];
     }
 
     /** Live recommendations left in a (recipient, kingdom award, rank) cluster (Player::LiveRecommendationClause). */
@@ -578,9 +685,25 @@ class ApiDataAwards extends Ork3
         return $this->one('SELECT kingdom_id AS id FROM ' . DB_PREFIX . 'kingdom WHERE kingdom_id = :id', $kingdom_id) > 0;
     }
 
-    private function event_exists(int $event_id): bool
+    /** The event exists and its kingdom has the same root as the player's home kingdom (P3-26 M4). */
+    private function event_in_family(int $event_id, int $player_id): bool
     {
-        return $this->one('SELECT event_id AS id FROM ' . DB_PREFIX . 'event WHERE event_id = :id', $event_id) > 0;
+        if ($event_id <= 0 || $player_id <= 0) {
+            return false;
+        }
+        $this->db->Clear();
+        $this->db->eid = $event_id;
+        $this->db->pid = $player_id;
+        $rs = $this->db->DataSet(
+            'SELECT e.event_id FROM ' . DB_PREFIX . 'event e'
+            . ' JOIN ' . DB_PREFIX . 'kingdom ek ON ek.kingdom_id = e.kingdom_id'
+            . ' JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = :pid'
+            . ' JOIN ' . DB_PREFIX . 'kingdom hk ON hk.kingdom_id = m.kingdom_id'
+            . ' WHERE e.event_id = :eid'
+            . ' AND COALESCE(NULLIF(ek.parent_kingdom_id, 0), ek.kingdom_id) = COALESCE(NULLIF(hk.parent_kingdom_id, 0), hk.kingdom_id)'
+        );
+        $this->assertOk($rs, 'event_in_family');
+        return (bool)($rs && $rs->Next());
     }
 
     /** The park's kingdom, 0 when there is no such park. */
