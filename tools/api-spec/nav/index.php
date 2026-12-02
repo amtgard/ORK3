@@ -72,6 +72,7 @@ return [
         'section' => 'Surveys and tests',
         'tags' => [
             'survey-building',
+            'survey-pages-and-questions',
             'taking-surveys',
             'survey-results-and-credit',
             'qualification-test-setup',
