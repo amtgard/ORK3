@@ -1,0 +1,435 @@
+<?php
+
+declare(strict_types=1);
+
+require_once dirname(__DIR__, 3) . '/Support/W17CourtRunFixture.php';
+
+/**
+ * W-17.3 (POST /courts/{court_id}/finalize). Run `php tools/api-spec/build.php` first: assertBoundary reads the built spec.
+ *
+ * World: W17CourtRunFixture. The court under test is the W-16 world's published kingdom court ($w->court, dated 2030-05-06, with
+ * line1 planned and line2 announced); each test stages its own lines. Every count is scoped to the fixture's players and courts.
+ */
+final class CourtFinalizeWriteTest extends ApiTestCase
+{
+    private const KEY = ['key_type' => 'secret', 'scopes' => ['courts:write']];
+    private const COURT_DATE = '2030-05-06';
+
+    private ApiFactsFixture $fx;
+    private W17CourtRunFixture $r;
+    private W16CourtsWriteFixture $w;
+    /** @var list<string> */
+    private array $idem = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->fx = new ApiFactsFixture($this->pdo);
+        $this->r = new W17CourtRunFixture($this->fx, $this->pdo);
+        $this->w = $this->r->w;
+    }
+
+    protected function tearDown(): void
+    {
+        foreach ($this->idem as $k) {
+            $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'api_idempotency WHERE idem_key_hash = ?')->execute([hash('sha256', $k)]);
+        }
+        if (isset($this->r)) {
+            $this->r->cleanup();
+            unset($this->r, $this->w, $this->fx);
+        }
+        parent::tearDown();
+    }
+
+    private function key(): string
+    {
+        return $this->idem[] = 'w17-fin-' . bin2hex(random_bytes(8));
+    }
+
+    /** POST finalize with a fresh Idempotency-Key unless $idem is given ('' sends none). */
+    private function finalize(int $court, ?int $actor, ?array $body = ['skip_remaining' => false], ?string $idem = null, array $key = self::KEY): \Ork\Api\Kernel\Response
+    {
+        $idem ??= $this->key();
+        $headers = $idem === '' ? [] : ['Idempotency-Key' => $idem];
+        return $this->call('POST', "/v2/courts/$court/finalize", ['key' => $key, 'headers' => $headers]
+            + ($body !== null ? ['body' => $body] : []) + ($actor !== null ? ['actor' => $actor] : []));
+    }
+
+    /** @return array<int,array<string,mixed>> the response's line results by line id */
+    private function results(\Ork\Api\Kernel\Response $r): array
+    {
+        return array_column($this->json($r)['data']['lines'], null, 'line_id');
+    }
+
+    /** A direct wrapper whose locks never wait, and whose cluster resolve can be made to fail. */
+    private function wrapper(bool $failCluster = false): ApiDataCourts
+    {
+        return new class ($failCluster) extends ApiDataCourts {
+            public function __construct(private bool $failCluster)
+            {
+                parent::__construct();
+            }
+
+            protected function lock_wait(): int
+            {
+                return 0;
+            }
+
+            protected function resolve_cluster(array $request): array
+            {
+                if ($this->failCluster) {
+                    throw new RuntimeException('cluster store unavailable');
+                }
+                return parent::resolve_cluster($request);
+            }
+        };
+    }
+
+    // ---- boundary ---------------------------------------------------------------------------------------------------
+
+    public function testBoundaryCases(): void
+    {
+        $this->assertBoundary('finalizeCourt', ['court_id' => $this->w->court], ['skip_remaining' => false], null, ['Idempotency-Key' => $this->key()]);
+    }
+
+    // ---- the happy path ---------------------------------------------------------------------------------------------
+
+    public function testFinalizeCommitsEveryStagedLineResolvesTheClusterAndCompletesTheCourt(): void
+    {
+        $w = $this->w;
+        $recA = $this->r->rec($w->recipient, $this->r->ladderKa, 3, 'Fought well');
+        $sibling = $this->r->rec($w->recipient, $this->r->ladderKa, 3, 'Also fought well');
+        $a = $this->r->staged($w->court, ['kingdomaward_id' => $this->r->ladderKa, 'rank' => 3, 'recommendations_id' => $recA, 'public_comment' => 'For valour.']);
+        $b = $this->r->staged($w->court, ['rank' => 1]);
+        $r = $this->finalize($w->court, $w->officer);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'CourtFinalization');
+        $d = $this->json($r)['data'];
+        $this->assertTrue($d['completed']);
+        $this->assertSame('complete', $d['status']);
+        $this->assertSame(2, $d['committed']);
+        $this->assertSame(0, $d['cancelled']);
+        $this->assertSame([], $d['cluster_warnings']);
+        $res = $this->results($r);
+        $this->assertSame([$a, $b], array_keys($res), 'every staged line, in running order');
+        $awards = $this->r->awardsOf($w->recipient);
+        $this->assertCount(2, $awards);
+        foreach ([$a, $b] as $line) {
+            $this->assertSame('ok', $res[$line]['result']);
+            $this->assertNull($res[$line]['code']);
+            $row = $w->lineRow($line);
+            $this->assertSame('given', $row['status']);
+            $this->assertSame((string) $res[$line]['player_award_id'], (string) $row['award_id']);
+        }
+        $byId = array_column($awards, null, 'awards_id');
+        $granted = $byId[$res[$a]['player_award_id']];
+        $this->assertSame(self::COURT_DATE, $granted['date']);
+        $this->assertSame((string) $this->r->monarch, (string) $granted['given_by_id']);
+        $this->assertSame((string) $w->officer, (string) $granted['by_whom_id']);
+        $this->assertSame('For valour.', $granted['note']);
+        $this->assertSame('3', (string) $granted['rank']);
+        // The line's own recommendation and its sibling in the cluster are closed.
+        $this->assertNotNull($this->r->recRow($recA)['deleted_by']);
+        $this->assertNotNull($this->r->recRow($sibling)['deleted_by']);
+        // Planned and announced lines are left as they were; the court records who finalized it.
+        $this->assertSame('planned', $w->lineRow($w->line1)['status']);
+        $this->assertSame('announced', $w->lineRow($w->line2)['status']);
+        $court = $w->courtRow($w->court);
+        $this->assertSame('complete', $court['status']);
+        $this->assertSame((string) $w->officer, (string) $court['finalized_by']);
+        $this->assertNotNull($court['finalized_at']);
+    }
+
+    public function testSkipRemainingCancelsEveryUnresolvedLineFirst(): void
+    {
+        $w = $this->w;
+        $staged = $this->r->staged($w->court);
+        $r = $this->finalize($w->court, $w->officer, ['skip_remaining' => true]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $d = $this->json($r)['data'];
+        $this->assertTrue($d['completed']);
+        $this->assertSame(2, $d['cancelled']);
+        $this->assertSame('cancelled', $w->lineRow($w->line1)['status']);
+        $this->assertSame('cancelled', $w->lineRow($w->line2)['status']);
+        $this->assertSame('given', $w->lineRow($staged)['status']);
+    }
+
+    public function testAnEmptyBodyFinalizesWithoutSkipping(): void
+    {
+        $w = $this->w;
+        $r = $this->finalize($w->court, $w->officer, null);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertTrue($this->json($r)['data']['completed']);
+        $this->assertSame([], $this->json($r)['data']['lines']);
+        $this->assertSame('planned', $w->lineRow($w->line1)['status']);
+    }
+
+    // ---- partial success and re-runs --------------------------------------------------------------------------------
+
+    public function testPartialSuccessIsA200WithPerLineErrorsAndAReRunNeverGrantsTwice(): void
+    {
+        $w = $this->w;
+        $ok = $this->r->staged($w->court);
+        $outside = $this->r->staged($w->court, ['mundane_id' => $this->r->farRecipient, 'rank' => 2]);
+        $noGiver = $this->r->staged($w->court, ['given_by_mundane_id' => 0, 'rank' => 4]);
+        $closed = $this->r->staged($w->court, ['recommendations_id' => $w->deletedRec, 'rank' => 5]);
+        $r = $this->finalize($w->court, $w->officer);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'CourtFinalization');
+        $d = $this->json($r)['data'];
+        $this->assertFalse($d['completed']);
+        $this->assertSame('published', $d['status']);
+        $this->assertSame(1, $d['committed']);
+        $res = $this->results($r);
+        $this->assertSame('ok', $res[$ok]['result']);
+        foreach ([$outside => 'not_authorized', $noGiver => 'no_giver', $closed => 'recommendation_closed'] as $line => $code) {
+            $this->assertSame('error', $res[$line]['result'], "line $line");
+            $this->assertSame($code, $res[$line]['code'], "line $line");
+            $this->assertNull($res[$line]['player_award_id']);
+            $this->assertNotSame('', (string) $res[$line]['detail']);
+            $this->assertSame('staged', $w->lineRow($line)['status'], 'a failed line stays staged for a retry');
+        }
+        $this->assertNotNull($w->lineRow($outside)['last_finalize_error'], 'the domain records why the commit failed');
+        $this->assertSame('published', $w->courtRow($w->court)['status']);
+        $this->assertSame([], $this->r->awardsOf($this->r->farRecipient));
+        // A re-run with a new key (not a replay) retries only what is still staged: the committed line is never granted again.
+        $again = $this->finalize($w->court, $w->officer);
+        $this->assertSame(200, $again->status);
+        $res2 = $this->results($again);
+        $this->assertArrayNotHasKey($ok, $res2);
+        $this->assertSame([$outside, $noGiver, $closed], array_keys($res2));
+        $this->assertCount(1, $this->r->awardsOf($w->recipient));
+        // Skipping the failed lines lets the court complete.
+        foreach ([$outside, $noGiver, $closed] as $line) {
+            $this->pdo->prepare('UPDATE ' . DB_PREFIX . "court_award SET status = 'cancelled' WHERE court_award_id = ?")->execute([$line]);
+        }
+        $done = $this->json($this->finalize($w->court, $w->officer))['data'];
+        $this->assertTrue($done['completed']);
+        $this->assertSame('complete', $w->courtRow($w->court)['status']);
+        $this->assertCount(1, $this->r->awardsOf($w->recipient));
+    }
+
+    public function testAGivenLineWithNoAwardIsReportedForReviewAndNeverGranted(): void
+    {
+        $w = $this->w;
+        $orphan = $this->r->line($w->court, ['status' => 'given', 'given_by_mundane_id' => $this->r->monarch, 'rank' => 6, 'row_version' => 3]);
+        $staged = $this->r->staged($w->court);
+        foreach ([1, 2] as $run) {
+            $r = $this->finalize($w->court, $w->officer);
+            $this->assertSame(200, $r->status, (string) $r->body);
+            $d = $this->json($r)['data'];
+            $res = $this->results($r);
+            $this->assertFalse($d['completed'], "run $run");
+            $this->assertSame('error', $res[$orphan]['result']);
+            $this->assertSame('needs_review', $res[$orphan]['code']);
+            $this->assertSame('given', $w->lineRow($orphan)['status']);
+            $this->assertNull($w->lineRow($orphan)['award_id']);
+        }
+        // One grant only: the staged line's. The orphan's rank 6 never reached the record.
+        $awards = $this->r->awardsOf($w->recipient);
+        $this->assertCount(1, $awards);
+        $this->assertSame((string) $w->lineRow($staged)['award_id'], (string) $awards[0]['awards_id']);
+        $this->assertSame('published', $w->courtRow($w->court)['status']);
+    }
+
+    public function testTheSameHonorTwiceInOneRunIsCommittedOnce(): void
+    {
+        $w = $this->w;
+        $first = $this->r->staged($w->court, ['rank' => 2, 'sort_order' => 60]);
+        $second = $this->r->staged($w->court, ['rank' => 2, 'sort_order' => 70]);
+        $r = $this->finalize($w->court, $w->officer);
+        $res = $this->results($r);
+        $this->assertSame('ok', $res[$first]['result']);
+        $this->assertSame('duplicate', $res[$second]['result']);
+        $this->assertSame('same_court', $res[$second]['code']);
+        $this->assertSame($first, $res[$second]['duplicate_of_line_id']);
+        $this->assertSame('cancelled', $w->lineRow($second)['status']);
+        $this->assertTrue($this->json($r)['data']['completed']);
+        $this->assertCount(1, $this->r->awardsOf($w->recipient));
+    }
+
+    public function testAnHonorAlreadyOnTheRecordForTheCourtDateIsCancelledNotGrantedAgain(): void
+    {
+        $w = $this->w;
+        $awardId = (int) $this->pdo->query('SELECT award_id FROM ' . DB_PREFIX . 'kingdomaward WHERE kingdomaward_id = ' . $w->ka)->fetchColumn();
+        $this->fx->insert('awards', ['mundane_id' => $w->recipient, 'kingdomaward_id' => $w->ka, 'award_id' => $awardId, 'rank' => 1, 'date' => self::COURT_DATE, 'given_by_id' => $this->r->monarch, 'revoked' => 0]);
+        $line = $this->r->staged($w->court, ['rank' => 1]);
+        $r = $this->finalize($w->court, $w->officer);
+        $res = $this->results($r);
+        $this->assertSame('duplicate', $res[$line]['result']);
+        $this->assertSame('ledger', $res[$line]['code']);
+        $this->assertNull($res[$line]['duplicate_of_line_id']);
+        $this->assertSame('cancelled', $w->lineRow($line)['status']);
+        $this->assertCount(1, $this->r->awardsOf($w->recipient));
+        $this->assertTrue($this->json($r)['data']['completed']);
+    }
+
+    // ---- racing an API grant of the same honor ----------------------------------------------------------------------
+
+    public function testAFinalizeWhileAnApiGrantHoldsTheHonorWaitsItsTurnAndGrantsOnce(): void
+    {
+        $w = $this->w;
+        $rec = $this->r->rec($w->recipient, $this->r->ladderKa, 3);
+        $line = $this->r->staged($w->court, ['kingdomaward_id' => $this->r->ladderKa, 'rank' => 3, 'recommendations_id' => $rec]);
+        $other = new PDO(sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8', DB_HOSTNAME, DB_PORT, DB_DATABASE), DB_USERNAME, DB_PASSWORD, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        $name = ApiDataAwards::grant_lock_name($w->recipient, $this->r->ladderKa, 3);
+        $this->assertSame(1, (int) $other->query("SELECT GET_LOCK('$name', 0)")->fetchColumn(), 'the second connection holds the honor, as a W-03 grant does');
+        try {
+            $token = $this->sessions->seedSession($w->officer);
+            $out = $this->wrapper()->finalize_court($w->court, $w->officer, $token, false);
+            $this->assertSame(0, $out['Status']);
+            $this->assertFalse($out['Detail']['completed']);
+            $this->assertSame(['error', 'busy'], [$out['Detail']['lines'][0]['result'], $out['Detail']['lines'][0]['code']]);
+            $this->assertSame('staged', $w->lineRow($line)['status'], 'never claimed while another holds the honor');
+            $this->assertSame([], $this->r->awardsOf($w->recipient));
+        } finally {
+            $other->query("SELECT RELEASE_LOCK('$name')")->fetchColumn();
+        }
+        $r = $this->finalize($w->court, $w->officer);
+        $this->assertSame('ok', $this->results($r)[$line]['result']);
+        $this->assertCount(1, $this->r->awardsOf($w->recipient));
+        $this->assertSame(1, (int) $other->query("SELECT GET_LOCK('$name', 0)")->fetchColumn(), 'finalize released the honor');
+        $other->query("SELECT RELEASE_LOCK('$name')")->fetchColumn();
+    }
+
+    public function testAnApiGrantOfTheSameRecommendationFirstLeavesFinalizeNothingToGrant(): void
+    {
+        $w = $this->w;
+        $rec = $this->r->rec($w->recipient, $this->r->ladderKa, 3);
+        $line = $this->r->staged($w->court, ['kingdomaward_id' => $this->r->ladderKa, 'rank' => 3, 'recommendations_id' => $rec]);
+        $g = $this->grant($rec);
+        $this->assertSame(201, $g->status, (string) $g->body);
+        $this->assertSame('given', $w->lineRow($line)['status'], 'the grant reconciled the staged line');
+        $r = $this->finalize($w->court, $w->officer);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertArrayNotHasKey($line, $this->results($r));
+        $this->assertTrue($this->json($r)['data']['completed']);
+        $this->assertCount(1, $this->r->awardsOf($w->recipient));
+    }
+
+    public function testFinalizeFirstLeavesAnApiGrantOfTheSameRecommendationNothingToGrant(): void
+    {
+        $w = $this->w;
+        $rec = $this->r->rec($w->recipient, $this->r->ladderKa, 3);
+        $line = $this->r->staged($w->court, ['kingdomaward_id' => $this->r->ladderKa, 'rank' => 3, 'recommendations_id' => $rec]);
+        $this->assertSame('ok', $this->results($this->finalize($w->court, $w->officer))[$line]['result']);
+        $this->assertProblem($this->grant($rec), 409, 'conflict');
+        $this->assertCount(1, $this->r->awardsOf($w->recipient));
+    }
+
+    private function grant(int $rec): \Ork\Api\Kernel\Response
+    {
+        $w = $this->w;
+        return $this->call('POST', "/v2/players/{$w->recipient}/awards", [
+            'key' => ['key_type' => 'secret', 'scopes' => ['awards:write', 'players:read']],
+            'actor' => $w->officer,
+            'headers' => ['Idempotency-Key' => $this->key()],
+            'body' => ['kingdom_award_id' => $this->r->ladderKa, 'rank' => 3, 'date' => self::COURT_DATE, 'given_by_id' => $this->r->monarch,
+                'kingdom_id' => $w->kingdom, 'recommendation_id' => $rec, 'court_action' => 'leave'],
+        ]);
+    }
+
+    // ---- cluster warnings -------------------------------------------------------------------------------------------
+
+    public function testAClusterResolveFailureIsAWarningAndNeverUndoesTheGrant(): void
+    {
+        $w = $this->w;
+        $sibling = $this->r->rec($w->recipient, $this->r->ladderKa, 3);
+        $line = $this->r->staged($w->court, ['kingdomaward_id' => $this->r->ladderKa, 'rank' => 3]);
+        $out = $this->wrapper(true)->finalize_court($w->court, $w->officer, $this->sessions->seedSession($w->officer), false);
+        $this->assertSame(0, $out['Status']);
+        $this->assertTrue($out['Detail']['completed'], 'cluster cleanup is best-effort');
+        $this->assertSame('ok', $out['Detail']['lines'][0]['result']);
+        $this->assertSame([['player_id' => $w->recipient, 'kingdom_award_id' => $this->r->ladderKa, 'rank' => 3, 'code' => 'failed']],
+            array_map(static fn (array $c): array => array_intersect_key($c, array_flip(['player_id', 'kingdom_award_id', 'rank', 'code'])), $out['Detail']['cluster_warnings']));
+        $this->assertNull($this->r->recRow($sibling)['deleted_by'], 'the sibling is still live');
+        $this->assertSame('given', $w->lineRow($line)['status']);
+        $this->assertCount(1, $this->r->awardsOf($w->recipient));
+    }
+
+    public function testAHiddenRecommendationInTheClusterIsLeftAloneAndNotReported(): void
+    {
+        $w = $this->w;
+        $visible = $this->r->rec($w->recipient, $w->ka, 1, 'Public praise');
+        $hidden = $this->r->rec($w->recipient, $w->ka, 1, "HIDDEN{$w->tag}", 2);
+        $line = $this->r->staged($w->parkCourt, ['rank' => 1]);
+        // The park officer cannot see a kingdom-level Monarchy Only recommendation.
+        $r = $this->finalize($w->parkCourt, $w->parkOfficer);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $d = $this->json($r)['data'];
+        $this->assertSame('ok', $this->results($r)[$line]['result']);
+        $this->assertSame([], $d['cluster_warnings']);
+        $this->assertStringNotContainsString("HIDDEN{$w->tag}", (string) $r->body);
+        $this->assertNotNull($this->r->recRow($visible)['deleted_by']);
+        $this->assertNull($this->r->recRow($hidden)['deleted_by']);
+    }
+
+    // ---- refusals ---------------------------------------------------------------------------------------------------
+
+    public function testFinalizeRefusesDraftCompleteUnknownAndOutsidersAndChangesNothing(): void
+    {
+        $w = $this->w;
+        $this->r->staged($w->court);
+        $this->r->staged($w->draft);
+        $before = $this->r->snapshot();
+        $this->assertProblem($this->finalize($w->draft, $w->officer), 409, 'conflict');
+        $this->assertProblem($this->finalize($w->done, $w->officer), 409, 'conflict');
+        foreach ([$w->stranger, $w->farOfficer, $w->parkOfficer] as $outsider) {
+            $this->assertProblem($this->finalize($w->court, $outsider), 403, 'forbidden');
+        }
+        $this->assertProblem($this->finalize($w->far, $w->officer), 403, 'forbidden');
+        $this->assertProblem($this->finalize(2147000000, $w->officer), 404, 'not_found');
+        $this->assertProblem($this->finalize($w->court, $w->officer, ['skip_remaining' => true, 'force' => true]), 422, 'validation_failed');
+        $this->assertProblem($this->finalize($w->court, $w->officer, ['skip_remaining' => 'yes']), 422, 'validation_failed');
+        $this->assertProblem($this->finalize($w->court, $w->officer, ['skip_remaining' => false], ''), 400, 'idempotency_key_required');
+        $this->assertSame($before, $this->r->snapshot());
+        $this->assertSame('published', $w->courtRow($w->court)['status']);
+    }
+
+    public function testAReplayWithTheSameKeyReturnsTheSameAnswerAndGrantsOnce(): void
+    {
+        $w = $this->w;
+        $line = $this->r->staged($w->court);
+        $idem = $this->key();
+        $first = $this->finalize($w->court, $w->officer, ['skip_remaining' => false], $idem);
+        $second = $this->finalize($w->court, $w->officer, ['skip_remaining' => false], $idem);
+        $this->assertSame(200, $first->status, (string) $first->body);
+        $this->assertSame(200, $second->status);
+        $this->assertSame('true', $this->header($second, 'Idempotent-Replayed'));
+        $this->assertSame($this->json($first)['data'], $this->json($second)['data']);
+        $this->assertSame('ok', $this->results($second)[$line]['result']);
+        $this->assertCount(1, $this->r->awardsOf($w->recipient));
+        $this->assertProblem($this->finalize($w->court, $w->officer, ['skip_remaining' => true], $idem), 422, 'idempotency_key_reuse');
+    }
+
+    public function testARunWithoutTheKeyOnAFinalizedCourtIs409AndGrantsNothing(): void
+    {
+        $w = $this->w;
+        $this->r->staged($w->court);
+        $this->assertTrue($this->json($this->finalize($w->court, $w->officer))['data']['completed']);
+        $before = $this->r->snapshot();
+        $this->assertProblem($this->finalize($w->court, $w->officer), 409, 'conflict');
+        $this->assertSame($before, $this->r->snapshot());
+        $this->assertCount(1, $this->r->awardsOf($w->recipient));
+    }
+
+    public function testAnActingKeyFinalizesAsItsOwner(): void
+    {
+        $w = $this->w;
+        $key = ['key_type' => 'secret', 'scopes' => ['courts:write'], 'acts_as_owner' => 1, 'owner_mundane_id' => $w->officer];
+        $far = ['key_type' => 'secret', 'scopes' => ['courts:write'], 'acts_as_owner' => 1, 'owner_mundane_id' => $w->farOfficer];
+        $this->r->staged($w->court);
+        $before = $this->r->snapshot();
+        $this->assertProblem($this->finalize($w->court, null, ['skip_remaining' => false], null, $far), 403, 'forbidden');
+        $this->assertSame($before, $this->r->snapshot());
+        $r = $this->finalize($w->court, null, ['skip_remaining' => false], null, $key);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertTrue($this->json($r)['data']['completed']);
+        $audit = array_values(array_filter($this->auditRows((string) $this->lastRequest->requestId), static fn (array $a): bool => $a['event'] === 'request.write'));
+        $this->assertCount(1, $audit);
+        $this->assertSame((string) $w->officer, (string) $audit[0]['actor_mundane_id']);
+        $this->assertSame('finalizeCourt', $audit[0]['operation']);
+        $this->assertSame((string) $w->officer, (string) $this->r->awardsOf($w->recipient)[0]['by_whom_id'], 'the grant is entered by the owner');
+        $this->assertSame((string) $w->officer, (string) $w->courtRow($w->court)['finalized_by']);
+    }
+}

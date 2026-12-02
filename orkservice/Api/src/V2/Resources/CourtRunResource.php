@@ -36,7 +36,7 @@ use Ork\Api\V2\Support\CourtReadBack;
  *   skip_line           Court::skipAward (bool, versioned): 0 -> 200 line; -1 -> 404; 3 (given, complete or draft court) -> 409, `Stale` -> 412.
  *   bulk_stage          Court::getCourtGiverOptions, bulkStagePlanned (count), countStagedAwards: 0 -> 200 outcome; -1 -> 404; 3 (complete
  *                       or draft court, no default giver, a Legend default giver at a court held today or later) -> 409.
- *   prepopulate         Court::getUngrantedFromLastCourt, getCourtAwardKeys, addAward per row (agenda row or false): 0 -> 200 outcome;
+ *   prepopulate_court   Court::getUngrantedFromLastCourt, getCourtAwardKeys, addAward per row (agenda row or false): 0 -> 200 outcome;
  *                       -1 -> 404; 3 (complete or draft court) -> 409. A refused row is counted as skipped, never an error.
  *   pass_line_to_local  Player::SetRecommendationPassedToLocal (FLAT: 0; 5 refused; 4 hidden or unknown recommendation, answered 5) then
  *                       Court::removeAward (bool): 0 -> 204; -1 -> 404; 3 (walk-on, staged, given or skipped line, closed recommendation,
@@ -268,7 +268,7 @@ final class CourtRunResource
     public function createCourtPrepopulation(Request $request, Context $ctx): Result
     {
         $courtId = $request->params['court_id'];
-        $d = DomainResult::flat($ctx->domain(\ApiDataCourts::class)->prepopulate($ctx->actorId(), $courtId))->orThrow()->detail();
+        $d = DomainResult::flat($ctx->domain(\ApiDataCourts::class)->prepopulate_court($ctx->actorId(), $courtId))->orThrow()->detail();
 
         return Result::ok([
             'added' => (int) $d['added'],

@@ -10,7 +10,8 @@ require_once __DIR__ . '/W16CourtsWriteFixture.php';
  *   $monarch      a player of $w->kingdom seated as the kingdom's Monarch (the court's default giver)
  *   $farRecipient a player homed in the far kingdom, outside the kingdom officer's authority
  *   $ladderKa     a kingdom award of $w->kingdom whose base award is a ladder award (Order of the Rose)
- *   and a kingdom CREATE grant for $w->officer (granting awards and passing recommendations down need create; $w->recorder keeps edit only)
+ *   and CREATE grants for $w->officer (kingdom) and $w->parkOfficer (park): granting awards needs create over the recipient's park, and
+ *   passing a recommendation down needs kingdom create; $w->recorder keeps kingdom edit only
  *
  * Every award, notification and DangerAudit row the routes write for the world's players is removed by cleanup(), by fixture player
  * ids, before the W-16 world's own cleanup; never by a whole-table count.
@@ -31,6 +32,7 @@ final class W17CourtRunFixture
         $this->farRecipient = $fx->player(['persona' => "{$w->tag} FarRecipient", 'kingdom_id' => $w->farKingdom, 'park_id' => $w->farPark] + $plain);
         $fx->insert('officer', ['kingdom_id' => $w->kingdom, 'park_id' => 0, 'mundane_id' => $this->monarch, 'role' => 'Monarch', 'system' => 0, 'authorization_id' => 0]);
         $fx->insert('authorization', ['mundane_id' => $w->officer, 'kingdom_id' => $w->kingdom, 'park_id' => 0, 'event_id' => 0, 'unit_id' => 0, 'role' => 'create']);
+        $fx->insert('authorization', ['mundane_id' => $w->parkOfficer, 'kingdom_id' => 0, 'park_id' => $w->park, 'event_id' => 0, 'unit_id' => 0, 'role' => 'create']);
         $ladder = (int) $pdo->query('SELECT award_id FROM ' . DB_PREFIX . 'award WHERE is_ladder = 1 ORDER BY award_id LIMIT 1')->fetchColumn();
         $this->ladderKa = $fx->insert('kingdomaward', ['kingdom_id' => $w->kingdom, 'award_id' => $ladder, 'name' => "{$w->tag} Rose"]);
     }
