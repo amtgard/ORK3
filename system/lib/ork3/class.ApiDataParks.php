@@ -143,6 +143,20 @@ class ApiDataParks extends Ork3
         return array_slice($hits, 0, $limit);
     }
 
+    /**
+     * The kingdom a park title belongs to, null when there is no such title. Used to prove a title id in a write body
+     * belongs to the park's kingdom (CreatePark and SetParkDetails do not check it themselves).
+     */
+    public function park_title_kingdom(int $park_title_id): ?int
+    {
+        $this->db->Clear();
+        $this->db->tid = $park_title_id;
+        $rs = $this->db->DataSet('SELECT kingdom_id FROM ' . DB_PREFIX . 'parktitle WHERE parktitle_id = :tid');
+        $this->assertOk($rs, 'park_title_kingdom');
+
+        return ($rs && $rs->Next()) ? (int)$rs->kingdom_id : null;
+    }
+
     /** A failed query never returns false (db->query() contract): read the SQLSTATE and throw. */
     private function assertOk($rs, string $what): void
     {

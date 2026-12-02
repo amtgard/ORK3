@@ -12,7 +12,7 @@ use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
-use Ork\Api\V2\Support\OfficerRoles;
+use Ork\Api\V2\Support\ParkMapping;
 
 /**
  * Parks family, read side (catalog section 5): search, one park, its recurring days and its officers.
@@ -89,39 +89,8 @@ final class ParksResource
     public function get(Request $request, Context $ctx): Result
     {
         $parkId = $request->params['park_id'];
-        $this->requirePark($ctx, $parkId);
 
-        $park = $ctx->domain(\Park::class);
-        // Both return a NESTED status; a failure after the existence check is a real error, not a 404.
-        $d = DomainResult::nested($park->GetParkDetails(['ParkId' => $parkId]))->orThrow()->payload();
-        $short = DomainResult::nested($park->GetParkShortInfo(['ParkId' => $parkId]))->orThrow()->payload();
-        $kingdom = (array) ($short['KingdomInfo'] ?? []);
-        $heraldry = '';
-        if ((int) ($d['HasHeraldry'] ?? 0) === 1) {
-            $heraldry = (string) ($ctx->domain(\Heraldry::class)->GetHeraldryUrl(['Type' => 'Park', 'Id' => $parkId])['Url'] ?? '');
-        }
-        [$lat, $lng] = self::latLng($d['Location'] ?? null);
-
-        return Result::ok([
-            'park_id' => $parkId,
-            'name' => (string) ($d['ParkName'] ?? ''),
-            'abbreviation' => self::text($d['Abbreviation'] ?? null),
-            'kingdom_id' => self::id($d['KingdomId'] ?? null),
-            'kingdom_name' => self::text($kingdom['KingdomName'] ?? null),
-            'active' => ($d['Active'] ?? '') === 'Active',
-            'park_title' => self::text($d['ParkTitle'] ?? null),
-            'heraldry_url' => self::text($heraldry),
-            'website_url' => self::text($d['Url'] ?? null),
-            'address' => self::text($d['Address'] ?? null),
-            'city' => self::text($d['City'] ?? null),
-            'province' => self::text($d['Province'] ?? null),
-            'postal_code' => self::text($d['PostalCode'] ?? null),
-            'map_url' => self::text($d['MapUrl'] ?? null),
-            'latitude' => $lat,
-            'longitude' => $lng,
-            'directions' => self::plain($d['Directions'] ?? null),
-            'description' => self::plain($d['Description'] ?? null),
-        ], 'Park', Subject::park($parkId));
+        return Result::ok(ParkMapping::park($ctx, $parkId), 'Park', Subject::park($parkId));
     }
 
     #[OA\Get(
@@ -147,17 +116,7 @@ final class ParksResource
         $parkId = $request->params['park_id'];
         $this->requirePark($ctx, $parkId);
 
-        // GetParkDays answers status 4 (InvalidParameter) when the park has no days; the park exists (checked
-        // above), so that is an empty list. Any other non-zero status is a real failure.
-        $raw = $ctx->domain(\Park::class)->GetParkDays(['ParkId' => $parkId]);
-        $days = [];
-        if ((int) ($raw['Status']['Status'] ?? 1) === 0) {
-            $days = (array) ($raw['ParkDays'] ?? []);
-        } elseif ((int) ($raw['Status']['Status'] ?? 1) !== 4) {
-            DomainResult::nested($raw)->orThrow();
-        }
-
-        return Result::collection(array_map(self::mapDay(...), $days), 'ParkDay', null, static fn (): Subject => Subject::park($parkId));
+        return Result::collection(ParkMapping::days($ctx, $parkId), 'ParkDay', null, static fn (): Subject => Subject::park($parkId));
     }
 
     #[OA\Get(
@@ -184,29 +143,7 @@ final class ParksResource
     {
         $parkId = $request->params['park_id'];
         $this->requirePark($ctx, $parkId);
-
-        // GetOfficers answers status 4 when the park has no officers (a vacant park): an empty list, since the park
-        // exists. The token lets the domain blank the real names for a caller without authority; the Presenter
-        // applies the officer tier again per person.
-        $raw = $ctx->domain(\Park::class)->GetOfficers(['ParkId' => $parkId, 'Token' => $ctx->token()]);
-        $officers = (array) ($raw['Officers'] ?? []);
-        if ($officers !== [] || (int) ($raw['Status']['Status'] ?? 1) !== 4) {
-            $officers = (array) (DomainResult::nested($raw)->orThrow()->payload()['Officers'] ?? []);
-        }
-        $items = [];
-        foreach ($officers as $o) {
-            $role = OfficerRoles::map($o['OfficerRole'] ?? null);
-            if ($role === null || (int) ($o['MundaneId'] ?? 0) <= 0) {
-                continue;
-            }
-            $items[] = [
-                'role' => $role,
-                'player_id' => (int) $o['MundaneId'],
-                'persona' => (string) ($o['Persona'] ?? ''),
-                'given_name' => self::text($o['GivenName'] ?? null),
-                'surname' => self::text($o['Surname'] ?? null),
-            ];
-        }
+        $items = ParkMapping::officers($ctx, $parkId);
 
         // The officer tier of the real names is edit authority over the park (its own officers and its kingdom's), so
         // the Subject is the park, as the kingdom list uses the kingdom (ruling J-2).
@@ -221,78 +158,6 @@ final class ParksResource
         if ($ctx->domain(\ApiFacts::class)->park_scope($parkId) === null) {
             throw new Problem(404, ErrorCodes::NOT_FOUND, 'Park not found');
         }
-    }
-
-    /** @param array<string,mixed> $d */
-    private static function mapDay(array $d): array
-    {
-        $weekDay = (string) ($d['WeekDay'] ?? '');
-        [$lat, $lng] = (int) ($d['AlternateLocation'] ?? 0) === 1 ? self::latLng($d['Location'] ?? null) : [null, null];
-        $start = (string) ($d['StartDate'] ?? '');
-
-        return [
-            'park_day_id' => (int) $d['ParkDayId'],
-            'park_id' => (int) $d['ParkId'],
-            'recurrence' => str_replace('-', '_', (string) $d['Recurrence']),
-            'week_day' => in_array($weekDay, ['', 'None'], true) ? null : strtolower($weekDay),
-            'week_of_month' => self::id($d['WeekOfMonth'] ?? null),
-            'month_day' => self::id($d['MonthDay'] ?? null),
-            'week_interval' => self::id($d['WeekInterval'] ?? null),
-            'start_date' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $start) === 1 && $start > '1000-01-01' ? $start : null,
-            'time' => self::clock($d['Time'] ?? null),
-            'purpose' => str_replace('-', '_', (string) $d['Purpose']),
-            'description' => self::text($d['Description'] ?? null),
-            'online' => (int) ($d['Online'] ?? 0) === 1,
-            'alternate_location' => (int) ($d['AlternateLocation'] ?? 0) === 1,
-            'address' => self::text($d['Address'] ?? null),
-            'city' => self::text($d['City'] ?? null),
-            'province' => self::text($d['Province'] ?? null),
-            'postal_code' => self::text($d['PostalCode'] ?? null),
-            'map_url' => self::text($d['MapUrl'] ?? null),
-            'location_url' => self::text($d['LocationUrl'] ?? null),
-            'latitude' => $lat,
-            'longitude' => $lng,
-        ];
-    }
-
-    /** `HH:MM:SS` to `HH:MM`; the wall-clock time is never converted. */
-    private static function clock(mixed $v): ?string
-    {
-        return is_string($v) && preg_match('/^(\d{2}):(\d{2})/', $v, $m) === 1 ? $m[1] . ':' . $m[2] : null;
-    }
-
-    /**
-     * The geocoder JSON the park and park-day tables store: `{"location":{"lat":..,"lng":..}}`, or only bounds
-     * (the website reads the north-east corner then). Anything else is "no coordinates".
-     *
-     * @return array{0:?float,1:?float}
-     */
-    private static function latLng(mixed $json): array
-    {
-        if (!is_string($json) || trim($json) === '') {
-            return [null, null];
-        }
-        $loc = json_decode(stripslashes($json), true);
-        if (!is_array($loc)) {
-            return [null, null];
-        }
-        $pt = $loc['location'] ?? ($loc['bounds']['northeast'] ?? null);
-        if (!is_array($pt) || !is_numeric($pt['lat'] ?? null) || !is_numeric($pt['lng'] ?? null)) {
-            return [null, null];
-        }
-
-        return [(float) $pt['lat'], (float) $pt['lng']];
-    }
-
-    /** Domain text that went through nl2br: back to plain text with line breaks. */
-    private static function plain(mixed $v): ?string
-    {
-        if (!is_string($v)) {
-            return null;
-        }
-        $s = trim(preg_replace('#<br\s*/?>#i', '', $v) ?? $v);
-
-        return $s === '' ? null : $s;
     }
 
     private static function id(mixed $v): ?int
