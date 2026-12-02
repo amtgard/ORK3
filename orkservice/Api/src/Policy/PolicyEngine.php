@@ -373,7 +373,7 @@ final class PolicyEngine
         if (in_array($kind, ['court_line', 'court_note', 'court_artisan'], true)) {
             return $facts->court_child_scope(substr($kind, 6), $id);
         }
-        if (in_array($kind, ['qual_question', 'qual_set', 'qual_attempt'], true)) {
+        if (in_array($kind, ['qual_question', 'qual_set', 'qual_attempt', 'qual_open_attempt'], true)) {
             return $facts->qual_scope(substr($kind, 5), $id);
         }
         if (in_array($kind, [
