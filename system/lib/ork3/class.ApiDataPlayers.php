@@ -76,4 +76,133 @@ class ApiDataPlayers extends Ork3
         }
         return ['rows' => $rows, 'next' => $next];
     }
+
+    // ---- Phase 3 writes (W-01) -------------------------------------------------------------------------------------
+
+    /**
+     * The profile keys of Player::UpdatePlayer the API may send (P3-23a, P3-12). Everything else the method reads is
+     * fixed by call_update(): the login fields only through update_credentials(), the media and fetch-by-URL keys
+     * empty, Restricted / DuesDate / Waivered never set.
+     */
+    public const PROFILE_KEYS = [
+        'Persona', 'PronounId', 'PronounCustom', 'AboutPersona', 'AboutStory', 'ColorPrimary', 'ColorAccent', 'ColorSecondary',
+        'HeroGradient', 'HeroOverlay', 'NamePrefix', 'NameSuffix', 'SuffixComma', 'PhotoFocusX', 'PhotoFocusY', 'PhotoFocusSize',
+        'ShowBeltline', 'ShowFeastPrefs', 'BeltDisplay', 'PronunciationGuide', 'ShowMundaneFirst', 'ShowMundaneLast', 'ShowEmail',
+        'MilestoneConfig', 'NameFont', 'NameShadow', 'BasicFonts', 'DyslexiaFonts',
+        'GivenName', 'Surname', 'OtherName', 'Email', 'Active', 'ParkMemberSince',
+        'ReeveQualified', 'ReeveQualifiedUntil', 'CorporaQualified', 'CorporaQualifiedUntil',
+    ];
+
+    /**
+     * PATCH /players/{id}: Player::UpdatePlayer with only the given profile keys (P3-23a, b). Flat standard status.
+     *
+     *   - 5 when the target is an ORK admin and the actor is not, BEFORE the domain call: UpdatePlayer die()s in that
+     *     case (class.Player.php "Only an Admin may update an Admin"). The check asks the same Authorization object the
+     *     domain asks, so under the admin-write mask (U-P3-2) a masked admin counts as a non-admin exactly as there.
+     *   - 4 with `Field` (the domain key) for a profanity refusal or an unknown pride flag (the domain would store '').
+     *   - on success the profile and roster caches are busted, as Model_Player::update_player does.
+     *
+     * @param array<string,mixed> $fields domain key => value, keys from PROFILE_KEYS only (else InvalidArgumentException)
+     * @return array{Status:int,Error:string,Detail:mixed,Field?:string}
+     */
+    public function update_profile(string $token, int $actor_id, int $player_id, array $fields): array
+    {
+        $unknown = array_diff(array_keys($fields), self::PROFILE_KEYS);
+        if ($unknown !== []) {
+            throw new \InvalidArgumentException('update_profile: not a profile key: ' . implode(', ', $unknown));
+        }
+        if (isset($fields['HeroGradient']) && $fields['HeroGradient'] !== '') {
+            $keys = array_keys(require __DIR__ . '/pride_gradients.php');
+            if (!in_array($fields['HeroGradient'], $keys, true)) {
+                return InvalidParameter('Unknown pride flag.') + ['Field' => 'HeroGradient'];
+            }
+        }
+        if (isset($fields['PronounId']) && (int)$fields['PronounId'] > 0 && !$this->pronoun_exists((int)$fields['PronounId'])) {
+            return InvalidParameter('Unknown pronoun set.') + ['Field' => 'PronounId'];
+        }
+        return $this->call_update($token, $actor_id, $player_id, $fields);
+    }
+
+    /**
+     * PUT /players/{id}/credentials: Player::UpdatePlayer with the login fields only (P3-23c). $password is always
+     * sent with a username change (the hash is keyed on the upper-cased username, so a rename without a re-salt
+     * locks the account out). Same admin-target guard and cache busts as update_profile(). Flat standard status;
+     * a username already taken is 3 (state conflict) before the domain is called.
+     */
+    public function update_credentials(string $token, int $actor_id, int $player_id, ?string $username, string $password): array
+    {
+        if ($password === '') {
+            throw new \InvalidArgumentException('update_credentials: a password is always required');
+        }
+        $fields = ['Password' => $password];
+        if ($username !== null) {
+            $taken = !(new Player())->CheckUsernameAvailable($username, $player_id);
+            if ($taken) {
+                return ['Status' => 3, 'Error' => 'Conflict', 'Detail' => 'That username is already in use.', 'Field' => 'UserName'];
+            }
+            $fields['UserName'] = $username;
+        }
+        return $this->call_update($token, $actor_id, $player_id, $fields);
+    }
+
+    /** The current username of a player, or null (the credentials route keys the login throttle on it). */
+    public function username_of(int $player_id): ?string
+    {
+        $this->db->Clear();
+        $this->db->id = $player_id;
+        $rs = $this->db->DataSet('SELECT username FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = :id');
+        $this->assert_ok($rs, 'username_of');
+        return $rs && $rs->Next() ? (string)$rs->username : null;
+    }
+
+    /** Whether a pronoun set exists. */
+    public function pronoun_exists(int $pronoun_id): bool
+    {
+        $this->db->Clear();
+        $this->db->id = $pronoun_id;
+        $rs = $this->db->DataSet('SELECT pronoun_id FROM ' . DB_PREFIX . 'pronoun WHERE pronoun_id = :id');
+        $this->assert_ok($rs, 'pronoun_exists');
+        return (bool)($rs && $rs->Next());
+    }
+
+    /** UpdatePlayer with every key it reads present: the given ones, everything else null or empty (P3-12). */
+    private function call_update(string $token, int $actor_id, int $player_id, array $fields): array
+    {
+        $auth = Ork3::$Lib->authorization;
+        if ($actor_id !== $player_id
+            && $auth->HasAuthority($player_id, AUTH_ADMIN, 0, AUTH_EDIT)
+            && !$auth->HasAuthority($actor_id, AUTH_ADMIN, 0, AUTH_EDIT)) {
+            return NoAuthorization('Only an ORK admin may change an ORK admin.');
+        }
+        $request = array_fill_keys(array_merge(self::PROFILE_KEYS, [
+            'UserName', 'Password', 'Restricted', 'DuesDate', 'DuesSemesters', 'RemoveDues',
+        ]), null); // no 'Waivered' key at all: UpdatePlayer runs set_waiver whenever it is present
+        foreach (['Image', 'ImageMimeType', 'ImageUrl', 'Heraldry', 'HeraldryMimeType', 'HeraldryUrl', 'Waiver', 'WaiverMimeType', 'WaiverUrl'] as $media) {
+            $request[$media] = ''; // never a file, never a URL to fetch (overview 6.3)
+        }
+        $request = array_merge($request, $fields, ['Token' => $token, 'MundaneId' => $player_id]);
+        require_once __DIR__ . '/class.ProfanityFilter.php';
+        $player = new Player();
+        $r = $player->UpdatePlayer($request);
+        if (!is_array($r) || !isset($r['Status']) || is_array($r['Status'])) {
+            return ProcessingError();
+        }
+        if ((int)$r['Status'] === 4 && ($r['Error'] ?? '') === ProfanityFilter::ERROR_MESSAGE) {
+            // The domain text trips the API's detail sanitiser ("update the text"), so it is restated here.
+            return ['Status' => 4, 'Error' => 'Validation failed', 'Detail' => 'This text contains words that are not allowed; change it and try again.', 'Field' => (string)($r['Detail'] ?? '')];
+        }
+        if ((int)$r['Status'] === 0) {
+            $player->bustPlayerProfileCaches($player_id);
+            $player->bustRosterCachesForPlayer($player_id);
+        }
+        return $r;
+    }
+
+    private function assert_ok($rs, string $what): void
+    {
+        $err = is_object($rs) && isset($rs->__ERROR[0]) ? $rs->__ERROR[0] : null;
+        if (is_array($err) && ($err[1] ?? '00000') !== '00000') {
+            throw new \RuntimeException('ApiDataPlayers::' . $what . ' failed: SQLSTATE ' . $err[1]);
+        }
+    }
 }
