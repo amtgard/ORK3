@@ -34,7 +34,7 @@
         },
         {
             "name": "Player profiles",
-            "description": "A player's profile and history. [Search players by persona](#player-profiles--list-players) and [get a profile](#player-profiles--get-player); a park officer [creates a player](#player-profiles--create-player) for a newcomer, and the player or an officer [changes the profile](#player-profiles--update-player). The history lives in [classes and credits](#player-profiles--list-player-classes), [attendance](#player-profiles--list-player-attendance), [voting eligibility](#player-profiles--get-player-voting-eligibility), [offices held](#player-profiles--list-player-officer-roles) and [grants held](#player-profiles--list-player-authorizations). Players add their own [milestones](#player-profiles--list-player-milestones) to the timeline. Real names and emails follow the website's rules.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+            "description": "A player's profile and history. [Search players by persona](#player-profiles--list-players) and [get a profile](#player-profiles--get-player); a park officer [creates a player](#player-profiles--create-player) for a newcomer, and the player or an officer [changes the profile](#player-profiles--update-player), [uploads the profile photo](#player-profiles--set-player-image) or [removes it](#player-profiles--delete-player-image). The history lives in [classes and credits](#player-profiles--list-player-classes), [attendance](#player-profiles--list-player-attendance), [voting eligibility](#player-profiles--get-player-voting-eligibility), [offices held](#player-profiles--list-player-officer-roles) and [grants held](#player-profiles--list-player-authorizations). Players add their own [milestones](#player-profiles--list-player-milestones) to the timeline. Real names and emails follow the website's rules.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         },
         {
             "name": "Player accounts",
@@ -142,7 +142,7 @@
         },
         {
             "name": "Heraldry",
-            "description": "Heraldry of players, kingdoms, parks, units and events. Each read says whether heraldry exists and gives its URL: [player](#heraldry--get-player-heraldry), [kingdom](#heraldry--get-kingdom-heraldry), [park](#heraldry--get-park-heraldry), [unit](#heraldry--get-unit-heraldry), [event](#heraldry--get-event-heraldry). Officers with edit authority upload an image as a file ([player](#heraldry--set-player-heraldry), [kingdom](#heraldry--set-kingdom-heraldry), [park](#heraldry--set-park-heraldry), [unit](#heraldry--set-unit-heraldry), [event](#heraldry--set-event-heraldry)) and remove it ([player](#heraldry--delete-player-heraldry), [kingdom](#heraldry--delete-kingdom-heraldry), [park](#heraldry--delete-park-heraldry), [unit](#heraldry--delete-unit-heraldry), [event](#heraldry--delete-event-heraldry)); the API never fetches an image from an address. A player's profile photo is uploaded the same way ([upload](#heraldry--set-player-image), [remove](#heraldry--delete-player-image)). [The heraldry list](#heraldry--list-reports-heraldry) returns many at once.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+            "description": "Heraldry of players, kingdoms, parks, units and events. Each read says whether heraldry exists and gives its URL: [player](#heraldry--get-player-heraldry), [kingdom](#heraldry--get-kingdom-heraldry), [park](#heraldry--get-park-heraldry), [unit](#heraldry--get-unit-heraldry), [event](#heraldry--get-event-heraldry). Officers with edit authority upload an image as a file ([player](#heraldry--set-player-heraldry), [kingdom](#heraldry--set-kingdom-heraldry), [park](#heraldry--set-park-heraldry), [unit](#heraldry--set-unit-heraldry), [event](#heraldry--set-event-heraldry)) and remove it ([player](#heraldry--delete-player-heraldry), [kingdom](#heraldry--delete-kingdom-heraldry), [park](#heraldry--delete-park-heraldry), [unit](#heraldry--delete-unit-heraldry), [event](#heraldry--delete-event-heraldry)); the API never fetches an image from an address. [The heraldry list](#heraldry--list-reports-heraldry) returns many at once.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         },
         {
             "name": "Banners",
@@ -2408,6 +2408,157 @@
                 "x-ork-max-body": 65536,
                 "x-ork-replaces": [
                     "Player/UpdatePlayer"
+                ],
+                "tags": [
+                    "Player profiles"
+                ]
+            }
+        },
+        "/v2/players/{player_id}/image": {
+            "put": {
+                "summary": "Upload a player's photo",
+                "description": "Replaces the player's profile photo with the uploaded file. Send `multipart/form-data` with one part named `file` (a JPEG, PNG, GIF or WebP image of at most 1,000,000 bytes). The server checks the real type, re-encodes the image (metadata such as EXIF and GPS is dropped; SVG and other types are 415) and answers 413 when the file or its re-encoded form is too large. The API takes no image address: only an uploaded file. Allowed for the player, an officer with edit authority over the player's home park or kingdom, or an ORK admin acting through a secret key with `admin:write`; a Legend's record is refused (403).\n\nAccess: scope `media:write`; policy any of: the player themself (player `path.player_id`); or officer with edit authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`); cost 1; body at most 1016384 bytes.",
+                "operationId": "setPlayerImage",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "required": [
+                                    "file"
+                                ],
+                                "properties": {
+                                    "file": {
+                                        "description": "The photo: a JPEG, PNG, GIF or WebP file of at most 1,000,000 bytes. Its type is read from the bytes, not from the name or the part type.",
+                                        "type": "string",
+                                        "format": "binary"
+                                    }
+                                },
+                                "type": "object",
+                                "additionalProperties": false
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The photo after the upload.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerImageEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "413": {
+                        "$ref": "#/components/responses/Problem413"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/Problem415"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "media:write",
+                "x-ork-policy": {
+                    "any": [
+                        {
+                            "name": "self",
+                            "player": "path.player_id"
+                        },
+                        {
+                            "name": "player.officer",
+                            "player": "path.player_id",
+                            "role": "edit"
+                        }
+                    ]
+                },
+                "x-ork-cost": 1,
+                "x-ork-max-body": 1016384,
+                "x-ork-replaces": [
+                    "Player/SetImage"
+                ],
+                "tags": [
+                    "Player profiles"
+                ]
+            },
+            "delete": {
+                "summary": "Remove a player's photo",
+                "description": "Deletes the player's profile photo (of either format, JPEG or PNG). Removing a photo that is not there succeeds. Allowed for the player, an officer with edit authority over the player's home park or kingdom, or an ORK admin acting through a secret key with `admin:write`; a Legend's record is refused (403).\n\nAccess: scope `media:write`; policy any of: the player themself (player `path.player_id`); or officer with edit authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`); cost 1.",
+                "operationId": "deletePlayerImage",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The photo is removed."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "media:write",
+                "x-ork-policy": {
+                    "any": [
+                        {
+                            "name": "self",
+                            "player": "path.player_id"
+                        },
+                        {
+                            "name": "player.officer",
+                            "player": "path.player_id",
+                            "role": "edit"
+                        }
+                    ]
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/RemoveImage"
                 ],
                 "tags": [
                     "Player profiles"
@@ -19502,157 +19653,6 @@
                 "x-ork-cost": 1,
                 "x-ork-replaces": [
                     "Player/RemoveHeraldry"
-                ],
-                "tags": [
-                    "Heraldry"
-                ]
-            }
-        },
-        "/v2/players/{player_id}/image": {
-            "put": {
-                "summary": "Upload a player's photo",
-                "description": "Replaces the player's profile photo with the uploaded file. Send `multipart/form-data` with one part named `file` (a JPEG, PNG, GIF or WebP image of at most 1,000,000 bytes). The server checks the real type, re-encodes the image (metadata such as EXIF and GPS is dropped; SVG and other types are 415) and answers 413 when the file or its re-encoded form is too large. The API takes no image address: only an uploaded file. Allowed for the player, an officer with edit authority over the player's home park or kingdom, or an ORK admin acting through a secret key with `admin:write`; a Legend's record is refused (403).\n\nAccess: scope `media:write`; policy any of: the player themself (player `path.player_id`); or officer with edit authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`); cost 1; body at most 1016384 bytes.",
-                "operationId": "setPlayerImage",
-                "parameters": [
-                    {
-                        "$ref": "#/components/parameters/PlayerId"
-                    }
-                ],
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "multipart/form-data": {
-                            "schema": {
-                                "required": [
-                                    "file"
-                                ],
-                                "properties": {
-                                    "file": {
-                                        "description": "The photo: a JPEG, PNG, GIF or WebP file of at most 1,000,000 bytes. Its type is read from the bytes, not from the name or the part type.",
-                                        "type": "string",
-                                        "format": "binary"
-                                    }
-                                },
-                                "type": "object",
-                                "additionalProperties": false
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "200": {
-                        "description": "The photo after the upload.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/PlayerImageEnvelope"
-                                }
-                            }
-                        }
-                    },
-                    "400": {
-                        "$ref": "#/components/responses/Problem400"
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/Problem401"
-                    },
-                    "403": {
-                        "$ref": "#/components/responses/Problem403"
-                    },
-                    "404": {
-                        "$ref": "#/components/responses/Problem404"
-                    },
-                    "413": {
-                        "$ref": "#/components/responses/Problem413"
-                    },
-                    "415": {
-                        "$ref": "#/components/responses/Problem415"
-                    },
-                    "422": {
-                        "$ref": "#/components/responses/Problem422"
-                    },
-                    "429": {
-                        "$ref": "#/components/responses/Problem429"
-                    }
-                },
-                "security": [
-                    {
-                        "orkKey": [],
-                        "bearer": []
-                    }
-                ],
-                "x-ork-scope": "media:write",
-                "x-ork-policy": {
-                    "any": [
-                        {
-                            "name": "self",
-                            "player": "path.player_id"
-                        },
-                        {
-                            "name": "player.officer",
-                            "player": "path.player_id",
-                            "role": "edit"
-                        }
-                    ]
-                },
-                "x-ork-cost": 1,
-                "x-ork-max-body": 1016384,
-                "x-ork-replaces": [
-                    "Player/SetImage"
-                ],
-                "tags": [
-                    "Heraldry"
-                ]
-            },
-            "delete": {
-                "summary": "Remove a player's photo",
-                "description": "Deletes the player's profile photo (of either format, JPEG or PNG). Removing a photo that is not there succeeds. Allowed for the player, an officer with edit authority over the player's home park or kingdom, or an ORK admin acting through a secret key with `admin:write`; a Legend's record is refused (403).\n\nAccess: scope `media:write`; policy any of: the player themself (player `path.player_id`); or officer with edit authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`); cost 1.",
-                "operationId": "deletePlayerImage",
-                "parameters": [
-                    {
-                        "$ref": "#/components/parameters/PlayerId"
-                    }
-                ],
-                "responses": {
-                    "204": {
-                        "description": "The photo is removed."
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/Problem401"
-                    },
-                    "403": {
-                        "$ref": "#/components/responses/Problem403"
-                    },
-                    "404": {
-                        "$ref": "#/components/responses/Problem404"
-                    },
-                    "429": {
-                        "$ref": "#/components/responses/Problem429"
-                    }
-                },
-                "security": [
-                    {
-                        "orkKey": [],
-                        "bearer": []
-                    }
-                ],
-                "x-ork-scope": "media:write",
-                "x-ork-policy": {
-                    "any": [
-                        {
-                            "name": "self",
-                            "player": "path.player_id"
-                        },
-                        {
-                            "name": "player.officer",
-                            "player": "path.player_id",
-                            "role": "edit"
-                        }
-                    ]
-                },
-                "x-ork-cost": 1,
-                "x-ork-replaces": [
-                    "Player/RemoveImage"
                 ],
                 "tags": [
                     "Heraldry"
