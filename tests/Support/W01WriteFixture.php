@@ -146,6 +146,25 @@ final class W01WriteFixture
         return array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
     }
 
+    /** Gives a player a known password in the current (username-prefixed) form; returns their username. */
+    public function setPassword(int $player, string $password): string
+    {
+        $user = (string) $this->column($player, 'username');
+        $salt = bin2hex(random_bytes(8));
+        $this->set($player, ['password_salt' => $salt]);
+        Authorization::SaltPassword($salt, strtoupper($user) . $password, date('Y-m-d H:i:s', time() + 86400));
+        return $user;
+    }
+
+    /** The dietary row of a player, or null. */
+    public function dietary(int $player): ?array
+    {
+        $st = $this->pdo->prepare('SELECT * FROM ' . DB_PREFIX . 'mundane_dietary WHERE mundane_id = ?');
+        $st->execute([$player]);
+        $row = $st->fetch(PDO::FETCH_ASSOC);
+        return $row === false ? null : $row;
+    }
+
     /** Sessions of a player (credentials tests). */
     public function sessionCount(int $player): int
     {

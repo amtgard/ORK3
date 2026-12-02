@@ -145,6 +145,87 @@ class ApiDataPlayers extends Ork3
         return $this->call_update($token, $actor_id, $player_id, $fields);
     }
 
+    /**
+     * Ends every session of a player (an officer changed their login, P3-23c). Authorization::DestroySessionsForUser
+     * works only on the caller's own token, so this is its "all sessions" branch for another player: the session rows
+     * and the vestigial ork_mundane.token pointer. Returns the number of sessions ended.
+     */
+    public function end_all_sessions(int $player_id): int
+    {
+        if ($player_id <= 0) {
+            return 0;
+        }
+        $this->db->Clear();
+        $this->db->id = $player_id;
+        $rs = $this->db->DataSet('SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'session WHERE mundane_id = :id');
+        $this->assert_ok($rs, 'end_all_sessions');
+        $n = $rs && $rs->Next() ? (int)$rs->n : 0;
+        $this->db->Clear();
+        $this->db->id = $player_id;
+        $this->db->Execute('DELETE FROM ' . DB_PREFIX . 'session WHERE mundane_id = :id');
+        $this->db->Clear();
+        $this->db->id = $player_id;
+        $this->db->Execute("UPDATE " . DB_PREFIX . "mundane SET token = '' WHERE mundane_id = :id");
+        return $n;
+    }
+
+    /**
+     * PUT /me/email: Player::SaveOwnEmail (it writes the token's own player) and, on success, the profile and roster
+     * cache busts the website's profile save does (P3-24). Flat standard status.
+     */
+    public function save_own_email(string $token, int $actor_id, string $email): array
+    {
+        $player = new Player();
+        $r = $player->SaveOwnEmail(['Token' => $token, 'Email' => $email]);
+        if (!is_array($r) || !isset($r['Status']) || is_array($r['Status'])) {
+            return ProcessingError();
+        }
+        if ((int)$r['Status'] === 0) {
+            $player->bustPlayerProfileCaches($actor_id);
+            $player->bustRosterCachesForPlayer($actor_id);
+        }
+        return $r;
+    }
+
+    /** The keys Player::SaveDietaryPreferences reads: 16 flags (0|1) and 17 allergen severities (0..2). */
+    public const DIETARY_KEYS = [
+        'IsAnonymous', 'NoRestrictions', 'DietVegetarian', 'DietVegan', 'DietHalal', 'DietKosher', 'DietKeto', 'DietPaleo',
+        'RestrictDairy', 'RestrictEggs', 'RestrictFish', 'RestrictHoney', 'RestrictPoultry', 'RestrictBeef', 'RestrictPork', 'RestrictShellfish',
+        'AllergenMilk', 'AllergenEggs', 'AllergenFish', 'AllergenShellfish', 'AllergenTreenuts', 'AllergenPeanuts', 'AllergenWheat', 'AllergenSoy',
+        'AllergenSesame', 'AllergenGarlic', 'AllergenGluten', 'AllergenOnion', 'AllergenMushroom', 'AllergenCorn', 'AllergenCoconut', 'AllergenCocoa',
+        'AllergenNightshades',
+    ];
+
+    /**
+     * PUT …/dietary-preferences: Player::SaveDietaryPreferences for $player_id (the route's `self` policy is the whole
+     * gate; the domain checks nothing and returns true, P3-06/P3-10). Every key is sent (int), so the set is replaced
+     * whole, as the website's form does. Flat standard status; the saved row is read back to confirm the write.
+     *
+     * @param array<string,int> $data DIETARY_KEYS => int (unknown keys: InvalidArgumentException)
+     */
+    public function save_dietary(int $player_id, array $data): array
+    {
+        $unknown = array_diff(array_keys($data), self::DIETARY_KEYS);
+        if ($unknown !== [] || $player_id <= 0) {
+            throw new \InvalidArgumentException('save_dietary: bad input ' . implode(', ', $unknown));
+        }
+        $full = array_fill_keys(self::DIETARY_KEYS, 0);
+        foreach ($data as $k => $v) {
+            $full[$k] = (int)$v;
+        }
+        if ((new Player())->SaveDietaryPreferences($player_id, $full) !== true) {
+            return ProcessingError();
+        }
+        $this->db->Clear();
+        $this->db->id = $player_id;
+        $rs = $this->db->DataSet('SELECT is_anonymous FROM ' . DB_PREFIX . 'mundane_dietary WHERE mundane_id = :id');
+        $this->assert_ok($rs, 'save_dietary');
+        if (!$rs || !$rs->Next() || (int)$rs->is_anonymous !== $full['IsAnonymous']) {
+            return ProcessingError();
+        }
+        return Success();
+    }
+
     /** The current username of a player, or null (the credentials route keys the login throttle on it). */
     public function username_of(int $player_id): ?string
     {
