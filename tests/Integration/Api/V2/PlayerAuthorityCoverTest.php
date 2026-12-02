@@ -184,14 +184,55 @@ final class PlayerAuthorityCoverTest extends ApiTestCase
         $this->assertFalse($m->authority_covered($this->w->stranger, $victim, true));
     }
 
-    public function testStaffWithoutManageAreNotCounted(): void
+    public function testScheduleAndFeastStaffAreNotCounted(): void
     {
         $victim = $this->w->officerHomedInPark([]);
         $this->w->setPassword($victim, 'Old-staff-pw-72ff');
-        $this->staffOnForeignEvent($victim, ['can_schedule' => 1, 'can_feast' => 1, 'can_attendance' => 1]);
+        $this->staffOnForeignEvent($victim, ['can_schedule' => 1, 'can_feast' => 1]);
         $r = $this->reset($victim, $this->w->officer);
         $this->assertSame(204, $r->status, (string) $r->body);
         $this->w->trackCredential($victim, self::NEW);
         $this->assertTrue((new ApiDataPlayerModeration())->authority_covered($this->w->officer, $victim, true));
+    }
+
+    // ---- Wave 3B fix, part 3: owned events and attendance staff in the strict set ----------------------------------
+
+    public function testAnAttendanceStafferOfAnotherKingdomsEventIsCoveredOnlyByTheHomeMonarch(): void
+    {
+        // `can_attendance` staff record attendance credits: counted like managing staff
+        $victim = $this->w->officerHomedInPark([]);
+        $this->w->setPassword($victim, 'Old-att-pw-83a1');
+        $event = $this->staffOnForeignEvent($victim, ['can_attendance' => 1]);
+
+        $this->assertProblem($this->reset($victim, $this->w->officer), 403, 'forbidden');
+        $this->assertTrue((new ApiDataAccount())->verify_password($victim, 'Old-att-pw-83a1'), 'unchanged');
+        $m = new ApiDataPlayerModeration();
+        $this->assertTrue($m->authority_covered($this->w->officer, $victim, false), 'the lenient set never counts staff');
+        $editor = $this->w->officerHomedInPark(['event_id' => $event]);
+        $this->assertTrue($m->authority_covered($editor, $victim, true), 'edit on the event covers its attendance staff');
+
+        $monarch = $this->kingdomOfficer($this->w->kingdom, $this->w->park, 'create');
+        $r = $this->reset($victim, $monarch);
+        $this->assertSame(204, $r->status, (string) $r->body);
+        $this->w->trackCredential($victim, self::NEW);
+        $this->assertTrue((new ApiDataAccount())->verify_password($victim, self::NEW));
+    }
+
+    public function testAPersonalEventOwnerYieldsToTheHomeMonarch(): void
+    {
+        // a legacy personal event of another kingdom, owned by the target
+        $owner = $this->w->officerHomedInPark([]);
+        $this->w->setPassword($owner, 'Old-owner-pw-94b2');
+        $this->w->fx->insert('event', ['kingdom_id' => $this->w->farKingdom, 'park_id' => 0, 'mundane_id' => $owner, 'unit_id' => 0, 'name' => 'Cover personal event ' . bin2hex(random_bytes(3))]);
+
+        $this->assertProblem($this->reset($owner, $this->w->officer), 403, 'forbidden');
+        $this->assertTrue((new ApiDataAccount())->verify_password($owner, 'Old-owner-pw-94b2'), 'unchanged');
+        $this->assertTrue((new ApiDataPlayerModeration())->authority_covered($this->w->officer, $owner, false), 'the lenient set never counts ownership');
+
+        $monarch = $this->kingdomOfficer($this->w->kingdom, $this->w->park, 'create');
+        $r = $this->reset($owner, $monarch);
+        $this->assertSame(204, $r->status, (string) $r->body);
+        $this->w->trackCredential($owner, self::NEW);
+        $this->assertTrue((new ApiDataAccount())->verify_password($owner, self::NEW));
     }
 }
