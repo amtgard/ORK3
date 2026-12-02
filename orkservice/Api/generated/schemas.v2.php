@@ -11694,6 +11694,34 @@ return [
             'image_url',
         ],
     ],
+    'PlayerActiveInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'active' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+        ],
+        'required' => [
+            'active',
+        ],
+        'additionalProperties' => false,
+    ],
+    'PlayerActiveState' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'active' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'active',
+        ],
+    ],
     'PlayerAttendanceEntry' => [
         'type' => 'object',
         'nullable' => false,
@@ -12095,6 +12123,31 @@ return [
             ],
         ],
         'required' => [],
+    ],
+    'PlayerBanInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'banned' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+        ],
+        'required' => [
+            'banned',
+        ],
+        'additionalProperties' => false,
+    ],
+    'PlayerBanState' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'banned' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'officer',
+            ],
+        ],
     ],
     'PlayerBeltline' => [
         'type' => 'object',
@@ -12849,6 +12902,45 @@ return [
             'player_award_ids',
         ],
     ],
+    'PlayerMergeInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'from_player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'from_player_id',
+        ],
+        'additionalProperties' => false,
+    ],
+    'PlayerMergeOutcome' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'merged_player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'player_id',
+            'merged_player_id',
+        ],
+    ],
     'PlayerMilestone' => [
         'type' => 'object',
         'nullable' => false,
@@ -12898,6 +12990,57 @@ return [
             'icon',
             'description',
             'milestone_id',
+        ],
+    ],
+    'PlayerMoveInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'park_id',
+        ],
+        'additionalProperties' => false,
+    ],
+    'PlayerMoveOutcome' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'waivered' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'player.self_or_officer',
+            ],
+        ],
+        'required' => [
+            'player_id',
+            'park_id',
+            'kingdom_id',
         ],
     ],
     'PlayerNote' => [
@@ -13020,6 +13163,92 @@ return [
             ],
         ],
         'required' => [],
+    ],
+    'PlayerReconciledCredit' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'class_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'reconciled_credits' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'class_id',
+            'reconciled_credits',
+        ],
+    ],
+    'PlayerReconciledCreditsInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'credits' => [
+                'type' => 'array',
+                'nullable' => false,
+                'minItems' => 1,
+                'maxItems' => 50,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'class_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'minimum' => 1,
+                            'maximum' => 4294967295,
+                        ],
+                        'reconciled_credits' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'minimum' => 0,
+                            'maximum' => 9999,
+                        ],
+                    ],
+                    'required' => [
+                        'class_id',
+                        'reconciled_credits',
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+        ],
+        'required' => [
+            'credits',
+        ],
+        'additionalProperties' => false,
+    ],
+    'PlayerRestrictionInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'restricted' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+        ],
+        'required' => [
+            'restricted',
+        ],
+        'additionalProperties' => false,
+    ],
+    'PlayerRestrictionState' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'restricted' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'player.self_or_officer',
+            ],
+        ],
     ],
     'PlayerRevokedAward' => [
         'type' => 'object',
@@ -13145,6 +13374,71 @@ return [
             'is_legend',
         ],
     ],
+    'PlayerSuspensionInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'suspended' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'suspended_until' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+            ],
+            'reason' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 100,
+            ],
+            'propagates' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+        ],
+        'required' => [
+            'suspended',
+        ],
+        'additionalProperties' => false,
+    ],
+    'PlayerSuspensionState' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'suspended' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'suspended_until' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+                'visibility' => 'public',
+            ],
+            'suspended_at' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+                'visibility' => 'player.self_or_officer',
+            ],
+            'suspension_reason' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'player.self_or_officer',
+            ],
+            'propagates' => [
+                'type' => 'boolean',
+                'nullable' => true,
+                'visibility' => 'player.self_or_officer',
+            ],
+        ],
+        'required' => [
+            'suspended',
+            'suspended_until',
+        ],
+    ],
     'PlayerVotingEligibility' => [
         'type' => 'object',
         'nullable' => false,
@@ -13200,6 +13494,42 @@ return [
             'active_knight',
             'active_member',
             'exclude_online',
+        ],
+    ],
+    'PlayerWaiverInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'waivered' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
+    'PlayerWaiverReset' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'waivers_reset' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'waivers_reset',
+        ],
+    ],
+    'PlayerWaiverState' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'waivered' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'player.self_or_officer',
+            ],
         ],
     ],
     'PrideFlag' => [

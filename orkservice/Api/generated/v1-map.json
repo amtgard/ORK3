@@ -322,11 +322,36 @@
     "Player/GetSecondsForRecommendations": [
         "listRecommendationSeconds"
     ],
+    "Player/MergePlayer": [
+        "mergePlayer"
+    ],
+    "Player/MovePlayer": [
+        "movePlayer"
+    ],
     "Player/RemoveNote": [
         "deletePlayerNote"
     ],
+    "Player/ResetWaivers": [
+        "resetKingdomWaivers",
+        "resetParkWaivers"
+    ],
     "Player/RevokeDues": [
         "setPlayerDuesRevocation"
+    ],
+    "Player/SetBan": [
+        "setPlayerBan"
+    ],
+    "Player/SetPlayerReconciledCredits": [
+        "setPlayerClassesReconciledCredits"
+    ],
+    "Player/SetPlayerSuspension": [
+        "setPlayerSuspension"
+    ],
+    "Player/SetRestriction": [
+        "setPlayerRestriction"
+    ],
+    "Player/SetWaiver": [
+        "setPlayerWaiver"
     ],
     "Report/AttendanceForDate": [
         "listParkAttendance"
@@ -488,6 +513,9 @@
     ],
     "Report/ReleaseFeatureUtilization": [
         "getAdminReleaseUtilization"
+    ],
+    "Report/SetPlayerActiveStatus": [
+        "setPlayerActive"
     ],
     "Report/TournamentReport": [
         "listReportsTournaments"

@@ -7049,6 +7049,67 @@
                 "x-ork-cache": 3600
             }
         },
+        "/v2/kingdoms/{kingdom_id}/waiver-resets": {
+            "post": {
+                "tags": [
+                    "Kingdoms"
+                ],
+                "summary": "Clear the waiver flag of every player in a kingdom",
+                "description": "Clears the waiver flag of every player whose home is this kingdom (Legends excepted; a principality's players are not included) and returns how many were cleared. Requires `?confirm=true`: one call changes every player of the kingdom. The cleared players are recorded in the ORK audit log. Kingdom officers with edit authority may call it; an ORK admin through a secret key with `admin:write`. Rosters show the change after their cache expires (up to 20 minutes).\n\nAccess: scope `players:write`; policy edit authority over the kingdom (id `path.kingdom_id`); cost 1.",
+                "operationId": "resetKingdomWaivers",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Confirm"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "How many waivers were cleared.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerWaiverResetEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "players:write",
+                "x-ork-policy": {
+                    "name": "kingdom",
+                    "id": "path.kingdom_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/ResetWaivers"
+                ]
+            }
+        },
         "/v2/live/recent": {
             "get": {
                 "tags": [
@@ -9864,6 +9925,67 @@
                 ]
             }
         },
+        "/v2/parks/{park_id}/waiver-resets": {
+            "post": {
+                "tags": [
+                    "Parks"
+                ],
+                "summary": "Clear the waiver flag of every player in a park",
+                "description": "Clears the waiver flag of every player whose home is this park (Legends excepted) and returns how many were cleared. Requires `?confirm=true`: one call changes every player of the park. The cleared players are recorded in the ORK audit log. Park officers with edit authority (or officers of its kingdom) may call it; an ORK admin through a secret key with `admin:write`. Rosters show the change after their cache expires (up to 20 minutes).\n\nAccess: scope `players:write`; policy edit authority over the park (id `path.park_id`); cost 1.",
+                "operationId": "resetParkWaivers",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ParkId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Confirm"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "How many waivers were cleared.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerWaiverResetEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "players:write",
+                "x-ork-policy": {
+                    "name": "park",
+                    "id": "path.park_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/ResetWaivers"
+                ]
+            }
+        },
         "/v2/parks/{park_id}/weather": {
             "get": {
                 "tags": [
@@ -10250,6 +10372,74 @@
                 ]
             }
         },
+        "/v2/players/{player_id}/active": {
+            "put": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "Set whether a player is active",
+                "description": "Retires the player (`active: false`) or makes them active again, and returns the flag read back. Officers with edit authority over the player's home park may call it, but the change itself needs park create authority over that park or kingdom edit authority (the website's rule): an edit-only park officer gets 403 from the ORK. A Legend's active flag is fixed (403). A player who holds a grant or officer seat the caller does not hold or cover can only be changed by someone who does (403; a global admin only by an admin). An ORK admin acts through a secret key with `admin:write`. Report aggregates under `/reports` that count active or suspended players pick the change up when their server cache expires (up to 10 minutes; the weekly recap up to 15, State of Amtgard up to 30).\n\nAccess: scope `players:write`; policy officer with edit authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`); cost 1.",
+                "operationId": "setPlayerActive",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PlayerActiveInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The active flag after the change.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerActiveStateEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "players:write",
+                "x-ork-policy": {
+                    "name": "player.officer",
+                    "player": "path.player_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Report/SetPlayerActiveStatus"
+                ]
+            }
+        },
         "/v2/players/{player_id}/attendance": {
             "get": {
                 "tags": [
@@ -10556,6 +10746,72 @@
                 ]
             }
         },
+        "/v2/players/{player_id}/ban": {
+            "put": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "Ban a player's account or lift the ban",
+                "description": "Bans the account (it can no longer sign in or act anywhere in the ORK) or lifts the ban, and returns the flag read back. ORK admins only, through a secret key with `admin:write`.\n\nAccess: scope `admin:write`; policy an ORK admin; cost 1.",
+                "operationId": "setPlayerBan",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PlayerBanInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The ban flag after the change.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerBanStateEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "admin:write",
+                "x-ork-policy": {
+                    "name": "admin"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/SetBan"
+                ]
+            }
+        },
         "/v2/players/{player_id}/beltline": {
             "get": {
                 "tags": [
@@ -10759,6 +11015,74 @@
                 "x-ork-person-level": true,
                 "x-ork-replaces": [
                     "Player/GetPlayerClasses"
+                ]
+            }
+        },
+        "/v2/players/{player_id}/classes/reconciled-credits": {
+            "put": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "Set a player's reconciled class credits",
+                "description": "Sets the credits an officer reconciled for the listed classes (whole credits, 0 to 9999; classes not listed keep their value) and returns every class the player has reconciled credits for. Class ids must be active classes from `GET /reference/attendance-classes`, each at most once. Officers with edit authority over the player's home park may call it; a Legend's record only by those who may manage it (403). An ORK admin acts through a secret key with `admin:write`.\n\nAccess: scope `players:write`; policy officer with edit authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`); cost 1.",
+                "operationId": "setPlayerClassesReconciledCredits",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PlayerReconciledCreditsInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The player's reconciled credits after the change.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerReconciledCreditListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "players:write",
+                "x-ork-policy": {
+                    "name": "player.officer",
+                    "player": "path.player_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/SetPlayerReconciledCredits"
                 ]
             }
         },
@@ -11209,6 +11533,93 @@
                 ]
             }
         },
+        "/v2/players/{player_id}/merges": {
+            "post": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "Merge a duplicate player record into this player",
+                "description": "Moves every record of `from_player_id` (attendance, awards, notes, dues, units, recommendations, grants and the rest) to the path player and deletes the duplicate, then returns both ids. Officers with edit authority over both players may call it; the ORK then requires park edit authority when both share a park, kingdom edit authority when they share a kingdom, and an ORK admin across kingdoms (403 otherwise). A duplicate that holds any authorization grant or officer seat, or owns an event, is refused with 409 unless the caller is an ORK admin (stricter than the website). Two Legends merge only for someone who may manage both; a Legend and a non-Legend never (403). Not transactional: the ORK rewrites about thirty tables in turn. Requires an `Idempotency-Key`, so a retry sent while the first request still runs is `409 idempotency_in_progress`; once the merge went through, the duplicate no longer exists and any retry is 404 (authority is checked before a stored answer is replayed). An ORK admin acts through a secret key with `admin:write`.\n\nAccess: scope `players:write`; policy all of: officer with edit authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`); and officer with edit authority over the player's home park or its kingdom, or an ORK admin (player `body.from_player_id`); cost 1; `Idempotency-Key` required.",
+                "operationId": "mergePlayer",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PlayerMergeInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The merge went through.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerMergeOutcomeEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "players:write",
+                "x-ork-policy": {
+                    "all": [
+                        {
+                            "name": "player.officer",
+                            "player": "path.player_id",
+                            "role": "edit"
+                        },
+                        {
+                            "name": "player.officer",
+                            "player": "body.from_player_id",
+                            "role": "edit"
+                        }
+                    ]
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "required",
+                "x-ork-replaces": [
+                    "Player/MergePlayer"
+                ]
+            }
+        },
         "/v2/players/{player_id}/milestones": {
             "get": {
                 "tags": [
@@ -11264,6 +11675,87 @@
                 "x-ork-person-level": true,
                 "x-ork-replaces": [
                     "Player/GetPlayerMilestones"
+                ]
+            }
+        },
+        "/v2/players/{player_id}/moves": {
+            "post": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "Move a player to another home park",
+                "description": "Moves the player to `park_id` (and that park's kingdom), sets their park membership date to today and clears their waiver flag, as the website does, then returns the new home. The caller needs park create authority over either the player's current park or the destination, as on the website (a kingdom officer with create authority covers its parks); any other caller gets 404. A Legend moves only by an ORK admin (403). Moving a player to the park they already live at is 422; an unknown destination park is 404. An ORK admin acts through a secret key with `admin:write`. Report aggregates pick the move up when their server cache expires (up to 10 minutes).\n\nAccess: scope `players:write`; policy any of: create authority over the park (id player.park_id of `path.player_id`); or create authority over the park (id `body.park_id`); cost 1.",
+                "operationId": "movePlayer",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PlayerMoveInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The player's new home.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerMoveOutcomeEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "players:write",
+                "x-ork-policy": {
+                    "any": [
+                        {
+                            "name": "park",
+                            "id": {
+                                "fact": "player",
+                                "id": "path.player_id",
+                                "field": "park_id"
+                            },
+                            "role": "create"
+                        },
+                        {
+                            "name": "park",
+                            "id": "body.park_id",
+                            "role": "create"
+                        }
+                    ]
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/MovePlayer"
                 ]
             }
         },
@@ -11843,6 +12335,146 @@
                 "x-ork-cost": 1
             }
         },
+        "/v2/players/{player_id}/restriction": {
+            "put": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "Set whether a player's real name is restricted",
+                "description": "Restricts (or lifts the restriction on) the visibility of the player's real name and email, and returns the flag read back. Officers with edit authority over the player's home park or its kingdom may call it; a Legend's record can only be changed by those who may manage it (403 otherwise). A player who holds a grant or officer seat the caller does not hold or cover is 403 (a global admin only by an admin). Rosters reflect the change at once. An ORK admin acts through a secret key with `admin:write`.\n\nAccess: scope `players:write`; policy officer with edit authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`); cost 1.",
+                "operationId": "setPlayerRestriction",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PlayerRestrictionInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The restriction flag after the change.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerRestrictionStateEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "players:write",
+                "x-ork-policy": {
+                    "name": "player.officer",
+                    "player": "path.player_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/SetRestriction"
+                ]
+            }
+        },
+        "/v2/players/{player_id}/suspension": {
+            "put": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "Suspend a player, change or lift a suspension",
+                "description": "Sets the player's suspension (`suspended: true` with an optional last day, reason and scope) or lifts it (`suspended: false`, nothing else), and returns the suspension read back. The suspending officer is the signed-in player and the start is today; changing a standing (not yet expired) suspension keeps its original officer and start. Officers with edit authority over the player's kingdom may call it; any other caller gets 404 (the kingdom is resolved from the player). A player who holds a grant or officer seat the caller does not hold or cover is 403 (a global admin only by an admin). An edit that omits `propagates` keeps the standing scope. An ORK admin acts through a secret key with `admin:write`. Report aggregates under `/reports` that count active or suspended players pick the change up when their server cache expires (up to 10 minutes; the weekly recap up to 15, State of Amtgard up to 30).\n\nAccess: scope `players:write`; policy edit authority over the kingdom (id player.kingdom_id of `path.player_id`); cost 1.",
+                "operationId": "setPlayerSuspension",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PlayerSuspensionInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The suspension after the change.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerSuspensionStateEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "players:write",
+                "x-ork-policy": {
+                    "name": "kingdom",
+                    "id": {
+                        "fact": "player",
+                        "id": "path.player_id",
+                        "field": "kingdom_id"
+                    },
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/SetPlayerSuspension"
+                ]
+            }
+        },
         "/v2/players/{player_id}/voting-eligibility": {
             "get": {
                 "tags": [
@@ -11913,6 +12545,100 @@
                 "x-ork-person-level": false,
                 "x-ork-replaces": [
                     "Report/GetVotingEligibleForPlayer"
+                ]
+            }
+        },
+        "/v2/players/{player_id}/waiver": {
+            "put": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "Upload a player's waiver or set the waiver flag",
+                "description": "Either uploads the signed waiver as `multipart/form-data` with one part named `file` (a JPEG, PNG, GIF or WebP image, re-encoded on the server, or a PDF stored as sent; at most 348,000 bytes) and marks the waiver on file, or, as JSON `{\"waivered\": true|false}` without a file, sets the flag alone (the website's \"waiver on file\" checkbox; clearing the flag keeps any stored file). Returns only the `waivered` flag: the waiver file is never exposed by this API. Officers with edit authority over the player's home park may call it; a Legend's record only by those who may manage it (403). An ORK admin acts through a secret key with `admin:write`. Rosters show the flag after their cache expires (up to 20 minutes).\n\nAccess: scope `players:write`; policy officer with edit authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`); cost 1; body at most 364384 bytes.",
+                "operationId": "setPlayerWaiver",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "required": [
+                                    "file"
+                                ],
+                                "properties": {
+                                    "file": {
+                                        "description": "The signed waiver: a JPEG, PNG, GIF or WebP image, or a PDF; at most 348,000 bytes.",
+                                        "type": "string",
+                                        "format": "binary"
+                                    }
+                                },
+                                "type": "object",
+                                "additionalProperties": false
+                            }
+                        },
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PlayerWaiverInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The waiver flag after the change.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerWaiverStateEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "413": {
+                        "$ref": "#/components/responses/Problem413"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/Problem415"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "players:write",
+                "x-ork-policy": {
+                    "name": "player.officer",
+                    "player": "path.player_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-max-body": 364384,
+                "x-ork-replaces": [
+                    "Player/SetWaiver"
                 ]
             }
         },
@@ -34588,6 +35314,69 @@
                 },
                 "type": "object"
             },
+            "PlayerActiveInput": {
+                "description": "Whether the player is active or retired.",
+                "required": [
+                    "active"
+                ],
+                "properties": {
+                    "active": {
+                        "description": "True for active, false to retire the player.",
+                        "type": "boolean"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "active": false
+                },
+                "additionalProperties": false
+            },
+            "PlayerActiveState": {
+                "description": "The player's active flag, read back after the change.",
+                "required": [
+                    "active"
+                ],
+                "properties": {
+                    "active": {
+                        "description": "False when the player is retired (inactive).",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "PlayerActiveStateEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `PlayerActiveState`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/PlayerActiveState"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
             "PlayerAttendanceEntry": {
                 "description": "One attendance (sign-in) record of a player.",
                 "required": [
@@ -35254,6 +36043,66 @@
                     }
                 },
                 "type": "object"
+            },
+            "PlayerBanInput": {
+                "description": "Whether the player is banned from signing in to the ORK.",
+                "required": [
+                    "banned"
+                ],
+                "properties": {
+                    "banned": {
+                        "description": "True to ban the account (it can no longer sign in or act), false to lift the ban.",
+                        "type": "boolean"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "banned": true
+                },
+                "additionalProperties": false
+            },
+            "PlayerBanState": {
+                "description": "The player's ban flag, read back after the change.",
+                "properties": {
+                    "banned": {
+                        "description": "True while the account is banned.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "officer"
+                    }
+                },
+                "type": "object"
+            },
+            "PlayerBanStateEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `PlayerBanState`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/PlayerBanState"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
             },
             "PlayerBeltline": {
                 "description": "A player's beltline (GET /v2/players/{player_id}/beltline): who they are a squire, page or person-at-arms to, who they have taken, and the titles they hold.",
@@ -36344,6 +37193,81 @@
                     }
                 }
             },
+            "PlayerMergeInput": {
+                "description": "The duplicate player record to merge into this one.",
+                "required": [
+                    "from_player_id"
+                ],
+                "properties": {
+                    "from_player_id": {
+                        "description": "The player whose records move to the path player; that record is then deleted.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "from_player_id": 48213
+                },
+                "additionalProperties": false
+            },
+            "PlayerMergeOutcome": {
+                "description": "Which record survived a merge and which was merged into it and deleted.",
+                "required": [
+                    "player_id",
+                    "merged_player_id"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "The surviving player, which now holds both records' history.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "merged_player_id": {
+                        "description": "The player that was merged in; this id no longer exists.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 48213,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "PlayerMergeOutcomeEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `PlayerMergeOutcome`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/PlayerMergeOutcome"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
             "PlayerMilestone": {
                 "description": "One milestone on a player's timeline (GET /v2/players/{player_id}/milestones): a first sign-in, a knighthood, a title, an office or a custom entry.",
                 "required": [
@@ -36465,6 +37389,95 @@
                                 ],
                                 "description": "Path of the next page; null on the last page.",
                                 "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "PlayerMoveInput": {
+                "description": "The park the player moves to.",
+                "required": [
+                    "park_id"
+                ],
+                "properties": {
+                    "park_id": {
+                        "description": "The new home park; the player's kingdom becomes that park's kingdom.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "park_id": 401
+                },
+                "additionalProperties": false
+            },
+            "PlayerMoveOutcome": {
+                "description": "The player's new home after a move.",
+                "required": [
+                    "player_id",
+                    "park_id",
+                    "kingdom_id"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "The player who moved.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "The new home park.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 401,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "The new home kingdom (the park's).",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "waivered": {
+                        "description": "The waiver flag, which a move always clears (website behaviour). Self, officer or admin only.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "player.self_or_officer"
+                    }
+                },
+                "type": "object"
+            },
+            "PlayerMoveOutcomeEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `PlayerMoveOutcome`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/PlayerMoveOutcome"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
                             }
                         }
                     }
@@ -36792,6 +37805,206 @@
                     }
                 }
             },
+            "PlayerReconciledCredit": {
+                "description": "Credits an officer reconciled for one class.",
+                "required": [
+                    "class_id",
+                    "reconciled_credits"
+                ],
+                "properties": {
+                    "class_id": {
+                        "description": "Class id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 6,
+                        "x-ork-visibility": "public"
+                    },
+                    "reconciled_credits": {
+                        "description": "Credits reconciled for the class.",
+                        "type": "integer",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "PlayerReconciledCreditListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `PlayerReconciledCredit`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `PlayerReconciledCredit` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/PlayerReconciledCredit"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "PlayerReconciledCreditsInput": {
+                "description": "Reconciled credits to set, per class. Classes not listed keep their value.",
+                "required": [
+                    "credits"
+                ],
+                "properties": {
+                    "credits": {
+                        "description": "One entry per class; a class id at most once.",
+                        "type": "array",
+                        "items": {
+                            "required": [
+                                "class_id",
+                                "reconciled_credits"
+                            ],
+                            "properties": {
+                                "class_id": {
+                                    "description": "An active class from `GET /reference/attendance-classes`.",
+                                    "type": "integer",
+                                    "format": "int64",
+                                    "maximum": 4294967295,
+                                    "minimum": 1,
+                                    "example": 6
+                                },
+                                "reconciled_credits": {
+                                    "description": "Credits reconciled for the class (whole credits, 0 to 9999).",
+                                    "type": "integer",
+                                    "maximum": 9999,
+                                    "minimum": 0,
+                                    "example": 12
+                                }
+                            },
+                            "type": "object",
+                            "additionalProperties": false
+                        },
+                        "maxItems": 50,
+                        "minItems": 1
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "credits": [
+                        {
+                            "class_id": 6,
+                            "reconciled_credits": 12
+                        },
+                        {
+                            "class_id": 16,
+                            "reconciled_credits": 0
+                        }
+                    ]
+                },
+                "additionalProperties": false
+            },
+            "PlayerRestrictionInput": {
+                "description": "Whether the player's real name and email are restricted.",
+                "required": [
+                    "restricted"
+                ],
+                "properties": {
+                    "restricted": {
+                        "description": "True to restrict the visibility of the player's real name and email.",
+                        "type": "boolean"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "restricted": true
+                },
+                "additionalProperties": false
+            },
+            "PlayerRestrictionState": {
+                "description": "The player's restriction flag, read back after the change. Self, officer or admin only.",
+                "properties": {
+                    "restricted": {
+                        "description": "True when the player's real name and email are restricted.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "player.self_or_officer"
+                    }
+                },
+                "type": "object"
+            },
+            "PlayerRestrictionStateEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `PlayerRestrictionState`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/PlayerRestrictionState"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
             "PlayerRevokedAward": {
                 "description": "An award or title stripped from a player (GET /v2/players/{player_id}/awards/revoked). Visible to officers over the player and admins only (the website does not show revocations to the player).",
                 "required": [],
@@ -37089,6 +38302,131 @@
                     }
                 }
             },
+            "PlayerSuspensionInput": {
+                "description": "A suspension to set, change or lift.",
+                "required": [
+                    "suspended"
+                ],
+                "properties": {
+                    "suspended": {
+                        "description": "True to suspend (or change a standing suspension), false to lift it. When false, send no other property.",
+                        "type": "boolean"
+                    },
+                    "suspended_until": {
+                        "description": "Last day of the suspension; absent or null for an indefinite one. Today or later (a past date is 422: the ORK lifts expired suspensions on its own).",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date"
+                    },
+                    "reason": {
+                        "description": "Reason recorded with the suspension; absent or null for none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 100
+                    },
+                    "propagates": {
+                        "description": "True (the default) when the suspension applies in every kingdom; false for the player's own kingdom only.",
+                        "type": "boolean"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "suspended": true,
+                    "suspended_until": "2027-06-30",
+                    "reason": "Conduct at Spring War",
+                    "propagates": true
+                },
+                "additionalProperties": false
+            },
+            "PlayerSuspensionState": {
+                "description": "The player's suspension, read back after the change.",
+                "required": [
+                    "suspended",
+                    "suspended_until"
+                ],
+                "properties": {
+                    "suspended": {
+                        "description": "True while the player carries a suspension.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    },
+                    "suspended_until": {
+                        "description": "Last day of the suspension; null when none or indefinite. Public (rule J-5).",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2027-06-30",
+                        "x-ork-visibility": "public"
+                    },
+                    "suspended_at": {
+                        "description": "Start of the suspension; null when none. Self, officer or admin only.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-12-01",
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "suspension_reason": {
+                        "description": "Reason recorded for the suspension; null when none. Self, officer or admin only.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Conduct at Spring War",
+                        "x-ork-visibility": "player.self_or_officer"
+                    },
+                    "propagates": {
+                        "description": "True when the suspension applies in every kingdom, false for the player's own kingdom only; null when not suspended. Self, officer or admin only.",
+                        "type": [
+                            "boolean",
+                            "null"
+                        ],
+                        "example": true,
+                        "x-ork-visibility": "player.self_or_officer"
+                    }
+                },
+                "type": "object"
+            },
+            "PlayerSuspensionStateEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `PlayerSuspensionState`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/PlayerSuspensionState"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
             "PlayerVotingEligibility": {
                 "description": "The voting-eligibility badge of a player (GET /v2/players/{player_id}/voting-eligibility): booleans only, the same the public profile shows.",
                 "required": [
@@ -37170,6 +38508,109 @@
                 "properties": {
                     "data": {
                         "$ref": "#/components/schemas/PlayerVotingEligibility"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "PlayerWaiverInput": {
+                "description": "Whether a waiver is on file, without uploading one. Required in a JSON body.",
+                "properties": {
+                    "waivered": {
+                        "description": "True when a waiver is on file (a paper waiver, say), false to clear the flag. The stored file, if any, is kept.",
+                        "type": "boolean"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "waivered": true
+                },
+                "additionalProperties": false
+            },
+            "PlayerWaiverReset": {
+                "description": "How many waivers a waiver reset cleared.",
+                "required": [
+                    "waivers_reset"
+                ],
+                "properties": {
+                    "waivers_reset": {
+                        "description": "Number of players whose waiver flag was cleared (Legends are never cleared).",
+                        "type": "integer",
+                        "example": 37,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "PlayerWaiverResetEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `PlayerWaiverReset`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/PlayerWaiverReset"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "PlayerWaiverState": {
+                "description": "The player's waiver flag, read back after the change. Self, officer or admin only. The waiver file itself is never exposed.",
+                "properties": {
+                    "waivered": {
+                        "description": "True when a waiver is on file.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "player.self_or_officer"
+                    }
+                },
+                "type": "object"
+            },
+            "PlayerWaiverStateEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `PlayerWaiverState`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/PlayerWaiverState"
                     },
                     "meta": {
                         "type": "object",
