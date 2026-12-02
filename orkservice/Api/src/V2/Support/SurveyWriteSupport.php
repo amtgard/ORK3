@@ -173,6 +173,44 @@ final class SurveyWriteSupport
         return $base;
     }
 
+    /** Deepest blockquote or list nesting the API accepts in survey Markdown (Parsedown's memory grows quadratically with it). */
+    public const MAX_MARKDOWN_NESTING = 8;
+
+    /**
+     * The deepest blockquote or list nesting of a Markdown text, read line by line from each line's leading markers
+     * (`>`, `-`, `*`, `+`, `1.`, `1)`; the indent of a list item adds a level per two columns). Linear in the text.
+     */
+    public static function markdownNesting(string $md): int
+    {
+        $max = 0;
+        foreach (preg_split('/\r\n|\r|\n/', $md) ?: [] as $line) {
+            if (preg_match('/^(?:[ \t]*(?:>|(?:[-*+]|\d{1,9}[.)])(?=\s)))+/', $line, $m) !== 1) {
+                continue;
+            }
+            $depth = (int) preg_match_all('/>|[-*+]|\d{1,9}[.)]/', $m[0]);
+            if (preg_match('/^[ \t]*/', $line, $ws) === 1) {
+                $depth += intdiv(strlen(str_replace("\t", '    ', $ws[0])), 2);
+            }
+            $max = max($max, $depth);
+        }
+
+        return $max;
+    }
+
+    /**
+     * Refuses Markdown nested deeper than MAX_MARKDOWN_NESTING (422 on `$field`): the renderer's memory use is quadratic in the
+     * nesting, so a few kilobytes of `> > > ...` can exhaust a worker. Run before any stored Markdown field or preview is accepted;
+     * a null or empty text passes.
+     *
+     * @throws Problem 422
+     */
+    public static function requireShallowMarkdown(string $field, ?string $md): void
+    {
+        if ($md !== null && $md !== '' && self::markdownNesting($md) > self::MAX_MARKDOWN_NESTING) {
+            throw self::invalid($field, 'too_deeply_nested', 'Blockquotes and lists may be nested at most ' . self::MAX_MARKDOWN_NESTING . ' levels deep.');
+        }
+    }
+
     /** A 422 on one body field. */
     public static function invalid(string $field, string $code, string $message): Problem
     {

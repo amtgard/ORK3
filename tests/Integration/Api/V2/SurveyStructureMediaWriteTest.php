@@ -398,8 +398,37 @@ final class SurveyStructureMediaWriteTest extends ApiTestCase
         $w = $this->w;
         $r = $this->req('POST', '/v2/survey-markdown-previews', ['markdown' => str_repeat('a', 65600)], $w->stranger);
         $this->assertProblem($r, 413, 'payload_too_large');
-        $this->assertProblem($this->req('POST', '/v2/survey-markdown-previews', ['markdown' => str_repeat('a', 60001)], $w->stranger), 422, 'validation_failed');
-        $this->assertSame(200, $this->req('POST', '/v2/survey-markdown-previews', ['markdown' => str_repeat('a', 60000)], $w->stranger)->status);
+        $this->assertProblem($this->req('POST', '/v2/survey-markdown-previews', ['markdown' => str_repeat('a', 20001)], $w->stranger), 422, 'validation_failed');
+        $this->assertSame(200, $this->req('POST', '/v2/survey-markdown-previews', ['markdown' => str_repeat('a', 20000)], $w->stranger)->status);
+    }
+
+    public function testDeeplyNestedMarkdownIs422QuicklyEverywhereItIsAccepted(): void
+    {
+        $w = $this->w;
+        $x = $this->world();
+        $bomb = str_repeat('> ', 5000);
+        $t = microtime(true);
+        $r = $this->req('POST', '/v2/survey-markdown-previews', ['markdown' => $bomb], $w->stranger);
+        $this->assertProblem($r, 422, 'validation_failed');
+        $this->assertSame('body.markdown', $this->json($r)['errors'][0]['field']);
+        $this->assertSame('too_deeply_nested', $this->json($r)['errors'][0]['code']);
+        $this->assertLessThan(2.0, microtime(true) - $t, 'refused before the renderer runs');
+        foreach (["> > > > > > > > > x", str_repeat("  ", 5) . '- - - - - x', "1. 1. 1. 1. 1. 1. 1. 1. 1. x"] as $deep) {
+            $this->assertProblem($this->req('POST', '/v2/survey-markdown-previews', ['markdown' => $deep], $w->stranger), 422, 'validation_failed');
+        }
+        // Eight levels and ordinary prose still render.
+        $this->assertSame(200, $this->req('POST', '/v2/survey-markdown-previews', ['markdown' => "> > > > > > > > fine\n\n- a\n  - b\n\n* * *\n\n**bold**"], $w->stranger)->status);
+        // Every stored Markdown field refuses it, and nothing is stored.
+        $this->assertProblem($this->req('PATCH', "/v2/surveys/{$x['survey']}", ['welcome_md' => $bomb], $w->kOfficer), 422, 'validation_failed');
+        $this->assertProblem($this->req('PATCH', "/v2/surveys/{$x['survey']}", ['thanks_md' => $bomb], $w->kOfficer), 422, 'validation_failed');
+        $this->assertProblem($this->req('PATCH', "/v2/survey-pages/{$x['p1']}", ['description_md' => $bomb], $w->kOfficer), 422, 'validation_failed');
+        $r = $this->req('PATCH', "/v2/survey-questions/{$x['q1']}", ['help_md' => $bomb], $w->kOfficer);
+        $this->assertProblem($r, 422, 'validation_failed');
+        $this->assertSame('body.help_md', $this->json($r)['errors'][0]['field']);
+        $this->assertNull($w->row('survey', 'survey_id', $x['survey'])['welcome_md']);
+        $this->assertNull($w->row('survey', 'survey_id', $x['survey'])['thanks_md']);
+        $this->assertNull($w->row('survey_page', 'page_id', $x['p1'])['description_md']);
+        $this->assertNull($w->row('survey_question', 'question_id', $x['q1'])['help_md']);
     }
 
     // ---- acting key -------------------------------------------------------------------------------------------------

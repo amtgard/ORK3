@@ -216,6 +216,11 @@ class ApiDataSurveys extends Ork3
         if ($status !== 1) {
             return ['Status' => 1, 'Error' => $error];
         }
+        if (str_starts_with($error, 'Could not ')) {
+            // The domain's "Could not ..." texts are database or file faults, not the caller's input: a 500, logged.
+            error_log('ApiDataSurveys: the Survey domain failed: ' . substr($error, 0, 200));
+            return ['Status' => 1, 'Error' => $error];
+        }
         $code = 4;
         if (preg_match('/ not found\.$/', $error) === 1) {
             $code = -1;

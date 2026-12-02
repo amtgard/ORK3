@@ -129,6 +129,7 @@ final class SurveyStructureWriteResource
     {
         $pageId = (int) $request->params['survey_page_id'];
         $in = (array) $request->input['body'];
+        SurveyWriteSupport::requireShallowMarkdown('body.description_md', $in['description_md'] ?? null);
         $f = [];
         if (array_key_exists('title', $in)) {
             $f['Title'] = (string) ($in['title'] ?? '');

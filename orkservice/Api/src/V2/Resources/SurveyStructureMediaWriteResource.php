@@ -156,7 +156,7 @@ final class SurveyStructureMediaWriteResource
         operationId: 'previewSurveyMarkdown',
         summary: 'Preview survey Markdown as HTML',
         description: 'Renders survey copy (a welcome text, a question\'s help text and so on) exactly as respondents will see it and returns the HTML. Raw HTML in the Markdown is escaped, and an image is kept only when it is one uploaded to a survey '
-            . '(any other image shows as its alt text, so survey copy cannot load anything from another site). It changes nothing and reads no survey, so any signed-in caller may use it; the request body is at most 64 KiB (413 beyond that).',
+            . '(any other image shows as its alt text, so survey copy cannot load anything from another site). It changes nothing and reads no survey, so any signed-in caller may use it; the request body is at most 64 KiB (413 beyond that), the text at most 20,000 characters, and blockquotes and lists may be nested at most 8 levels (422 beyond that).',
         security: [['orkKey' => [], 'bearer' => []]],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/SurveyMarkdownInput')),
         responses: [
@@ -173,6 +173,7 @@ final class SurveyStructureMediaWriteResource
     public function previewMarkdown(Request $request, Context $ctx): Result
     {
         $md = (string) $request->input['body']['markdown'];
+        SurveyWriteSupport::requireShallowMarkdown('body.markdown', $md);
 
         return Result::ok(['html' => $ctx->domain(\Survey::class)->renderMarkdown($md)], 'SurveyMarkdownPreview');
     }

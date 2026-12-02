@@ -32,6 +32,7 @@ use Ork\Api\V2\Support\WriteSupport;
  */
 final class SurveysWriteResource
 {
+    /** Evaluated in the handler (`$ctx->authorize`), after the scope_id check below, so a missing id is a 422, not a 404. */
     private const CREATE_POLICY = ['name' => 'survey.create', 'scope_type' => 'body.scope_type', 'scope_id' => 'body.scope_id'];
 
     /** PATCH property => the domain's key and how an input value becomes the domain's (null clears: '' / 0 / []). */
@@ -65,7 +66,7 @@ final class SurveysWriteResource
         summary: 'Create a survey',
         description: 'Creates a draft survey with its first page for a scope the caller may create surveys in, and returns it as `GET /surveys/{survey_id}` shows it. '
             . 'The caller becomes its creator. Needs create authority over the named org: all of Amtgard (ORK admins), a kingdom or principality, or a park; '
-            . '`GET /survey-scopes` lists them. An unknown or missing `scope_id` for a kingdom or park is 404. Everything else (copy, schedule, audience) is set '
+            . '`GET /survey-scopes` lists them. A missing `scope_id` for a kingdom or park is 422 (`required`); an unknown one is 404. Everything else (copy, schedule, audience) is set '
             . 'afterwards with `PATCH`, the questions with the page and question routes, and the survey opens with `PUT /surveys/{survey_id}/status`. '
             . 'An Idempotency-Key is optional: without one, a retried request creates a second survey. The Location header names the new survey.',
         security: [['orkKey' => [], 'bearer' => []]],
@@ -88,7 +89,7 @@ final class SurveysWriteResource
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'surveys:write', 'ork-policy' => self::CREATE_POLICY, 'ork-cost' => 1, 'ork-idempotent' => 'optional']
+        x: ['ork-scope' => 'surveys:write', 'ork-policy' => ['name' => 'authenticated'], 'ork-cost' => 1, 'ork-idempotent' => 'optional']
     )]
     public function create(Request $request, Context $ctx): Result
     {
@@ -98,6 +99,11 @@ final class SurveysWriteResource
         if ($type === 'ork' && $scopeId !== 0) {
             throw SurveyWriteSupport::invalid('body.scope_id', 'invalid', 'The Amtgard-wide scope takes no scope_id.');
         }
+        if ($type !== 'ork' && $scopeId < 1) {
+            throw SurveyWriteSupport::invalid('body.scope_id', 'required', 'A kingdom or park scope needs scope_id.');
+        }
+        // survey.create on the named org: 404 for an unknown kingdom or park, 403 for a caller without create authority.
+        $ctx->authorize(self::CREATE_POLICY);
         $r = SurveyWriteSupport::done($ctx->domain(\ApiDataSurveys::class)->create_survey($ctx->actorId(), $type, $scopeId, (string) $in['title']));
         $id = (int) ($r['SurveyId'] ?? 0);
         if ($id < 1) {
@@ -135,6 +141,9 @@ final class SurveysWriteResource
     {
         $surveyId = (int) $request->params['survey_id'];
         $in = (array) $request->input['body'];
+        foreach (['welcome_md', 'thanks_md'] as $md) {
+            SurveyWriteSupport::requireShallowMarkdown('body.' . $md, $in[$md] ?? null);
+        }
         $f = [];
         foreach (self::PATCH_KEYS as $key => [$domainKey, $kind]) {
             if (!array_key_exists($key, $in)) {

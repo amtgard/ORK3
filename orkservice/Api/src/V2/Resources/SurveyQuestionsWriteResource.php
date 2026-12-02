@@ -134,6 +134,7 @@ final class SurveyQuestionsWriteResource
     {
         $id = (int) $request->params['survey_question_id'];
         $in = (array) $request->input['body'];
+        SurveyWriteSupport::requireShallowMarkdown('body.help_md', $in['help_md'] ?? null);
         $data = $ctx->domain(\ApiDataSurveys::class);
         $q = $data->question_row($id) ?? throw new Problem(404, ErrorCodes::NOT_FOUND, 'Survey question not found');
         $retyped = array_key_exists('type', $in) && (string) $in['type'] !== (string) $q['type'];

@@ -175,6 +175,25 @@ final class SurveysWriteTest extends ApiTestCase
         $this->assertSame(2, $this->titled("{$title} 2"));
     }
 
+    public function testAKingdomOrParkScopeWithoutAScopeIdIs422BeforeThePolicy(): void
+    {
+        $w = $this->w;
+        $title = "{$w->tag} NoScopeId";
+        foreach (['kingdom', 'park'] as $type) {
+            foreach ([['scope_type' => $type, 'title' => $title], ['scope_type' => $type, 'scope_id' => null, 'title' => $title]] as $body) {
+                foreach ([$w->kOfficer, $w->stranger] as $who) {
+                    $r = $this->req('POST', '/v2/surveys', $body, $who);
+                    $this->assertProblem($r, 422, 'validation_failed');
+                    $this->assertSame(['body.scope_id', 'required'], [$this->json($r)['errors'][0]['field'], $this->json($r)['errors'][0]['code']]);
+                }
+            }
+        }
+        $this->assertSame(0, $this->titled($title));
+        // An unknown id is still 404, and a refused caller of a real org 403.
+        $this->assertProblem($this->req('POST', '/v2/surveys', ['scope_type' => 'park', 'scope_id' => 2147000000, 'title' => $title], $w->kOfficer), 404, 'not_found');
+        $this->assertProblem($this->req('POST', '/v2/surveys', ['scope_type' => 'kingdom', 'scope_id' => $w->far, 'title' => $title], $w->kOfficer), 403, 'forbidden');
+    }
+
     // ---- PATCH /surveys/{id} ----------------------------------------------------------------------------------------
 
     public function testPatchChangesOnlyTheSentPropertiesAndNullClears(): void
@@ -295,6 +314,56 @@ final class SurveysWriteTest extends ApiTestCase
         $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . 'survey_credit (survey_id, grantor_type, grantor_id, enabled_by, enabled_at) VALUES (?, ?, ?, ?, NOW())')->execute([$sid, 'kingdom', $w->k, $w->kOfficer]);
         $this->assertProblem($this->req('PATCH', "/v2/surveys/$sid", ['data_gate_enabled' => false], $w->kOfficer), 409, 'conflict');
         $this->assertSame('1', (string) $w->row('survey', 'survey_id', $sid)['data_gate_enabled']);
+    }
+
+    /** @return array{0:int,1:array<string,mixed>} the survey and its scope columns */
+    private function scopeOf(int $sid): array
+    {
+        $r = $this->w->row('survey', 'survey_id', $sid);
+        return [(int) $r['survey_id'], ['t' => $r['scope_type'], 'id' => (int) $r['scope_id']]];
+    }
+
+    public function testScopeMovesNeedCreateAuthorityOnTheTargetAndChangeNothingWhenRefused(): void
+    {
+        $w = $this->w;
+        [$sid] = $this->ready();
+        $home = ['t' => 'kingdom', 'id' => $w->k];
+        $move = fn (int $who, string $type, ?int $id, array $key = self::KEY): \Ork\Api\Kernel\Response => $this->req('PATCH', "/v2/surveys/$sid", ['scope_type' => $type, 'scope_id' => $id], $who, $key);
+        // A kingdom officer: not into a far kingdom or park, not Amtgard-wide, and a nonexistent org.
+        foreach ([['kingdom', $w->far], ['park', $w->farPark], ['ork', null]] as [$type, $id]) {
+            $this->assertProblem($move($w->kOfficer, $type, $id), 403, 'forbidden');
+        }
+        $r = $move($w->kOfficer, 'kingdom', 2147000000);
+        $this->assertContains($r->status, [403, 422], (string) $r->body);
+        $this->assertNotSame(200, $r->status);
+        $this->assertSame($home, $this->scopeOf($sid)[1]);
+        // A park officer manages a park survey: not up into their own kingdom, not Amtgard-wide.
+        $park = $w->survey(['scope_type' => 'park', 'scope_id' => $w->park, 'created_by' => $w->parkOfficer]);
+        foreach ([['kingdom', $w->k], ['ork', null], ['park', $w->park2]] as [$type, $id]) {
+            $this->assertProblem($this->req('PATCH', "/v2/surveys/$park", ['scope_type' => $type, 'scope_id' => $id], $w->parkOfficer), 403, 'forbidden');
+        }
+        $this->assertSame(['t' => 'park', 'id' => $w->park], $this->scopeOf($park)[1]);
+        // A kingdom officer may move it down to a park of their kingdom.
+        $this->assertSame(200, $move($w->kOfficer, 'park', $w->park2)->status);
+        $this->assertSame(['t' => 'park', 'id' => $w->park2], $this->scopeOf($sid)[1]);
+    }
+
+    public function testAnAdminWhoIsAlsoAnOfficerNeedsAdminWriteToMoveBeyondTheirOfficerScope(): void
+    {
+        $w = $this->w;
+        $both = $w->person($w->k, $w->park, 'AdminOfficer');
+        $w->grant($both, ['kingdom_id' => $w->k], 'create');
+        $w->grant($both, [], 'admin');
+        [$sid] = $this->ready(['created_by' => $both]);
+        $plain = self::KEY;
+        $this->assertProblem($this->req('PATCH', "/v2/surveys/$sid", ['scope_type' => 'kingdom', 'scope_id' => $w->far], $both, $plain), 403, 'forbidden');
+        $this->assertProblem($this->req('PATCH', "/v2/surveys/$sid", ['scope_type' => 'ork'], $both, $plain), 403, 'forbidden');
+        $this->assertSame((string) $w->k, (string) $w->row('survey', 'survey_id', $sid)['scope_id']);
+        $this->assertSame('kingdom', $w->row('survey', 'survey_id', $sid)['scope_type']);
+        $withAdmin = ['key_type' => 'secret', 'scopes' => ['surveys:write', 'admin:write'], 'owner_mundane_id' => $both];
+        $r = $this->req('PATCH', "/v2/surveys/$sid", ['scope_type' => 'kingdom', 'scope_id' => $w->far], $both, $withAdmin);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame((string) $w->far, (string) $w->row('survey', 'survey_id', $sid)['scope_id']);
     }
 
     // ---- DELETE /surveys/{id} ---------------------------------------------------------------------------------------
