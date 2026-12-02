@@ -226,6 +226,31 @@ class ApiDataPlayers extends Ork3
         return Success();
     }
 
+    /**
+     * One custom milestone of a player (the write read-back; the policy's `milestone` fact already proved it belongs to
+     * the player), or null.
+     *
+     * @return array{milestone_id:int,icon:string,description:string,milestone_date:string}|null
+     */
+    public function custom_milestone(int $player_id, int $milestone_id): ?array
+    {
+        $this->db->Clear();
+        $this->db->mid = $milestone_id;
+        $this->db->pid = $player_id;
+        $rs = $this->db->DataSet('SELECT milestone_id, icon, description, milestone_date FROM ' . DB_PREFIX
+            . 'player_milestones WHERE milestone_id = :mid AND mundane_id = :pid');
+        $this->assert_ok($rs, 'custom_milestone');
+        if (!$rs || !$rs->Next()) {
+            return null;
+        }
+        return [
+            'milestone_id' => (int)$rs->milestone_id,
+            'icon' => (string)$rs->icon,
+            'description' => (string)$rs->description,
+            'milestone_date' => (string)$rs->milestone_date,
+        ];
+    }
+
     /** The current username of a player, or null (the credentials route keys the login throttle on it). */
     public function username_of(int $player_id): ?string
     {
