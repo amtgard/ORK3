@@ -564,6 +564,85 @@ class ApiDataEvents extends Ork3
         return Success();
     }
 
+    /**
+     * Records one sign-in at an occurrence as the website's "add attendance" does (P3-34; W-12): the controller
+     * (`EventAjax::add_attendance`) and `Model_Attendance::add_attendance` replicated here, because the domain
+     * `Attendance::AddAttendance` has neither rule.
+     *  - The "not yet open" window: sign-ins open 24 hours before the occurrence starts. The occurrence's start is a wall-clock
+     *    time read in the configured PHP zone, exactly as the controller reads it (`strtotime`); only "now" comes from the
+     *    DATABASE clock (`UNIX_TIMESTAMP()`, an absolute instant, so the database's UTC zone does not matter). A refusal answers
+     *    `['Status' => 4, 'NotOpen' => true, 'Detail' => <the website's wording>]`.
+     *  - `ParkId` is the occurrence's `at_park_id` (0 when none), `ReactivateInactive` is true, `Date` is the occurrence's start
+     *    day (the domain overrides it with the occurrence start anyway).
+     * Domain request keys sent: Token, AttendanceId (0), EventId (0), EventCalendarDetailId, ParkId, KingdomId (0), MundaneId,
+     * ClassId, Date, Credits, Persona (''), Note (''), Online, ReactivateInactive (true). The domain re-checks the caller's authority
+     * (event edit, or staff with the attendance flag). Returns the FLAT standard status (the new attendance id in `Detail`); -1 when
+     * the occurrence is not this event's.
+     */
+    public function add_occurrence_attendance(string $token, int $event_id, int $occurrence_id, int $player_id, int $class_id, float $credits, bool $online): array
+    {
+        $cur = $this->occurrence_row($occurrence_id);
+        if ($cur === null || (int)$cur['event_id'] !== $event_id) {
+            return ['Status' => -1, 'Error' => 'Not found', 'Detail' => null];
+        }
+        $startTs = $cur['event_start'] ? (int)strtotime((string)$cur['event_start']) : 0;
+        if ($startTs > 0) {
+            $this->db->Clear();
+            $now = (int)($this->rows($this->db->DataSet('SELECT UNIX_TIMESTAMP() AS now_ts'), 'add_occurrence_attendance')[0]['now_ts'] ?? 0);
+            if ($now > 0 && $now < $startTs - 86400) {
+                return [
+                    'Status' => 4,
+                    'Error' => 'Sign-ins are not open',
+                    'Detail' => 'Sign-ins for this event can be processed starting on ' . date('D, M j, Y \\a\\t g:i A T', $startTs - 86400) . '.',
+                    'NotOpen' => true,
+                ];
+            }
+        }
+        $atPark = (int)($cur['at_park_id'] ?? 0);
+        $r = (new Attendance())->AddAttendance([
+            'Token' => $token,
+            'AttendanceId' => 0,
+            'EventId' => 0,
+            'EventCalendarDetailId' => $occurrence_id,
+            'ParkId' => $atPark > 0 ? $atPark : 0,
+            'KingdomId' => 0,
+            'MundaneId' => $player_id,
+            'ClassId' => $class_id,
+            'Date' => $startTs > 0 ? date('Y-m-d', $startTs) : date('Y-m-d'),
+            'Credits' => $credits,
+            'Persona' => '',
+            'Note' => '',
+            'Online' => $online ? 1 : 0,
+            'ReactivateInactive' => true,
+        ]);
+
+        return self::flat_status($r) + ['Detail' => null];
+    }
+
+    /**
+     * `EventPlanning::ReconcilePastAttendance` (W-12): moves an occurrence's past-dated sign-ins to a new, non-current occurrence.
+     * The domain has no transaction, compares "past" with the PHP date (a legacy path this wrapper cannot change) and calls the
+     * geocoder through CreateEventDetails when the occurrence has an address (P3-19); the route requires an Idempotency-Key.
+     * Its answers are mixed: a refusal is flat, "nothing to reconcile" nests a flat status under `Status`, and success nests
+     * `Success()` too, so the status is normalised here. Request keys sent: Token, EventId, EventCalendarDetailId. Returns the
+     * FLAT standard status, with the new occurrence id as `Detail` on success.
+     */
+    public function reconcile_past_attendance(string $token, int $event_id, int $occurrence_id): array
+    {
+        $r = (new EventPlanning())->ReconcilePastAttendance([
+            'Token' => $token,
+            'EventId' => $event_id,
+            'EventCalendarDetailId' => $occurrence_id,
+        ]);
+        if (self::status_of($r) !== 0) {
+            $inner = is_array($r) && is_array($r['Status'] ?? null) ? $r['Status'] : $r;
+            return self::flat_status($inner);
+        }
+        $new = (int)($r['NewEventCalendarDetailId'] ?? 0);
+
+        return $new > 0 ? Success($new) : ['Status' => 1, 'Error' => 'The reconciliation did not report the new occurrence.', 'Detail' => null];
+    }
+
     /** The integer status of a domain answer, flat (`Status => int`) or nested (`Status => ['Status' => int]`); 1 when unreadable. */
     private static function status_of($r): int
     {
