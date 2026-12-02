@@ -61,8 +61,8 @@ final class CourtsTest extends ApiTestCase
         $this->fx->insert('authorization', ['mundane_id' => $this->farOfficer, 'kingdom_id' => $this->farKingdom, 'park_id' => 0] + $auth);
 
         $court = fn (array $v) => $this->fx->insert('court', $v + ['kingdom_id' => $this->kingdom, 'park_id' => 0, 'status' => 'published', 'mode' => 'plan', 'created_by' => $this->officer]);
-        $future = date('Y-m-d', strtotime('+30 days'));
-        $past = date('Y-m-d', strtotime('-20 days'));
+        $future = $this->dbDate(30);
+        $past = $this->dbDate(-20);
         $this->kcourt = $court(['name' => "$t Crown", 'court_date' => $future, 'recorder_mundane_id' => $this->recorder]);
         $this->pcourt = $court(['name' => "$t Park", 'court_date' => $future, 'park_id' => $this->park]);
         $this->oldCourt = $court(['name' => "$t Old", 'court_date' => $past, 'recorder_mundane_id' => $this->recorder]);

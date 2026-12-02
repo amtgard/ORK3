@@ -317,4 +317,14 @@ abstract class ApiTestCase extends TestCase
         $st->execute([$requestId]);
         return $st->fetchAll(PDO::FETCH_ASSOC);
     }
+
+    /**
+     * A calendar date by the database's clock (the code under test compares with CURDATE()/NOW()).
+     * PHP runs on the configured local zone while the database may run on UTC, so date('Y-m-d')
+     * disagrees with CURDATE() for part of every day. $days offsets from today.
+     */
+    protected function dbDate(int $days = 0): string
+    {
+        return (string) $this->pdo->query('SELECT DATE_ADD(CURDATE(), INTERVAL ' . (int) $days . ' DAY)')->fetchColumn();
+    }
 }

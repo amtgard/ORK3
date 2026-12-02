@@ -178,11 +178,11 @@ final class AttendanceReadTest extends ApiTestCase
     public function testRecentAttendeesAndFieldCount(): void
     {
         $w = $this->w;
-        $today = date('Y-m-d');
+        $today = $this->dbDate();
         $this->attend($w->scheduleStaff, $today, $w->park, $w->kingdom, ['class_id' => 4]);
         $this->attend($w->scheduleStaff, $today, $w->park, $w->kingdom, ['class_id' => 5, 'note' => 'x']); // same player twice: counted once
         $this->attend($w->creator, $today, $w->park, $w->kingdom, ['class_id' => 2, 'online' => 1]); // online: not in the field count
-        $this->attend($w->stranger, date('Y-m-d', strtotime('-10 days')), $w->park, $w->kingdom, ['class_id' => 6]);
+        $this->attend($w->stranger, $this->dbDate(-10), $w->park, $w->kingdom, ['class_id' => 6]);
         $this->attend($w->farOfficer, $today, $w->farPark, $w->farKingdom);
 
         $f = $this->get("/v2/parks/{$w->park}/attendance/field-count");
