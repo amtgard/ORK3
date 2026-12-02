@@ -6,8 +6,8 @@
 return [
     'api_version' => '2.0.0',
     'static' => [
-        'DELETE /v2/me/sessions' => 138,
-        'DELETE /v2/me/sessions/current' => 139,
+        'DELETE /v2/me/sessions' => 143,
+        'DELETE /v2/me/sessions/current' => 144,
         'GET /v2' => 0,
         'GET /v2/admin/api-audit' => 1,
         'GET /v2/admin/api-usage' => 2,
@@ -36,96 +36,96 @@ return [
         'GET /v2/events' => 47,
         'GET /v2/events/copy-sources' => 49,
         'GET /v2/events/nearby' => 50,
-        'GET /v2/kingdoms' => 78,
-        'GET /v2/live/recent' => 125,
-        'GET /v2/live/stats' => 126,
-        'GET /v2/map/parks' => 127,
-        'GET /v2/me' => 128,
-        'GET /v2/me/attendance/last-class' => 129,
-        'GET /v2/me/authorizations' => 132,
-        'GET /v2/me/dues-notice' => 133,
-        'GET /v2/me/notifications' => 135,
-        'GET /v2/me/rsvps' => 136,
-        'GET /v2/me/sessions' => 137,
-        'GET /v2/me/surveys/available' => 141,
-        'GET /v2/occurrences/rsvp-counts' => 142,
-        'GET /v2/openapi.json' => 144,
-        'GET /v2/parks' => 145,
-        'GET /v2/parks/nearby' => 147,
-        'GET /v2/ping' => 183,
-        'GET /v2/players' => 184,
-        'GET /v2/recap/trends' => 245,
-        'GET /v2/recap/weeks' => 246,
-        'GET /v2/recommendations' => 250,
-        'GET /v2/recommendations/count' => 251,
-        'GET /v2/recommendations/deleted' => 252,
-        'GET /v2/recommendations/export.csv' => 253,
-        'GET /v2/recommendations/peers' => 254,
-        'GET /v2/reference/attendance-classes' => 257,
-        'GET /v2/reference/class-levels' => 258,
-        'GET /v2/reference/pride-flags' => 259,
-        'GET /v2/reference/pronouns' => 260,
-        'GET /v2/reference/schedule-categories' => 261,
-        'GET /v2/reference/survey-question-types' => 262,
-        'GET /v2/reference/voting-rules' => 263,
-        'GET /v2/reports/active-kingdoms' => 264,
-        'GET /v2/reports/active-players' => 265,
-        'GET /v2/reports/attendance-summary' => 266,
-        'GET /v2/reports/awards/registry' => 268,
-        'GET /v2/reports/beltline' => 269,
-        'GET /v2/reports/class-masters' => 270,
-        'GET /v2/reports/closest-parks' => 271,
-        'GET /v2/reports/corpora-qualified' => 272,
-        'GET /v2/reports/crown-qualified' => 273,
-        'GET /v2/reports/custom-awards' => 274,
-        'GET /v2/reports/distinct-player-stats' => 275,
-        'GET /v2/reports/event-attendance' => 276,
-        'GET /v2/reports/guilds' => 277,
-        'GET /v2/reports/heraldry' => 278,
-        'GET /v2/reports/ladder-grid' => 282,
-        'GET /v2/reports/monthly-chart' => 283,
-        'GET /v2/reports/new-player-attendance' => 284,
-        'GET /v2/reports/officer-directory' => 285,
-        'GET /v2/reports/park-attendance' => 286,
-        'GET /v2/reports/park-distance-matrix' => 287,
-        'GET /v2/reports/player-awards' => 288,
-        'GET /v2/reports/player-status-reconciliation' => 289,
-        'GET /v2/reports/population/registry' => 292,
-        'GET /v2/reports/reeve-qualified' => 293,
-        'GET /v2/reports/rosters/authorizations' => 294,
-        'GET /v2/reports/rosters/dues-paid' => 295,
-        'GET /v2/reports/state-of-amtgard/bootstrap' => 296,
-        'GET /v2/reports/top-parks' => 298,
-        'GET /v2/reports/tournaments' => 299,
-        'GET /v2/reports/unit-summary' => 300,
-        'GET /v2/reports/voting-eligible' => 301,
-        'GET /v2/search' => 302,
-        'GET /v2/search/locations' => 303,
-        'GET /v2/survey-scopes' => 305,
-        'GET /v2/surveys' => 306,
-        'GET /v2/units' => 318,
-        'GET /v2/units/activity' => 320,
-        'GET /v2/weather/archive' => 343,
-        'GET /v2/weather/freshness' => 344,
-        'GET /v2/weather/play' => 345,
-        'GET /v2/weather/severities' => 346,
-        'GET /v2/weather/summary' => 347,
-        'GET /v2/weather/upcoming-events' => 348,
+        'GET /v2/kingdoms' => 83,
+        'GET /v2/live/recent' => 130,
+        'GET /v2/live/stats' => 131,
+        'GET /v2/map/parks' => 132,
+        'GET /v2/me' => 133,
+        'GET /v2/me/attendance/last-class' => 134,
+        'GET /v2/me/authorizations' => 137,
+        'GET /v2/me/dues-notice' => 138,
+        'GET /v2/me/notifications' => 140,
+        'GET /v2/me/rsvps' => 141,
+        'GET /v2/me/sessions' => 142,
+        'GET /v2/me/surveys/available' => 146,
+        'GET /v2/occurrences/rsvp-counts' => 147,
+        'GET /v2/openapi.json' => 149,
+        'GET /v2/parks' => 150,
+        'GET /v2/parks/nearby' => 152,
+        'GET /v2/ping' => 188,
+        'GET /v2/players' => 189,
+        'GET /v2/recap/trends' => 250,
+        'GET /v2/recap/weeks' => 251,
+        'GET /v2/recommendations' => 255,
+        'GET /v2/recommendations/count' => 256,
+        'GET /v2/recommendations/deleted' => 257,
+        'GET /v2/recommendations/export.csv' => 258,
+        'GET /v2/recommendations/peers' => 259,
+        'GET /v2/reference/attendance-classes' => 262,
+        'GET /v2/reference/class-levels' => 263,
+        'GET /v2/reference/pride-flags' => 264,
+        'GET /v2/reference/pronouns' => 265,
+        'GET /v2/reference/schedule-categories' => 266,
+        'GET /v2/reference/survey-question-types' => 267,
+        'GET /v2/reference/voting-rules' => 268,
+        'GET /v2/reports/active-kingdoms' => 269,
+        'GET /v2/reports/active-players' => 270,
+        'GET /v2/reports/attendance-summary' => 271,
+        'GET /v2/reports/awards/registry' => 273,
+        'GET /v2/reports/beltline' => 274,
+        'GET /v2/reports/class-masters' => 275,
+        'GET /v2/reports/closest-parks' => 276,
+        'GET /v2/reports/corpora-qualified' => 277,
+        'GET /v2/reports/crown-qualified' => 278,
+        'GET /v2/reports/custom-awards' => 279,
+        'GET /v2/reports/distinct-player-stats' => 280,
+        'GET /v2/reports/event-attendance' => 281,
+        'GET /v2/reports/guilds' => 282,
+        'GET /v2/reports/heraldry' => 283,
+        'GET /v2/reports/ladder-grid' => 287,
+        'GET /v2/reports/monthly-chart' => 288,
+        'GET /v2/reports/new-player-attendance' => 289,
+        'GET /v2/reports/officer-directory' => 290,
+        'GET /v2/reports/park-attendance' => 291,
+        'GET /v2/reports/park-distance-matrix' => 292,
+        'GET /v2/reports/player-awards' => 293,
+        'GET /v2/reports/player-status-reconciliation' => 294,
+        'GET /v2/reports/population/registry' => 297,
+        'GET /v2/reports/reeve-qualified' => 298,
+        'GET /v2/reports/rosters/authorizations' => 299,
+        'GET /v2/reports/rosters/dues-paid' => 300,
+        'GET /v2/reports/state-of-amtgard/bootstrap' => 301,
+        'GET /v2/reports/top-parks' => 303,
+        'GET /v2/reports/tournaments' => 304,
+        'GET /v2/reports/unit-summary' => 305,
+        'GET /v2/reports/voting-eligible' => 306,
+        'GET /v2/search' => 307,
+        'GET /v2/search/locations' => 308,
+        'GET /v2/survey-scopes' => 310,
+        'GET /v2/surveys' => 311,
+        'GET /v2/units' => 323,
+        'GET /v2/units/activity' => 325,
+        'GET /v2/weather/archive' => 348,
+        'GET /v2/weather/freshness' => 349,
+        'GET /v2/weather/play' => 350,
+        'GET /v2/weather/severities' => 351,
+        'GET /v2/weather/summary' => 352,
+        'GET /v2/weather/upcoming-events' => 353,
         'POST /v2/attendance' => 16,
         'POST /v2/attendance-links' => 18,
         'POST /v2/calendar-items' => 31,
         'POST /v2/events' => 48,
-        'POST /v2/kingdoms' => 79,
-        'POST /v2/me/authorization-checks' => 131,
-        'POST /v2/me/sessions/current/rotate' => 140,
-        'POST /v2/parks' => 146,
-        'POST /v2/players' => 185,
-        'POST /v2/reports/awards/query' => 267,
-        'POST /v2/reports/population/exports' => 290,
-        'POST /v2/reports/population/query' => 291,
-        'POST /v2/sessions' => 304,
-        'POST /v2/units' => 319,
-        'PUT /v2/me/email' => 134,
+        'POST /v2/kingdoms' => 84,
+        'POST /v2/me/authorization-checks' => 136,
+        'POST /v2/me/sessions/current/rotate' => 145,
+        'POST /v2/parks' => 151,
+        'POST /v2/players' => 190,
+        'POST /v2/reports/awards/query' => 272,
+        'POST /v2/reports/population/exports' => 295,
+        'POST /v2/reports/population/query' => 296,
+        'POST /v2/sessions' => 309,
+        'POST /v2/units' => 324,
+        'PUT /v2/me/email' => 139,
     ],
     'dynamic' => [
         'DELETE' => [
@@ -176,77 +176,77 @@ return [
                 [
                     'kingdom_id',
                 ],
-                92,
+                97,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/heraldry$#D',
                 [
                     'kingdom_id',
                 ],
-                105,
+                110,
             ],
             [
                 '#^/v2/parks/(\\d+)/banner$#D',
                 [
                     'park_id',
                 ],
-                161,
+                166,
             ],
             [
                 '#^/v2/parks/(\\d+)/heraldry$#D',
                 [
                     'park_id',
                 ],
-                173,
+                178,
             ],
             [
                 '#^/v2/players/(\\d+)/banner$#D',
                 [
                     'player_id',
                 ],
-                203,
+                208,
             ],
             [
                 '#^/v2/players/(\\d+)/heraldry$#D',
                 [
                     'player_id',
                 ],
-                219,
+                224,
             ],
             [
                 '#^/v2/players/(\\d+)/image$#D',
                 [
                     'player_id',
                 ],
-                221,
+                226,
             ],
             [
                 '#^/v2/players/(\\d+)/notes$#D',
                 [
                     'player_id',
                 ],
-                231,
+                236,
             ],
             [
                 '#^/v2/units/(\\d+)/banner$#D',
                 [
                     'unit_id',
                 ],
-                327,
+                332,
             ],
             [
                 '#^/v2/units/(\\d+)/heraldry$#D',
                 [
                     'unit_id',
                 ],
-                333,
+                338,
             ],
             [
                 '#^/v2/units/(\\d+)/retirement$#D',
                 [
                     'unit_id',
                 ],
-                341,
+                346,
             ],
             [
                 '#^/v2/events/(\\d+)/authorizations/(\\d+)$#D',
@@ -270,7 +270,7 @@ return [
                     'kingdom_id',
                     'authorization_id',
                 ],
-                85,
+                90,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/awards/(\\d+)$#D',
@@ -278,7 +278,7 @@ return [
                     'kingdom_id',
                     'kingdom_award_id',
                 ],
-                89,
+                94,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/officers/([^/]+)$#D',
@@ -286,7 +286,7 @@ return [
                     'kingdom_id',
                     'role',
                 ],
-                108,
+                113,
             ],
             [
                 '#^/v2/parks/(\\d+)/authorizations/(\\d+)$#D',
@@ -294,7 +294,7 @@ return [
                     'park_id',
                     'authorization_id',
                 ],
-                159,
+                164,
             ],
             [
                 '#^/v2/parks/(\\d+)/days/(\\d+)$#D',
@@ -302,7 +302,7 @@ return [
                     'park_id',
                     'park_day_id',
                 ],
-                168,
+                173,
             ],
             [
                 '#^/v2/parks/(\\d+)/officers/([^/]+)$#D',
@@ -310,7 +310,7 @@ return [
                     'park_id',
                     'role',
                 ],
-                177,
+                182,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/(\\d+)$#D',
@@ -318,7 +318,7 @@ return [
                     'player_id',
                     'player_award_id',
                 ],
-                196,
+                201,
             ],
             [
                 '#^/v2/players/(\\d+)/milestones/(\\d+)$#D',
@@ -326,7 +326,7 @@ return [
                     'player_id',
                     'milestone_id',
                 ],
-                226,
+                231,
             ],
             [
                 '#^/v2/players/(\\d+)/notes/(\\d+)$#D',
@@ -334,7 +334,7 @@ return [
                     'player_id',
                     'note_id',
                 ],
-                232,
+                237,
             ],
             [
                 '#^/v2/units/(\\d+)/authorizations/(\\d+)$#D',
@@ -342,7 +342,7 @@ return [
                     'unit_id',
                     'authorization_id',
                 ],
-                325,
+                330,
             ],
             [
                 '#^/v2/units/(\\d+)/members/(\\d+)$#D',
@@ -350,7 +350,7 @@ return [
                     'unit_id',
                     'unit_member_id',
                 ],
-                336,
+                341,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/(\\d+)/revocation$#D',
@@ -358,7 +358,24 @@ return [
                     'player_id',
                     'player_award_id',
                 ],
-                200,
+                205,
+            ],
+            [
+                '#^/v2/events/(\\d+)/occurrences/(\\d+)/rsvps/me$#D',
+                [
+                    'event_id',
+                    'occurrence_id',
+                ],
+                77,
+            ],
+            [
+                '#^/v2/events/(\\d+)/occurrences/(\\d+)/rsvps/(\\d+)$#D',
+                [
+                    'event_id',
+                    'occurrence_id',
+                    'player_id',
+                ],
+                78,
             ],
         ],
         'GET' => [
@@ -388,35 +405,35 @@ return [
                 [
                     'section',
                 ],
-                297,
+                302,
             ],
             [
                 '#^/v2/reports/kingdoms/(\\d+)/extended\\-park\\-averages$#D',
                 [
                     'kingdom_id',
                 ],
-                279,
+                284,
             ],
             [
                 '#^/v2/reports/kingdoms/(\\d+)/park\\-averages$#D',
                 [
                     'kingdom_id',
                 ],
-                280,
+                285,
             ],
             [
                 '#^/v2/reports/kingdoms/(\\d+)/park\\-monthly\\-averages$#D',
                 [
                     'kingdom_id',
                 ],
-                281,
+                286,
             ],
             [
                 '#^/v2/surveys/by\\-slug/([^/]+)/preview$#D',
                 [
                     'slug',
                 ],
-                307,
+                312,
             ],
             [
                 '#^/v2/attendance\\-links/by\\-token/([^/]+)/sign\\-ins/me$#D',
@@ -458,70 +475,70 @@ return [
                 [
                     'kingdom_id',
                 ],
-                80,
+                85,
             ],
             [
                 '#^/v2/occurrences/(\\d+)$#D',
                 [
                     'occurrence_id',
                 ],
-                143,
+                148,
             ],
             [
                 '#^/v2/parks/(\\d+)$#D',
                 [
                     'park_id',
                 ],
-                148,
+                153,
             ],
             [
                 '#^/v2/players/(\\d+)$#D',
                 [
                     'player_id',
                 ],
-                186,
+                191,
             ],
             [
                 '#^/v2/qual\\-attempts/(\\d+)$#D',
                 [
                     'qual_attempt_id',
                 ],
-                241,
+                246,
             ],
             [
                 '#^/v2/qual\\-questions/(\\d+)$#D',
                 [
                     'qual_question_id',
                 ],
-                242,
+                247,
             ],
             [
                 '#^/v2/recap/([^/]+)$#D',
                 [
                     'week_start',
                 ],
-                247,
+                252,
             ],
             [
                 '#^/v2/recommendations/(\\d+)$#D',
                 [
                     'recommendation_id',
                 ],
-                255,
+                260,
             ],
             [
                 '#^/v2/surveys/(\\d+)$#D',
                 [
                     'survey_id',
                 ],
-                308,
+                313,
             ],
             [
                 '#^/v2/units/(\\d+)$#D',
                 [
                     'unit_id',
                 ],
-                321,
+                326,
             ],
             [
                 '#^/v2/bonus\\-credit\\-categories/(\\d+)/adoptions$#D',
@@ -598,476 +615,476 @@ return [
                 [
                     'kingdom_id',
                 ],
-                83,
+                88,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/award\\-options$#D',
                 [
                     'kingdom_id',
                 ],
-                86,
+                91,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/awards$#D',
                 [
                     'kingdom_id',
                 ],
-                87,
+                92,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/bonus\\-credit\\-granters$#D',
                 [
                     'kingdom_id',
                 ],
-                95,
+                100,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/bonus\\-credit\\-outside\\-setting$#D',
                 [
                     'kingdom_id',
                 ],
-                96,
+                101,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/calendar$#D',
                 [
                     'kingdom_id',
                 ],
-                97,
+                102,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/configuration$#D',
                 [
                     'kingdom_id',
                 ],
-                98,
+                103,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/event\\-templates$#D',
                 [
                     'kingdom_id',
                 ],
-                100,
+                105,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/events$#D',
                 [
                     'kingdom_id',
                 ],
-                101,
+                106,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/events\\.ics$#D',
                 [
                     'kingdom_id',
                 ],
-                102,
+                107,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/heraldry$#D',
                 [
                     'kingdom_id',
                 ],
-                103,
+                108,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/officers$#D',
                 [
                     'kingdom_id',
                 ],
-                106,
+                111,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/park\\-titles$#D',
                 [
                     'kingdom_id',
                 ],
-                110,
+                115,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/parks$#D',
                 [
                     'kingdom_id',
                 ],
-                112,
+                117,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/players$#D',
                 [
                     'kingdom_id',
                 ],
-                113,
+                118,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/principalities$#D',
                 [
                     'kingdom_id',
                 ],
-                114,
+                119,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/voting\\-rules$#D',
                 [
                     'kingdom_id',
                 ],
-                123,
+                128,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance$#D',
                 [
                     'park_id',
                 ],
-                151,
+                156,
             ],
             [
                 '#^/v2/parks/(\\d+)/authorizations$#D',
                 [
                     'park_id',
                 ],
-                157,
+                162,
             ],
             [
                 '#^/v2/parks/(\\d+)/calendar$#D',
                 [
                     'park_id',
                 ],
-                164,
+                169,
             ],
             [
                 '#^/v2/parks/(\\d+)/day\\-type$#D',
                 [
                     'park_id',
                 ],
-                165,
+                170,
             ],
             [
                 '#^/v2/parks/(\\d+)/days$#D',
                 [
                     'park_id',
                 ],
-                166,
+                171,
             ],
             [
                 '#^/v2/parks/(\\d+)/events$#D',
                 [
                     'park_id',
                 ],
-                170,
+                175,
             ],
             [
                 '#^/v2/parks/(\\d+)/heraldry$#D',
                 [
                     'park_id',
                 ],
-                171,
+                176,
             ],
             [
                 '#^/v2/parks/(\\d+)/officers$#D',
                 [
                     'park_id',
                 ],
-                175,
+                180,
             ],
             [
                 '#^/v2/parks/(\\d+)/players$#D',
                 [
                     'park_id',
                 ],
-                178,
+                183,
             ],
             [
                 '#^/v2/parks/(\\d+)/weather$#D',
                 [
                     'park_id',
                 ],
-                181,
+                186,
             ],
             [
                 '#^/v2/players/(\\d+)/attendance$#D',
                 [
                     'player_id',
                 ],
-                189,
+                194,
             ],
             [
                 '#^/v2/players/(\\d+)/authorizations$#D',
                 [
                     'player_id',
                 ],
-                190,
+                195,
             ],
             [
                 '#^/v2/players/(\\d+)/awards$#D',
                 [
                     'player_id',
                 ],
-                191,
+                196,
             ],
             [
                 '#^/v2/players/(\\d+)/beltline$#D',
                 [
                     'player_id',
                 ],
-                206,
+                211,
             ],
             [
                 '#^/v2/players/(\\d+)/bonus\\-credits$#D',
                 [
                     'player_id',
                 ],
-                207,
+                212,
             ],
             [
                 '#^/v2/players/(\\d+)/classes$#D',
                 [
                     'player_id',
                 ],
-                208,
+                213,
             ],
             [
                 '#^/v2/players/(\\d+)/dietary\\-preferences$#D',
                 [
                     'player_id',
                 ],
-                211,
+                216,
             ],
             [
                 '#^/v2/players/(\\d+)/dues$#D',
                 [
                     'player_id',
                 ],
-                213,
+                218,
             ],
             [
                 '#^/v2/players/(\\d+)/heraldry$#D',
                 [
                     'player_id',
                 ],
-                217,
+                222,
             ],
             [
                 '#^/v2/players/(\\d+)/ladder\\-progress$#D',
                 [
                     'player_id',
                 ],
-                222,
+                227,
             ],
             [
                 '#^/v2/players/(\\d+)/milestones$#D',
                 [
                     'player_id',
                 ],
-                224,
+                229,
             ],
             [
                 '#^/v2/players/(\\d+)/notes$#D',
                 [
                     'player_id',
                 ],
-                229,
+                234,
             ],
             [
                 '#^/v2/players/(\\d+)/officer\\-roles$#D',
                 [
                     'player_id',
                 ],
-                234,
+                239,
             ],
             [
                 '#^/v2/players/(\\d+)/qual\\-attempts$#D',
                 [
                     'player_id',
                 ],
-                235,
+                240,
             ],
             [
                 '#^/v2/players/(\\d+)/qual\\-results$#D',
                 [
                     'player_id',
                 ],
-                236,
+                241,
             ],
             [
                 '#^/v2/players/(\\d+)/voting\\-eligibility$#D',
                 [
                     'player_id',
                 ],
-                239,
+                244,
             ],
             [
                 '#^/v2/qual\\-questions/(\\d+)/reports$#D',
                 [
                     'qual_question_id',
                 ],
-                243,
+                248,
             ],
             [
                 '#^/v2/qual\\-sets/(\\d+)/export\\.txt$#D',
                 [
                     'qual_set_id',
                 ],
-                244,
+                249,
             ],
             [
                 '#^/v2/recap/([^/]+)/kingdoms$#D',
                 [
                     'week_start',
                 ],
-                248,
+                253,
             ],
             [
                 '#^/v2/recommendations/(\\d+)/seconds$#D',
                 [
                     'recommendation_id',
                 ],
-                256,
+                261,
             ],
             [
                 '#^/v2/surveys/(\\d+)/activity$#D',
                 [
                     'survey_id',
                 ],
-                309,
+                314,
             ],
             [
                 '#^/v2/surveys/(\\d+)/credit$#D',
                 [
                     'survey_id',
                 ],
-                310,
+                315,
             ],
             [
                 '#^/v2/surveys/(\\d+)/definition$#D',
                 [
                     'survey_id',
                 ],
-                311,
+                316,
             ],
             [
                 '#^/v2/surveys/(\\d+)/eligibility$#D',
                 [
                     'survey_id',
                 ],
-                312,
+                317,
             ],
             [
                 '#^/v2/surveys/(\\d+)/event\\-options$#D',
                 [
                     'survey_id',
                 ],
-                313,
+                318,
             ],
             [
                 '#^/v2/surveys/(\\d+)/export\\.csv$#D',
                 [
                     'survey_id',
                 ],
-                314,
+                319,
             ],
             [
                 '#^/v2/surveys/(\\d+)/responses$#D',
                 [
                     'survey_id',
                 ],
-                315,
+                320,
             ],
             [
                 '#^/v2/surveys/(\\d+)/results$#D',
                 [
                     'survey_id',
                 ],
-                316,
+                321,
             ],
             [
                 '#^/v2/units/(\\d+)/authorizations$#D',
                 [
                     'unit_id',
                 ],
-                323,
+                328,
             ],
             [
                 '#^/v2/units/(\\d+)/heraldry$#D',
                 [
                     'unit_id',
                 ],
-                331,
+                336,
             ],
             [
                 '#^/v2/units/(\\d+)/members$#D',
                 [
                     'unit_id',
                 ],
-                334,
+                339,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/adjacent\\-dates$#D',
                 [
                     'park_id',
                 ],
-                152,
+                157,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/averages$#D',
                 [
                     'park_id',
                 ],
-                153,
+                158,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/dates$#D',
                 [
                     'park_id',
                 ],
-                154,
+                159,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/field\\-count$#D',
                 [
                     'park_id',
                 ],
-                155,
+                160,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/recent\\-attendees$#D',
                 [
                     'park_id',
                 ],
-                156,
+                161,
             ],
             [
                 '#^/v2/parks/(\\d+)/weather/archive$#D',
                 [
                     'park_id',
                 ],
-                182,
+                187,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/reconciliation$#D',
                 [
                     'player_id',
                 ],
-                193,
+                198,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/revoked$#D',
                 [
                     'player_id',
                 ],
-                195,
+                200,
             ],
             [
                 '#^/v2/players/(\\d+)/dues/standing$#D',
                 [
                     'player_id',
                 ],
-                215,
+                220,
             ],
             [
                 '#^/v2/surveys/(\\d+)/results/kingdoms$#D',
                 [
                     'survey_id',
                 ],
-                317,
+                322,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)$#D',
@@ -1083,7 +1100,7 @@ return [
                     'week_start',
                     'kingdom_id',
                 ],
-                249,
+                254,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)/attendance$#D',
@@ -1099,7 +1116,7 @@ return [
                     'event_id',
                     'occurrence_id',
                 ],
-                72,
+                74,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)/rsvps$#D',
@@ -1107,7 +1124,7 @@ return [
                     'event_id',
                     'occurrence_id',
                 ],
-                73,
+                75,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)/schedule$#D',
@@ -1115,7 +1132,7 @@ return [
                     'event_id',
                     'occurrence_id',
                 ],
-                74,
+                79,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)/staff$#D',
@@ -1123,7 +1140,7 @@ return [
                     'event_id',
                     'occurrence_id',
                 ],
-                76,
+                81,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/config$#D',
@@ -1131,7 +1148,7 @@ return [
                     'kingdom_id',
                     'type',
                 ],
-                115,
+                120,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/library$#D',
@@ -1139,7 +1156,7 @@ return [
                     'kingdom_id',
                     'type',
                 ],
-                116,
+                121,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/managers$#D',
@@ -1147,7 +1164,7 @@ return [
                     'kingdom_id',
                     'type',
                 ],
-                117,
+                122,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/preview$#D',
@@ -1155,7 +1172,7 @@ return [
                     'kingdom_id',
                     'type',
                 ],
-                118,
+                123,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/questions$#D',
@@ -1163,7 +1180,7 @@ return [
                     'kingdom_id',
                     'type',
                 ],
-                119,
+                124,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/results$#D',
@@ -1171,7 +1188,7 @@ return [
                     'kingdom_id',
                     'type',
                 ],
-                120,
+                125,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/sets$#D',
@@ -1179,7 +1196,7 @@ return [
                     'kingdom_id',
                     'type',
                 ],
-                121,
+                126,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)/schedule/copy\\-sources$#D',
@@ -1187,7 +1204,7 @@ return [
                     'event_id',
                     'occurrence_id',
                 ],
-                75,
+                80,
             ],
         ],
         'PATCH' => [
@@ -1196,7 +1213,7 @@ return [
                 [
                     'attendance_id',
                 ],
-                130,
+                135,
             ],
             [
                 '#^/v2/attendance/(\\d+)$#D',
@@ -1224,28 +1241,28 @@ return [
                 [
                     'kingdom_id',
                 ],
-                81,
+                86,
             ],
             [
                 '#^/v2/parks/(\\d+)$#D',
                 [
                     'park_id',
                 ],
-                149,
+                154,
             ],
             [
                 '#^/v2/players/(\\d+)$#D',
                 [
                     'player_id',
                 ],
-                187,
+                192,
             ],
             [
                 '#^/v2/units/(\\d+)$#D',
                 [
                     'unit_id',
                 ],
-                322,
+                327,
             ],
             [
                 '#^/v2/events/(\\d+)/banner$#D',
@@ -1259,35 +1276,35 @@ return [
                 [
                     'kingdom_id',
                 ],
-                93,
+                98,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/configuration$#D',
                 [
                     'kingdom_id',
                 ],
-                99,
+                104,
             ],
             [
                 '#^/v2/parks/(\\d+)/banner$#D',
                 [
                     'park_id',
                 ],
-                162,
+                167,
             ],
             [
                 '#^/v2/players/(\\d+)/banner$#D',
                 [
                     'player_id',
                 ],
-                204,
+                209,
             ],
             [
                 '#^/v2/units/(\\d+)/banner$#D',
                 [
                     'unit_id',
                 ],
-                328,
+                333,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)$#D',
@@ -1303,7 +1320,7 @@ return [
                     'kingdom_id',
                     'kingdom_award_id',
                 ],
-                90,
+                95,
             ],
             [
                 '#^/v2/parks/(\\d+)/days/(\\d+)$#D',
@@ -1311,7 +1328,7 @@ return [
                     'park_id',
                     'park_day_id',
                 ],
-                169,
+                174,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/(\\d+)$#D',
@@ -1319,7 +1336,7 @@ return [
                     'player_id',
                     'player_award_id',
                 ],
-                197,
+                202,
             ],
             [
                 '#^/v2/players/(\\d+)/milestones/(\\d+)$#D',
@@ -1327,7 +1344,7 @@ return [
                     'player_id',
                     'milestone_id',
                 ],
-                227,
+                232,
             ],
             [
                 '#^/v2/players/(\\d+)/notes/(\\d+)$#D',
@@ -1335,7 +1352,7 @@ return [
                     'player_id',
                     'note_id',
                 ],
-                233,
+                238,
             ],
             [
                 '#^/v2/units/(\\d+)/members/(\\d+)$#D',
@@ -1343,7 +1360,7 @@ return [
                     'unit_id',
                     'unit_member_id',
                 ],
-                337,
+                342,
             ],
         ],
         'POST' => [
@@ -1373,126 +1390,126 @@ return [
                 [
                     'kingdom_id',
                 ],
-                84,
+                89,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/awards$#D',
                 [
                     'kingdom_id',
                 ],
-                88,
+                93,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/waiver\\-resets$#D',
                 [
                     'kingdom_id',
                 ],
-                124,
+                129,
             ],
             [
                 '#^/v2/parks/(\\d+)/authorizations$#D',
                 [
                     'park_id',
                 ],
-                158,
+                163,
             ],
             [
                 '#^/v2/parks/(\\d+)/days$#D',
                 [
                     'park_id',
                 ],
-                167,
+                172,
             ],
             [
                 '#^/v2/parks/(\\d+)/merges$#D',
                 [
                     'park_id',
                 ],
-                174,
+                179,
             ],
             [
                 '#^/v2/parks/(\\d+)/transfers$#D',
                 [
                     'park_id',
                 ],
-                179,
+                184,
             ],
             [
                 '#^/v2/parks/(\\d+)/waiver\\-resets$#D',
                 [
                     'park_id',
                 ],
-                180,
+                185,
             ],
             [
                 '#^/v2/players/(\\d+)/awards$#D',
                 [
                     'player_id',
                 ],
-                192,
+                197,
             ],
             [
                 '#^/v2/players/(\\d+)/dues$#D',
                 [
                     'player_id',
                 ],
-                214,
+                219,
             ],
             [
                 '#^/v2/players/(\\d+)/merges$#D',
                 [
                     'player_id',
                 ],
-                223,
+                228,
             ],
             [
                 '#^/v2/players/(\\d+)/milestones$#D',
                 [
                     'player_id',
                 ],
-                225,
+                230,
             ],
             [
                 '#^/v2/players/(\\d+)/moves$#D',
                 [
                     'player_id',
                 ],
-                228,
+                233,
             ],
             [
                 '#^/v2/players/(\\d+)/notes$#D',
                 [
                     'player_id',
                 ],
-                230,
+                235,
             ],
             [
                 '#^/v2/units/(\\d+)/authorizations$#D',
                 [
                     'unit_id',
                 ],
-                324,
+                329,
             ],
             [
                 '#^/v2/units/(\\d+)/claims$#D',
                 [
                     'unit_id',
                 ],
-                330,
+                335,
             ],
             [
                 '#^/v2/units/(\\d+)/members$#D',
                 [
                     'unit_id',
                 ],
-                335,
+                340,
             ],
             [
                 '#^/v2/units/(\\d+)/merges$#D',
                 [
                     'unit_id',
                 ],
-                338,
+                343,
             ],
             [
                 '#^/v2/events/(\\d+)/banner/copies$#D',
@@ -1506,35 +1523,51 @@ return [
                 [
                     'kingdom_id',
                 ],
-                94,
+                99,
             ],
             [
                 '#^/v2/parks/(\\d+)/banner/copies$#D',
                 [
                     'park_id',
                 ],
-                163,
+                168,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/revocations$#D',
                 [
                     'player_id',
                 ],
-                194,
+                199,
             ],
             [
                 '#^/v2/players/(\\d+)/banner/copies$#D',
                 [
                     'player_id',
                 ],
-                205,
+                210,
             ],
             [
                 '#^/v2/units/(\\d+)/banner/copies$#D',
                 [
                     'unit_id',
                 ],
-                329,
+                334,
+            ],
+            [
+                '#^/v2/events/(\\d+)/occurrences/(\\d+)/attendance$#D',
+                [
+                    'event_id',
+                    'occurrence_id',
+                ],
+                71,
+            ],
+            [
+                '#^/v2/events/(\\d+)/occurrences/(\\d+)/attendance/reconciliations$#D',
+                [
+                    'event_id',
+                    'occurrence_id',
+                ],
+                72,
             ],
         ],
         'PUT' => [
@@ -1557,182 +1590,182 @@ return [
                 [
                     'event_id',
                 ],
-                77,
+                82,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/active$#D',
                 [
                     'kingdom_id',
                 ],
-                82,
+                87,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/banner$#D',
                 [
                     'kingdom_id',
                 ],
-                91,
+                96,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/heraldry$#D',
                 [
                     'kingdom_id',
                 ],
-                104,
+                109,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/parent$#D',
                 [
                     'kingdom_id',
                 ],
-                109,
+                114,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/park\\-titles$#D',
                 [
                     'kingdom_id',
                 ],
-                111,
+                116,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/recommendation\\-visibility$#D',
                 [
                     'kingdom_id',
                 ],
-                122,
+                127,
             ],
             [
                 '#^/v2/parks/(\\d+)/active$#D',
                 [
                     'park_id',
                 ],
-                150,
+                155,
             ],
             [
                 '#^/v2/parks/(\\d+)/banner$#D',
                 [
                     'park_id',
                 ],
-                160,
+                165,
             ],
             [
                 '#^/v2/parks/(\\d+)/heraldry$#D',
                 [
                     'park_id',
                 ],
-                172,
+                177,
             ],
             [
                 '#^/v2/players/(\\d+)/active$#D',
                 [
                     'player_id',
                 ],
-                188,
+                193,
             ],
             [
                 '#^/v2/players/(\\d+)/ban$#D',
                 [
                     'player_id',
                 ],
-                201,
+                206,
             ],
             [
                 '#^/v2/players/(\\d+)/banner$#D',
                 [
                     'player_id',
                 ],
-                202,
+                207,
             ],
             [
                 '#^/v2/players/(\\d+)/credentials$#D',
                 [
                     'player_id',
                 ],
-                210,
+                215,
             ],
             [
                 '#^/v2/players/(\\d+)/dietary\\-preferences$#D',
                 [
                     'player_id',
                 ],
-                212,
+                217,
             ],
             [
                 '#^/v2/players/(\\d+)/heraldry$#D',
                 [
                     'player_id',
                 ],
-                218,
+                223,
             ],
             [
                 '#^/v2/players/(\\d+)/image$#D',
                 [
                     'player_id',
                 ],
-                220,
+                225,
             ],
             [
                 '#^/v2/players/(\\d+)/restriction$#D',
                 [
                     'player_id',
                 ],
-                237,
+                242,
             ],
             [
                 '#^/v2/players/(\\d+)/suspension$#D',
                 [
                     'player_id',
                 ],
-                238,
+                243,
             ],
             [
                 '#^/v2/players/(\\d+)/waiver$#D',
                 [
                     'player_id',
                 ],
-                240,
+                245,
             ],
             [
                 '#^/v2/units/(\\d+)/banner$#D',
                 [
                     'unit_id',
                 ],
-                326,
+                331,
             ],
             [
                 '#^/v2/units/(\\d+)/heraldry$#D',
                 [
                     'unit_id',
                 ],
-                332,
+                337,
             ],
             [
                 '#^/v2/units/(\\d+)/owner$#D',
                 [
                     'unit_id',
                 ],
-                339,
+                344,
             ],
             [
                 '#^/v2/units/(\\d+)/retirement$#D',
                 [
                     'unit_id',
                 ],
-                340,
+                345,
             ],
             [
                 '#^/v2/units/(\\d+)/type$#D',
                 [
                     'unit_id',
                 ],
-                342,
+                347,
             ],
             [
                 '#^/v2/players/(\\d+)/classes/reconciled\\-credits$#D',
                 [
                     'player_id',
                 ],
-                209,
+                214,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/officers/([^/]+)$#D',
@@ -1740,7 +1773,7 @@ return [
                     'kingdom_id',
                     'role',
                 ],
-                107,
+                112,
             ],
             [
                 '#^/v2/parks/(\\d+)/officers/([^/]+)$#D',
@@ -1748,7 +1781,7 @@ return [
                     'park_id',
                     'role',
                 ],
-                176,
+                181,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)/current$#D',
@@ -1756,7 +1789,7 @@ return [
                     'event_id',
                     'occurrence_id',
                 ],
-                71,
+                73,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/(\\d+)/reconciliation$#D',
@@ -1764,7 +1797,7 @@ return [
                     'player_id',
                     'player_award_id',
                 ],
-                198,
+                203,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/(\\d+)/revocation$#D',
@@ -1772,7 +1805,7 @@ return [
                     'player_id',
                     'player_award_id',
                 ],
-                199,
+                204,
             ],
             [
                 '#^/v2/players/(\\d+)/dues/(\\d+)/revocation$#D',
@@ -1780,7 +1813,15 @@ return [
                     'player_id',
                     'dues_id',
                 ],
-                216,
+                221,
+            ],
+            [
+                '#^/v2/events/(\\d+)/occurrences/(\\d+)/rsvps/me$#D',
+                [
+                    'event_id',
+                    'occurrence_id',
+                ],
+                76,
             ],
         ],
     ],
@@ -6475,6 +6516,164 @@ return [
             'person_level' => true,
         ],
         [
+            'id' => 'createEventOccurrenceAttendance',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventRsvpWriteResource',
+                'signIn',
+            ],
+            'scope' => 'attendance:write',
+            'policy' => [
+                'name' => 'event.cap',
+                'event' => 'path.event_id',
+                'occurrence' => 'path.occurrence_id',
+                'cap' => 'attendance',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'required',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'occurrence_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                    'occurrence_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'class_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'credits' => [
+                        'type' => 'number',
+                        'nullable' => false,
+                        'minimum' => 0.01,
+                        'maximum' => 99.99,
+                    ],
+                    'online' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                    'class_id',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'AttendanceEntry',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Attendance/AddAttendance',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'createEventOccurrenceAttendanceReconciliation',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventRsvpWriteResource',
+                'reconcile',
+            ],
+            'scope' => 'attendance:write',
+            'policy' => [
+                'name' => 'event',
+                'id' => [
+                    'fact' => 'occurrence',
+                    'id' => 'path.occurrence_id',
+                    'field' => 'event_id',
+                    'parent' => 'path.event_id',
+                ],
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'required',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'occurrence_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                    'occurrence_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'EventAttendanceReconciliation',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'EventPlanning/ReconcilePastAttendance',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'setEventOccurrenceCurrent',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\EventOccurrencesWriteResource',
@@ -6663,6 +6862,214 @@ return [
             ],
             'replaces' => [
                 'Event/GetRsvpList',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setMyEventOccurrenceRsvp',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventRsvpWriteResource',
+                'set',
+            ],
+            'scope' => 'rsvps:write',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'occurrence_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                    'occurrence_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'status' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'going',
+                            'interested',
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'status',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'EventMyRsvp',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Event/SetRsvp',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'withdrawMyEventOccurrenceRsvp',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventRsvpWriteResource',
+                'withdraw',
+            ],
+            'scope' => 'rsvps:write',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'occurrence_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                    'occurrence_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'EventMyRsvp',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Event/WithdrawRsvp',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'removeEventOccurrenceRsvp',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventRsvpWriteResource',
+                'remove',
+            ],
+            'scope' => 'events:write',
+            'policy' => [
+                'any' => [
+                    [
+                        'name' => 'event.cap',
+                        'event' => 'path.event_id',
+                        'occurrence' => 'path.occurrence_id',
+                        'cap' => 'manage',
+                    ],
+                    [
+                        'name' => 'event.cap',
+                        'event' => 'path.event_id',
+                        'occurrence' => 'path.occurrence_id',
+                        'cap' => 'attendance',
+                    ],
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'occurrence_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                    'occurrence_id',
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Event/RemoveRsvp',
             ],
             'deprecated' => false,
             'sunset' => null,

@@ -6,7 +6,8 @@
         "listAdminPermissions"
     ],
     "Attendance/AddAttendance": [
-        "createAttendance"
+        "createAttendance",
+        "createEventOccurrenceAttendance"
     ],
     "Attendance/CreateAttendanceLink": [
         "createAttendanceLink"
@@ -192,6 +193,9 @@
     "Event/GetUpcomingRsvps": [
         "listMyRsvps"
     ],
+    "Event/RemoveRsvp": [
+        "removeEventOccurrenceRsvp"
+    ],
     "Event/SetCurrent": [
         "setEventOccurrenceCurrent"
     ],
@@ -201,8 +205,17 @@
     "Event/SetEventDetails": [
         "updateEventOccurrence"
     ],
+    "Event/SetRsvp": [
+        "setMyEventOccurrenceRsvp"
+    ],
+    "Event/WithdrawRsvp": [
+        "withdrawMyEventOccurrenceRsvp"
+    ],
     "EventPlanning/CreateEventWithCopy": [
         "createEvent"
+    ],
+    "EventPlanning/ReconcilePastAttendance": [
+        "createEventOccurrenceAttendanceReconciliation"
     ],
     "EventPlanning/SetCalendarDetailEventType": [
         "updateEventOccurrence"

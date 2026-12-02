@@ -82,7 +82,7 @@
         },
         {
             "name": "Event attendees",
-            "description": "Who is coming and who came. A player sees [their upcoming RSVPs](#event-attendees--list-my-rsvps); organisers [list who RSVPed](#event-attendees--list-event-occurrence-rsvps), [count RSVPs for several occurrences](#event-attendees--list-occurrences-rsvp-counts) and plan the feast from [the dietary summary](#event-attendees--list-event-occurrence-dietary-summary). After the event, [the occurrence's attendance](#event-attendees--list-event-occurrence-attendance) shows who signed in.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+            "description": "Who is coming and who came. A player sees [their upcoming RSVPs](#event-attendees--list-my-rsvps); organisers [list who RSVPed](#event-attendees--list-event-occurrence-rsvps), [count RSVPs for several occurrences](#event-attendees--list-occurrences-rsvp-counts) and plan the feast from [the dietary summary](#event-attendees--list-event-occurrence-dietary-summary). A player answers with [their own RSVP](#event-attendees--set-my-event-occurrence-rsvp) and can [withdraw it](#event-attendees--withdraw-my-event-occurrence-rsvp); organisers can [remove an RSVP](#event-attendees--remove-event-occurrence-rsvp). At the event, staff [record a sign-in](#event-attendees--create-event-occurrence-attendance) (it opens 24 hours before the start); afterwards [the occurrence's attendance](#event-attendees--list-event-occurrence-attendance) shows who signed in, and sign-ins dated before today can be [moved to a new occurrence](#event-attendees--create-event-occurrence-attendance-reconciliation).\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         },
         {
             "name": "Calendar",
@@ -11938,6 +11938,194 @@
                 ]
             }
         },
+        "/v2/events/{event_id}/occurrences/{occurrence_id}/rsvps/me": {
+            "put": {
+                "summary": "Answer an occurrence's RSVP",
+                "description": "Records the caller's own answer, `going` or `interested`, to the occurrence and returns it with the occurrence's totals. The player is always the caller, never a body value. Repeating the call, or sending the answer the caller already has, keeps it; switching answers replaces it; withdrawing is `DELETE .../rsvps/me`. An occurrence whose end has passed (its start day when it has no usable end) is 422, and a Legend cannot RSVP (403). A draft the caller may not see is 404.\n\nAccess: scope `rsvps:write`; policy any signed-in user; cost 1.",
+                "operationId": "setMyEventOccurrenceRsvp",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/OccurrenceId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/EventRsvpInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The caller's answer and the totals.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EventMyRsvpEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "rsvps:write",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Event/SetRsvp"
+                ],
+                "tags": [
+                    "Event attendees"
+                ]
+            },
+            "delete": {
+                "summary": "Withdraw from an occurrence's RSVP",
+                "description": "Removes the caller's own answer and returns the occurrence's totals; withdrawing when the caller has no answer is harmless. The player is always the caller. A draft the caller may not see is 404.\n\nAccess: scope `rsvps:write`; policy any signed-in user; cost 1.",
+                "operationId": "withdrawMyEventOccurrenceRsvp",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/OccurrenceId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The totals, with the caller's status null.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EventMyRsvpEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "rsvps:write",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Event/WithdrawRsvp"
+                ],
+                "tags": [
+                    "Event attendees"
+                ]
+            }
+        },
+        "/v2/events/{event_id}/occurrences/{occurrence_id}/rsvps/{player_id}": {
+            "delete": {
+                "summary": "Remove a player's RSVP",
+                "description": "Removes the named player's answer to the occurrence. Needs the authority to list the RSVPs: the event's officers, staff with the manage flag and staff with the attendance flag; a player removes their own answer with `DELETE .../rsvps/me` instead. Removing an answer that does not exist is harmless. A draft the caller may not see is 404.\n\nAccess: scope `events:write`; policy any of: an event planning capability on the event or occurrence (event `path.event_id`, occurrence `path.occurrence_id`, cap manage); or an event planning capability on the event or occurrence (event `path.event_id`, occurrence `path.occurrence_id`, cap attendance); cost 1.",
+                "operationId": "removeEventOccurrenceRsvp",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/OccurrenceId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The answer is gone."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "events:write",
+                "x-ork-policy": {
+                    "any": [
+                        {
+                            "name": "event.cap",
+                            "event": "path.event_id",
+                            "occurrence": "path.occurrence_id",
+                            "cap": "manage"
+                        },
+                        {
+                            "name": "event.cap",
+                            "event": "path.event_id",
+                            "occurrence": "path.occurrence_id",
+                            "cap": "attendance"
+                        }
+                    ]
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Event/RemoveRsvp"
+                ],
+                "tags": [
+                    "Event attendees"
+                ]
+            }
+        },
         "/v2/events/{event_id}/occurrences/{occurrence_id}/attendance": {
             "get": {
                 "summary": "List the attendance of an event occurrence",
@@ -11992,6 +12180,184 @@
                 "x-ork-person-level": true,
                 "x-ork-replaces": [
                     "Report/AttendanceForEvent"
+                ],
+                "tags": [
+                    "Event attendees"
+                ]
+            },
+            "post": {
+                "summary": "Record a sign-in at an occurrence",
+                "description": "Records one sign-in of `player_id` at the occurrence and returns it, as the event page's \"add attendance\" does: the sign-in takes the occurrence's own date, is credited to the occurrence's park, and reactivates an inactive player. Sign-ins open 24 hours before the occurrence starts (422, code `sign_in_not_open`, before that). The class must be an active one, credits are above 0 and at most 99.99 (default 1), and the player must exist and must not be a Legend. Recording the identical sign-in twice is 409. Needs the event's officers or staff holding the attendance flag; a draft the caller may not see is 404. The row is attributed to the caller. Requires an Idempotency-Key, because clients retry on a lost response. The Location header names the player's attendance list.\n\nAccess: scope `attendance:write`; policy an event planning capability on the event or occurrence (event `path.event_id`, occurrence `path.occurrence_id`, cap attendance); cost 1; `Idempotency-Key` required.",
+                "operationId": "createEventOccurrenceAttendance",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/OccurrenceId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/EventAttendanceInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The sign-in was recorded.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the player's attendance list.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Idempotent-Replayed": {
+                                "description": "The string `true`, present only when this response replays an earlier request with the same Idempotency-Key.",
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true"
+                                    ]
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AttendanceEntryEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "attendance:write",
+                "x-ork-policy": {
+                    "name": "event.cap",
+                    "event": "path.event_id",
+                    "occurrence": "path.occurrence_id",
+                    "cap": "attendance"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "required",
+                "x-ork-replaces": [
+                    "Attendance/AddAttendance"
+                ],
+                "tags": [
+                    "Event attendees"
+                ]
+            }
+        },
+        "/v2/events/{event_id}/occurrences/{occurrence_id}/attendance/reconciliations": {
+            "post": {
+                "summary": "Move past-dated sign-ins to a new occurrence",
+                "description": "For an occurrence that has sign-ins dated before today (the server's PHP date), creates a new, non-current occurrence spanning those dates (a copy of the occurrence's venue and details) and moves those sign-ins to it, leaving later ones where they are. Nothing to move is 422. The steps are separate writes without a transaction, an address on the occurrence is looked up on the map (not guaranteed), and a failure part-way can leave the new occurrence without the sign-ins; repeating the call with a new key is safe. Needs create authority over the event. A draft the caller may not see is 404. Requires an Idempotency-Key.\n\nAccess: scope `attendance:write`; policy create authority over the event (id occurrence.event_id of `path.occurrence_id`, which must match `path.event_id`); cost 1; `Idempotency-Key` required.",
+                "operationId": "createEventOccurrenceAttendanceReconciliation",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/OccurrenceId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The sign-ins were moved.",
+                        "headers": {
+                            "Idempotent-Replayed": {
+                                "description": "The string `true`, present only when this response replays an earlier request with the same Idempotency-Key.",
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true"
+                                    ]
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EventAttendanceReconciliationEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "attendance:write",
+                "x-ork-policy": {
+                    "name": "event",
+                    "id": {
+                        "fact": "occurrence",
+                        "id": "path.occurrence_id",
+                        "field": "event_id",
+                        "parent": "path.event_id"
+                    },
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "required",
+                "x-ork-replaces": [
+                    "EventPlanning/ReconcilePastAttendance"
                 ],
                 "tags": [
                     "Event attendees"
@@ -34201,6 +34567,101 @@
                 },
                 "type": "object"
             },
+            "EventAttendanceInput": {
+                "description": "A sign-in to record for a player at an occurrence.",
+                "required": [
+                    "player_id",
+                    "class_id"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "The player who signed in. A Legend cannot be signed in.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 4471
+                    },
+                    "class_id": {
+                        "description": "Class played; one of the active classes in `GET /v2/reference/attendance-classes`.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 6
+                    },
+                    "credits": {
+                        "description": "Credits earned, up to two decimals. Defaults to 1.",
+                        "type": "number",
+                        "maximum": 99.99,
+                        "minimum": 0.01,
+                        "example": 1
+                    },
+                    "online": {
+                        "description": "True to record an online sign-in. Defaults to false.",
+                        "type": "boolean",
+                        "example": false
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "player_id": 4471,
+                    "class_id": 6,
+                    "credits": 1
+                },
+                "additionalProperties": false
+            },
+            "EventAttendanceReconciliation": {
+                "description": "Where the occurrence's past-dated sign-ins were moved to.",
+                "properties": {
+                    "occurrence_id": {
+                        "description": "The occurrence the sign-ins were moved from.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 412,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "new_occurrence_id": {
+                        "description": "The new, non-current occurrence that now holds them.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 455,
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "EventAttendanceReconciliationEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `EventAttendanceReconciliation`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/EventAttendanceReconciliation"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
             "EventBannerCopyInput": {
                 "description": "The event whose banner (image and display settings) is copied onto the event named in the path.",
                 "required": [
@@ -34797,6 +35258,82 @@
                     "status": "draft"
                 },
                 "additionalProperties": false
+            },
+            "EventMyRsvp": {
+                "description": "The caller's answer to an occurrence's RSVP after the change, with the occurrence's totals.",
+                "properties": {
+                    "occurrence_id": {
+                        "description": "Occurrence id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 412,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "status": {
+                        "description": "The caller's answer; null once withdrawn.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "enum": [
+                            "going",
+                            "interested",
+                            null
+                        ],
+                        "example": "going",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "going": {
+                        "description": "RSVPs marked going.",
+                        "type": "integer",
+                        "example": 14,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "interested": {
+                        "description": "RSVPs marked interested.",
+                        "type": "integer",
+                        "example": 5,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "total": {
+                        "description": "All RSVPs.",
+                        "type": "integer",
+                        "example": 19,
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "EventMyRsvpEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `EventMyRsvp`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/EventMyRsvp"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
             },
             "EventNearbyOccurrence": {
                 "description": "An upcoming occurrence near the requested point, with its distance. Start and end are wall-clock times at the event.",
@@ -35802,6 +36339,27 @@
                         }
                     }
                 }
+            },
+            "EventRsvpInput": {
+                "description": "The caller's answer to an occurrence's RSVP.",
+                "required": [
+                    "status"
+                ],
+                "properties": {
+                    "status": {
+                        "description": "`going` or `interested`. Sending the answer the caller already has keeps it; withdrawing is a separate call.",
+                        "type": "string",
+                        "enum": [
+                            "going",
+                            "interested"
+                        ]
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "status": "going"
+                },
+                "additionalProperties": false
             },
             "EventRsvpListEnvelope": {
                 "type": "object",

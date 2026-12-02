@@ -6480,6 +6480,59 @@ return [
             'heraldry_url',
         ],
     ],
+    'EventAttendanceInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'class_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'credits' => [
+                'type' => 'number',
+                'nullable' => false,
+                'minimum' => 0.01,
+                'maximum' => 99.99,
+            ],
+            'online' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+        ],
+        'required' => [
+            'player_id',
+            'class_id',
+        ],
+        'additionalProperties' => false,
+    ],
+    'EventAttendanceReconciliation' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'occurrence_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'new_occurrence_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
     'EventBannerCopyInput' => [
         'type' => 'object',
         'nullable' => false,
@@ -7045,6 +7098,43 @@ return [
             'name',
         ],
         'additionalProperties' => false,
+    ],
+    'EventMyRsvp' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'occurrence_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'status' => [
+                'type' => 'string',
+                'nullable' => true,
+                'enum' => [
+                    'going',
+                    'interested',
+                    null,
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'going' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'interested' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'total' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
     ],
     'EventNearbyOccurrence' => [
         'type' => 'object',
@@ -7999,6 +8089,24 @@ return [
             'interested',
             'total',
         ],
+    ],
+    'EventRsvpInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'status' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'going',
+                    'interested',
+                ],
+            ],
+        ],
+        'required' => [
+            'status',
+        ],
+        'additionalProperties' => false,
     ],
     'EventScheduleCopySource' => [
         'type' => 'object',
