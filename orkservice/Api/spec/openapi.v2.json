@@ -1738,7 +1738,7 @@
                     "Attendance"
                 ],
                 "summary": "Sign the caller in through an attendance link",
-                "description": "Records the signed-in player's own attendance through the link and returns the sign-in. The link decides the scope, date (the occurrence's date, or today for a park or kingdom link) and credits; the caller chooses only the class, which must be an active one. Possession of the token is what authorises this, the player is always the caller, and a Legend cannot sign in (403). A link that is unknown, expired or revoked answers 404; signing in twice for the same link scope (the same event occurrence, or the same park and day) is 409, and the first sign-in's class is changed with PATCH /me/attendance/{attendance_id}. The token is never returned.\n\nAccess: scope `attendance:write`; policy any signed-in user; cost 1.",
+                "description": "Records the signed-in player's own attendance through the link and returns the sign-in. The link decides the scope, date and credits. The date of an event link's sign-in is the day its occurrence starts, which can be tomorrow: an event link opens a day before the event, and a sign-in then is dated the event day, as on the website. A park or kingdom link's sign-in is dated today in the ORK's local time zone (America/Chicago), the date the website records. The caller chooses only the class, which must be an active one. Possession of the token is what authorises this, the player is always the caller, and a Legend cannot sign in (403). A link that is unknown, expired or revoked answers 404; signing in twice for the same link scope (the same event occurrence, or the same park and day) is 409, and the first sign-in's class is changed with PATCH /me/attendance/{attendance_id}. The token is never returned.\n\nAccess: scope `attendance:write`; policy any signed-in user; cost 1.",
                 "operationId": "createAttendanceLinkSignIn",
                 "parameters": [
                     {
@@ -1868,7 +1868,7 @@
                     "Attendance"
                 ],
                 "summary": "Revoke a sign-in link",
-                "description": "Revokes the link: from now on it signs nobody in and disappears from the list of active links. Revoking is idempotent: a link that is already revoked answers 204 again, and the first revocation (when and by whom) is kept. Allowed for officers with edit authority over the link's park, kingdom or event, and for event officers with create authority. Anyone else, and an unknown link, gets 404. Staff who hold only the attendance flag of an event may create its links but not revoke them.\n\nAccess: scope `attendance:write`; policy any of: edit authority over the organisation named by type and id (type attendance_link.scope_type of `path.attendance_link_id`, id attendance_link.scope_id of `path.attendance_link_id`); or an event planning capability on the event or occurrence (event attendance_link.event_id of `path.attendance_link_id`, cap attendance); cost 1.",
+                "description": "Revokes the link: from now on it signs nobody in and disappears from the list of active links. Revoking is idempotent: a link that is already revoked answers 204 again, and the first revocation (when and by whom) is kept. Allowed for officers with edit authority over the link's park, kingdom or event, for event officers with create authority, and for staff of the link's event occurrence who hold the attendance flag. Anyone else (staff of another occurrence included), and an unknown link, gets 404.\n\nAccess: scope `attendance:write`; policy any of: edit authority over the organisation named by type and id (type attendance_link.scope_type of `path.attendance_link_id`, id attendance_link.scope_id of `path.attendance_link_id`); or an event planning capability on the event or occurrence (event attendance_link.event_id of `path.attendance_link_id`, occurrence attendance_link.occurrence_id of `path.attendance_link_id`, cap attendance); cost 1.",
                 "operationId": "deleteAttendanceLink",
                 "parameters": [
                     {
@@ -1921,6 +1921,11 @@
                                 "fact": "attendance_link",
                                 "id": "path.attendance_link_id",
                                 "field": "event_id"
+                            },
+                            "occurrence": {
+                                "fact": "attendance_link",
+                                "id": "path.attendance_link_id",
+                                "field": "occurrence_id"
                             },
                             "cap": "attendance"
                         }
@@ -11410,7 +11415,7 @@
                     "Players"
                 ],
                 "summary": "Reactivate a revoked award",
-                "description": "Gives a revoked award back to the player it was taken from and clears the revocation reason and date. The id is one of the player's revoked awards (GET /v2/players/{player_id}/awards/revoked): an award that was never this player's is 404, one they hold that is not revoked is 409. Only officers with create authority over the player's home park (or its kingdom) and ORK admins may call this; a Legend's awards only kingdom officers and admins (403).\n\nAccess: scope `awards:write`; policy officer with create authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`); cost 1.",
+                "description": "Gives a revoked award back to the player it was taken from and clears the revocation reason and date. The id is one of the player's revoked awards (GET /v2/players/{player_id}/awards/revoked): an award that was never this player's is 404, one they hold that is not revoked is 409. Only officers with create authority over the player's home park (or its kingdom) and ORK admins may call this; a Legend's awards only kingdom officers and admins (403).\n\nAccess: scope `awards:write`; policy officer with create authority over the player's home park or its kingdom, or an ORK admin (player award_row.owner_id of `path.player_award_id`, which must match `path.player_id`); cost 1.",
                 "operationId": "deletePlayerAwardRevocation",
                 "parameters": [
                     {
@@ -11449,7 +11454,12 @@
                 "x-ork-scope": "awards:write",
                 "x-ork-policy": {
                     "name": "player.officer",
-                    "player": "path.player_id",
+                    "player": {
+                        "fact": "award_row",
+                        "id": "path.player_award_id",
+                        "field": "owner_id",
+                        "parent": "path.player_id"
+                    },
                     "role": "create"
                 },
                 "x-ork-cost": 1,

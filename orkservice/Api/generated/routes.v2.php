@@ -2580,6 +2580,11 @@ return [
                             'id' => 'path.attendance_link_id',
                             'field' => 'event_id',
                         ],
+                        'occurrence' => [
+                            'fact' => 'attendance_link',
+                            'id' => 'path.attendance_link_id',
+                            'field' => 'occurrence_id',
+                        ],
                         'cap' => 'attendance',
                     ],
                 ],
@@ -11661,7 +11666,12 @@ return [
             'scope' => 'awards:write',
             'policy' => [
                 'name' => 'player.officer',
-                'player' => 'path.player_id',
+                'player' => [
+                    'fact' => 'award_row',
+                    'id' => 'path.player_award_id',
+                    'field' => 'owner_id',
+                    'parent' => 'path.player_id',
+                ],
                 'role' => 'create',
             ],
             'cost' => 1,
