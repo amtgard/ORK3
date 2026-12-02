@@ -830,4 +830,24 @@ final class EventsWriteTest extends ApiTestCase
         $this->assertSame([['Keyed', 'https://example.org/k', 'fas fa-link']], $this->linksOf($o));
         $this->assertSame(-1, (new ApiDataEvents())->update_occurrence($token, $this->w->kingdomEvent, $o, ['price' => 1])['Status'], 'an occurrence of another event is not found');
     }
+
+    /** The type round-trips: written as a snake_case value, read back by every occurrence read, null when cleared (ruling on W-10 concern 2). */
+    public function testEventTypeRoundTripsThroughTheReads(): void
+    {
+        $e = $this->fxEvent('Type');
+        $r = $this->send('POST', "/v2/events/$e/occurrences", $this->kingdomCreator, $this->occBody(['event_type' => 'crown_qualifications']));
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $occ = $this->json($r)['data']['occurrence']['occurrence_id'];
+        $this->assertSame('crown_qualifications', $this->json($r)['data']['occurrence']['event_type']);
+        $this->assertSame('Crown Qualifications', $this->occRow($occ)['event_type']);
+        $read = ['key' => ['key_type' => 'secret', 'scopes' => ['players:read']]];
+        $this->assertSame('crown_qualifications', $this->json($this->call('GET', "/v2/occurrences/$occ", $read))['data']['event_type']);
+        $this->assertSame('crown_qualifications', $this->json($this->call('GET', "/v2/events/$e/occurrences", $read))['data'][0]['event_type']);
+        $p = $this->send('PATCH', "/v2/events/$e/occurrences/$occ", $this->kingdomCreator, ['event_type' => 'day_event']);
+        $this->assertSame('day_event', $this->json($p)['data']['occurrence']['event_type']);
+        $this->assertSame('day_event', $this->json($this->call('GET', "/v2/events/$e/occurrences/$occ", $read))['data']['occurrence']['event_type']);
+        $n = $this->send('PATCH', "/v2/events/$e/occurrences/$occ", $this->kingdomCreator, ['event_type' => null]);
+        $this->assertNull($this->json($n)['data']['occurrence']['event_type']);
+        $this->assertNull($this->json($this->call('GET', "/v2/occurrences/$occ", $read))['data']['event_type']);
+    }
 }

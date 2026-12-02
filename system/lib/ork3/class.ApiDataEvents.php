@@ -301,6 +301,33 @@ class ApiDataEvents extends Ork3
     }
 
     /**
+     * The stored event type of each occurrence (the domain reads do not return it), keyed by occurrence id; occurrences
+     * without one map to null. At most 1000 ids, integers only. Served by the primary key.
+     *
+     * @param list<int> $occurrence_ids
+     * @return array<int,string|null>
+     */
+    public function occurrence_types(array $occurrence_ids): array
+    {
+        $ids = array_values(array_filter(array_map('intval', array_slice($occurrence_ids, 0, 1000)), static fn (int $i): bool => $i > 0));
+        if ($ids === []) {
+            return [];
+        }
+        $list = implode(',', $ids); // integers only, by the intval mapping above
+        $this->db->Clear();
+        // sql-gate: ok - $list is a comma list of integers built by intval() above
+        $rs = $this->db->DataSet(
+            'SELECT event_calendardetail_id, event_type FROM ' . DB_PREFIX . 'event_calendardetail WHERE event_calendardetail_id IN (' . $list . ')'
+        );
+        $out = [];
+        foreach ($this->rows($rs, 'occurrence_types') as $r) {
+            $out[(int)$r['event_calendardetail_id']] = ($r['event_type'] ?? '') === '' ? null : (string)$r['event_type'];
+        }
+
+        return $out;
+    }
+
+    /**
      * What blocks deleting an occurrence: RSVPs and attendance rows against it. Two index lookups
      * (event_rsvp.detail_mundane, attendance.event_calendardetail_id).
      *
@@ -433,7 +460,9 @@ class ApiDataEvents extends Ork3
     /**
      * Makes one occurrence the event's only current one, with the authority rule of Event::SetCurrent (create authority over the
      * event). Event::SetCurrent itself cannot be called: it ends with `if (!$this->detail->save())`, and Yapo::save() always
-     * returns null on an update, so it rolls its own change back and answers ProcessingError every time (W-10.2, reported). This
+     * returns null on an update, so it rolls its own change back and answers ProcessingError every time (W-10.2). Coordinator ruling: keep this wrapper and do not edit the
+     * domain; the broken SetCurrent (and the website's dropped "current" checkbox, which calls it from SetEventDetails) is on the website bug
+     * list for a separate upstream fix, after which this could call it again. This
      * does what it was written to do in one atomic statement, then reads the result back. Returns the FLAT standard status
      * (0 ok, 2 bad token, 5 not authorized, -1 when the occurrence is not this event's, 1 when the change did not stick).
      */

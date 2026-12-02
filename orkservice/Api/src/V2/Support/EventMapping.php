@@ -58,6 +58,36 @@ final class EventMapping
         return strlen($v) === 16 ? $v . ':00' : $v;
     }
 
+    /** The stored event types (EventPlanning::CALENDAR_DETAIL_EVENT_TYPES) by their API value. */
+    public const EVENT_TYPES = [
+        'coronation' => 'Coronation', 'midreign' => 'Midreign', 'endreign' => 'Endreign', 'crown_qualifications' => 'Crown Qualifications',
+        'day_event' => 'Day Event', 'park_raid' => 'Park Raid', 'meeting' => 'Meeting', 'althing' => 'Althing',
+        'interkingdom_event' => 'Interkingdom Event', 'weaponmaster' => 'Weaponmaster', 'warmaster' => 'Warmaster', 'dragonmaster' => 'Dragonmaster',
+        'other' => 'Other',
+    ];
+
+    /** A stored event type as its API value; null for none or a value outside the list. */
+    public static function eventType(mixed $v): ?string
+    {
+        $k = is_string($v) ? array_search($v, self::EVENT_TYPES, true) : false;
+        return $k === false ? null : (string) $k;
+    }
+
+    /**
+     * Adds `EventType` (not returned by GetEventDetail/GetEventDetails) to occurrence rows, one bound read for all of them.
+     *
+     * @param list<array<string,mixed>> $rows
+     * @return list<array<string,mixed>>
+     */
+    public static function withEventTypes(Context $ctx, array $rows): array
+    {
+        $types = $ctx->domain(\ApiDataEvents::class)->occurrence_types(array_map(static fn (array $r): int => (int) $r['EventCalendarDetailId'], $rows));
+        foreach ($rows as $i => $r) {
+            $rows[$i]['EventType'] = $types[(int) $r['EventCalendarDetailId']] ?? null;
+        }
+        return $rows;
+    }
+
     /** An EventOccurrence from a GetEventDetail / GetEventDetails row (CalendarEventDetails[]). */
     public static function occurrence(array $d): array
     {
@@ -81,6 +111,7 @@ final class EventMapping
             'map_url' => self::text($d['MapURL'] ?? null),
             'map_url_name' => self::text($d['MapUrlName'] ?? null),
             'at_park_id' => self::id($d['AtParkId'] ?? null),
+            'event_type' => self::eventType($d['EventType'] ?? null),
             'modified' => $modified !== null && !str_starts_with($modified, '0000') ? $modified : null, // the Presenter converts to UTC
         ];
     }
@@ -176,7 +207,7 @@ final class EventMapping
         if (!is_array($row)) {
             throw new Problem(404, ErrorCodes::NOT_FOUND, 'Occurrence not found');
         }
-        return self::occurrence($row);
+        return self::occurrence(self::withEventTypes($ctx, [$row])[0]);
     }
 
     /**

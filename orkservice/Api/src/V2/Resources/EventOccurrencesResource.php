@@ -56,7 +56,7 @@ final class EventOccurrencesResource
         // checked above, so that is an empty list). `Current => 0` always: the key is read unguarded (P2-30).
         $r = DomainResult::nested($ctx->domain(\Event::class)->GetEventDetails(['EventId' => $eventId, 'Current' => 0]));
         $rows = $r->isOk() ? (array) ($r->payload()['CalendarEventDetails'] ?? []) : self::emptyOnNoRows($r);
-        $items = array_map(M::occurrence(...), $rows);
+        $items = array_map(M::occurrence(...), M::withEventTypes($ctx, $rows));
         // Latest start first, then newest id (the domain's own ORDER BY is not applied by its yapo find()).
         usort($items, static fn (array $a, array $b): int => [(string) $b['start'], $b['occurrence_id']] <=> [(string) $a['start'], $a['occurrence_id']]);
         return Result::collection(array_slice($items, 0, self::MAX_OCCURRENCES), 'EventOccurrence', null, null, ['count' => count($items)]);

@@ -52,13 +52,6 @@ final class EventOccurrencesWriteResource
         'id' => ['fact' => 'occurrence', 'id' => 'path.occurrence_id', 'field' => 'event_id', 'parent' => 'path.event_id'],
         'role' => 'create',
     ];
-    /** `event_type` value => the domain's name for it (EventPlanning::CALENDAR_DETAIL_EVENT_TYPES). */
-    private const EVENT_TYPES = [
-        'coronation' => 'Coronation', 'midreign' => 'Midreign', 'endreign' => 'Endreign', 'crown_qualifications' => 'Crown Qualifications',
-        'day_event' => 'Day Event', 'park_raid' => 'Park Raid', 'meeting' => 'Meeting', 'althing' => 'Althing',
-        'interkingdom_event' => 'Interkingdom Event', 'weaponmaster' => 'Weaponmaster', 'warmaster' => 'Warmaster', 'dragonmaster' => 'Dragonmaster',
-        'other' => 'Other',
-    ];
     /** The text properties a create sends to the domain as-is: property => domain key. */
     private const CREATE_TEXT = [
         'description' => 'Description', 'url' => 'Url', 'url_name' => 'UrlName', 'address' => 'Address', 'city' => 'City',
@@ -116,7 +109,7 @@ final class EventOccurrencesWriteResource
             'Price' => (float) ($in['price'] ?? 0),
             'EventStart' => $start,
             'EventEnd' => $end,
-            'EventType' => self::EVENT_TYPES[(string) ($in['event_type'] ?? '')] ?? '',
+            'EventType' => M::EVENT_TYPES[(string) ($in['event_type'] ?? '')] ?? '',
         ];
         foreach (self::CREATE_TEXT as $field => $key) {
             $req[$key] = (string) ($in[$field] ?? '');
@@ -173,7 +166,7 @@ final class EventOccurrencesWriteResource
             }
         }
         if (array_key_exists('event_type', $changes)) {
-            $changes['event_type'] = self::EVENT_TYPES[(string) ($changes['event_type'] ?? '')] ?? null; // null clears
+            $changes['event_type'] = M::EVENT_TYPES[(string) ($changes['event_type'] ?? '')] ?? null; // null clears
         }
         // The merged dates must stay in order (a date sent as null is not allowed by the schema).
         self::orderedDates((string) ($changes['start'] ?? $cur['event_start']), (string) ($changes['end'] ?? $cur['event_end']), 'body.end');
