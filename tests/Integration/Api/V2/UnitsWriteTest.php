@@ -353,4 +353,222 @@ final class UnitsWriteTest extends ApiTestCase
         $write = array_values(array_filter($this->auditRows($this->lastRequest->requestId), fn (array $a): bool => $a['event'] === 'request.write'));
         $this->assertSame($this->w->manager, (int) $write[0]['actor_mundane_id']);
     }
+
+    // ---- W-09.2: members ----------------------------------------------------------------------------------------
+
+    private function memberRow(int $memberId): array
+    {
+        return $this->w->row('SELECT * FROM ' . DB_PREFIX . 'unit_mundane WHERE unit_mundane_id = ?', [$memberId]);
+    }
+
+    private function unitGrants(int $unit, int $player): int
+    {
+        return $this->w->count('authorization', 'unit_id = ? AND mundane_id = ?', [$unit, $player]);
+    }
+
+    /** The unit's roster as GET /units/{id}/members lists it, keyed by unit_member_id. */
+    private function roster(int $unit): array
+    {
+        $r = $this->call('GET', "/v2/units/$unit/members", ['key' => ['key_type' => 'secret', 'scopes' => ['players:read']]]);
+        $out = [];
+        foreach ($this->json($r)['data'] as $m) {
+            $out[$m['unit_member_id']] = $m;
+        }
+        return $out;
+    }
+
+    public function testMemberBoundaryCases(): void
+    {
+        $u = $this->w->unit;
+        $newcomer = $this->w->person('Boundary');
+        $this->assertBoundary('createUnitMember', ['unit_id' => $u], ['player_id' => $newcomer, 'role' => 'member']);
+        $this->assertBoundary('updateUnitMember', ['unit_id' => $u, 'unit_member_id' => $this->w->unitMemberMember], ['title' => 'Boundary']);
+        $this->assertBoundary('deleteUnitMember', ['unit_id' => $u, 'unit_member_id' => $this->w->unitMemberMember]);
+        $this->assertSame(0, $this->w->count('unit_mundane', 'unit_id = ? AND mundane_id = ?', [$u, $newcomer]));
+        $this->assertSame('Squire', $this->memberRow($this->w->unitMemberMember)['title']);
+    }
+
+    public function testAManagerAddsAMemberAndTheRosterShowsIt(): void
+    {
+        $u = $this->w->unit;
+        $p = $this->w->person('Joiner');
+        $r = $this->send('POST', "/v2/units/$u/members", $this->w->manager, ['player_id' => $p, 'role' => 'captain', 'title' => 'Marshal']);
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $d = $this->json($r)['data'];
+        $this->assertSame("/api/v2/units/$u/members/{$d['unit_member_id']}", $this->header($r, 'Location'));
+        $this->assertSame('captain', $d['role']);
+        $this->assertSame('Marshal', $d['title']);
+        $this->assertSame($p, $d['player']['player_id']);
+        $this->assertMatchesSchema($r, 'UnitMember');
+        $this->assertSame($d, $this->roster($u)[$d['unit_member_id']], 'the same body the member list shows');
+        $row = $this->memberRow($d['unit_member_id']);
+        $this->assertSame(['unit_id' => $u, 'mundane_id' => $p, 'active' => 'Active'], ['unit_id' => (int) $row['unit_id'], 'mundane_id' => (int) $row['mundane_id'], 'active' => $row['active']]);
+        $this->assertSame(0, $this->unitGrants($u, $p), 'a member is not a manager');
+        // no title: stored empty, listed as null
+        $q = $this->w->person('Joiner2');
+        $r = $this->send('POST', "/v2/units/$u/members", $this->w->manager, ['player_id' => $q, 'role' => 'member']);
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $this->assertNull($this->json($r)['data']['title']);
+    }
+
+    public function testAddingARetiredMemberRevivesTheMembershipAndAnActiveOneIs409(): void
+    {
+        $u = $this->w->unit;
+        $p = $this->w->person('Returner');
+        $old = $this->w->addMember($u, $p, 'member', 'Old title', 'Retired');
+        $r = $this->send('POST', "/v2/units/$u/members", $this->w->manager, ['player_id' => $p, 'role' => 'lord', 'title' => 'New title']);
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $this->assertSame($old, $this->json($r)['data']['unit_member_id'], 'the retired row is revived, not duplicated');
+        $row = $this->memberRow($old);
+        $this->assertSame(['Active', 'lord', 'New title'], [$row['active'], $row['role'], $row['title']]);
+        $this->assertSame(1, $this->w->count('unit_mundane', 'unit_id = ? AND mundane_id = ?', [$u, $p]));
+        // already active
+        $again = $this->send('POST', "/v2/units/$u/members", $this->w->manager, ['player_id' => $p, 'role' => 'member']);
+        $this->assertProblem($again, 409, 'conflict');
+        $this->assertSame(1, $this->w->count('unit_mundane', 'unit_id = ? AND mundane_id = ?', [$u, $p]));
+    }
+
+    public function testAddMemberRefusesAnUnknownPlayerALegendAndBadInput(): void
+    {
+        $u = $this->w->unit;
+        $r = $this->send('POST', "/v2/units/$u/members", $this->w->manager, ['player_id' => 999999999, 'role' => 'member']);
+        $this->assertProblem($r, 422, 'validation_failed');
+        $this->assertContains('body.player_id', array_column($this->json($r)['errors'], 'field'));
+        $r = $this->send('POST', "/v2/units/$u/members", $this->w->manager, ['player_id' => $this->w->legend, 'role' => 'member']);
+        $this->assertProblem($r, 422, 'validation_failed');
+        $this->assertContains('body.player_id', array_column($this->json($r)['errors'], 'field'));
+        $this->assertSame(0, $this->w->count('unit_mundane', 'unit_id = ? AND mundane_id IN (?, ?)', [$u, $this->w->legend, 999999999]));
+        foreach ([['role' => 'king'], ['role' => 'member', 'title' => str_repeat('x', 101)], ['player_id' => 0]] as $bad) {
+            $this->assertProblem($this->send('POST', "/v2/units/$u/members", $this->w->manager, $bad + ['player_id' => $this->w->stranger, 'role' => 'member']), 422, 'validation_failed');
+        }
+        $this->assertProblem($this->send('POST', "/v2/units/$u/members", $this->w->manager, ['player_id' => $this->w->stranger]), 422, 'validation_failed');
+        $this->assertSame(0, $this->w->count('unit_mundane', 'unit_id = ? AND mundane_id = ?', [$u, $this->w->stranger]));
+    }
+
+    public function testMemberWritesRefuseOutsidersAndChangeNothing(): void
+    {
+        $u = $this->w->unit;
+        $target = $this->w->unitMemberMember;
+        $p = $this->w->person('Refused');
+        foreach ([$this->w->stranger, $this->w->far, $this->w->member] as $who) {
+            $this->assertProblem($this->send('POST', "/v2/units/$u/members", $who, ['player_id' => $p, 'role' => 'member']), 403, 'forbidden');
+            $this->assertProblem($this->send('PATCH', "/v2/units/$u/members/$target", $who, ['title' => 'Hijack']), 403, 'forbidden');
+            $this->assertProblem($this->send('PATCH', "/v2/units/$u/members/$target", $who, ['active' => false]), 403, 'forbidden');
+            $this->assertProblem($this->send('DELETE', "/v2/units/$u/members/$target", $who), 403, 'forbidden');
+        }
+        $this->assertSame(0, $this->w->count('unit_mundane', 'unit_id = ? AND mundane_id = ?', [$u, $p]));
+        $row = $this->memberRow($target);
+        $this->assertSame(['Squire', 'Active'], [$row['title'], $row['active']]);
+    }
+
+    public function testAMemberOfAnotherUnitIs404EvenForTheManagerOfBoth(): void
+    {
+        $u = $this->w->unit;
+        $other = $this->w->unit("{$this->w->tag} Other");
+        $this->w->grantUnit($this->w->manager, $other);
+        $theirs = $this->w->addMember($other, $this->w->stranger, 'member', 'Theirs');
+        // the manager of $u names a membership of $other under $u's path: refused, and nothing changes
+        $this->assertProblem($this->send('PATCH', "/v2/units/$u/members/$theirs", $this->w->manager, ['title' => 'Stolen']), 404, 'not_found');
+        $this->assertProblem($this->send('DELETE', "/v2/units/$u/members/$theirs", $this->w->manager), 404, 'not_found');
+        // someone with no authority over $other is refused on the row's own unit first (the kernel defers the parent check)
+        $this->assertProblem($this->send('DELETE', "/v2/units/$u/members/$theirs", $this->w->member), 403, 'forbidden');
+        $row = $this->memberRow($theirs);
+        $this->assertSame(['Theirs', 'Active', $other], [$row['title'], $row['active'], (int) $row['unit_id']]);
+        $this->assertProblem($this->send('PATCH', "/v2/units/$u/members/999999999", $this->w->manager, ['title' => 'x']), 404, 'not_found');
+    }
+
+    public function testPatchRoleOrTitleMergesAndTheStateStaysActive(): void
+    {
+        $u = $this->w->unit;
+        $m = $this->w->unitMemberMember;
+        $r = $this->send('PATCH', "/v2/units/$u/members/$m", $this->w->manager, ['role' => 'captain']);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $d = $this->json($r)['data'];
+        $this->assertSame(['captain', 'Squire'], [$d['role'], $d['title']], 'the title survives a role change');
+        $this->assertMatchesSchema($r, 'UnitMember');
+        $this->assertSame($d, $this->roster($u)[$m]);
+        $r = $this->send('PATCH', "/v2/units/$u/members/$m", $this->w->manager, ['title' => null]);
+        $d = $this->json($r)['data'];
+        $this->assertSame(['captain', null], [$d['role'], $d['title']], 'null clears the title and keeps the role');
+        $r = $this->send('PATCH', "/v2/units/$u/members/$m", $this->w->manager, ['title' => 'Keeper', 'role' => 'member']);
+        $this->assertSame(['member', 'Keeper'], [$this->json($r)['data']['role'], $this->json($r)['data']['title']]);
+        $this->assertSame('Active', $this->memberRow($m)['active']);
+        $this->assertSame(200, $this->send('PATCH', "/v2/units/$u/members/$m", $this->w->manager, [])->status);
+    }
+
+    public function testPatchActiveFalseRetiresTheMemberAndStripsTheUnitGrant(): void
+    {
+        $u = $this->w->unit;
+        // the member is also a manager: retiring strips the grant, a role change would not
+        $this->w->grantUnit($this->w->member, $u);
+        $this->assertSame(1, $this->unitGrants($u, $this->w->member));
+        $m = $this->w->unitMemberMember;
+        $r = $this->send('PATCH', "/v2/units/$u/members/$m", $this->w->manager, ['active' => false]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame('Retired', $this->memberRow($m)['active']);
+        $this->assertSame(0, $this->unitGrants($u, $this->w->member), 'RetireMember strips the grant');
+        $this->assertArrayNotHasKey($m, $this->roster($u), 'a retired member leaves the list');
+        $this->assertSame($this->w->manager, (int) $this->w->audit('Unit::RetireMember', 'Unit', $u)['by_whom_id']);
+        // retiring again is harmless; the role of a retired membership is not editable
+        $this->assertSame(200, $this->send('PATCH', "/v2/units/$u/members/$m", $this->w->manager, ['active' => false])->status);
+        $this->assertProblem($this->send('PATCH', "/v2/units/$u/members/$m", $this->w->manager, ['role' => 'captain']), 409, 'conflict');
+        $this->assertSame('member', $this->memberRow($m)['role']);
+    }
+
+    public function testPatchCannotReactivateAMemberOrSendBothInOneGo(): void
+    {
+        $u = $this->w->unit;
+        $m = $this->w->unitMemberMember;
+        $this->assertProblem($this->send('PATCH', "/v2/units/$u/members/$m", $this->w->manager, ['active' => true]), 422, 'validation_failed');
+        $this->assertProblem($this->send('PATCH', "/v2/units/$u/members/$m", $this->w->manager, ['unit_id' => 1]), 422, 'validation_failed');
+        // role and retirement together: retired first, then the new role stored on the retired row
+        $r = $this->send('PATCH', "/v2/units/$u/members/$m", $this->w->manager, ['active' => false, 'role' => 'lord']);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $row = $this->memberRow($m);
+        $this->assertSame(['Retired', 'lord'], [$row['active'], $row['role']]);
+    }
+
+    public function testALegendsMembershipCanChangeTitleButNeverRetireOrLeave(): void
+    {
+        $u = $this->w->unit;
+        $m = $this->w->addMember($u, $this->w->legend, 'member', 'Of old');
+        $r = $this->send('PATCH', "/v2/units/$u/members/$m", $this->w->manager, ['title' => 'Of yore']);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertProblem($this->send('PATCH', "/v2/units/$u/members/$m", $this->w->manager, ['active' => false, 'title' => 'Never']), 403, 'forbidden');
+        $this->assertProblem($this->send('DELETE', "/v2/units/$u/members/$m", $this->w->manager), 403, 'forbidden');
+        $row = $this->memberRow($m);
+        $this->assertSame(['Of yore', 'Active'], [$row['title'], $row['active']], 'a refused retirement changes nothing, title included');
+    }
+
+    public function testDeleteRemovesTheRosterRowAndTheUnitGrant(): void
+    {
+        $u = $this->w->unit;
+        $m = $this->w->unitManagerMember;
+        $this->assertSame(1, $this->unitGrants($u, $this->w->manager));
+        $other = $this->w->person('Co');
+        $this->w->grantUnit($other, $u);
+        $r = $this->send('DELETE', "/v2/units/$u/members/$m", $other);
+        $this->assertSame(204, $r->status, (string) $r->body);
+        $this->assertSame([], $this->memberRow($m), 'a hard delete');
+        $this->assertSame(0, $this->unitGrants($u, $this->w->manager));
+        $this->assertSame(1, $this->unitGrants($u, $other), 'the acting manager keeps theirs');
+        $this->assertSame($other, (int) $this->w->audit('Unit::RemoveMember', 'Unit', $u)['by_whom_id']);
+        $this->assertProblem($this->send('DELETE', "/v2/units/$u/members/$m", $other), 404, 'not_found');
+    }
+
+    public function testAnActingKeyManagesMembersAsItsOwner(): void
+    {
+        $u = $this->w->unit;
+        $p = $this->w->person('ActingJoin');
+        $r = $this->send('POST', "/v2/units/$u/members", null, ['player_id' => $p, 'role' => 'member'], $this->actingKey($this->w->manager));
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $write = array_values(array_filter($this->auditRows($this->lastRequest->requestId), fn (array $a): bool => $a['event'] === 'request.write'));
+        $this->assertSame($this->w->manager, (int) $write[0]['actor_mundane_id'], 'the request.write row names the owner');
+        $m = $this->json($r)['data']['unit_member_id'];
+        $r = $this->send('DELETE', "/v2/units/$u/members/$m", null, null, $this->actingKey($this->w->manager));
+        $this->assertSame(204, $r->status, (string) $r->body);
+        $this->assertSame($this->w->manager, (int) $this->w->audit('Unit::RemoveMember', 'Unit', $u)['by_whom_id'], 'the domain audit names the owner');
+        // a key owned by someone without authority is refused
+        $this->assertProblem($this->send('POST', "/v2/units/$u/members", null, ['player_id' => $p, 'role' => 'member'], $this->actingKey($this->w->stranger)), 403, 'forbidden');
+    }
 }
