@@ -3,14 +3,14 @@
 Security tests generated from the route table, abuse controls tuned, usage dashboards, contract tests, UI review, and the go-live gate.
 
 - Integration branch: `api-v2/phase-4` off merged Phase 3.
-- 14 tasks, 2 waves. Tier per task.
+- 15 tasks, 2 waves. Tier per task.
 - This is the first phase that runs the full Playwright suite.
 
 ## 1. Dependency graph
 
 ```
 4A  H-01 H-02 H-03 H-04 H-05 H-06 H-07 H-08     (parallel)
-4B  H-09 H-10 H-11 H-12  ->  H-13  ->  H-14      (H-13 after the rest; H-14 last)
+4B  H-09 H-10 H-15  ->  H-11 H-12  ->  H-13  ->  H-14   (H-11 and H-12 after H-15; H-13 after the rest; H-14 last)
 ```
 
 ## 2. Tasks
@@ -59,6 +59,7 @@ Security tests generated from the route table, abuse controls tuned, usage dashb
 | RT-25 | `PATCH`/`DELETE /bonus-credits/{bonus_credit_id}` | The giver of a credit may edit or revoke it indefinitely (`mayChange`) | P3-20 |
 | RT-26 | `POST /players/{player_id}/moves` | The move resets `waivered` to 0 (website behaviour) | P3-20, P3-25e |
 | RT-27 | `PUT /players/{player_id}/suspension`, `POST /players/{player_id}/moves`, `PUT /parks/{park_id}/active`, `POST /recommendations/cluster-resolutions` | The subject comes from a parentless fact on a public row, so a refused caller gets 404, not 403, for a player or park that visibly exists (G-05) | P3-21 |
+| RT-29 | `POST /players/{player_id}/moves`, then `PUT /players/{player_id}/credentials` or an officer email change | A park officer may move an ordinary player into their own park from any kingdom (authority over either park), then set that player's password or email. Website parity, made cheap to repeat by the API; both route descriptions state it. Players holding grants or seats are protected by `authority_covered` | Wave 3A review I-3; user decision 2026-12-02 (accept and document) |
 | RT-28 | Every non-GET route whose policy an ORK admin passes through the admin cascade | An allow that rests only on the global-admin grant needs `admin:write` among the key's scopes, so an admin with no scoped grant on a publishable key gets 403 `insufficient_scope`; an admin who also holds a real grant on that scope passes; reads unchanged | P3-22, user decision U-P3-2 |
 
   Website flaws found along the way are outside v2 scope and are already reported to the maintainer: `controller.Kingdom.php:126-133` (kingdom recommendation panel includes private principality recommendations through the rollup), `controller.Recommendations.php:346-349` (`csvSafe` misses LF and full-width prefixes), and `DangerAudit::REDACTED_KEYS` as the write-side redaction list.
@@ -103,6 +104,25 @@ Security tests generated from the route table, abuse controls tuned, usage dashb
 - Cases: every operation's success response and one error response validate against the published document; every documented example validates against its schema; every `x-ork-replaces` entry names a method that exists in the frozen v1 list (after V-06) or the current callable set.
 - Codegen smoke (dev-only, no new runtime dependency; approved tooling, decision E4): `openapi-typescript` at the exact version pinned in `package.json` devDependencies by F-01 generates types from `openapi.v2.json` with no warnings, and `tsc --noEmit` compiles a ten-line client that calls `getPlayer`, `listPlayerAttendance` (following `links.next`) and `createPlayerNote`, and narrows on `Problem.code`. This catches what lint cannot: anonymous schemas, duplicated names, unusable envelopes. Record the command in `tools/api-spec/README.md`.
 
+**H-15 Docs sweep and reader test** · **Opus** · ~300 · before H-11 and H-12 (user request 2026-12-02)
+- With every route in place, re-walk the DOC-IA arrangement over the whole surface:
+  - sections and tags still match the product;
+  - no tag outside 5 to 25 operations without a reason;
+  - the order inside each tag follows the workflow;
+  - each tag description is an accurate workflow guide;
+  - summaries and descriptions are consistent in voice and terms;
+  - cross-links resolve;
+  - the accepted-behaviour notes of the RT table appear in their routes' descriptions.
+- Reader test: a fresh reviewer with no code access uses only the explorer to plan about ten real tasks and records where they got lost. Example tasks:
+  - sign in and read your own profile;
+  - record a park day's attendance;
+  - grant an award from a recommendation;
+  - plan an event with a schedule and staff;
+  - publish a survey and read its results;
+  - issue an acting key.
+- Fix every friction point in the manifest or the descriptions.
+- Accept: every reader-test task can be planned from the docs alone; the outline is shown to the user before merge.
+
 **H-11 End-to-end browser tests** · Sonnet · ~350
 - Files: `tests/e2e/api-admin-keys.spec.ts`, `tests/e2e/api-docs.spec.ts`.
 - Files also: `tests/e2e/api-owner-keys.spec.ts`.
@@ -123,6 +143,7 @@ Security tests generated from the route table, abuse controls tuned, usage dashb
 **Surface**
 - [ ] Every catalog row exists in `routes.v2.php` with the catalogued scope and policy; no extra routes.
 - [ ] `parity-report.md`: every v1 method with traffic has a successor or a "not ported" reason.
+- [ ] Docs: every operation is placed by the navigation manifest (DOC-IA gate), and the H-15 reader test passed.
 
 **Boundary**
 - [ ] H-01, H-02, H-03, H-04, H-05, H-09, H-10 green.
