@@ -1,0 +1,907 @@
+<?php
+
+/**
+ * Court writes for API v2 (orkservice/Api/src/V2/Resources/CourtsWriteResource.php, CourtLinesWriteResource.php; W-16, and W-17
+ * after it). The one place the court write guards live: the `Court` domain checks no authorisation at all (the route's policy
+ * `court.manage` / `court.scope` is the whole gate) and lacks several state checks, so every write goes through this class.
+ *
+ * The guards (P3-39a), applied to EVERY child write and to status, mode and printed changes:
+ *   - a `complete` (finalized) court is never changed again: 409 (Status 3). Its lines are the permanent record of a ceremony.
+ *   - an unknown court, line, note or artisan: Status -1 (404).
+ *
+ * Every method returns the standard FLAT shape [Status, Error, Detail, ...] (P3-06): 0 success (the new id or the post-state in
+ * `Detail`), -1 not found, 3 state conflict (409), 4 invalid (422). A method that must report a moved line version adds
+ * `Stale => true` to a Status 3 answer; the handler turns that into 412. Nothing here reports 5: the policy is the gate.
+ *
+ * Error texts are written to survive DomainResult::sanitise: no "update ", "select ", "insert ", "where " or "from " followed by a
+ * word, no SQL, no table names.
+ *
+ * New SQL lives here, never in the API layer: bound parameters or (int) casts only, public methods have an underscore in their
+ * name, the constructor does no I/O.
+ */
+class ApiDataCourts extends Ork3
+{
+    /** Longest court name the column holds. */
+    public const NAME_MAX = 100;
+
+    public function __construct()
+    {
+        parent::__construct();
+    }
+
+    // ---------------------------------------------------------------------------------------------------------
+    // Reads
+    // ---------------------------------------------------------------------------------------------------------
+
+    /**
+     * The court as the guards and the domain need it, read through a bound query; null for an unknown court.
+     *
+     * @return array{court_id:int,kingdom_id:int,park_id:int,name:string,court_date:?string,event_calendardetail_id:int,status:string,mode:string,recorder_mundane_id:int,created_by:int}|null
+     */
+    public function court_row(int $court_id): ?array
+    {
+        $this->db->Clear();
+        $this->db->cid = $court_id;
+        $rs = $this->db->DataSet(
+            'SELECT court_id, kingdom_id, park_id, name, court_date, event_calendardetail_id, status, mode, recorder_mundane_id, created_by FROM '
+            . DB_PREFIX . 'court WHERE court_id = :cid'
+        );
+        $this->assertOk($rs, 'court_row');
+        if (!$rs || !$rs->Next()) {
+            return null;
+        }
+        return [
+            'court_id' => (int)$rs->court_id,
+            'kingdom_id' => (int)$rs->kingdom_id,
+            'park_id' => (int)$rs->park_id,
+            'name' => (string)$rs->name,
+            'court_date' => $rs->court_date === null ? null : (string)$rs->court_date,
+            'event_calendardetail_id' => (int)$rs->event_calendardetail_id,
+            'status' => (string)$rs->status,
+            'mode' => (string)$rs->mode,
+            'recorder_mundane_id' => (int)$rs->recorder_mundane_id,
+            'created_by' => (int)$rs->created_by,
+        ];
+    }
+
+    /**
+     * The court as `GET /courts/{id}` shows it, in the domain's own shapes, read through the uncached domain getters (P3-14): the
+     * header (`Court::getCourtDetail`), the live state (`getCourtState`, for the mode), the lines as $viewer_id may see them
+     * (`getCourtAwards`, hidden recommendation text withheld) and the notes. Null for an unknown court.
+     *
+     * @return array{detail:array<string,mixed>,state:array<string,mixed>,lines:list<array<string,mixed>>,notes:list<array<string,mixed>>}|null
+     */
+    public function court_agenda(int $court_id, int $viewer_id): ?array
+    {
+        $court = new Court();
+        $detail = $court->getCourtDetail($court_id);
+        if ($detail === null) {
+            return null;
+        }
+        return [
+            'detail' => $detail,
+            'state' => $court->getCourtState($court_id),
+            'lines' => $this->withhold_deleted_recs(array_values($court->getCourtAwards($court_id, $viewer_id))),
+            'notes' => array_values($court->getCourtNotes($court_id)),
+        ];
+    }
+
+    /**
+     * `getCourtAwards` joins recommendations with no deleted filter, so a line whose recommendation was soft-deleted would show its
+     * reason and recommender. The API read-back blanks both (and the Monarchy Only flag) for such a line, like a hidden one.
+     *
+     * @param list<array<string,mixed>> $lines
+     * @return list<array<string,mixed>>
+     */
+    private function withhold_deleted_recs(array $lines): array
+    {
+        $vis = Ork3::$Lib->recommendationvisibility;
+        $dead = [];
+        foreach ($lines as $i => $row) {
+            $rid = (int)($row['RecommendationsId'] ?? 0);
+            if ($rid <= 0) {
+                continue;
+            }
+            if (!array_key_exists($rid, $dead)) {
+                $rec = $vis->loadRec($rid);
+                $dead[$rid] = $rec !== null && $rec['Deleted'];
+            }
+            if ($dead[$rid]) {
+                $lines[$i]['RecReason'] = '';
+                $lines[$i]['RecByPersona'] = null;
+                $lines[$i]['RecMonarchyOnly'] = false;
+            }
+        }
+        return $lines;
+    }
+
+    // ---------------------------------------------------------------------------------------------------------
+    // Court header writes (W-16.1)
+    // ---------------------------------------------------------------------------------------------------------
+
+    /**
+     * `Court::createCourt` (returns the new id, or 0 for a malformed date) then `setCourtMode`. $f: `kingdom_id`, `park_id` (0 for a
+     * kingdom court; the caller derived the kingdom from the park, so the pair is consistent), `name`, `court_date` ('' for
+     * undated), `occurrence_id` (0 for none; the caller checked it belongs to the kingdom) and `mode` (`run`|`plan`). The new
+     * court is a draft created by $actor_id. The new id is in `Detail`.
+     *
+     * @param array<string,mixed> $f
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function create_court(int $actor_id, array $f): array
+    {
+        $name = trim((string)$f['name']);
+        if ($name === '' || mb_strlen($name) > self::NAME_MAX) {
+            return self::fail(4, 'The name must be 1 to ' . self::NAME_MAX . ' characters.');
+        }
+        $date = trim((string)($f['court_date'] ?? ''));
+        if (!self::valid_date($date)) {
+            return self::fail(4, 'The court date is not a real date.');
+        }
+        $mode = (string)($f['mode'] ?? 'run');
+        if (!in_array($mode, ['run', 'plan'], true)) {
+            return self::fail(4, 'The mode must be run or plan.');
+        }
+        $court = new Court();
+        $id = (int)$court->createCourt((int)$f['kingdom_id'], (int)($f['park_id'] ?? 0), $name, $date, (int)($f['occurrence_id'] ?? 0), $actor_id);
+        if ($id <= 0) {
+            return self::fail(4, 'The court could not be created.');
+        }
+        $court->setCourtMode($id, $mode);
+        return self::ok($id);
+    }
+
+    /**
+     * PATCH over `Court::updateCourt`, which writes only the keys it is given. $changes holds any of `name`, `court_date` (null
+     * clears), `occurrence_id` (null clears; the caller checked it belongs to the kingdom) and `recorder_id` (null clears). A
+     * recorder must be able to manage this court and must not be a Legend (P3-39c). A complete court is Status 3.
+     *
+     * @param array<string,mixed> $changes
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function update_court(int $court_id, array $changes): array
+    {
+        $row = $this->court_row($court_id);
+        if ($row === null) {
+            return self::fail(-1, 'Not found');
+        }
+        if ($row['status'] === 'complete') {
+            return self::complete();
+        }
+        $fields = [];
+        if (array_key_exists('name', $changes)) {
+            $name = trim((string)$changes['name']);
+            if ($name === '' || mb_strlen($name) > self::NAME_MAX) {
+                return self::fail(4, 'The name must be 1 to ' . self::NAME_MAX . ' characters.');
+            }
+            $fields['Name'] = $name;
+        }
+        if (array_key_exists('court_date', $changes)) {
+            $date = trim((string)($changes['court_date'] ?? ''));
+            if (!self::valid_date($date)) {
+                return self::fail(4, 'The court date is not a real date.');
+            }
+            $fields['CourtDate'] = $date;
+        }
+        if (array_key_exists('occurrence_id', $changes)) {
+            $fields['EventCalendarDetailId'] = (int)($changes['occurrence_id'] ?? 0);
+        }
+        if (array_key_exists('recorder_id', $changes)) {
+            $recorder = (int)($changes['recorder_id'] ?? 0);
+            if ($recorder > 0) {
+                if (\Legend::isLegend($recorder)) {
+                    return self::fail(4, 'A Legend cannot be the recorder of a court.');
+                }
+                if (!Ork3::$Lib->court->canManage($recorder, $row['kingdom_id'], $row['park_id'])) {
+                    return self::fail(4, 'That player cannot record this court: the recorder must be an officer who can manage courts here.');
+                }
+            }
+            $fields['RecorderMundaneId'] = $recorder;
+        }
+        if ($fields === []) {
+            return self::fail(4, 'There is nothing to change.');
+        }
+        if (!(new Court())->updateCourt($court_id, $fields)) {
+            return self::fail(4, 'The court could not be changed.');
+        }
+        return self::ok($court_id);
+    }
+
+    /**
+     * The website's status change (`CourtAjax.update_court_status`): `draft` or `published`, never `complete` (only finalize
+     * completes a court) and never on a complete court (the domain would reopen it). Publishing also sets the mode when
+     * $mode is given, fills an empty recorder with the default recorder (else $actor_id) and freezes the Crown that will confer the
+     * honours (`snapshotCourtGivers`, first write wins).
+     *
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function set_status(int $actor_id, int $court_id, string $status, ?string $mode): array
+    {
+        if (!in_array($status, ['draft', 'published'], true)) {
+            return self::fail(4, 'The status must be draft or published; a court is completed by finalizing it.');
+        }
+        if ($mode !== null && !in_array($mode, ['run', 'plan'], true)) {
+            return self::fail(4, 'The mode must be run or plan.');
+        }
+        $row = $this->court_row($court_id);
+        if ($row === null) {
+            return self::fail(-1, 'Not found');
+        }
+        if ($row['status'] === 'complete') {
+            return self::complete();
+        }
+        $court = new Court();
+        if ($status === 'published') {
+            // The recorder first, so a refusal leaves the court exactly as it was: the default recorder (a Legend is refused by the
+            // domain), then the actor; with neither possible the court is not published without a recorder.
+            if ($row['recorder_mundane_id'] <= 0) {
+                $default = (int)$court->getDefaultRecorder($row['kingdom_id'], $row['park_id']);
+                $set = $default > 0 && $court->updateCourt($court_id, ['RecorderMundaneId' => $default]);
+                if (!$set && !$court->updateCourt($court_id, ['RecorderMundaneId' => $actor_id])) {
+                    return self::fail(3, 'No recorder can be set for this court: the default recorder and the caller cannot record it. Choose a recorder first.');
+                }
+            }
+            if ($mode !== null) {
+                $court->setCourtMode($court_id, $mode);
+            }
+            $court->snapshotCourtGivers($court_id);
+        }
+        $court->updateCourtStatus($court_id, $status);
+        return self::ok($court_id);
+    }
+
+    /**
+     * `Court::setCourtMode` (`run` or `plan`). A complete court is Status 3.
+     *
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function set_mode(int $court_id, string $mode): array
+    {
+        if (!in_array($mode, ['run', 'plan'], true)) {
+            return self::fail(4, 'The mode must be run or plan.');
+        }
+        $row = $this->court_row($court_id);
+        if ($row === null) {
+            return self::fail(-1, 'Not found');
+        }
+        if ($row['status'] === 'complete') {
+            return self::complete();
+        }
+        (new Court())->setCourtMode($court_id, $mode);
+        return self::ok($court_id);
+    }
+
+    /**
+     * `Court::markCourtPrinted`: stamps the print time and the line count and freezes the giver roster. A complete court is Status
+     * 3. The domain counts CHANGED rows, so a second print in the same second reports false; the court is known to exist here, so
+     * that is still a success.
+     *
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function mark_printed(int $court_id): array
+    {
+        $row = $this->court_row($court_id);
+        if ($row === null) {
+            return self::fail(-1, 'Not found');
+        }
+        if ($row['status'] === 'complete') {
+            return self::complete();
+        }
+        (new Court())->markCourtPrinted($court_id);
+        return self::ok($court_id);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------
+    // Presence and lines (W-16.2)
+    // ---------------------------------------------------------------------------------------------------------
+
+    /** Seconds a presence heartbeat stays on the roster (the website's `CourtAjax.presence` TTL). */
+    public const PRESENCE_TTL = 45;
+
+    /**
+     * Records $actor_id on the court's roster of managers currently looking at it and returns the roster (P3-39d). It is the SAME
+     * GhettoCache entry the website's court heartbeat writes (call `CourtAjax.presence`, key = the court id, 45 s), so API clients
+     * and website managers see each other. Best-effort exactly like the website: the read-modify-write is not compare-and-swap, so a
+     * rare concurrent heartbeat can drop a peer for one beat, and with no cache the roster degrades to the caller alone. Does not go
+     * through `orkui/model`. The caller has already proved the court exists and is managed by the actor.
+     *
+     * @return list<array{uid:int,name:string,last_seen:int}>
+     */
+    public function touch_presence(int $court_id, int $actor_id): array
+    {
+        $now = time();
+        $call = 'CourtAjax.presence';
+        $key = (string)$court_id;
+        $cache = Ork3::$Lib->ghettocache;
+        // get() also arms cache() to use the TTL as the write expiration (the GhettoCache lifetime API is inverted).
+        $roster = $cache->get($call, $key, self::PRESENCE_TTL);
+        if (!is_array($roster)) {
+            $roster = [];
+        }
+        foreach ($roster as $id => $entry) {
+            if (!isset($entry['last_seen']) || ($now - (int)$entry['last_seen']) > self::PRESENCE_TTL) {
+                unset($roster[$id]);
+            }
+        }
+        $roster[$actor_id] = ['uid' => $actor_id, 'name' => (string)Ork3::$Lib->player->GetPersona($actor_id), 'last_seen' => $now];
+        $cache->cache($call, $key, $roster);
+        return array_values($roster);
+    }
+
+    /**
+     * One line with the facts the guards need, read through a bound query; null when there is no such line ON THIS COURT (a line of
+     * another court is not found, whatever the policy proved).
+     *
+     * @return array{court_award_id:int,court_id:int,status:string,row_version:int,recommendations_id:int,mundane_id:int,court_status:string,kingdom_id:int,park_id:int}|null
+     */
+    public function line_row(int $court_id, int $line_id): ?array
+    {
+        $this->db->Clear();
+        $this->db->cid = $court_id;
+        $this->db->lid = $line_id;
+        $rs = $this->db->DataSet(
+            'SELECT ca.court_award_id, ca.court_id, ca.status, ca.row_version, ca.recommendations_id, ca.mundane_id,'
+            . ' c.status AS court_status, c.kingdom_id, c.park_id FROM ' . DB_PREFIX . 'court_award ca JOIN ' . DB_PREFIX
+            . 'court c ON c.court_id = ca.court_id WHERE ca.court_award_id = :lid AND ca.court_id = :cid'
+        );
+        $this->assertOk($rs, 'line_row');
+        if (!$rs || !$rs->Next()) {
+            return null;
+        }
+        return [
+            'court_award_id' => (int)$rs->court_award_id,
+            'court_id' => (int)$rs->court_id,
+            'status' => (string)$rs->status,
+            'row_version' => (int)$rs->row_version,
+            'recommendations_id' => (int)$rs->recommendations_id,
+            'mundane_id' => (int)$rs->mundane_id,
+            'court_status' => (string)$rs->court_status,
+            'kingdom_id' => (int)$rs->kingdom_id,
+            'park_id' => (int)$rs->park_id,
+        ];
+    }
+
+    /** Whether a player row exists (a reference in a body: an unknown player is a 422, not a 404). */
+    public function player_exists(int $player_id): bool
+    {
+        if ($player_id <= 0) {
+            return false;
+        }
+        $this->db->Clear();
+        $this->db->pid = $player_id;
+        $rs = $this->db->DataSet('SELECT 1 AS ok FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = :pid');
+        $this->assertOk($rs, 'player_exists');
+        return (bool)($rs && $rs->Next());
+    }
+
+    /**
+     * Adds a line (`Court::addAward`). $f: `recipient_id`, `kingdom_award_id`, `rank`, `recommendation_id` (0 for a walk-on),
+     * `pass_to_local`, `notes`, `public_comment`. The checks the website leaves to the domain's bare `false` are made here so each
+     * has its own answer: an unknown recipient, an award of another kingdom than the court's, a recommendation that is not about the
+     * recipient or that the actor may not see (one message for both, so a hidden recommendation never shows), and a citation that is
+     * the text of a hidden recommendation (P3-39, the controller's rule) are all Status 4. A complete court is Status 3.
+     *
+     * On success `Detail` is the line id and `AlreadyOnCourt` is true when the recommendation (or its honour: the same recipient,
+     * award and rank) was already on the court: that live line is returned unchanged and nothing is written (the domain's own
+     * idempotent add, so a double submit is safe).
+     *
+     * @param array<string,mixed> $f
+     * @return array<string,mixed>
+     */
+    public function add_line(int $actor_id, int $court_id, array $f): array
+    {
+        $court = $this->court_row($court_id);
+        if ($court === null) {
+            return self::fail(-1, 'Not found');
+        }
+        if ($court['status'] === 'complete') {
+            return self::complete();
+        }
+        $recipient = (int)$f['recipient_id'];
+        $award = (int)$f['kingdom_award_id'];
+        $rec = (int)($f['recommendation_id'] ?? 0);
+        $comment = trim((string)($f['public_comment'] ?? ''));
+        if (!$this->player_exists($recipient)) {
+            return self::fail(4, 'There is no such recipient.');
+        }
+        if (!$this->kingdom_award_in($award, $court['kingdom_id'])) {
+            return self::fail(4, 'That award does not belong to this court\'s kingdom, so it cannot be added to this court.');
+        }
+        $domain = new Court();
+        $recRow = $rec > 0 ? Ork3::$Lib->recommendationvisibility->loadRec($rec) : null;
+        if ($rec > 0 && ($recRow === null || $recRow['Deleted'] || !$domain->canUseRecForLine($rec, $recipient, $actor_id))) {
+            return self::fail(4, 'That recommendation cannot be added to this court.');
+        }
+        if ($rec > 0 && $comment !== '' && $domain->publishableCitationForRec($comment, $rec) === '') {
+            return self::fail(4, Court::HIDDEN_CITATION_MESSAGE);
+        }
+        $line = $domain->addAward(
+            $court_id,
+            $court['kingdom_id'],
+            $recipient,
+            $award,
+            (int)$f['rank'],
+            $rec,
+            ($f['pass_to_local'] ?? false) === true ? 1 : 0,
+            trim((string)($f['notes'] ?? '')),
+            $comment,
+            false,
+            $actor_id
+        );
+        if ($line === false || (int)($line['CourtAwardId'] ?? 0) <= 0) {
+            return self::fail(4, 'The line could not be added to this court.');
+        }
+        return ['Status' => 0, 'Error' => '', 'Detail' => (int)$line['CourtAwardId'], 'AlreadyOnCourt' => (bool)($line['AlreadyOnCourt'] ?? false)];
+    }
+
+    /**
+     * PATCH over `Court::updateAward` (field edits only, never the status), with the caller's version `$expected_rv`. $changes holds any
+     * of `notes`, `public_comment`, `public_comment_cleared`, `pass_to_local`, `scroll_maker_id` and `regalia_maker_id` (null or 0
+     * clears a maker; a maker must be a real player). Status 3 with `Stale => true` when the line's version moved since the caller
+     * read it (the handler answers 412); Status 3 without it for a complete court or a line already given (a committed line is the
+     * record of an honour and is never edited); Status 4 for a citation that is a hidden recommendation's text.
+     *
+     * @param array<string,mixed> $changes
+     * @return array<string,mixed>
+     */
+    public function update_line(int $court_id, int $line_id, array $changes, int $expected_rv): array
+    {
+        $line = $this->line_row($court_id, $line_id);
+        if ($line === null) {
+            return self::fail(-1, 'Not found');
+        }
+        $closed = $this->line_closed($line);
+        if ($closed !== null) {
+            return $closed;
+        }
+        $fields = [];
+        if (array_key_exists('notes', $changes)) {
+            $fields['Notes'] = trim((string)$changes['notes']);
+        }
+        if (array_key_exists('public_comment', $changes)) {
+            $comment = trim((string)$changes['public_comment']);
+            if ((new Court())->isHiddenRecCitation($line_id, $comment)) {
+                return self::fail(4, Court::HIDDEN_CITATION_MESSAGE);
+            }
+            $fields['PublicComment'] = $comment;
+        }
+        if (array_key_exists('public_comment_cleared', $changes)) {
+            $fields['PublicCommentCleared'] = $changes['public_comment_cleared'] === true ? 1 : 0;
+        }
+        if (array_key_exists('pass_to_local', $changes)) {
+            $fields['PassToLocal'] = $changes['pass_to_local'] === true ? 1 : 0;
+        }
+        foreach (['scroll_maker_id' => 'ScrollMakerId', 'regalia_maker_id' => 'RegaliaMakerId'] as $key => $domainKey) {
+            if (!array_key_exists($key, $changes)) {
+                continue;
+            }
+            $maker = (int)($changes[$key] ?? 0);
+            if ($maker > 0 && !$this->player_exists($maker)) {
+                return self::fail(4, 'There is no such maker.');
+            }
+            $fields[$domainKey] = $maker;
+        }
+        if ($fields === []) {
+            return self::fail(4, 'There is nothing to change.');
+        }
+        if (!(new Court())->updateAward($line_id, $fields, $expected_rv)) {
+            return $this->write_refused($court_id, $line_id, $expected_rv, 'The line could not be changed.');
+        }
+        return self::ok($line_id);
+    }
+
+    /**
+     * `Court::setAwardStatus` with the caller's version. The status is `planned`, `announced` or `cancelled`: `staged` only through
+     * staging (it captures the giver, rank and citation) and `given` only by finalizing (it links the award). Same refusals as
+     * update_line.
+     *
+     * @return array<string,mixed>
+     */
+    public function set_line_status(int $court_id, int $line_id, string $status, int $expected_rv): array
+    {
+        if (!in_array($status, ['planned', 'announced', 'cancelled'], true)) {
+            return self::fail(4, 'The status must be planned, announced or cancelled.');
+        }
+        $line = $this->line_row($court_id, $line_id);
+        if ($line === null) {
+            return self::fail(-1, 'Not found');
+        }
+        $closed = $this->line_closed($line);
+        if ($closed !== null) {
+            return $closed;
+        }
+        if (!(new Court())->setAwardStatus($line_id, $status, $expected_rv)) {
+            return $this->write_refused($court_id, $line_id, $expected_rv, 'The line status could not be changed.');
+        }
+        return self::ok($line_id);
+    }
+
+    /**
+     * `Court::removeAward` (the line and its artisans). The domain has no version, so the handler compares the line's version just
+     * before this call (P3-16, residual race documented). A line that was given is never removed (Status 3).
+     *
+     * @return array<string,mixed>
+     */
+    public function delete_line(int $court_id, int $line_id): array
+    {
+        $line = $this->line_row($court_id, $line_id);
+        if ($line === null) {
+            return self::fail(-1, 'Not found');
+        }
+        $closed = $this->line_closed($line);
+        if ($closed !== null) {
+            return $closed;
+        }
+        if (!(new Court())->removeAward($line_id)) {
+            return self::fail(3, 'A line that was given cannot be removed.');
+        }
+        return self::ok($line_id);
+    }
+
+    /** The refusal for a line the court's state no longer lets anyone change (a complete court, or a line already given); else null. */
+    private function line_closed(array $line): ?array
+    {
+        if ($line['court_status'] === 'complete') {
+            return self::complete();
+        }
+        if ($line['status'] === 'given') {
+            return self::fail(3, 'This line was already given, so it can no longer be changed.');
+        }
+        return null;
+    }
+
+    /** A versioned domain write that changed no row: the line is gone, its version moved (stale), or the domain refused for another reason. */
+    private function write_refused(int $court_id, int $line_id, int $expected_rv, string $otherwise): array
+    {
+        $now = $this->line_row($court_id, $line_id);
+        if ($now === null) {
+            return self::fail(-1, 'Not found');
+        }
+        if ($now['row_version'] !== $expected_rv) {
+            return ['Status' => 3, 'Error' => 'The line changed since it was read.', 'Detail' => null, 'Stale' => true];
+        }
+        return self::fail(3, $otherwise);
+    }
+
+    /** Whether the kingdom award exists and belongs to the kingdom (the domain's own cross-kingdom guard, made visible). */
+    private function kingdom_award_in(int $kingdomaward_id, int $kingdom_id): bool
+    {
+        $this->db->Clear();
+        $this->db->kaid = $kingdomaward_id;
+        $this->db->kid = $kingdom_id;
+        $rs = $this->db->DataSet('SELECT 1 AS ok FROM ' . DB_PREFIX . 'kingdomaward WHERE kingdomaward_id = :kaid AND kingdom_id = :kid');
+        $this->assertOk($rs, 'kingdom_award_in');
+        return (bool)($rs && $rs->Next());
+    }
+
+    // ---------------------------------------------------------------------------------------------------------
+    // Order, tracking and artisans (W-16.3)
+    // ---------------------------------------------------------------------------------------------------------
+
+    /** Most artisans one line can credit (the schema's `maxItems`). */
+    public const ARTISANS_MAX = 50;
+
+    /** Longest contribution text the column holds. */
+    public const CONTRIBUTION_MAX = 255;
+
+    /**
+     * `Court::reorderAwards`: the running order, lines and notes together, top to bottom. $entries is a list of
+     * `['type' => 'line'|'note', 'id' => int]`; the domain gives the listed entries positions 10, 20, 30 and so on in that order and
+     * leaves unlisted rows where they are. Every listed id must be a line or note of THIS court and none may repeat: a stray id is
+     * Status 4 and nothing moves (the domain would silently skip it). Lines already given never move (the domain skips them, as the
+     * website does). A complete court is Status 3.
+     *
+     * @param list<array{type:string,id:int}> $entries
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function reorder_agenda(int $court_id, array $entries): array
+    {
+        $court = $this->court_row($court_id);
+        if ($court === null) {
+            return self::fail(-1, 'Not found');
+        }
+        if ($court['status'] === 'complete') {
+            return self::complete();
+        }
+        $seen = [];
+        $order = [];
+        foreach ($entries as $e) {
+            $type = (string)($e['type'] ?? '');
+            $id = (int)($e['id'] ?? 0);
+            if (!in_array($type, ['line', 'note'], true) || $id <= 0) {
+                return self::fail(4, 'Each entry needs a type of line or note and an id.');
+            }
+            if (isset($seen[$type . $id])) {
+                return self::fail(4, 'An entry is listed twice.');
+            }
+            $seen[$type . $id] = true;
+            $order[] = $type === 'note' ? 'n' . $id : $id;
+        }
+        if ($order === []) {
+            return self::fail(4, 'The order is empty.');
+        }
+        $on = $this->ids_on_court($court_id);
+        foreach ($entries as $e) {
+            if (!in_array((int)$e['id'], $e['type'] === 'note' ? $on['notes'] : $on['lines'], true)) {
+                return self::fail(4, 'The order names a ' . $e['type'] . ' that is not on this court.');
+            }
+        }
+        (new Court())->reorderAwards($court_id, $order);
+        return self::ok($court_id);
+    }
+
+    /**
+     * Sets one tracking value by value (P3-39e), instead of the website's cycling toggle (`updateAwardTrackingStatus`, which computes
+     * `(n + 1) % 3` and so cannot be retried safely). $kind is `scroll` or `regalia` and $status 0 (not started), 1 (in progress) or 2
+     * (done). Does not bump the line's version, exactly like the website's toggle. True when the line exists and now holds the value,
+     * false for an unknown line, kind or status. The guards (complete court, wrong court) are `set_line_tracking`.
+     */
+    public function set_tracking_status(int $line_id, string $kind, int $status): bool
+    {
+        if (!in_array($kind, ['scroll', 'regalia'], true) || $status < 0 || $status > 2 || $line_id <= 0) {
+            return false;
+        }
+        // Two literal statements, one per column: a column name is never spliced into the SQL.
+        $this->db->Clear();
+        $this->db->lid = $line_id;
+        $this->db->st = $status;
+        if ($kind === 'scroll') {
+            $this->db->Execute('UPDATE ' . DB_PREFIX . 'court_award SET scroll_status = :st WHERE court_award_id = :lid');
+        } else {
+            $this->db->Execute('UPDATE ' . DB_PREFIX . 'court_award SET regalia_status = :st WHERE court_award_id = :lid');
+        }
+        $this->db->Clear();
+        $this->db->lid = $line_id;
+        $rs = $this->db->DataSet('SELECT scroll_status, regalia_status FROM ' . DB_PREFIX . 'court_award WHERE court_award_id = :lid');
+        $this->assertOk($rs, 'set_tracking_status');
+        return (bool)($rs && $rs->Next() && (int)$rs->{$kind . '_status'} === $status);
+    }
+
+    /**
+     * The guarded tracking write: the line must be on this court and the court not complete (Status 3); then `set_tracking_status`.
+     *
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function set_line_tracking(int $court_id, int $line_id, string $kind, int $status): array
+    {
+        if (!in_array($kind, ['scroll', 'regalia'], true) || $status < 0 || $status > 2) {
+            return self::fail(4, 'The kind must be scroll or regalia and the status 0, 1 or 2.');
+        }
+        $line = $this->line_row($court_id, $line_id);
+        if ($line === null) {
+            return self::fail(-1, 'Not found');
+        }
+        if ($line['court_status'] === 'complete') {
+            return self::complete();
+        }
+        if (!$this->set_tracking_status($line_id, $kind, $status)) {
+            return self::fail(3, 'The tracking status could not be set.');
+        }
+        return self::ok($line_id);
+    }
+
+    /**
+     * `Court::addArtisan`: credits a player on the line. The player must exist (Status 4), the court must not be complete (Status
+     * 3) and a line holds at most 50 artisans (Status 3). On success `Detail` is the new artisan id.
+     *
+     * @return array<string,mixed>
+     */
+    public function add_artisan(int $court_id, int $line_id, int $player_id, string $contribution): array
+    {
+        $line = $this->line_row($court_id, $line_id);
+        if ($line === null) {
+            return self::fail(-1, 'Not found');
+        }
+        if ($line['court_status'] === 'complete') {
+            return self::complete();
+        }
+        $contribution = trim($contribution);
+        if (mb_strlen($contribution) > self::CONTRIBUTION_MAX) {
+            return self::fail(4, 'The contribution is too long.');
+        }
+        if (!$this->player_exists($player_id)) {
+            return self::fail(4, 'There is no such artisan.');
+        }
+        if (count((new Court())->getArtisans($line_id)) >= self::ARTISANS_MAX) {
+            return self::fail(3, 'This line already credits the most artisans it can.');
+        }
+        $a = (new Court())->addArtisan($line_id, $player_id, $contribution);
+        $id = (int)($a['CourtAwardArtisanId'] ?? 0);
+        if ($id <= 0) {
+            return self::fail(4, 'The artisan could not be added.');
+        }
+        return self::ok($id);
+    }
+
+    /** One artisan of a line as the domain returns it (`CourtAwardArtisanId`, `MundaneId`, `Persona`, `Contribution`); null when it is not on the line. */
+    public function artisan_view(int $line_id, int $artisan_id): ?array
+    {
+        foreach ((new Court())->getArtisans($line_id) as $a) {
+            if ((int)$a['CourtAwardArtisanId'] === $artisan_id) {
+                return $a + ['IsLegend' => $this->is_legend((int)$a['MundaneId'])];
+            }
+        }
+        return null;
+    }
+
+    /**
+     * `Court::removeArtisan`. The artisan must be credited on THIS line of THIS court (else Status -1: an artisan of another line is
+     * not found, whatever the policy proved); a complete court is Status 3.
+     *
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function delete_artisan(int $court_id, int $line_id, int $artisan_id): array
+    {
+        $line = $this->line_row($court_id, $line_id);
+        if ($line === null || $this->artisan_view($line_id, $artisan_id) === null) {
+            return self::fail(-1, 'Not found');
+        }
+        if ($line['court_status'] === 'complete') {
+            return self::complete();
+        }
+        (new Court())->removeArtisan($artisan_id);
+        return self::ok($artisan_id);
+    }
+
+    /** The ids of every line and note on the court. @return array{lines:list<int>,notes:list<int>} */
+    private function ids_on_court(int $court_id): array
+    {
+        $out = ['lines' => [], 'notes' => []];
+        $this->db->Clear();
+        $this->db->cid = $court_id;
+        $rs = $this->db->DataSet('SELECT court_award_id AS id FROM ' . DB_PREFIX . 'court_award WHERE court_id = :cid');
+        $this->assertOk($rs, 'ids_on_court');
+        while ($rs && $rs->Next()) {
+            $out['lines'][] = (int)$rs->id;
+        }
+        $this->db->Clear();
+        $this->db->cid = $court_id;
+        $rs = $this->db->DataSet('SELECT court_note_id AS id FROM ' . DB_PREFIX . 'court_note WHERE court_id = :cid');
+        $this->assertOk($rs, 'ids_on_court');
+        while ($rs && $rs->Next()) {
+            $out['notes'][] = (int)$rs->id;
+        }
+        return $out;
+    }
+
+    private function is_legend(int $player_id): bool
+    {
+        return \Legend::isLegend($player_id);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------
+    // Notes (W-16.4)
+    // ---------------------------------------------------------------------------------------------------------
+
+    /** Longest note title the column holds. */
+    public const NOTE_TITLE_MAX = 150;
+
+    /**
+     * One note of THIS court as the domain returns it (`CourtNoteId`, `Title`, `Details`, `SortOrder`); null when the court has no
+     * such note (a note of another court is not found), read through the uncached `Court::getCourtNotes`.
+     *
+     * @return array<string,mixed>|null
+     */
+    public function note_view(int $court_id, int $note_id): ?array
+    {
+        foreach ((new Court())->getCourtNotes($court_id) as $n) {
+            if ((int)$n['CourtNoteId'] === $note_id) {
+                return $n;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * `Court::addNote`: a note at the `top` or `bottom` of the running order, created by $actor_id. The title is required (1 to 150
+     * characters, Status 4); a complete court is Status 3. On success `Detail` is the new note id.
+     *
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function add_note(int $actor_id, int $court_id, string $title, string $details, string $position): array
+    {
+        $court = $this->court_row($court_id);
+        if ($court === null) {
+            return self::fail(-1, 'Not found');
+        }
+        if ($court['status'] === 'complete') {
+            return self::complete();
+        }
+        $title = trim($title);
+        if ($title === '' || mb_strlen($title) > self::NOTE_TITLE_MAX) {
+            return self::fail(4, 'A note needs a title of 1 to ' . self::NOTE_TITLE_MAX . ' characters.');
+        }
+        $note = (new Court())->addNote($court_id, $title, $details, $position === 'top' ? 'top' : 'bottom', $actor_id);
+        if ($note === false) {
+            return self::fail(4, 'The note could not be added.');
+        }
+        return self::ok((int)$note['CourtNoteId']);
+    }
+
+    /**
+     * PATCH over `Court::updateNote`, which rewrites the title and the details together: reads the note, overlays the keys in
+     * $changes (`title`, `details`) and calls the domain once. Without If-Match the read-merge-write race is accepted. A note of
+     * another court is Status -1; a complete court is Status 3; a blank or too long title is Status 4.
+     *
+     * @param array<string,mixed> $changes
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function update_note(int $court_id, int $note_id, array $changes): array
+    {
+        $court = $this->court_row($court_id);
+        $note = $this->note_view($court_id, $note_id);
+        if ($court === null || $note === null) {
+            return self::fail(-1, 'Not found');
+        }
+        if ($court['status'] === 'complete') {
+            return self::complete();
+        }
+        $title = array_key_exists('title', $changes) ? trim((string)$changes['title']) : (string)$note['Title'];
+        $details = array_key_exists('details', $changes) ? (string)$changes['details'] : (string)$note['Details'];
+        if ($title === '' || mb_strlen($title) > self::NOTE_TITLE_MAX) {
+            return self::fail(4, 'A note needs a title of 1 to ' . self::NOTE_TITLE_MAX . ' characters.');
+        }
+        if (!(new Court())->updateNote($note_id, $title, $details)) {
+            return self::fail(4, 'The note could not be changed.');
+        }
+        return self::ok($note_id);
+    }
+
+    /**
+     * `Court::removeNote`. A note of another court is Status -1; a complete court is Status 3.
+     *
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function delete_note(int $court_id, int $note_id): array
+    {
+        $court = $this->court_row($court_id);
+        if ($court === null || $this->note_view($court_id, $note_id) === null) {
+            return self::fail(-1, 'Not found');
+        }
+        if ($court['status'] === 'complete') {
+            return self::complete();
+        }
+        (new Court())->removeNote($note_id);
+        return self::ok($note_id);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------
+    // Shared
+    // ---------------------------------------------------------------------------------------------------------
+
+    /** @return array{Status:int,Error:string,Detail:mixed} */
+    protected static function ok(mixed $detail = null): array
+    {
+        return ['Status' => 0, 'Error' => '', 'Detail' => $detail];
+    }
+
+    /** @return array{Status:int,Error:string,Detail:mixed} */
+    protected static function fail(int $status, string $error): array
+    {
+        return ['Status' => $status, 'Error' => $error, 'Detail' => null];
+    }
+
+    /** The one refusal of a write to a finalized court (P3-39a). */
+    protected static function complete(): array
+    {
+        return self::fail(3, 'This court is complete, so it can no longer be changed.');
+    }
+
+    /** '' (undated) or a real calendar date `YYYY-MM-DD`. */
+    protected static function valid_date(string $d): bool
+    {
+        if ($d === '') {
+            return true;
+        }
+        return preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $d, $m) === 1 && checkdate((int)$m[2], (int)$m[3], (int)$m[1]);
+    }
+
+    /** A DataSet call never returns false: a failed query is visible only in its SQLSTATE (and would read as "no rows"). */
+    protected function assertOk($rs, string $what): void
+    {
+        $err = is_object($rs) && isset($rs->__ERROR[0]) ? $rs->__ERROR[0] : null;
+        if (is_array($err) && ($err[1] ?? '00000') !== '00000') {
+            throw new \RuntimeException('ApiDataCourts::' . $what . ' failed: SQLSTATE ' . $err[1]);
+        }
+    }
+}

@@ -7,13 +7,22 @@ declare(strict_types=1);
 
 return [
     'name' => 'Courts',
-    'description' => 'Planning and running court. [List the courts](op:listCourts) of a kingdom or park and [get a court with its agenda](op:getCourt); while court runs, [its live state](op:getCourtState) keeps several managers in step. '
-        . '[The lines](op:listCourtLines) are the awards and honours on the agenda, and [the notes](op:listCourtNotes) hold the court\'s reminders.',
+    'description' => 'Planning and running court. [List the courts](op:listCourts) of a kingdom or park, [create one](op:createCourt) and [get it with its agenda](op:getCourt); [change its details](op:updateCourt), then [publish it](op:setCourtStatus) when it is ready and [set its mode](op:setCourtMode) to plan ahead or run it live. '
+        . 'While court runs, [announce that you are viewing it](op:touchCourtPresence) so several managers see each other, and poll [its live state](op:getCourtState). [Mark it printed](op:markCourtPrinted) when the packet goes to paper. '
+        . 'The awards and honours on the agenda are its lines, in the Court lines section; [the notes](op:listCourtNotes) hold the court\'s reminders and share its running order. A court is completed only by finalizing it, and a complete court is never changed again.',
     'operations' => [
         'listCourts',
+        'createCourt',
         'getCourt',
+        'updateCourt',
+        'setCourtStatus',
+        'setCourtMode',
+        'markCourtPrinted',
+        'touchCourtPresence',
         'getCourtState',
-        'listCourtLines',
         'listCourtNotes',
+        'createCourtNote',
+        'deleteCourtNote',
+        'updateCourtNote',
     ],
 ];

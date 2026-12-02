@@ -4,9 +4,47 @@ declare(strict_types=1);
 
 namespace Ork\Api\V2\Support;
 
-/** Court domain rows to API field sets, and the legacy zero-value conversions, shared by the Courts read resources. */
+/**
+ * Court domain rows to API field sets, and the legacy zero-value conversions, shared by the Courts read and write resources.
+ * First editor: W-16 (P3-50); read-only to W-17.
+ */
 final class CourtMapping
 {
+    /**
+     * One court with its agenda, as `GET /courts/{court_id}` and every court write present it. Moved verbatim out of
+     * `CourtsReadResource::getCourt` (P3-14).
+     *
+     * @param array<string,mixed> $d `Court::getCourtDetail`
+     * @param array<string,mixed> $state `Court::getCourtState` (only `mode` is read)
+     * @param list<array<string,mixed>> $lines `Court::getCourtAwards`
+     * @param list<array<string,mixed>> $notes `Court::getCourtNotes`
+     * @return array<string,mixed>
+     */
+    public static function mapCourt(array $d, array $state, array $lines, array $notes): array
+    {
+        return [
+            'court_id' => (int) $d['CourtId'],
+            'kingdom_id' => (int) $d['KingdomId'],
+            'park_id' => self::id($d['ParkId']),
+            'name' => (string) $d['Name'],
+            'court_date' => self::date($d['CourtDate']),
+            'held_before_today' => (bool) $d['HeldBeforeToday'],
+            'status' => (string) $d['Status'],
+            'mode' => (string) ($state['mode'] ?? 'run'),
+            'occurrence_id' => self::id($d['EventCalendarDetailId']),
+            'event_name' => self::text($d['EventName']),
+            'park_name' => self::text($d['ParkName']),
+            'kingdom_name' => self::text($d['KingdomName']),
+            'created_by_id' => self::id($d['CreatedBy']),
+            'recorder_id' => self::id($d['RecorderMundaneId']),
+            'recorder_persona' => self::text($d['RecorderPersona']),
+            'last_printed_at' => self::dateTime($d['LastPrintedAt']),
+            'last_printed_award_count' => $d['LastPrintedAwardCount'] === null ? null : (int) $d['LastPrintedAwardCount'],
+            'lines' => array_map(self::mapLine(...), $lines),
+            'notes' => array_map(self::mapNote(...), $notes),
+        ];
+    }
+
     /** One getCourtAwards row as a CourtLine. */
     public static function mapLine(array $a): array
     {
@@ -43,13 +81,19 @@ final class CourtMapping
             'rec_reason' => self::text($a['RecReason']),
             'rec_monarchy_only' => (bool) $a['RecMonarchyOnly'],
             'rec_by_persona' => self::text($a['RecByPersona']),
-            'artisans' => array_map(static fn (array $r): array => [
-                'artisan_id' => (int) $r['CourtAwardArtisanId'],
-                'player_id' => self::id($r['MundaneId']),
-                'persona' => self::text($r['Persona']),
-                'is_legend' => (bool) $r['IsLegend'],
-                'contribution' => (string) $r['Contribution'],
-            ], $a['Artisans']),
+            'artisans' => array_map(self::mapArtisan(...), $a['Artisans']),
+        ];
+    }
+
+    /** One artisan row (`getCourtAwards` `Artisans`, or `ApiDataCourts::artisan_view`) as a CourtArtisan. */
+    public static function mapArtisan(array $r): array
+    {
+        return [
+            'artisan_id' => (int) $r['CourtAwardArtisanId'],
+            'player_id' => self::id($r['MundaneId']),
+            'persona' => self::text($r['Persona']),
+            'is_legend' => (bool) $r['IsLegend'],
+            'contribution' => (string) $r['Contribution'],
         ];
     }
 

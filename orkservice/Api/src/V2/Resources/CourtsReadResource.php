@@ -179,29 +179,9 @@ final class CourtsReadResource
             throw new Problem(404, \Ork\Api\Kernel\ErrorCodes::NOT_FOUND, 'Court not found');
         }
         $state = $court->getCourtState($courtId);
-        $lines = array_map(CourtMapping::mapLine(...), $court->getCourtAwards($courtId, $ctx->actorId()));
-        $notes = array_map(CourtMapping::mapNote(...), $court->getCourtNotes($courtId));
-        return Result::ok([
-            'court_id' => (int) $d['CourtId'],
-            'kingdom_id' => (int) $d['KingdomId'],
-            'park_id' => CourtMapping::id($d['ParkId']),
-            'name' => (string) $d['Name'],
-            'court_date' => CourtMapping::date($d['CourtDate']),
-            'held_before_today' => (bool) $d['HeldBeforeToday'],
-            'status' => (string) $d['Status'],
-            'mode' => (string) ($state['mode'] ?? 'run'),
-            'occurrence_id' => CourtMapping::id($d['EventCalendarDetailId']),
-            'event_name' => CourtMapping::text($d['EventName']),
-            'park_name' => CourtMapping::text($d['ParkName']),
-            'kingdom_name' => CourtMapping::text($d['KingdomName']),
-            'created_by_id' => CourtMapping::id($d['CreatedBy']),
-            'recorder_id' => CourtMapping::id($d['RecorderMundaneId']),
-            'recorder_persona' => CourtMapping::text($d['RecorderPersona']),
-            'last_printed_at' => CourtMapping::dateTime($d['LastPrintedAt']),
-            'last_printed_award_count' => $d['LastPrintedAwardCount'] === null ? null : (int) $d['LastPrintedAwardCount'],
-            'lines' => $lines,
-            'notes' => $notes,
-        ], 'Court', Subject::none());
+        $lines = $court->getCourtAwards($courtId, $ctx->actorId());
+        $notes = $court->getCourtNotes($courtId);
+        return Result::ok(CourtMapping::mapCourt($d, $state, $lines, $notes), 'Court', Subject::none());
     }
 
     #[OA\Get(
