@@ -54,7 +54,7 @@
         },
         {
             "name": "Units",
-            "description": "Companies, households and other units. [List and search units](#units--list-units) or see [the recent activity of several](#units--list-units-activity), then [get a unit](#units--get-unit) and [its members](#units--list-unit-members). [The largest units](#units--list-reports-unit-summary) ranks them by size.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+            "description": "Companies, households and other units. [List and search units](#units--list-units) or see [the recent activity of several](#units--list-units-activity), then [get a unit](#units--get-unit). [The largest units](#units--list-reports-unit-summary) ranks them by size. Any signed-in player can [create a unit](#units--create-unit) and becomes its manager. Managers keep the [details](#units--update-unit) current, [convert it between household and company](#units--set-unit-type) and [retire it](#units--retire-unit); an officer of its members' park or kingdom can [restore it](#units--restore-unit). The roster starts with [the members](#units--list-unit-members): managers [add a member](#units--create-unit-member), [change a role or retire a member](#units--update-unit-member) and [remove one](#units--delete-unit-member). A leader can [claim a unit that has no manager](#units--create-unit-claim), a manager can [hand it to another player](#units--set-unit-owner), and a manager of two units can [merge one into the other](#units--create-unit-merge).\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         },
         {
             "name": "Officers and grants",
@@ -6096,6 +6096,100 @@
                 "tags": [
                     "Units"
                 ]
+            },
+            "post": {
+                "summary": "Create a unit",
+                "description": "Creates a household or a company and returns it. Any signed-in player may create one (as on the website): the caller becomes the unit's manager and its first member (a company's `captain`, a household's `lord`, titled Founder). A company is also recorded as the caller's company, so creating one while the caller already belongs to an active company is 409 `conflict`; leave or retire that company first. The heraldry is a separate upload. Send an optional `Idempotency-Key` so a retry creates no second unit.\n\nAccess: scope `org:write`; policy any signed-in user; cost 1; `Idempotency-Key` optional.",
+                "operationId": "createUnit",
+                "parameters": [
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional client-chosen unique key (a UUID is ideal). A retry with the same key and body replays the stored response with `Idempotent-Replayed: true` and creates no second unit; a different body under the same key is `422 idempotency_key_reuse`.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 128,
+                            "minLength": 8,
+                            "example": "6f1c2a5e-4b7d-4c1e-9a3f-2d8e7b6c5a41"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UnitInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The unit was created.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the new unit.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Idempotent-Replayed": {
+                                "description": "The string `true`, present only when this response is a replay of an earlier request with the same Idempotency-Key.",
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true"
+                                    ]
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UnitEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "org:write",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "optional",
+                "x-ork-replaces": [
+                    "Unit/CreateUnit"
+                ],
+                "tags": [
+                    "Units"
+                ]
             }
         },
         "/v2/units/activity": {
@@ -6209,6 +6303,244 @@
                 "tags": [
                     "Units"
                 ]
+            },
+            "patch": {
+                "summary": "Change a unit's details",
+                "description": "Changes the properties sent and leaves the others as they are (`null` clears the description, history or link); returns the unit. The kind is changed with `PUT /units/{unit_id}/type`, a unit is retired with `PUT /units/{unit_id}/retirement`, and the heraldry is a separate upload. A retired unit is 409 (restore it first). Needs manager authority over the unit. Without `If-Match` the change is read, merged and written in one request, so two simultaneous changes to the same unit can overwrite each other.\n\nAccess: scope `org:write`; policy create authority over the unit (id `path.unit_id`); cost 1.",
+                "operationId": "updateUnit",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/UnitId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UnitPatch"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The changed unit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UnitEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "org:write",
+                "x-ork-policy": {
+                    "name": "unit",
+                    "id": "path.unit_id",
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Unit/SetUnit"
+                ],
+                "tags": [
+                    "Units"
+                ]
+            }
+        },
+        "/v2/units/{unit_id}/type": {
+            "put": {
+                "summary": "Convert a unit between household and company",
+                "description": "Sets the unit's kind to `household` or `company` and returns it. Setting the kind it already has changes nothing. A unit of kind `event` (created with an event) and a retired unit cannot be converted (409). Needs manager authority over the unit. Converting does not move the members' own \"my company\" link: a company that becomes a household stays the company of members who had set it.\n\nAccess: scope `org:write`; policy create authority over the unit (id `path.unit_id`); cost 1.",
+                "operationId": "setUnitType",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/UnitId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UnitTypeInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The unit, with its kind.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UnitEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "org:write",
+                "x-ork-policy": {
+                    "name": "unit",
+                    "id": "path.unit_id",
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Unit/ConvertToHousehold",
+                    "Unit/ConvertToCompany"
+                ],
+                "tags": [
+                    "Units"
+                ]
+            }
+        },
+        "/v2/units/{unit_id}/retirement": {
+            "put": {
+                "summary": "Retire a unit",
+                "description": "Retires the unit and returns it with `active: false`. A retired unit leaves the unit list and player search but stays readable by id, with its roster and history. Takes no body. Needs manager authority over the unit (stricter than the website, which also lets the only remaining member retire a unit). Repeating the call is harmless. A retired unit is restored by an officer with `DELETE /units/{unit_id}/retirement`.\n\nAccess: scope `org:write`; policy create authority over the unit (id `path.unit_id`); cost 1.",
+                "operationId": "retireUnit",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/UnitId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The retired unit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UnitEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "org:write",
+                "x-ork-policy": {
+                    "name": "unit",
+                    "id": "path.unit_id",
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Unit/RetireUnit"
+                ],
+                "tags": [
+                    "Units"
+                ]
+            },
+            "delete": {
+                "summary": "Restore a retired unit",
+                "description": "Reactivates a retired unit. Only an officer over the unit's roster may do it: a global admin, or someone with edit authority over a park or kingdom that the unit's members live in (a unit's own manager cannot). Repeating the call on an active unit is harmless.\n\nAccess: scope `org:write`; policy an officer of the unit (id `path.unit_id`); cost 1.",
+                "operationId": "restoreUnit",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/UnitId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The unit is active."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "org:write",
+                "x-ork-policy": {
+                    "name": "unit.officer",
+                    "id": "path.unit_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Unit/RestoreUnit"
+                ],
+                "tags": [
+                    "Units"
+                ]
             }
         },
         "/v2/units/{unit_id}/members": {
@@ -6256,6 +6588,421 @@
                 "x-ork-cost": 1,
                 "x-ork-cache": 300,
                 "x-ork-actor-adds": "the banned flag of each member the caller is an officer over",
+                "tags": [
+                    "Units"
+                ]
+            },
+            "post": {
+                "summary": "Add a member to a unit",
+                "description": "Adds a player to the unit's roster with a role and an optional title and returns the membership as the member list shows it. A player who left the unit earlier is taken back (their old membership is revived with the new role and title). The player must exist and must not be a Legend (422 naming `body.player_id`); a player who is already an active member is 409. Adding a member does not make them a manager. A retired unit is 409. Needs manager authority over the unit; members cannot add themselves or leave through the API yet.\n\nAccess: scope `org:write`; policy create authority over the unit (id `path.unit_id`); cost 1.",
+                "operationId": "createUnitMember",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/UnitId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UnitMemberInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The member was added.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the membership (the one `PATCH` and `DELETE` take).",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UnitMemberEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "org:write",
+                "x-ork-policy": {
+                    "name": "unit",
+                    "id": "path.unit_id",
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Unit/AddMember"
+                ],
+                "tags": [
+                    "Units"
+                ]
+            }
+        },
+        "/v2/units/{unit_id}/members/{unit_member_id}": {
+            "delete": {
+                "summary": "Remove a member from a unit",
+                "description": "Deletes the roster row of the membership (a hard delete, so the player's time in the unit leaves no history; to keep it, retire the member with `PATCH` and `active: false`) and removes the player's manager grant on the unit. Removing the last manager leaves the unit with none, which lets a remaining leader claim it. A Legend's membership cannot be removed (403). A membership that belongs to another unit is 404. Needs manager authority over the unit; a member cannot leave a unit through the API yet. A retired unit is 409.\n\nAccess: scope `org:write`; policy create authority over the unit (id unit_member.unit_id of `path.unit_member_id`, which must match `path.unit_id`); cost 1.",
+                "operationId": "deleteUnitMember",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/UnitId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/UnitMemberId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The member was removed."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "org:write",
+                "x-ork-policy": {
+                    "name": "unit",
+                    "id": {
+                        "fact": "unit_member",
+                        "id": "path.unit_member_id",
+                        "field": "unit_id",
+                        "parent": "path.unit_id"
+                    },
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Unit/RemoveMember"
+                ],
+                "tags": [
+                    "Units"
+                ]
+            },
+            "patch": {
+                "summary": "Change or retire a unit member",
+                "description": "Changes the role or title sent and leaves the other as it is (`null` clears the title); `active: false` retires the membership instead, which also removes the player's manager grant on the unit and keeps the roster row as history (a retired player is added again with `POST`). Both may be sent together: the member is retired first. Changing the role or title of a retired membership is 409. A Legend's membership can change role and title but cannot be retired (403). A membership that belongs to another unit is 404. Needs manager authority over the unit (a member cannot retire themselves through the API yet); a retired unit is 409. Without `If-Match` the change is read, merged and written in one request, so two simultaneous changes can overwrite each other.\n\nAccess: scope `org:write`; policy create authority over the unit (id unit_member.unit_id of `path.unit_member_id`, which must match `path.unit_id`); cost 1.",
+                "operationId": "updateUnitMember",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/UnitId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/UnitMemberId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UnitMemberPatch"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The changed membership.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UnitMemberEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "org:write",
+                "x-ork-policy": {
+                    "name": "unit",
+                    "id": {
+                        "fact": "unit_member",
+                        "id": "path.unit_member_id",
+                        "field": "unit_id",
+                        "parent": "path.unit_id"
+                    },
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Unit/SetMember",
+                    "Unit/RetireMember"
+                ],
+                "tags": [
+                    "Units"
+                ]
+            }
+        },
+        "/v2/units/{unit_id}/claims": {
+            "post": {
+                "summary": "Claim a unit that has no manager",
+                "description": "Makes the signed-in player the unit's manager and returns the outcome. A unit can be claimed only while nobody manages it (409 otherwise), and only by one of its active members whose role is `captain`, `lord` or `organizer` (403 otherwise). Takes no body. It gives a unit back to its leaders after its last manager left or was removed.\n\nAccess: scope `org:write`; policy any signed-in user; cost 1.",
+                "operationId": "createUnitClaim",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/UnitId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The caller now manages the unit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UnitClaimEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "org:write",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Unit/ClaimUnit"
+                ],
+                "tags": [
+                    "Units"
+                ]
+            }
+        },
+        "/v2/units/{unit_id}/owner": {
+            "put": {
+                "summary": "Hand a unit to another player",
+                "description": "Makes the player a manager of the unit and removes the caller's own manager grant, so the caller stops managing the unit; their roster role is kept. The player must already be an active member of the unit (add them with `POST …/members` first). Handing a unit to oneself changes nothing. The player must not be a Legend, banned or suspended (422 naming `body.player_id`, as it does for a player who is not an active member). A retired unit is 409. The transfer is several writes without one transaction: if it is interrupted, repeat the call. Needs manager authority over the unit.\n\nAccess: scope `org:write`; policy create authority over the unit (id `path.unit_id`); cost 1.",
+                "operationId": "setUnitOwner",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/UnitId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UnitOwnerInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "The unit has its new manager."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "org:write",
+                "x-ork-policy": {
+                    "name": "unit",
+                    "id": "path.unit_id",
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Unit/TransferOwnership"
+                ],
+                "tags": [
+                    "Units"
+                ]
+            }
+        },
+        "/v2/units/{unit_id}/merges": {
+            "post": {
+                "summary": "Merge a unit into another unit",
+                "description": "Moves the roster, manager grants, awards, events and participants of the unit in the path to the destination unit, deletes the merged unit and returns the outcome. The caller must manage both units. Both units must be of the same type and the destination must be active (409). A player on both rosters is kept once, on the destination, active if either membership was; a manager of both ends with one grant. The domain records what it deletes in the audit log. An `Idempotency-Key` is required, so a retry never merges twice. A merge is not undone by anything except a restore from the audit snapshot.\n\nAccess: scope `org:write`; policy all of: create authority over the unit (id `path.unit_id`); and create authority over the unit (id `body.into_unit_id`); cost 1; `Idempotency-Key` required.",
+                "operationId": "createUnitMerge",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/UnitId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UnitMergeInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The units were merged.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UnitMergeEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "org:write",
+                "x-ork-policy": {
+                    "all": [
+                        {
+                            "name": "unit",
+                            "id": "path.unit_id",
+                            "role": "create"
+                        },
+                        {
+                            "name": "unit",
+                            "id": "body.into_unit_id",
+                            "role": "create"
+                        }
+                    ]
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "required",
+                "x-ork-replaces": [
+                    "Unit/MergeUnits"
+                ],
                 "tags": [
                     "Units"
                 ]
@@ -61571,6 +62318,61 @@
                 },
                 "additionalProperties": false
             },
+            "UnitClaim": {
+                "description": "The outcome of claiming a unit that had no manager.",
+                "required": [
+                    "unit_id",
+                    "player_id"
+                ],
+                "properties": {
+                    "unit_id": {
+                        "description": "The claimed unit.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 21,
+                        "x-ork-visibility": "public"
+                    },
+                    "player_id": {
+                        "description": "The claimant, who now manages the unit.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 1234,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "UnitClaimEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `UnitClaim`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/UnitClaim"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
             "UnitEnvelope": {
                 "type": "object",
                 "description": "Envelope of one `Unit`.",
@@ -61601,6 +62403,69 @@
                         }
                     }
                 }
+            },
+            "UnitInput": {
+                "description": "A new unit: a household or a company. The signed-in player becomes its manager and first member.",
+                "required": [
+                    "name",
+                    "type"
+                ],
+                "properties": {
+                    "name": {
+                        "description": "Unit name.",
+                        "type": "string",
+                        "maxLength": 100,
+                        "minLength": 1,
+                        "pattern": "[^ \\t\\r\\n]",
+                        "example": "The Silver Hand"
+                    },
+                    "type": {
+                        "description": "Kind of unit. A player belongs to at most one company, so creating a company is refused (409) while the signed-in player already belongs to an active one.",
+                        "type": "string",
+                        "enum": [
+                            "household",
+                            "company"
+                        ],
+                        "example": "company"
+                    },
+                    "description": {
+                        "description": "Description, Markdown text.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 20000,
+                        "example": "A company of the Rising Winds."
+                    },
+                    "history": {
+                        "description": "History, Markdown text.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 20000
+                    },
+                    "url": {
+                        "description": "The unit's own web page, http or https.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uri",
+                        "maxLength": 255,
+                        "pattern": "^https?://",
+                        "example": "https://example.org/silver-hand"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "name": "The Silver Hand",
+                    "type": "company",
+                    "description": "A company of the Rising Winds.",
+                    "history": "Founded in the spring of 2012.",
+                    "url": "https://example.org/silver-hand"
+                },
+                "additionalProperties": false
             },
             "UnitMember": {
                 "description": "A member of a unit: the unit role and title, and who the member is.",
@@ -61647,6 +62512,82 @@
                     }
                 },
                 "type": "object"
+            },
+            "UnitMemberEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `UnitMember`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/UnitMember"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "UnitMemberInput": {
+                "description": "A player to add to the unit, with the role and title they hold in it.",
+                "required": [
+                    "player_id",
+                    "role"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "The player to add. The player must exist and must not be a Legend.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 1234
+                    },
+                    "role": {
+                        "description": "Role in the unit.",
+                        "type": "string",
+                        "enum": [
+                            "captain",
+                            "lord",
+                            "member",
+                            "owner",
+                            "organizer"
+                        ],
+                        "example": "member"
+                    },
+                    "title": {
+                        "description": "Title the member holds in the unit; null or absent for none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 100,
+                        "example": "Squire"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "player_id": 1234,
+                    "role": "member",
+                    "title": "Squire"
+                },
+                "additionalProperties": false
             },
             "UnitMemberListEnvelope": {
                 "type": "object",
@@ -61711,6 +62652,198 @@
                         }
                     }
                 }
+            },
+            "UnitMemberPatch": {
+                "description": "Changes to a unit membership; absent properties are left unchanged.",
+                "properties": {
+                    "role": {
+                        "description": "Role in the unit.",
+                        "type": "string",
+                        "enum": [
+                            "captain",
+                            "lord",
+                            "member",
+                            "owner",
+                            "organizer"
+                        ],
+                        "example": "captain"
+                    },
+                    "title": {
+                        "description": "Title the member holds in the unit, or null to clear it.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 100,
+                        "example": "Quartermaster"
+                    },
+                    "active": {
+                        "description": "Only `false` is accepted: it retires the membership and removes the member's unit manager grant, keeping the roster row as history.",
+                        "type": "boolean",
+                        "enum": [
+                            false
+                        ],
+                        "example": false
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "role": "captain",
+                    "title": "Quartermaster",
+                    "active": false
+                },
+                "additionalProperties": false
+            },
+            "UnitMerge": {
+                "description": "The outcome of merging one unit into another.",
+                "required": [
+                    "from_unit_id",
+                    "into_unit_id",
+                    "members_moved"
+                ],
+                "properties": {
+                    "from_unit_id": {
+                        "description": "The unit that was merged away; it no longer exists.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 21,
+                        "x-ork-visibility": "public"
+                    },
+                    "into_unit_id": {
+                        "description": "The unit that took over its roster, grants, awards, events and participants.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 22,
+                        "x-ork-visibility": "public"
+                    },
+                    "members_moved": {
+                        "description": "How many active members the merged unit had when the merge began.",
+                        "type": "integer",
+                        "example": 6,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "UnitMergeEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `UnitMerge`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/UnitMerge"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "UnitMergeInput": {
+                "description": "The unit that takes over the unit in the path.",
+                "required": [
+                    "into_unit_id"
+                ],
+                "properties": {
+                    "into_unit_id": {
+                        "description": "The destination unit. It must exist, differ from the unit in the path, and the caller must manage it too.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 22
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "into_unit_id": 22
+                },
+                "additionalProperties": false
+            },
+            "UnitOwnerInput": {
+                "description": "The player who becomes the unit's manager.",
+                "required": [
+                    "player_id"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "The new owner. The player must exist and must not be a Legend.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 1234
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "player_id": 1234
+                },
+                "additionalProperties": false
+            },
+            "UnitPatch": {
+                "description": "Changes to a unit; absent properties are left unchanged.",
+                "properties": {
+                    "name": {
+                        "description": "Unit name.",
+                        "type": "string",
+                        "maxLength": 100,
+                        "minLength": 1,
+                        "pattern": "[^ \\t\\r\\n]",
+                        "example": "The Silver Hand"
+                    },
+                    "description": {
+                        "description": "Description, Markdown text, or null to clear it.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 20000
+                    },
+                    "history": {
+                        "description": "History, Markdown text, or null to clear it.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 20000
+                    },
+                    "url": {
+                        "description": "The unit's own web page, http or https, or null to clear it.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uri",
+                        "maxLength": 255,
+                        "pattern": "^https?://",
+                        "example": "https://example.org/silver-hand"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "description": "A company of the Rising Winds.",
+                    "url": "https://example.org/silver-hand",
+                    "history": null
+                },
+                "additionalProperties": false
             },
             "UnitSummary": {
                 "description": "A unit (company or household) as another item embeds or lists it.",
@@ -61813,6 +62946,28 @@
                         }
                     }
                 }
+            },
+            "UnitTypeInput": {
+                "description": "The kind a company or household becomes.",
+                "required": [
+                    "type"
+                ],
+                "properties": {
+                    "type": {
+                        "description": "The unit's kind.",
+                        "type": "string",
+                        "enum": [
+                            "household",
+                            "company"
+                        ],
+                        "example": "household"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "type": "household"
+                },
+                "additionalProperties": false
             },
             "UpcomingRsvp": {
                 "description": "An occurrence the signed-in player has RSVPed to that has not ended yet.",

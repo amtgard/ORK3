@@ -33746,6 +33746,71 @@ return [
         ],
         'additionalProperties' => false,
     ],
+    'UnitClaim' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'unit_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'unit_id',
+            'player_id',
+        ],
+    ],
+    'UnitInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 100,
+            ],
+            'type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'household',
+                    'company',
+                ],
+            ],
+            'description' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 20000,
+            ],
+            'history' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 20000,
+            ],
+            'url' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'uri',
+                'pattern' => '^https?://',
+                'maxLength' => 255,
+            ],
+        ],
+        'required' => [
+            'name',
+            'type',
+        ],
+        'additionalProperties' => false,
+    ],
     'UnitMember' => [
         'type' => 'object',
         'nullable' => false,
@@ -33852,6 +33917,163 @@ return [
             'player',
         ],
     ],
+    'UnitMemberInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'role' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'captain',
+                    'lord',
+                    'member',
+                    'owner',
+                    'organizer',
+                ],
+            ],
+            'title' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 100,
+            ],
+        ],
+        'required' => [
+            'player_id',
+            'role',
+        ],
+        'additionalProperties' => false,
+    ],
+    'UnitMemberPatch' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'role' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'captain',
+                    'lord',
+                    'member',
+                    'owner',
+                    'organizer',
+                ],
+            ],
+            'title' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 100,
+            ],
+            'active' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'enum' => [
+                    false,
+                ],
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
+    'UnitMerge' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'from_unit_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'into_unit_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'members_moved' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'from_unit_id',
+            'into_unit_id',
+            'members_moved',
+        ],
+    ],
+    'UnitMergeInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'into_unit_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'into_unit_id',
+        ],
+        'additionalProperties' => false,
+    ],
+    'UnitOwnerInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'player_id',
+        ],
+        'additionalProperties' => false,
+    ],
+    'UnitPatch' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 100,
+            ],
+            'description' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 20000,
+            ],
+            'history' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 20000,
+            ],
+            'url' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'uri',
+                'pattern' => '^https?://',
+                'maxLength' => 255,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
     'UnitSummary' => [
         'type' => 'object',
         'nullable' => false,
@@ -33883,6 +34105,24 @@ return [
             'name',
             'type',
         ],
+    ],
+    'UnitTypeInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'household',
+                    'company',
+                ],
+            ],
+        ],
+        'required' => [
+            'type',
+        ],
+        'additionalProperties' => false,
     ],
     'UpcomingRsvp' => [
         'type' => 'object',

@@ -104,13 +104,13 @@ return [
         'GET /v2/survey-scopes' => 305,
         'GET /v2/surveys' => 306,
         'GET /v2/units' => 318,
-        'GET /v2/units/activity' => 319,
-        'GET /v2/weather/archive' => 332,
-        'GET /v2/weather/freshness' => 333,
-        'GET /v2/weather/play' => 334,
-        'GET /v2/weather/severities' => 335,
-        'GET /v2/weather/summary' => 336,
-        'GET /v2/weather/upcoming-events' => 337,
+        'GET /v2/units/activity' => 320,
+        'GET /v2/weather/archive' => 343,
+        'GET /v2/weather/freshness' => 344,
+        'GET /v2/weather/play' => 345,
+        'GET /v2/weather/severities' => 346,
+        'GET /v2/weather/summary' => 347,
+        'GET /v2/weather/upcoming-events' => 348,
         'POST /v2/attendance' => 16,
         'POST /v2/attendance-links' => 18,
         'POST /v2/calendar-items' => 31,
@@ -124,6 +124,7 @@ return [
         'POST /v2/reports/population/exports' => 290,
         'POST /v2/reports/population/query' => 291,
         'POST /v2/sessions' => 304,
+        'POST /v2/units' => 319,
         'PUT /v2/me/email' => 134,
     ],
     'dynamic' => [
@@ -231,14 +232,21 @@ return [
                 [
                     'unit_id',
                 ],
-                325,
+                327,
             ],
             [
                 '#^/v2/units/(\\d+)/heraldry$#D',
                 [
                     'unit_id',
                 ],
-                330,
+                333,
+            ],
+            [
+                '#^/v2/units/(\\d+)/retirement$#D',
+                [
+                    'unit_id',
+                ],
+                341,
             ],
             [
                 '#^/v2/events/(\\d+)/authorizations/(\\d+)$#D',
@@ -334,7 +342,15 @@ return [
                     'unit_id',
                     'authorization_id',
                 ],
-                323,
+                325,
+            ],
+            [
+                '#^/v2/units/(\\d+)/members/(\\d+)$#D',
+                [
+                    'unit_id',
+                    'unit_member_id',
+                ],
+                336,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/(\\d+)/revocation$#D',
@@ -505,7 +521,7 @@ return [
                 [
                     'unit_id',
                 ],
-                320,
+                321,
             ],
             [
                 '#^/v2/bonus\\-credit\\-categories/(\\d+)/adoptions$#D',
@@ -967,21 +983,21 @@ return [
                 [
                     'unit_id',
                 ],
-                321,
+                323,
             ],
             [
                 '#^/v2/units/(\\d+)/heraldry$#D',
                 [
                     'unit_id',
                 ],
-                328,
+                331,
             ],
             [
                 '#^/v2/units/(\\d+)/members$#D',
                 [
                     'unit_id',
                 ],
-                331,
+                334,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/adjacent\\-dates$#D',
@@ -1225,6 +1241,13 @@ return [
                 187,
             ],
             [
+                '#^/v2/units/(\\d+)$#D',
+                [
+                    'unit_id',
+                ],
+                322,
+            ],
+            [
                 '#^/v2/events/(\\d+)/banner$#D',
                 [
                     'event_id',
@@ -1264,7 +1287,7 @@ return [
                 [
                     'unit_id',
                 ],
-                326,
+                328,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)$#D',
@@ -1313,6 +1336,14 @@ return [
                     'note_id',
                 ],
                 233,
+            ],
+            [
+                '#^/v2/units/(\\d+)/members/(\\d+)$#D',
+                [
+                    'unit_id',
+                    'unit_member_id',
+                ],
+                337,
             ],
         ],
         'POST' => [
@@ -1440,7 +1471,28 @@ return [
                 [
                     'unit_id',
                 ],
-                322,
+                324,
+            ],
+            [
+                '#^/v2/units/(\\d+)/claims$#D',
+                [
+                    'unit_id',
+                ],
+                330,
+            ],
+            [
+                '#^/v2/units/(\\d+)/members$#D',
+                [
+                    'unit_id',
+                ],
+                335,
+            ],
+            [
+                '#^/v2/units/(\\d+)/merges$#D',
+                [
+                    'unit_id',
+                ],
+                338,
             ],
             [
                 '#^/v2/events/(\\d+)/banner/copies$#D',
@@ -1482,7 +1534,7 @@ return [
                 [
                     'unit_id',
                 ],
-                327,
+                329,
             ],
         ],
         'PUT' => [
@@ -1645,14 +1697,35 @@ return [
                 [
                     'unit_id',
                 ],
-                324,
+                326,
             ],
             [
                 '#^/v2/units/(\\d+)/heraldry$#D',
                 [
                     'unit_id',
                 ],
-                329,
+                332,
+            ],
+            [
+                '#^/v2/units/(\\d+)/owner$#D',
+                [
+                    'unit_id',
+                ],
+                339,
+            ],
+            [
+                '#^/v2/units/(\\d+)/retirement$#D',
+                [
+                    'unit_id',
+                ],
+                340,
+            ],
+            [
+                '#^/v2/units/(\\d+)/type$#D',
+                [
+                    'unit_id',
+                ],
+                342,
             ],
             [
                 '#^/v2/players/(\\d+)/classes/reconciled\\-credits$#D',
@@ -22804,6 +22877,87 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'createUnit',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\UnitsWriteResource',
+                'create',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'optional',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'name' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '[^ \\t\\r\\n]',
+                        'minLength' => 1,
+                        'maxLength' => 100,
+                    ],
+                    'type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'household',
+                            'company',
+                        ],
+                    ],
+                    'description' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 20000,
+                    ],
+                    'history' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 20000,
+                    ],
+                    'url' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'uri',
+                        'pattern' => '^https?://',
+                        'maxLength' => 255,
+                    ],
+                ],
+                'required' => [
+                    'name',
+                    'type',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Unit',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Unit/CreateUnit',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'listUnitsActivity',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\UnitsResource',
@@ -22899,6 +23053,88 @@ return [
             ],
             'replaces' => [
                 'Unit/GetUnit',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'updateUnit',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\UnitsWriteResource',
+                'update',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'name' => 'unit',
+                'id' => 'path.unit_id',
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'unit_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'name' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '[^ \\t\\r\\n]',
+                        'minLength' => 1,
+                        'maxLength' => 100,
+                    ],
+                    'description' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 20000,
+                    ],
+                    'history' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 20000,
+                    ],
+                    'url' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'uri',
+                        'pattern' => '^https?://',
+                        'maxLength' => 255,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Unit',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Unit/SetUnit',
             ],
             'deprecated' => false,
             'sunset' => null,
@@ -23340,6 +23576,54 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'createUnitClaim',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\UnitsTransfersWriteResource',
+                'claim',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'unit_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'UnitClaim',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Unit/ClaimUnit',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'getUnitHeraldry',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\MediaReadResource',
@@ -23532,6 +23816,563 @@ return [
                 'collection' => true,
             ],
             'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'createUnitMember',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\UnitsMembersWriteResource',
+                'create',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'name' => 'unit',
+                'id' => 'path.unit_id',
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'unit_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'role' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'captain',
+                            'lord',
+                            'member',
+                            'owner',
+                            'organizer',
+                        ],
+                    ],
+                    'title' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 100,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                    'role',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'UnitMember',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Unit/AddMember',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteUnitMember',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\UnitsMembersWriteResource',
+                'delete',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'name' => 'unit',
+                'id' => [
+                    'fact' => 'unit_member',
+                    'id' => 'path.unit_member_id',
+                    'field' => 'unit_id',
+                    'parent' => 'path.unit_id',
+                ],
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'unit_member_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'unit_id',
+                    'unit_member_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Unit/RemoveMember',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'updateUnitMember',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\UnitsMembersWriteResource',
+                'update',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'name' => 'unit',
+                'id' => [
+                    'fact' => 'unit_member',
+                    'id' => 'path.unit_member_id',
+                    'field' => 'unit_id',
+                    'parent' => 'path.unit_id',
+                ],
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'unit_member_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'unit_id',
+                    'unit_member_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'role' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'captain',
+                            'lord',
+                            'member',
+                            'owner',
+                            'organizer',
+                        ],
+                    ],
+                    'title' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 100,
+                    ],
+                    'active' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'enum' => [
+                            false,
+                        ],
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'UnitMember',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Unit/SetMember',
+                'Unit/RetireMember',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'createUnitMerge',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\UnitsTransfersWriteResource',
+                'merge',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'all' => [
+                    [
+                        'name' => 'unit',
+                        'id' => 'path.unit_id',
+                        'role' => 'create',
+                    ],
+                    [
+                        'name' => 'unit',
+                        'id' => 'body.into_unit_id',
+                        'role' => 'create',
+                    ],
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'required',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'unit_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'into_unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'into_unit_id',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'UnitMerge',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Unit/MergeUnits',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setUnitOwner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\UnitsTransfersWriteResource',
+                'setOwner',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'name' => 'unit',
+                'id' => 'path.unit_id',
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'unit_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Unit/TransferOwnership',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'retireUnit',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\UnitsWriteResource',
+                'retire',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'name' => 'unit',
+                'id' => 'path.unit_id',
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'unit_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'Unit',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Unit/RetireUnit',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'restoreUnit',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\UnitsWriteResource',
+                'restore',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'name' => 'unit.officer',
+                'id' => 'path.unit_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'unit_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Unit/RestoreUnit',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setUnitType',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\UnitsWriteResource',
+                'setType',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'name' => 'unit',
+                'id' => 'path.unit_id',
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'unit_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'household',
+                            'company',
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'type',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Unit',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Unit/ConvertToHousehold',
+                'Unit/ConvertToCompany',
+            ],
             'deprecated' => false,
             'sunset' => null,
         ],

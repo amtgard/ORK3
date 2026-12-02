@@ -723,8 +723,47 @@
     "SearchService/UniversalSearch": [
         "searchAll"
     ],
+    "Unit/AddMember": [
+        "createUnitMember"
+    ],
+    "Unit/ClaimUnit": [
+        "createUnitClaim"
+    ],
+    "Unit/ConvertToCompany": [
+        "setUnitType"
+    ],
+    "Unit/ConvertToHousehold": [
+        "setUnitType"
+    ],
+    "Unit/CreateUnit": [
+        "createUnit"
+    ],
     "Unit/GetUnit": [
         "getUnit"
+    ],
+    "Unit/MergeUnits": [
+        "createUnitMerge"
+    ],
+    "Unit/RemoveMember": [
+        "deleteUnitMember"
+    ],
+    "Unit/RestoreUnit": [
+        "restoreUnit"
+    ],
+    "Unit/RetireMember": [
+        "updateUnitMember"
+    ],
+    "Unit/RetireUnit": [
+        "retireUnit"
+    ],
+    "Unit/SetMember": [
+        "updateUnitMember"
+    ],
+    "Unit/SetUnit": [
+        "updateUnit"
+    ],
+    "Unit/TransferOwnership": [
+        "setUnitOwner"
     ],
     "Weather/GetArchiveForCoords": [
         "getWeatherArchive"
