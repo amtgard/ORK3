@@ -41,7 +41,6 @@ final class RecommendationsItemResource extends RecommendationMapping
             . 'caller may not see it: Monarchy Only recommendations are for the officers they are meant for and their author, and a '
             . 'kingdom that keeps its recommendations private shows them only to its officers with create authority, admins and the author. '
             . 'Needs a signed-in caller.',
-        tags: ['Recommendations'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/RecommendationId')],
         responses: [
@@ -81,7 +80,6 @@ final class RecommendationsItemResource extends RecommendationMapping
         description: 'Returns the active seconds (supporting voices) on one live recommendation, oldest first, with each supporter and their '
             . 'notes (at most 500). Answers 404 whenever the recommendation itself would (see getRecommendation): the seconds are read only '
             . 'after the caller is shown to be allowed to see it. Needs a signed-in caller.',
-        tags: ['Recommendations'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/RecommendationId')],
         responses: [

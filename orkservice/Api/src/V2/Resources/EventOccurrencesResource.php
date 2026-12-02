@@ -33,7 +33,6 @@ final class EventOccurrencesResource
         summary: 'List an event\'s occurrences',
         description: 'Returns every dated occurrence of the event, latest start first (at most 1000; `meta.count` is the full '
             . 'number). A draft event answers 404 unless the caller may manage it. No credentials are needed for a published event.',
-        tags: ['Events'],
         security: [[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/EventId')],
         responses: [
@@ -70,7 +69,6 @@ final class EventOccurrencesResource
         summary: 'Get an occurrence by id',
         description: 'Returns one occurrence looked up by its own id, without its event. An occurrence of a draft event answers '
             . '404 unless the caller may manage it. No credentials are needed for a published event.',
-        tags: ['Events'],
         security: [[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/OccurrenceId')],
         responses: [
@@ -101,7 +99,6 @@ final class EventOccurrencesResource
             . 'links, staff and schedule. Staff capability flags are shown to the event\'s officers and admins only. An '
             . 'occurrence that is not the event\'s, or of a draft event the caller may not manage, answers 404. No credentials '
             . 'are needed for a published event.',
-        tags: ['Events'],
         security: [[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/EventId'), new OA\Parameter(ref: '#/components/parameters/OccurrenceId')],
         responses: [
@@ -159,7 +156,6 @@ final class EventOccurrencesResource
         description: 'Returns how many players are going to, or interested in, each listed occurrence (up to 100 ids), in the '
             . 'order asked. Ids that do not exist, and occurrences of draft events the caller may not manage, are left out. '
             . 'No credentials are needed.',
-        tags: ['Events'],
         security: [[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(
@@ -225,7 +221,6 @@ final class EventOccurrencesResource
         description: 'Returns current occurrences of published events starting in a date window (default: today to 90 days '
             . 'ahead, at most 366 days) within `distance_km` of a point, by week of start and then distance, at most `limit` '
             . '(default 12, at most 100). Draft events are never listed. Needs a signed-in player; costs 5.',
-        tags: ['Events'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'lat', in: 'query', required: true, description: 'Latitude of the point.', schema: new OA\Schema(type: 'number', minimum: -90, maximum: 90, example: 30.27)),

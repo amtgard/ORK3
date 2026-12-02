@@ -43,7 +43,6 @@ final class SurveyResultsResource
             . 'kingdom survey) the survey reaches reads a shared view when the owner shares results, naming that org with '
             . '`context_type` and `context_id`: counts only, their own players unless shared with all, no date, consent or cross-tab '
             . 'filters, and any group under 5 people suppressed. No respondent identity in any view.',
-        tags: ['Surveys'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/SurveyId'),
@@ -89,7 +88,6 @@ final class SurveyResultsResource
             . 'list neither names nor sizes a small group. A shared viewer gets only the kingdoms they may pick (small-cell and '
             . 'complementary suppression); under a kingdom or park lens the filter is fixed and the list is empty. Same access as '
             . '`/surveys/{survey_id}/results`.',
-        tags: ['Surveys'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/SurveyId'),
@@ -142,7 +140,6 @@ final class SurveyResultsResource
             . 'them; an anonymous one shows neither. Rows come in a keyed order that does not follow submission order, and the '
             . 'database id is never shown. `meta.count` is the number of responses the filters match. For the survey\'s managers; '
             . 'every view that can carry identity is written to the survey\'s activity log.',
-        tags: ['Surveys'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/SurveyId'),
@@ -206,7 +203,6 @@ final class SurveyResultsResource
             . 'analysis columns explained (structure only, no responses). Cells a spreadsheet would read as a formula are prefixed '
             . 'with `\'`. For the survey\'s managers; every export that can carry identity is written to the survey\'s activity log '
             . 'and to the API audit.',
-        tags: ['Surveys'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/SurveyId'),

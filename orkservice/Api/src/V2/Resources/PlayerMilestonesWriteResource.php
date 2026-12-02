@@ -38,7 +38,6 @@ final class PlayerMilestonesWriteResource
         description: 'Adds a custom milestone (a dated line of text with an icon) to the signed-in player\'s profile timeline and returns it as '
             . 'GET …/milestones lists it. Only the player themself may call it. The text is checked for offensive words (422). Send an optional '
             . '`Idempotency-Key` so a retry creates no second milestone.',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/PlayerId'),
@@ -94,7 +93,6 @@ final class PlayerMilestonesWriteResource
         summary: 'Change a custom milestone',
         description: 'Changes the properties sent of one of the signed-in player\'s custom milestones and returns it. Only the player themself may '
             . 'call it; a milestone id that belongs to another player is 404. The text is checked for offensive words (422).',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId'), new OA\Parameter(ref: '#/components/parameters/MilestoneId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/PlayerMilestonePatch')),
@@ -134,7 +132,6 @@ final class PlayerMilestonesWriteResource
         summary: 'Delete a custom milestone',
         description: 'Deletes one of the signed-in player\'s custom milestones. Only the player themself may call it; a milestone id that belongs '
             . 'to another player is 404.',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId'), new OA\Parameter(ref: '#/components/parameters/MilestoneId')],
         responses: [

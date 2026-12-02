@@ -35,7 +35,6 @@ final class MeExtrasResource
             . '`meta.unread` is the number of unread notifications in total, not only on this page. Reading never marks a notification '
             . 'read: use `POST /v2/me/notifications/read` for that. Pages are stable: notifications arriving while a client pages '
             . 'through never repeat or shift a row.',
-        tags: ['Me'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/Limit'), new OA\Parameter(ref: '#/components/parameters/Cursor')],
         responses: [
@@ -90,7 +89,6 @@ final class MeExtrasResource
         description: 'Returns the occurrences the signed-in player has RSVPed to that have not ended yet, soonest first (at most 200; '
             . '`meta.truncated` says when the list was cut). An RSVP to a draft event is listed only while the player may still see '
             . 'that draft (its creator, its managers and staff, admins); otherwise it is left out, as the event itself answers 404.',
-        tags: ['Me'],
         security: [['orkKey' => [], 'bearer' => []]],
         responses: [
             new OA\Response(response: 200, description: 'The upcoming RSVPs.', content: new OA\JsonContent(ref: '#/components/schemas/UpcomingRsvpListEnvelope')),
@@ -146,7 +144,6 @@ final class MeExtrasResource
         description: 'Returns the dues notice the website shows the signed-in player in its banner: `expiring` in the 30 days before the '
             . 'furthest non-revoked dues-until date, `lapsed` in the 30 days after it, and `none` for lifetime members, players with no '
             . 'dues on file and dates outside that window. It reads the player\'s own dues only and never writes.',
-        tags: ['Me'],
         security: [['orkKey' => [], 'bearer' => []]],
         responses: [
             new OA\Response(response: 200, description: 'The dues notice.', content: new OA\JsonContent(ref: '#/components/schemas/DuesNoticeEnvelope')),

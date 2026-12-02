@@ -38,7 +38,6 @@ final class QualTestsSetsResource
         description: 'Returns the versions (question sets) of the kingdom\'s test: the published one first, then the draft, then retired ones '
             . 'newest first. `member_count` is the active questions a draw can reach; `total_count` is everything the version contained. '
             . self::MANAGE_DOC,
-        tags: ['Kingdoms'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId'), new OA\Parameter(ref: '#/components/parameters/Type')],
         responses: [
@@ -80,7 +79,6 @@ final class QualTestsSetsResource
             . 'Archived questions are left out, so re-importing the file does not bring them back. The file carries the answer key, so only '
             . 'managers of the version\'s kingdom (taken from the version itself) may call it; anyone else, and an unknown id, gets 404. '
             . 'Every call is recorded in the audit log.',
-        tags: ['Qualification tests'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/QualSetId')],
         responses: [
@@ -135,7 +133,6 @@ final class QualTestsSetsResource
             . 'answer key. Questions and answer order are random on every call. A version with fewer active questions than the test draws '
             . 'answers 409; a kingdom with no version at all, or a version of another kingdom or test type, answers 404. Nothing is recorded. '
             . self::MANAGE_DOC,
-        tags: ['Kingdoms'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/KingdomId'),
@@ -204,7 +201,6 @@ final class QualTestsSetsResource
         description: 'Returns how many reports the question has by reason, and who filed each (persona and note), newest first (at most 500; '
             . '`counts.total` is the full number). Only managers of the kingdom that owns the question may call it; anyone else, and an '
             . 'unknown id, gets 404. ' . self::MANAGE_DOC,
-        tags: ['Qualification tests'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/QualQuestionId')],
         responses: [

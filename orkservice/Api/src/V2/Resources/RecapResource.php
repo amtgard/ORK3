@@ -31,7 +31,6 @@ final class RecapResource
         summary: 'List the weeks that have a stored recap',
         description: 'Returns the Monday and Sunday of each week with a stored recap, newest first, at most 260 weeks (five years). '
             . 'The route is not paginated. Anyone may call it.',
-        tags: ['Recap'],
         security: [[], ['orkKey' => []]],
         responses: [
             new OA\Response(response: 200, description: 'The stored weeks.', content: new OA\JsonContent(ref: '#/components/schemas/RecapWeekRefListEnvelope')),
@@ -64,7 +63,6 @@ final class RecapResource
         description: 'Returns the stored "Amtgard Week in Review" for the week starting on `week_start` (a Monday): the knighthoods, masterhoods and '
             . 'paragons given, the best-attended events and parks, first-time and returning players, milestone events and the traffic figures the '
             . 'weekly job stored. Nothing is computed for the request. Answers 404 when no recap was stored for that date. Anyone may call it.',
-        tags: ['Recap'],
         security: [[], ['orkKey' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/WeekStart')],
         responses: [
@@ -93,7 +91,6 @@ final class RecapResource
         summary: 'List the kingdoms a recap can be scoped to',
         description: 'Returns the active kingdoms and principalities, by name, whose recap can be read for this week. Answers 404 when no recap was '
             . 'stored for the week. Anyone may call it.',
-        tags: ['Recap'],
         security: [[], ['orkKey' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/WeekStart')],
         responses: [
@@ -127,7 +124,6 @@ final class RecapResource
             . 'returning players and milestone events of that kingdom. The traffic figures and visitor count are the whole site\'s. The first read '
             . 'of a kingdom and week is computed from the database over that one stored week and then kept; answers 404 when no recap was stored for '
             . 'the week or the kingdom is not an active kingdom or principality. Anyone may call it.',
-        tags: ['Recap'],
         security: [[], ['orkKey' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/WeekStart'), new OA\Parameter(ref: '#/components/parameters/KingdomId')],
         responses: [
@@ -166,7 +162,6 @@ final class RecapResource
             . 'recap week (a figure is null for a week whose source was unavailable). `signins`: daily sign-ins from the anonymous tally, split into '
             . 'browsers, in-app browsers and community apps. `weekly_active_players`: distinct players with attendance per week across all recorded '
             . 'history (a heavy aggregate the server keeps for a day). A missing or unknown `series` answers 422. Anyone may call it.',
-        tags: ['Recap'],
         security: [[], ['orkKey' => []]],
         parameters: [new OA\Parameter(name: 'series', in: 'query', required: true, description: 'Which series to return.', schema: new OA\Schema(type: 'string', enum: ['traffic', 'signins', 'weekly_active_players'], example: 'traffic'))],
         responses: [

@@ -53,7 +53,6 @@ final class PlayerDuesWriteResource
             . 'may call it; ORK admins need a secret key with `admin:write`. A Legend has no dues (403). `terms` needs the kingdom\'s dues '
             . 'period: a kingdom without one is 409 (`months` and dues for life do not). The roster report `/reports/rosters/dues-paid` shows the record at once; '
             . 'report figures that include a dues flag (`/reports/active-players`) are cached on the server and may lag by up to 10 minutes.',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/PlayerId'),
@@ -122,7 +121,6 @@ final class PlayerDuesWriteResource
             . 'counts toward the player\'s dues standing. Revoking a record that is already revoked is 409 and leaves the first revocation as it was. '
             . 'Only officers with edit authority over the player\'s home park (or its kingdom) may call it; ORK admins need a secret key with `admin:write`; '
             . 'a Legend\'s dues can only be changed by kingdom officers. A dues id that does not belong to this player is 404.',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId'), new OA\Parameter(ref: '#/components/parameters/DuesId')],
         responses: [

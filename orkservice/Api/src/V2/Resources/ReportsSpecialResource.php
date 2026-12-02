@@ -30,7 +30,6 @@ final class ReportsSpecialResource
         description: 'Returns every squire, page, man-at-arms and woman-at-arms award that is not revoked (across all kingdoms, by recipient persona, cut at 3000 rows: `truncated`), '
             . 'the knights of the given kingdom (and its counted principalities), and the kinds of knighthood every knight of the order holds. This is the data behind the Beltline Explorer. '
             . 'Names individual players, so a signed-in caller is required. Charged 5; cached on the server for 10 minutes.',
-        tags: ['Reports'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'kingdom_id', in: 'query', required: true, description: 'The kingdom whose knights are listed.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 3)),
@@ -89,7 +88,6 @@ final class ReportsSpecialResource
         description: 'Returns tournaments, newest first, narrowed by every filter given: a kingdom or park (the tournament\'s own or its event\'s), an event, or one event occurrence. '
             . 'At most `limit` rows (default 100, at most 200; the whole table is about 150 rows); the route is not paginated. The name of a draft event is never shown. '
             . 'Names no player but is members-only on the website, so a signed-in caller is required. Charged 5; cached on the server for 10 minutes.',
-        tags: ['Reports'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'kingdom_id', in: 'query', required: false, description: 'Only tournaments of this kingdom or of its events.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 3)),
@@ -148,7 +146,6 @@ final class ReportsSpecialResource
         description: 'Returns the straight-line distance in miles between every pair of active, geocoded parks of one kingdom, as the parks in name order and a square matrix aligned to them. '
             . 'Charged 25, and each call counts against a per-caller daily allowance (50 calls a day; 429 with `Retry-After` when spent); a cached answer is cheap for the server but still counts. '
             . 'Cached on the server for 10 minutes. A signed-in caller is required.',
-        tags: ['Reports'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'kingdom_id', in: 'query', required: true, description: 'The kingdom whose parks are measured.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 3)),

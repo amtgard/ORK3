@@ -40,7 +40,6 @@ final class SurveysReadResource
             . 'with whether the caller may read their results; the caller must be able to create surveys there (kingdom or park officers '
             . 'with create authority, ORK admins). `scope_type=ork` lists the Amtgard-wide surveys (ORK admins). At most 1000 rows; '
             . '`meta.truncated` says when the list was cut.',
-        tags: ['Surveys'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'scope_type', in: 'query', required: false, description: 'List one scope\'s page: `ork`, `kingdom` or `park`.', schema: new OA\Schema(type: 'string', enum: ['ork', 'kingdom', 'park'], example: 'kingdom')),
@@ -108,7 +107,6 @@ final class SurveysReadResource
         description: 'Returns one survey with every setting (schedule, audience rules, privacy, sharing, runner options), its pages in '
             . 'order with their questions, options and type settings, and its images. Markdown fields come with their rendered HTML. '
             . 'For the survey\'s managers: officers with create authority over its kingdom or park, and ORK admins. No response data.',
-        tags: ['Surveys'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/SurveyId')],
         responses: [
@@ -145,7 +143,6 @@ final class SurveysReadResource
             . 'principality where they hold create authority, and each park under those or held directly, parks with their kingdom. '
             . 'Empty for a caller who is no such officer. Any signed-in caller may ask. At most 2000 rows; `meta.truncated` says when '
             . 'the list was cut.',
-        tags: ['Surveys'],
         security: [['orkKey' => [], 'bearer' => []]],
         responses: [
             new OA\Response(response: 200, description: 'The scopes.', content: new OA\JsonContent(ref: '#/components/schemas/SurveyScopeListEnvelope')),
@@ -186,7 +183,6 @@ final class SurveysReadResource
             . 'kingdom\'s and its principalities\' events; the park\'s events) that start between 12 months ago and 6 months ahead, '
             . 'newest first, at most 100, plus the occurrence the survey is already limited to. Draft events are never offered. '
             . 'For the survey\'s managers.',
-        tags: ['Surveys'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/SurveyId')],
         responses: [
@@ -222,7 +218,6 @@ final class SurveysReadResource
             . 'cloned, viewed the response rows of, exported, cleared or changed the bonus credits of the survey, and when, with the '
             . 'changed fields or the filters as JSON text. Repeated edits and row views by the same person within 15 minutes are one '
             . 'entry. For the survey\'s managers.',
-        tags: ['Surveys'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/SurveyId'),

@@ -41,7 +41,6 @@ final class QualTestsReadResource
         description: 'Returns the settings of the kingdom\'s Reeve or Corpora test: how many questions are drawn, the pass mark, how long a '
             . 'pass stays valid, retakes, library sharing, instructions and whether players may see the right answers to questions they '
             . 'missed. A kingdom that never saved settings gets the defaults with `configured` false. ' . self::MANAGE_DOC,
-        tags: ['Kingdoms'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId'), new OA\Parameter(ref: '#/components/parameters/Type')],
         responses: [
@@ -84,7 +83,6 @@ final class QualTestsReadResource
         description: 'Returns the players the kingdom has named as test managers, by persona. Managers are kingdom-wide: the test type in the '
             . 'path does not change the list. Kingdom editors and the officers who manage tests by their office are not on this list. '
             . self::MANAGE_DOC,
-        tags: ['Kingdoms'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId'), new OA\Parameter(ref: '#/components/parameters/Type')],
         responses: [
@@ -122,7 +120,6 @@ final class QualTestsReadResource
             . '`meta.count` is the full number and `meta.truncated` says whether the list was cut), with usage counts and whether each question '
             . 'is in the live version, the draft or neither. Rows never carry the answers or the key: read one question for that. '
             . self::MANAGE_DOC,
-        tags: ['Kingdoms'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId'), new OA\Parameter(ref: '#/components/parameters/Type')],
         responses: [
@@ -173,7 +170,6 @@ final class QualTestsReadResource
         summary: 'Get a question with its answer key',
         description: 'Returns one question with every answer option and whether it is correct. Only managers of the kingdom that owns the question '
             . 'may call it; anyone else, and an unknown id, gets 404. ' . self::MANAGE_DOC,
-        tags: ['Qualification tests'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/QualQuestionId')],
         responses: [
@@ -207,7 +203,6 @@ final class QualTestsReadResource
             . 'exists for the `reeve` test only (`corpora` answers 404) and only for a kingdom that has opted in (otherwise 403). `meta.shared`, '
             . '`already_have` and `available` say why the list is what it is, and `my_rules_version` is the rules edition of the version this '
             . 'kingdom is building, for comparison with each question\'s `rules_version`. ' . self::MANAGE_DOC,
-        tags: ['Kingdoms'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId'), new OA\Parameter(ref: '#/components/parameters/Type')],
         responses: [

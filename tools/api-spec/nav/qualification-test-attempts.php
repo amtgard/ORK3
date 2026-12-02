@@ -1,0 +1,18 @@
+<?php
+
+declare(strict_types=1);
+
+// Navigation manifest tag (DOC-IA). Operations in workflow order: find, create, read, update, lifecycle, remove.
+// The explorer shows one path's methods together, in the order GET, PUT, POST, DELETE, PATCH (lint NAV-04).
+
+return [
+    'name' => 'Qualification test attempts',
+    'description' => 'Taking a test, and the results. A player sees [their qualification standing](op:listPlayerQualResults) and [their attempts](op:listPlayerQualAttempts) in a kingdom, and [one attempt with its answers](op:getQualAttempt). '
+        . 'Managers read [the kingdom\'s results report](op:listKingdomQualTestResults).',
+    'operations' => [
+        'listPlayerQualResults',
+        'listPlayerQualAttempts',
+        'getQualAttempt',
+        'listKingdomQualTestResults',
+    ],
+];

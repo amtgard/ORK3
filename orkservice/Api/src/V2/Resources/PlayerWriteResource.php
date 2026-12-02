@@ -90,7 +90,6 @@ final class PlayerWriteResource
             . 'Heraldry, photo and waiver are uploaded through their own routes afterwards. Needs create authority over the park (a park or kingdom '
             . 'officer, or an ORK admin with a secret key holding `admin:write`). Send an `Idempotency-Key`: a retry with the same key returns the '
             . 'first answer and creates no second player. The creation is recorded in the ORK audit trail without the password.',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/PlayerCreateInput')),
@@ -179,7 +178,6 @@ final class PlayerWriteResource
             . 'a property above your tier is 403 naming it, and nothing is changed. Only an ORK admin may change another ORK admin. An admin acting only '
             . 'through the admin grant needs a secret key with `admin:write`. Username and password are changed through PUT …/credentials. '
             . 'Free text is checked for offensive words (422 on the field).',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/PlayerProfileInput')),

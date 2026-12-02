@@ -55,7 +55,6 @@ final class PlayerModerationWriteResource
             . 'edit authority over the player\'s home park may call it, but the change itself needs park create authority over '
             . 'that park or kingdom edit authority (the website\'s rule): an edit-only park officer gets 403 from the ORK. A Legend\'s '
             . 'active flag is fixed (403). A player who holds a grant or officer seat the caller does not hold or cover can only be changed by someone who does (403; a global admin only by an admin). An ORK admin acts through a secret key with `admin:write`.' . self::REPORT_LAG,
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/PlayerActiveInput')),
@@ -92,7 +91,6 @@ final class PlayerModerationWriteResource
             . 'read back. Officers with edit authority over the player\'s home park or its kingdom may call it; a Legend\'s record '
             . 'can only be changed by those who may manage it (403 otherwise). A player who holds a grant or officer seat the caller does not hold or cover is 403 (a global admin only by an admin). Rosters reflect the change at once. An ORK admin '
             . 'acts through a secret key with `admin:write`.',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/PlayerRestrictionInput')),
@@ -129,7 +127,6 @@ final class PlayerModerationWriteResource
             . 'edit authority over the player\'s kingdom may call it; any other caller gets 404 (the kingdom is resolved from the '
             . 'player). A player who holds a grant or officer seat the caller does not hold or cover is 403 (a global admin only by an '
             . 'admin). An edit that omits `propagates` keeps the standing scope. An ORK admin acts through a secret key with `admin:write`.' . self::REPORT_LAG,
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/PlayerSuspensionInput')),
@@ -181,7 +178,6 @@ final class PlayerModerationWriteResource
         summary: 'Ban a player\'s account or lift the ban',
         description: 'Bans the account (it can no longer sign in or act anywhere in the ORK) or lifts the ban, and returns the flag '
             . 'read back. ORK admins only, through a secret key with `admin:write`.',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/PlayerBanInput')),

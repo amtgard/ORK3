@@ -36,7 +36,6 @@ final class SessionsResource
             . 'password), plus per-key and site-wide failure counters; a throttled attempt is `429 rate_limited`. The token is returned only in this body '
             . 'and the answer is never stored or cached. The session lasts until it goes unused for a while, or 180 days at most. Password reset is not '
             . 'part of the API: send players to the website. The key needs the `account` scope.',
-        tags: ['Sessions'],
         security: [['orkKey' => []]],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/SessionCreate')),
         responses: [
@@ -148,7 +147,6 @@ final class SessionsResource
         description: 'Issues a new token for the session the request is signed with and retires the old one at once. The new token is returned only in this '
             . 'body and the answer is never stored or cached. The session keeps its age: rotation does not extend the 180-day absolute limit. '
             . 'Needs a Bearer session token; a key that acts as its owner has none and gets 403.',
-        tags: ['Sessions'],
         security: [['orkKey' => [], 'bearer' => []]],
         responses: [
             new OA\Response(response: 200, description: 'The new session token', content: new OA\JsonContent(ref: '#/components/schemas/SessionEnvelope')),
@@ -174,7 +172,6 @@ final class SessionsResource
         summary: 'Sign out of the current session',
         description: 'Ends the session the request is signed with; its token stops working at once. Other sessions of the player are untouched. '
             . 'Needs a Bearer session token; a key that acts as its owner has none and gets 403.',
-        tags: ['Sessions'],
         security: [['orkKey' => [], 'bearer' => []]],
         responses: [
             new OA\Response(response: 204, description: 'Signed out'),

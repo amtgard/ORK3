@@ -11,7 +11,7 @@ the design is under `docs/api-v2/plan/`. This file is the step-by-step.
 |---|---|
 | `src/V2/Resources/<Family>Resource.php` | Handlers: `public function name(Request $request, Context $ctx): Result`, each with its attributes. Input mapping, domain calls, output mapping. No SQL |
 | `src/V2/Schemas/<Name>.php` | Schema classes: attributes only |
-| `src/V2/OpenApi.php` | Tags, security schemes, shared path/query parameters and shared problem responses. Owned by W-00 in Phase 3; family tasks do not edit it |
+| `src/V2/OpenApi.php` | Security schemes, shared path/query parameters and shared problem responses. Owned by W-00 in Phase 3; family tasks do not edit it. Tags live in the navigation manifest, `tools/api-spec/nav` (DOC-IA) |
 | `src/Kernel`, `src/Policy`, `src/Auth`, ... | The runtime (request, middleware, policies, presenter). Do not change a public signature |
 | `generated/`, `spec/` | Build output: `routes.v2.php`, `schemas.v2.php`, `v1-map.json`, `openapi.v2.json`. Never hand-edited |
 | `system/lib/ork3/class.ApiData<Family>.php` | The only place new SQL for a family may live |
@@ -31,10 +31,11 @@ Open it beside this list and copy its shape.
    never touches it, so a new operation that is not in it leaves the catalog stale. Path parameter names are fixed by catalog section 0 (`{note_id}` under `/players`, `{court_note_id}`
    under `/courts`, ...).
 2. **Pick the family file.** Add the method to the family's `<Family>Resource.php` (create the class if the family has
-   none; `final class`, no constructor state). The tag is exactly one of those declared in `OpenApi.php`.
+   none; `final class`, no constructor state). The attribute declares no tag (OP-17): add the `operationId` to the
+   navigation manifest, `tools/api-spec/nav/<tag>.php`, at its place in the workflow (NAV-01 to NAV-04).
 3. **Write the attributes first.** An `#[OA\Get|Post|Put|Patch|Delete(...)]` with `path` (`/v2/...`), `operationId`
    (camelCase verbNoun, unique, never renamed), `summary` (one line, 80 characters at most), `description` (40+
-   characters: what it returns or changes, who may call it, side effects, limits), `tags`, `security`, every
+   characters: what it returns or changes, who may call it, side effects, limits), `security`, every
    parameter (shared ones by `new OA\Parameter(ref: '#/components/parameters/<Name>')`; query parameters with bounds:
    `minimum`/`maximum`, or `maxLength`/`enum`, `limit` capped at 200; arrays `style: form, explode: false` with
    `maxItems`), a request body for `POST`/`PUT`/`PATCH`, and the responses: the success body is
@@ -279,8 +280,8 @@ Rules the policy layer applies to every write (W-00.2); a handler does nothing t
   `ApiDataKingdoms::set_configuration` (per key, that kingdom's keys only); admin-only routes keep the domain flush and
   say so in their description.
 - **Shared spec pieces (P3-07).** Path parameter `QualOpenAttemptId` (`qual_open_attempt_id`), query parameter
-  `Confirm`, and the tag rules for the new roots are in `OpenApi.php` (its comment lists them). `Media` and `Account`
-  are gone; media writes take the entity's tag. `Limits::GEOCODE_PER_ACTOR_DAY` (20) is W-23's per-actor cap.
+  `Confirm` are in `OpenApi.php`. Tags and their order come from the navigation manifest (`tools/api-spec/nav`, DOC-IA),
+  which replaced the path-root tag rules from wave 3B on. `Limits::GEOCODE_PER_ACTOR_DAY` (20) is W-23's per-actor cap.
 
 ## Tooling installs
 

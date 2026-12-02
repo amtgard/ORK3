@@ -34,7 +34,6 @@ final class WeatherParkResource extends WeatherMapping
             . 'scheduled job refreshes. It never asks a weather service, so the forecast can be a little old, and is null when the cache '
             . 'has none for that park and day (no row yet, a park with no recent sign-ins, or a day outside the cached week). The date '
             . 'defaults to today. Anyone may call it, with or without a key.',
-        tags: ['Parks'],
         security: [[], ['orkKey' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/ParkId'),
@@ -73,7 +72,6 @@ final class WeatherParkResource extends WeatherMapping
             . 'is published about five days late and starts in 1940, so a nearer or older date is rejected. An answer already held in the '
             . 'ORK cache is free; an uncached one asks an outside weather service, which counts against a per-player daily allowance and a '
             . 'site-wide daily allowance (429 or 503 when spent). Needs a key with the attendance:read scope and a session token.',
-        tags: ['Parks'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/ParkId'),
@@ -114,7 +112,6 @@ final class WeatherParkResource extends WeatherMapping
             . 'nearer or older date is rejected. An answer already held in the ORK cache is free; an uncached one asks an outside weather '
             . 'service, which counts against a per-player daily allowance and a site-wide daily allowance (429 or 503 when spent). '
             . 'Needs a key with the attendance:read scope and a session token.',
-        tags: ['Weather'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'lat', in: 'query', required: true, description: 'Latitude in degrees.', schema: new OA\Schema(type: 'number', minimum: -90, maximum: 90, example: 44.97)),

@@ -26,11 +26,10 @@ final class ReportsAttendanceSeriesResource
     #[OA\Get(
         path: '/v2/reports/distinct-player-stats',
         operationId: 'getReportsDistinctPlayerStats',
-        summary: 'Distinct players over a date window',
+        summary: 'Count distinct players over a date window',
         description: 'Returns the number of distinct players with a sign-in between `from` and `to` (at most 366 days), split into in-person and online, and the average per week. '
             . 'Give at most one of `kingdom_id` (with its principalities), `park_id` or `event_id`; with none, the count is site-wide. The answer names no player and is kept on the server for 10 minutes. '
             . 'Anyone may call it, with or without a key.',
-        tags: ['Reports'],
         security: [[], ['orkKey' => []]],
         parameters: [
             new OA\Parameter(name: 'from', in: 'query', required: true, description: 'First day of the window, YYYY-MM-DD.', schema: new OA\Schema(type: 'string', format: 'date', maxLength: 10, example: '2026-06-01')),
@@ -74,11 +73,10 @@ final class ReportsAttendanceSeriesResource
     #[OA\Get(
         path: '/v2/reports/monthly-chart',
         operationId: 'listReportsMonthlyChart',
-        summary: 'Distinct players per month',
+        summary: 'Count distinct players per month',
         description: 'Returns, for each calendar month with a sign-in between `from` and `to` (at most 366 days), the distinct players, split into in-person and online, oldest month first. '
             . 'Give at most one of `kingdom_id` (with its principalities) or `park_id`; with neither, the counts are site-wide. The answer names no player and is kept on the server for 10 minutes. '
             . 'Anyone may call it, with or without a key.',
-        tags: ['Reports'],
         security: [[], ['orkKey' => []]],
         parameters: [
             new OA\Parameter(name: 'from', in: 'query', required: true, description: 'First day of the window, YYYY-MM-DD.', schema: new OA\Schema(type: 'string', format: 'date', maxLength: 10, example: '2026-01-01')),
@@ -121,11 +119,10 @@ final class ReportsAttendanceSeriesResource
     #[OA\Get(
         path: '/v2/reports/attendance-summary',
         operationId: 'listReportsAttendanceSummary',
-        summary: 'Attendance by day or week',
+        summary: 'List attendance by day or week',
         description: 'Returns sign-in counts between `from` and `to` (at most 366 days), newest first, grouped by day (`by=date`, the default: one row per day, or per event occurrence on a day) or by week. '
             . 'Give exactly one of `kingdom_id` (with its principalities), `park_id` or `event_id`. At most 5000 rows are answered; a wider answer is a 422 asking for a narrower window or scope. '
             . 'Draft events are left out. The answer names no player and is kept on the server for 10 minutes. Anyone may call it, with or without a key.',
-        tags: ['Reports'],
         security: [[], ['orkKey' => []]],
         parameters: [
             new OA\Parameter(name: 'from', in: 'query', required: true, description: 'First day of the window, YYYY-MM-DD.', schema: new OA\Schema(type: 'string', format: 'date', maxLength: 10, example: '2026-09-01')),
@@ -196,10 +193,9 @@ final class ReportsAttendanceSeriesResource
     #[OA\Get(
         path: '/v2/reports/event-attendance',
         operationId: 'listReportsEventAttendance',
-        summary: 'Attendance and RSVPs of a kingdom\'s or park\'s events',
+        summary: 'List attendance and RSVPs of a kingdom\'s or park\'s events',
         description: 'Returns every occurrence of the published events of a kingdom or a park, newest first, with the sign-ins and RSVPs counted for it (at most 1000 occurrences). '
             . 'Give exactly one of `kingdom_id` or `park_id`. Draft events are never listed. The answer names no player and is kept on the server for 10 minutes. Anyone may call it, with or without a key.',
-        tags: ['Reports'],
         security: [[], ['orkKey' => []]],
         parameters: [
             new OA\Parameter(name: 'kingdom_id', in: 'query', required: false, description: 'List the events of this kingdom.', schema: new OA\Schema(type: 'integer', minimum: 1, maximum: 4294967295, example: 3)),

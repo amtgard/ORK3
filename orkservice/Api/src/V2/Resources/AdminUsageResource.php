@@ -32,7 +32,6 @@ final class AdminUsageResource
         description: 'Returns how much the v2 API was used between two UTC days: the totals (calls, errors, rate-limited calls, timing bands), '
             . 'then the busiest endpoints, client labels and application keys. Keys are named by their public prefix; hashes and secrets are never shown. '
             . 'The window is `from` to `to`, at most 366 days, and defaults to the year ending today. For admins only (a key needs the `admin:read` scope). Charged 5.',
-        tags: ['Admin'],
         security: self::SECURITY,
         parameters: [
             new OA\Parameter(name: 'from', in: 'query', required: false, description: 'First UTC day counted, YYYY-MM-DD.', schema: new OA\Schema(type: 'string', format: 'date', maxLength: 10, example: '2026-11-01')),
@@ -86,7 +85,6 @@ final class AdminUsageResource
         description: 'Returns the usage of one application key over a UTC window: the key\'s public details (prefix, name, type, environment, status), '
             . 'its totals, and the endpoints and client labels it was used for. The key is named by its 12-character public prefix; hashes and secrets are never shown. '
             . 'The window is `from` to `to`, at most 366 days, and defaults to the year ending today. For admins only (a key needs the `admin:read` scope). Charged 5.',
-        tags: ['Admin'],
         security: self::SECURITY,
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/KeyPrefix'),
@@ -136,7 +134,6 @@ final class AdminUsageResource
         description: 'Returns how much the older JSON service (v1) was called over the last `days` days: the busiest clients (at most 15) and the endpoints '
             . 'that cost the most total time (at most 10). Aggregate counts only, no player or key identity. The counters come from the v1 tally, not from the v2 usage counters of `/admin/api-usage`. '
             . 'The domain keeps the answer for 30 minutes. For admins only (a key needs the `admin:read` scope). Charged 5.',
-        tags: ['Admin'],
         security: self::SECURITY,
         parameters: [
             new OA\Parameter(name: 'days', in: 'query', required: false, description: 'How many days back to sum.', schema: new OA\Schema(type: 'integer', minimum: 1, maximum: 90, default: 7, example: 7)),
@@ -181,7 +178,6 @@ final class AdminUsageResource
         description: 'Returns, for each community-app version string (mORK and jsork builds) that has unexpired sessions, how many sessions and how many distinct players use it, '
             . 'busiest first. This is the rollout picture for app developers; counts only, no player is named. At most 200 versions: `meta.truncated` says when more existed. '
             . 'The domain keeps the answer for 30 minutes. For admins only (a key needs the `admin:read` scope). Charged 5.',
-        tags: ['Admin'],
         security: self::SECURITY,
         responses: [
             new OA\Response(response: 200, description: 'The versions.', content: new OA\JsonContent(ref: '#/components/schemas/AdminAppVersionListEnvelope')),

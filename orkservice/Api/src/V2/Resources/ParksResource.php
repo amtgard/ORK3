@@ -32,7 +32,6 @@ final class ParksResource
         description: 'Returns parks whose name contains the search text, ordered by name, optionally only those of one kingdom or '
             . 'all but one kingdom. Retired parks are included and flagged. With no search text it lists parks up to the limit. '
             . 'The result is capped at 100 parks and is not paginated: narrow it with `q` or `kingdom_id`. Anyone may call it.',
-        tags: ['Parks'],
         security: [[], ['orkKey' => []]],
         parameters: [
             new OA\Parameter(name: 'q', in: 'query', required: false, description: 'Text the park name contains (2 to 100 characters, case-insensitive).', schema: new OA\Schema(type: 'string', minLength: 2, maxLength: 100, example: 'dragon')),
@@ -76,7 +75,6 @@ final class ParksResource
         description: 'Returns one park: its name, rank title, kingdom, heraldry, website, meeting place (address, map link and '
             . 'coordinates), directions and description. All of it is shown on the park page to a logged-out visitor. Retired '
             . 'parks are returned with `active` false. Anyone may call it.',
-        tags: ['Parks'],
         security: [[], ['orkKey' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/ParkId')],
         responses: [
@@ -101,7 +99,6 @@ final class ParksResource
             . 'its recurrence rule, wall-clock start time and, when it meets somewhere other than the park\'s usual place, the '
             . 'alternate location. The start time is local to the park and is never converted. A park with no days returns an '
             . 'empty list. Anyone may call it.',
-        tags: ['Parks'],
         security: [[], ['orkKey' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/ParkId')],
         responses: [
@@ -126,7 +123,6 @@ final class ParksResource
         description: 'Returns the park\'s officers (monarch, regent, prime minister, champion, GMR) in that order: the office, '
             . 'the officer\'s player id and persona. A vacant park returns an empty list. Anyone may call it; real names are '
             . 'officer tier and email is never returned.',
-        tags: ['Parks'],
         security: [[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/ParkId')],
         responses: [
