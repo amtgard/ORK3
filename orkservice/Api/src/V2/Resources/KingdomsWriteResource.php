@@ -181,8 +181,8 @@ final class KingdomsWriteResource
         operationId: 'setKingdomParent',
         summary: 'Set a kingdom\'s parent',
         description: 'Makes the kingdom a principality of the given kingdom, or an independent kingdom when `parent_kingdom_id` is null; '
-            . 'returns the kingdom. The parent must exist, must not itself be a principality and must not be this kingdom or one of its '
-            . 'descendants. Only ORK admins may call this, with a secret key that has the `admin:write` scope. Re-parenting clears the whole '
+            . 'returns the kingdom. The parent must exist, must not itself be a principality, must not be this kingdom or one of its '
+            . 'descendants, and the kingdom must not have principalities of its own (422 each). Only ORK admins may call this, with a secret key that has the `admin:write` scope. Re-parenting clears the whole '
             . 'application cache (the domain does this for any change to the kingdom tree), which also resets login throttles for a moment.',
         tags: ['Kingdoms'],
         security: [['orkKey' => [], 'bearer' => []]],
@@ -218,6 +218,10 @@ final class KingdomsWriteResource
             }
             if ($scope['parent_kingdom_id'] > 0) {
                 throw W::invalid('body.parent_kingdom_id', 'invalid', 'The parent kingdom is itself a principality.');
+            }
+            // A kingdom that has principalities of its own cannot become one: that would build a two-level chain.
+            if ($ctx->domain(\ApiDataKingdoms::class)->has_principalities($kingdomId)) {
+                throw W::invalid('body.parent_kingdom_id', 'invalid', 'This kingdom has principalities of its own, so it cannot become a principality.');
             }
         }
         DomainResult::flat($ctx->domain(\Kingdom::class)->SetKingdomParent([

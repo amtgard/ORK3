@@ -113,9 +113,9 @@ class ApiDataKingdoms extends Ork3
      * One kingdom's award catalogue for GET /kingdoms/{kingdom_id}/awards, plain awards first, then titles by class,
      * then ladders, each by name (the website's order). Replaces `Kingdom::GetAwardList`, whose ladder and title filters overwrite each other.
      *
-     * A ladder is `ork_award.is_ladder` or a kingdom original named by `Award::pseudoLadderKingdomAwardIds()` (the
-     * kingdom's own `is_ladder` column does not exist on master). The ladder filter therefore runs here, after the
-     * read; a kingdom has about 150 awards and the read is capped at MAX_ROWS. `$kingdom_award_id` narrows the read
+     * A ladder is the canonical `Award::sqlEffectiveIsLadder('ka', 'a')`: the greatest of `ka.is_ladder`,
+     * `a.is_ladder` and the pseudo-ladder set (the same rule as the award picker). The ladder filter runs here, after
+     * the read; a kingdom has about 150 awards and the read is capped at MAX_ROWS. `$kingdom_award_id` narrows the read
      * to one award (the write routes' read-back).
      *
      * @return list<array<string,mixed>> kingdom_award_id, name, award_id, award_name, reign_limit, month_limit,
@@ -135,19 +135,19 @@ class ApiDataKingdoms extends Ork3
             $this->db->tt = $is_title ? 1 : 0;
             $title .= ' AND ka.is_title = :tt';
         }
+        $ladder_sql = $this->ladder_sql();
         $rs = $this->db->DataSet(
             'SELECT ka.kingdomaward_id, ka.name, ka.reign_limit, ka.month_limit, ka.is_title, ka.title_class,'
-            . ' a.award_id, a.name AS award_name, a.is_ladder, a.officer_role, a.peerage'
+            . ' a.award_id, a.name AS award_name, ' . $ladder_sql . ' AS effective_ladder, a.officer_role, a.peerage'
             . ' FROM ' . DB_PREFIX . 'kingdomaward ka'
             . ' LEFT JOIN ' . DB_PREFIX . 'award a ON a.award_id = ka.award_id'
             . ' WHERE ka.kingdom_id = :kid' . $title
-            . ' ORDER BY a.is_ladder ASC, ka.is_title ASC, ka.title_class DESC, ka.name ASC, ka.kingdomaward_id ASC'
+            . ' ORDER BY ' . $ladder_sql . ' ASC, ka.is_title ASC, ka.title_class DESC, ka.name ASC, ka.kingdomaward_id ASC'
             . ' LIMIT ' . (int)self::MAX_ROWS
         );
-        $pseudo = \Award::pseudoLadderKingdomAwardIds();
         $out = [];
         foreach ($this->rows($rs, 'kingdom_award_list') as $row) {
-            $ladder = (int)$row['is_ladder'] === 1 || in_array((int)$row['kingdomaward_id'], $pseudo, true);
+            $ladder = (int)$row['effective_ladder'] === 1;
             if ($is_ladder !== null && $ladder !== $is_ladder) {
                 continue;
             }
@@ -182,6 +182,15 @@ class ApiDataKingdoms extends Ork3
     private const FLAG_KEYS = ['AwardRecsPublic', 'IncludePrincipalityInStatistics', 'CountOnlineAttendance', 'QualTestReeveEnabled', 'QualTestCorporaEnabled'];
     private const PERIOD_KEYS = ['AveragePeriod', 'DuesPeriod'];
     private const NULLABLE_NUMBER_KEYS = ['AttendanceWeeklyMinimum', 'AttendanceDailyMinimum', 'AttendanceCreditMinimum', 'MonthlyCreditMaximum'];
+
+    /** True when any kingdom (active or retired) names this one as its parent. */
+    public function has_principalities(int $kingdom_id): bool
+    {
+        $this->db->Clear();
+        $this->db->kid = $kingdom_id;
+        $rs = $this->db->DataSet('SELECT kingdom_id FROM ' . DB_PREFIX . 'kingdom WHERE parent_kingdom_id = :kid LIMIT 1');
+        return $this->rows($rs, 'has_principalities') !== [];
+    }
 
     /** True when a kingdom other than `$exclude_kingdom_id` already has this name (the column's collation decides the case rule). */
     public function name_taken(string $name, int $exclude_kingdom_id = 0): bool
@@ -614,6 +623,13 @@ class ApiDataKingdoms extends Ork3
         }
         $s = is_array($r['Status']) ? $r['Status'] : $r;
         return ['Status' => (int)($s['Status'] ?? 1), 'Error' => (string)($s['Error'] ?? ''), 'Detail' => $s['Detail'] ?? ''];
+    }
+
+    /** The effective-ladder SQL fragment (Award::sqlEffectiveIsLadder: literals and intval() ids only) for aliases ka and a. */
+    private function ladder_sql(): string
+    {
+        // sql-gate: ok - Award::sqlEffectiveIsLadder() returns literals and intval() ids only
+        return \Award::sqlEffectiveIsLadder('ka', 'a');
     }
 
     /** @return list<array<string,mixed>> */

@@ -92,7 +92,8 @@ final class KingdomMapping
     {
         return array_map(static fn (array $r): array => [
             'key' => $r['key'],
-            'value_type' => $r['var_type'],
+            // legacy rows (Common::add_config) have a blank var_type, which the enum does not allow
+            'value_type' => Values::text($r['var_type']),
             'value' => $r['value'],
             'user_setting' => $r['user_setting'] === 1,
             'allowed_values' => $r['allowed_values'],

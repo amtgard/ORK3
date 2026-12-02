@@ -769,10 +769,71 @@ final class KingdomsWriteTest extends ApiTestCase
         $this->assertSame(204, $this->deleteAward($this->w->kingdom, $mine, ['actor' => $this->w->admin, 'key' => self::ADMIN_KEY])->status);
     }
 
+    // ---- fix round 1 ---------------------------------------------------------------------------------------------
+
+    public function testReparentingAKingdomThatHasPrincipalitiesIsRefused(): void
+    {
+        $x = $this->w->seedKingdom("{$this->w->tag} X");
+        $y = $this->w->seedKingdom("{$this->w->tag} Y", $x);
+        $r = $this->put($x, 'parent', ['parent_kingdom_id' => $this->w->kingdom]);
+        $this->assertProblem($r, 422, 'validation_failed');
+        $this->assertSame('body.parent_kingdom_id', $this->json($r)['errors'][0]['field']);
+        $parent = fn (int $id) => (int) $this->w->row('SELECT parent_kingdom_id FROM ' . DB_PREFIX . 'kingdom WHERE kingdom_id = ?', [$id])['parent_kingdom_id'];
+        $this->assertSame([0, $x], [$parent($x), $parent($y)]);
+        // making it independent is still allowed
+        $this->assertSame(200, $this->put($x, 'parent', ['parent_kingdom_id' => null])->status);
+    }
+
+    public function testParentOfficersAndPrincipalityOfficers(): void
+    {
+        $pr = $this->w->seedKingdom("{$this->w->tag} Prinz", $this->w->kingdom);
+        $prOfficer = $this->w->player($pr);
+        $this->w->grant($prOfficer, $pr, 'create');
+        // a principality's officer has no authority over the parent
+        $this->assertProblem($this->patchConfig(['DuesAmount' => 3], ['actor' => $prOfficer]), 403, 'forbidden');
+        $this->assertProblem($this->seat('monarch', $this->w->kingdom, $this->w->member, 'PUT', ['actor' => $prOfficer]), 403, 'forbidden');
+        $this->assertProblem($this->put($pr, 'parent', ['parent_kingdom_id' => null], ['actor' => $prOfficer]), 403, 'forbidden');
+        // the parent's officers: the domain's cascade decides, and the route says what it did
+        $r = $this->patchConfig(['DuesAmount' => 3], ['actor' => $this->w->edit], $pr);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame(0, $this->spy->flushes);
+    }
+
+    public function testTheLadderFlagIsTheEffectiveOne(): void
+    {
+        $def = (int) $this->pdo->query('SELECT award_id FROM ' . DB_PREFIX . 'award WHERE is_ladder = 0 ORDER BY award_id LIMIT 1')->fetchColumn();
+        $mk = fn (string $n, int $ladder) => $this->w->fx->insert('kingdomaward', ['kingdom_id' => $this->w->kingdom, 'award_id' => $def, 'name' => "{$this->w->tag} $n", 'reign_limit' => 1, 'month_limit' => 0, 'is_title' => 0, 'title_class' => 0, 'is_ladder' => $ladder]);
+        $own = $mk('Own Ladder', 1);
+        $plain = $mk('Plain', 0);
+        $ladders = array_column($this->json($this->call('GET', "/v2/kingdoms/{$this->w->kingdom}/awards", ['query' => ['is_ladder' => 'true']]))['data'], 'kingdom_award_id');
+        $this->assertContains($own, $ladders, 'ka.is_ladder = 1 makes a ladder');
+        $this->assertNotContains($plain, $ladders);
+        $this->assertTrue($this->json($this->patchAward($this->w->kingdom, $own, ['reign_limit' => 4]))['data']['is_ladder'], 'the write read-back agrees');
+        $this->assertFalse($this->json($this->patchAward($this->w->kingdom, $plain, ['reign_limit' => 4]))['data']['is_ladder']);
+    }
+
+    public function testABlankConfigurationKindReadsAsNull(): void
+    {
+        $this->w->fx->insert('configuration', ['type' => 'Kingdom', 'id' => $this->w->kingdom, 'key' => 'DuesAmount', 'value' => '"10"', 'var_type' => '', 'user_setting' => 1, 'allowed_values' => 'null']);
+        $r = $this->call('GET', "/v2/kingdoms/{$this->w->kingdom}/configuration", ['key' => self::ORG_KEY, 'actor' => $this->w->edit]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertNull($this->json($r)['data'][0]['value_type']);
+        $this->assertMatchesSchema($r, 'KingdomConfiguration');
+    }
+
+    public function testPatchNeverPassesKingdomConfigurationToTheDomain(): void
+    {
+        // the spy is a real Memcached subclass, so the domain's `instanceof Memcached` flush branch would count here
+        $this->cfgRow($this->w->kingdom, 'DuesAmount', '"10"');
+        $this->assertSame(200, $this->patch($this->w->kingdom, ['description' => 'x'])->status);
+        $this->assertSame(200, $this->patchConfig(['DuesAmount' => 11])->status);
+        $this->assertSame(0, $this->spy->flushes);
+    }
+
     /** Replaces the Memcached client behind Ghettocache with one that counts flushes and remembers busted keys. */
     private function spyMemcache(): object
     {
-        $spy = new class () {
+        $spy = new class () extends \Memcached {
             public int $flushes = 0;
             /** @var list<string> */
             public array $deleted = [];
