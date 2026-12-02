@@ -287,6 +287,23 @@ final class PlayerModerationTransfersWriteTest extends ApiTestCase
         $this->assertSame($this->w->parkA, (int) $this->w->column($this->w->target, 'park_id'));
     }
 
+    public function testAnOutsiderCannotMoveAPlayerWhoseAuthorityTheyDoNotCover(): void
+    {
+        // wave 3A review I-2: kingdom B's officer (park create over the destination) pulling kingdom A's Monarch into
+        // kingdom B would change the Monarch's kingdom and make the outsider their officer
+        $monarch = $this->w->player($this->w->kA, $this->w->parkA);
+        $this->w->grant($monarch, ['kingdom_id' => $this->w->kA], 'create');
+        $this->w->fx->insert('officer', ['kingdom_id' => $this->w->kA, 'park_id' => 0, 'mundane_id' => $monarch, 'role' => 'Monarch', 'system' => 0, 'authorization_id' => 0]);
+        $this->w->fx->updatePlayer($monarch, ['waivered' => 1]);
+        $this->assertProblem($this->move($monarch, $this->w->parkB, $this->w->foreign), 403, 'forbidden');
+        $this->assertSame($this->w->parkA, (int) $this->w->column($monarch, 'park_id'), 'nothing changed');
+        $this->assertSame($this->w->kA, (int) $this->w->column($monarch, 'kingdom_id'));
+        $this->assertSame(1, (int) $this->w->column($monarch, 'waivered'));
+        $this->assertSame([], $this->w->dangerAudit('Player', $monarch, 'Player::MovePlayer'));
+        // someone who covers the Monarch's authority may move them
+        $this->assertSame(200, $this->move($monarch, $this->w->parkB, $this->w->admin, $this->adminKey())->status);
+    }
+
     public function testAnOfficerOfTheDestinationInAnotherKingdomPullsThePlayerIn(): void
     {
         $r = $this->move($this->w->target, $this->w->parkB, $this->w->foreign);

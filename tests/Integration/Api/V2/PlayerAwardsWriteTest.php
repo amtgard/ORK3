@@ -523,7 +523,9 @@ final class PlayerAwardsWriteTest extends ApiTestCase
         $rec = $this->w->recommendation($this->w->target, $this->w->ladder, 3, $this->w->plain);
         $other = new PDO(sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8', DB_HOSTNAME, DB_PORT, DB_DATABASE), DB_USERNAME, DB_PASSWORD, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
         $name = \ApiDataAwards::grant_lock_name($this->w->target, $this->w->ladder, 3);
-        $this->assertSame('ork:grant:' . $this->w->target . ':' . $this->w->ladder . ':3', $name);
+        // database-scoped (ApiNamedLock): ork and ork_test on one server never share an honor lock
+        $this->assertSame('ork:' . DB_DATABASE . ':grant:' . $this->w->target . ':' . $this->w->ladder . ':3', $name);
+        $this->assertNotSame($name, \ApiNamedLock::lock_name('grant:' . $this->w->target . ':' . $this->w->ladder . ':3', DB_DATABASE . '_staging'));
         $this->assertSame(1, (int) $other->query("SELECT GET_LOCK('$name', 0)")->fetchColumn(), 'the second connection holds the honor');
         try {
             foreach ([$this->grantBody(['recommendation_id' => $rec]), $this->grantBody()] as $body) {

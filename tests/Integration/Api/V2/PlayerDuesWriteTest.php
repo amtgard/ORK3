@@ -342,11 +342,11 @@ final class PlayerDuesWriteTest extends ApiTestCase
     public function testRevocationWhileTheRowIsLockedIs503Busy(): void
     {
         $dues = $this->seedDues($this->target);
-        $this->assertSame('1', (string) $this->pdo->query("SELECT GET_LOCK('ork_api_dues_revoke_$dues', 0)")->fetchColumn());
+        $this->assertSame('1', (string) $this->pdo->query("SELECT GET_LOCK('" . \ApiDataDues::revoke_lock_name($dues) . "', 0)")->fetchColumn());
         try {
             $r = $this->revoke($this->target, $dues, $this->officer);
         } finally {
-            $this->pdo->query("SELECT RELEASE_LOCK('ork_api_dues_revoke_$dues')")->fetchColumn();
+            $this->pdo->query("SELECT RELEASE_LOCK('" . \ApiDataDues::revoke_lock_name($dues) . "')")->fetchColumn();
         }
         $this->assertProblem($r, 503, 'busy');
         $this->assertSame('5', $this->header($r, 'Retry-After'));

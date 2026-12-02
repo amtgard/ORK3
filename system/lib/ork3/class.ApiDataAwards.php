@@ -76,7 +76,7 @@ class ApiDataAwards extends Ork3
      *      exists and belongs to the recipient's kingdom family (their kingdom's root and its principalities); the giver
      *      exists; the place exists (a park's kingdom is derived from the park; an event may be of any kingdom, and the
      *      handler has already required that the caller may see it).
-     *   1. a NAMED LOCK per honor, `ork:grant:<recipient>:<kingdom award>:<rank>` (GET_LOCK, LOCK_WAIT seconds; for a
+     *   1. a NAMED LOCK per honor, `ork:<database>:grant:<recipient>:<kingdom award>:<rank>` (`ApiNamedLock::lock_name`) (GET_LOCK, LOCK_WAIT seconds; for a
      *      grant from a recommendation also the recommendation's own rank, taken in sorted order), held until the end.
      *      `ork_recommendations` is MyISAM, so row locks and rollback do not exist for it: the named lock is what
      *      serialises two grants of the same honor. Not granted in time: `Busy` (503). Every grant takes it.
@@ -167,7 +167,7 @@ class ApiDataAwards extends Ork3
     /** The named lock that serialises grants of one honor (recipient, kingdom award, rank). Public for the tests. */
     public static function grant_lock_name(int $recipient, int $ka_id, int $rank): string
     {
-        return 'ork:grant:' . $recipient . ':' . $ka_id . ':' . $rank;
+        return ApiNamedLock::lock_name('grant:' . $recipient . ':' . $ka_id . ':' . $rank);
     }
 
     /** Steps 2 to 5 of grant_with_reconciliation, under the honor lock(s). */
@@ -629,37 +629,16 @@ class ApiDataAwards extends Ork3
         return $rs->CurrentFieldSet();
     }
 
-    /**
-     * GET_LOCK with LOCK_WAIT seconds; false when not granted in time. Named locks belong to the connection, and the
-     * `finally` in grant_with_reconciliation releases them. The connection is per request today; if it ever became
-     * persistent (PDO::ATTR_PERSISTENT), a lock leaked by a crash before that `finally` would survive the request and,
-     * being re-entrant for its holder, be held by that FPM worker: its own later grants would pass while every other
-     * worker waited and answered 503 until the worker died.
-     */
+    /** GET_LOCK with LOCK_WAIT seconds through the shared `ApiNamedLock` (released by `unlock_all` in `finally`). */
     private function lock(string $name): bool
     {
-        $this->db->Clear();
-        $this->db->lname = $name;
-        $rs = $this->db->DataSet('SELECT GET_LOCK(:lname, ' . (int)self::LOCK_WAIT . ') AS got');
-        $this->assertOk($rs, 'lock');
-        return $rs && $rs->Next() && (int)$rs->CurrentFieldSet()['got'] === 1;
+        return (new ApiNamedLock())->acquire_lock($name, (int)self::LOCK_WAIT);
     }
 
     /** Releases the named locks; never throws (it runs in `finally`, after a grant may already be durable). */
     private function unlock_all(array $names): void
     {
-        foreach (array_reverse($names) as $name) {
-            try {
-                $this->db->Clear();
-                $this->db->lname = (string)$name;
-                $rs = $this->db->DataSet('SELECT RELEASE_LOCK(:lname) AS released');
-                if ($rs) {
-                    $rs->Next();
-                }
-            } catch (\Throwable $e) {
-                error_log('ApiDataAwards: RELEASE_LOCK(' . $name . ') failed: ' . $e->getMessage());
-            }
-        }
+        (new ApiNamedLock())->release_all($names);
     }
 
     private static function busy(): array
