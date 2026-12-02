@@ -98,7 +98,7 @@ class ApiDataQualAttempts extends Ork3
      * Stores a new open attempt for the served questions, replacing the player's earlier one at this kingdom's test, and returns
      * its id (read back by the unique player, kingdom and type, never `LAST_INSERT_ID`), 0 when it could not be written.
      * `$served` is a list of `['qual_question_id' => int, 'answer_mode' => 'single'|'multi', 'answer_ids' => list<int>]` in the
-     * order served. Callers hold the player's lock.
+     * order served. Callers hold the player's lock. Answers locked in by a check on the replaced attempt carry over.
      *
      * @param list<array{qual_question_id:int,answer_mode:string,answer_ids:list<int>}> $served
      */
@@ -112,11 +112,18 @@ class ApiDataQualAttempts extends Ork3
             $answers[(string)$qid] = ['mode' => $s['answer_mode'] === 'multi' ? 'multi' : 'single', 'answer_ids' => array_values(array_map('intval', $s['answer_ids']))];
         }
         $key = ['pid' => $player_id, 'kid' => $kingdom_id, 'tt' => $type];
+        // A check locks an answer in until the player submits (fix round C-1): the replaced attempt's locks carry over whole, so
+        // starting again never frees a question whose key a check revealed.
+        $locks = [];
+        foreach ($this->fetch_rows('SELECT checked_answers FROM ' . DB_PREFIX . 'qual_open_attempt WHERE player_id = :pid AND kingdom_id = :kid AND test_type = :tt', $key, 'open_attempt') as $old) {
+            $locks = self::decode_checked((string)$old['checked_answers']);
+        }
+        $used = count(array_intersect($ids, array_keys($locks)));
         $this->run('DELETE FROM ' . DB_PREFIX . 'qual_open_attempt WHERE player_id = :pid AND kingdom_id = :kid AND test_type = :tt', $key, 'open_attempt');
         $this->run(
-            'INSERT INTO ' . DB_PREFIX . 'qual_open_attempt (player_id, kingdom_id, test_type, question_ids, served_answers, checks_used, created_at, expires_at)'
-            . ' VALUES (:pid, :kid, :tt, :qids, :served, 0, NOW(), NOW() + INTERVAL ' . (int)self::TTL_HOURS . ' HOUR)',
-            $key + ['qids' => json_encode($ids), 'served' => json_encode($answers)],
+            'INSERT INTO ' . DB_PREFIX . 'qual_open_attempt (player_id, kingdom_id, test_type, question_ids, served_answers, checked_answers, checks_used, created_at, expires_at)'
+            . ' VALUES (:pid, :kid, :tt, :qids, :served, :checked, :used, NOW(), NOW() + INTERVAL ' . (int)self::TTL_HOURS . ' HOUR)',
+            $key + ['qids' => json_encode($ids), 'served' => json_encode($answers), 'checked' => self::encode_checked($locks), 'used' => $used],
             'open_attempt'
         );
         $rows = $this->fetch_rows(
@@ -129,7 +136,8 @@ class ApiDataQualAttempts extends Ork3
 
     /**
      * An open attempt: `qual_open_attempt_id`, `player_id`, `kingdom_id`, `test_type`, `question_ids` (list<int>, served order),
-     * `served` (qual_question_id => ['mode', 'answer_ids']), `checks_used`, `expires_at` (UTC, `Y-m-d\TH:i:s\Z`, from the seconds left on the database
+     * `served` (qual_question_id => ['mode', 'answer_ids']), `checked` (qual_question_id => sorted list<int>: answers locked in by a
+     * check; may name questions of a replaced attempt), `checks_used`, `expires_at` (UTC, `Y-m-d\TH:i:s\Z`, from the seconds left on the database
      * clock, so the two clocks' zones never meet) and `expired` (judged by the database clock); null for an unknown id.
      *
      * @return array<string,mixed>|null
@@ -137,7 +145,7 @@ class ApiDataQualAttempts extends Ork3
     public function load_open_attempt(int $qual_open_attempt_id): ?array
     {
         $rows = $this->fetch_rows(
-            'SELECT qual_open_attempt_id, player_id, kingdom_id, test_type, question_ids, served_answers, checks_used,'
+            'SELECT qual_open_attempt_id, player_id, kingdom_id, test_type, question_ids, served_answers, checked_answers, checks_used,'
             . ' TIMESTAMPDIFF(SECOND, NOW(), expires_at) AS seconds_left'
             . ' FROM ' . DB_PREFIX . 'qual_open_attempt WHERE qual_open_attempt_id = :id',
             ['id' => $qual_open_attempt_id],
@@ -158,6 +166,8 @@ class ApiDataQualAttempts extends Ork3
             'test_type' => (string)$r['test_type'],
             'question_ids' => array_values(array_map('intval', (array)json_decode((string)$r['question_ids'], true))),
             'served' => $served,
+            'checked' => self::decode_checked((string)$r['checked_answers']),
+            'checked_raw' => (string)$r['checked_answers'],
             'checks_used' => (int)$r['checks_used'],
             'expires_at' => gmdate('Y-m-d\\TH:i:s\\Z', time() + (int)$r['seconds_left']),
             'expired' => (int)$r['seconds_left'] <= 0,
@@ -186,14 +196,15 @@ class ApiDataQualAttempts extends Ork3
      *   1. the attempt is the player's (-1 otherwise, also once it is closed), not expired (3), the test is still switched on (3)
      *      and the player is not a Legend (5);
      *   2. the answers cover exactly the served questions, each once, picking only that question's served options (one for
-     *      `single`, one or more for `multi`): otherwise 4 on `body.answers`, and nothing changes;
+     *      `single`, one or more for `multi`), and a question whose answer a check locked in carries exactly that pick:
+     *      otherwise 4 on `body.answers`, and nothing changes;
      *   3. every served question still has the options and mode it was served with (a manager's edit that replaced its options
      *      or changed its mode voids the attempt: 3, nothing spent; a text-only edit keeps the ids and grades as served);
-     *   4. one attempt is consumed by a conditional upsert, refused (3) once the limit is reached, even when spent elsewhere
-     *      after this attempt opened;
-     *   5. the open attempt is closed (only one caller can), then the domain scores it (`scoreTest`), counts the per-question
+     *   4. the open attempt is closed: its atomic DELETE picks the one caller that proceeds (-1 for any other);
+     *   5. one attempt is consumed by a conditional upsert, refused (3) once the limit is reached, even when spent elsewhere
+     *      after this attempt opened; then the domain scores it (`scoreTest`), counts the per-question
      *      statistics, records the attempt with its snapshot (`recordAttempt`) and, on a pass, the kingdom's result
-     *      (`recordResult`);
+     *      (`recordResult`). If the record fails (0) the attempt spent is refunded and the answer is 1;
      *   6. the qualification flag is synced (`syncMundaneQual`) only when the player's home kingdom is in the test kingdom's
      *      family.
      *
@@ -224,6 +235,13 @@ class ApiDataQualAttempts extends Ork3
                     return $problem;
                 }
                 $given[$qid] = array_values(array_unique(array_map('intval', (array)$a['qual_answer_ids'])));
+                if (isset($row['checked'][$qid])) {
+                    $pick = $given[$qid];
+                    sort($pick);
+                    if ($pick !== $row['checked'][$qid]) {
+                        return self::invalid('body.answers', 'An answer you checked is locked in: submit the option you checked for that question.');
+                    }
+                }
             }
             if (count($given) !== count($row['question_ids'])) {
                 return self::invalid('body.answers', 'Answer every question this attempt served.');
@@ -234,11 +252,12 @@ class ApiDataQualAttempts extends Ork3
                 return self::fail(3, self::CHANGED);
             }
             $cfg = $qt->getConfig($kingdom_id, $type);
-            if (!$this->consume_attempt($player_id, $kingdom_id, $type, (int)$cfg['MaxRetakes'])) {
-                return self::fail(3, self::RETAKES_SPENT);
-            }
+            // Close first: the atomic DELETE picks the one submission that proceeds; only the winner spends an attempt.
             if (!$this->close_attempt($qual_open_attempt_id, $player_id)) {
                 return self::fail(-1, 'Attempt not found');
+            }
+            if (!$this->consume_attempt($player_id, $kingdom_id, $type, (int)$cfg['MaxRetakes'])) {
+                return self::fail(3, self::RETAKES_SPENT);
             }
             // In the order served: the snapshot keeps the presentation order. Scalar for single, list for multi (scoreTest's shape).
             $submitted = [];
@@ -248,8 +267,9 @@ class ApiDataQualAttempts extends Ork3
             $score = $qt->scoreTest($key, $submitted);
             $qt->recordQuestionStats($key, $submitted);
             $passed = $score['score_percent'] >= (int)$cfg['PassPercent'];
-            $attempt_id = (int)$qt->recordAttempt($player_id, $kingdom_id, $type, $score['score_percent'], (int)$cfg['PassPercent'], $passed, $submitted, (string)($cfg['RulesVersion'] ?? ''));
+            $attempt_id = $this->record_attempt($qt, $player_id, $kingdom_id, $type, (int)$score['score_percent'], (int)$cfg['PassPercent'], $passed, $submitted, (string)($cfg['RulesVersion'] ?? ''));
             if ($attempt_id <= 0) {
+                $this->refund_attempt($player_id, $kingdom_id, $type);
                 return self::fail(1, 'The attempt could not be recorded.');
             }
             $synced = false;
@@ -282,9 +302,10 @@ class ApiDataQualAttempts extends Ork3
     /**
      * Checks one answer inside the player's open attempt (the website's `checkanswer`, which is an open oracle there). Only for a
      * kingdom that shows the correct answers on a missed question (3 otherwise), only for a served question and its served
-     * options (4), only while the attempt is open and unchanged (-1 / 3), and within a budget of one check per served question,
-     * consumed by a conditional update whose affected-row count decides (3 once spent). A check never closes the attempt or
-     * counts toward the question statistics. `Detail`: `qual_question_id`, `correct`, `correct_answer_ids`, `checks_remaining`.
+     * options (4), only while the attempt is open and unchanged (-1 / 3), and once per question (3 for a second check). A check
+     * IS the answer, as on the website ("Answer locked in"): the pick is stored on the attempt (a compare-and-set whose
+     * affected-row count decides), submit must carry exactly that pick for the question, and starting the test again keeps the
+     * lock until the player submits. A check never closes the attempt or counts toward the question statistics. `Detail`: `qual_question_id`, `correct`, `correct_answer_ids`, `checks_remaining`.
      *
      * @param list<int> $answer_ids
      * @return array{Status:int,Error:string,Detail:mixed}
@@ -305,6 +326,9 @@ class ApiDataQualAttempts extends Ork3
             if (!isset($row['served'][$question_id])) {
                 return self::invalid('body.qual_question_id', 'That question is not part of this attempt.');
             }
+            if (isset($row['checked'][$question_id])) {
+                return self::fail(3, 'You already checked this question; that answer is locked in.');
+            }
             $problem = $this->picked_problem($row, $question_id, $answer_ids, 'body.qual_answer_ids');
             if ($problem !== null) {
                 return $problem;
@@ -313,16 +337,20 @@ class ApiDataQualAttempts extends Ork3
             if ($key === null) {
                 return self::fail(3, self::CHANGED);
             }
-            $budget = count($row['question_ids']);
-            $spent = $this->run(
-                'UPDATE ' . DB_PREFIX . 'qual_open_attempt SET checks_used = checks_used + 1 WHERE qual_open_attempt_id = :id AND checks_used < :budget',
-                ['id' => $qual_open_attempt_id, 'budget' => $budget],
+            $given = array_values(array_unique(array_map('intval', $answer_ids)));
+            sort($given);
+            $locks = $row['checked'];
+            $locks[$question_id] = $given;
+            // Compare-and-set on the stored locks: the one check that changes them proceeds (affected rows decide).
+            $stored = $this->run(
+                'UPDATE ' . DB_PREFIX . 'qual_open_attempt SET checks_used = checks_used + 1, checked_answers = :new'
+                . ' WHERE qual_open_attempt_id = :id AND checked_answers = :old',
+                ['id' => $qual_open_attempt_id, 'new' => self::encode_checked($locks), 'old' => $row['checked_raw']],
                 'check_answer'
             );
-            if ($spent !== 1) {
-                return self::fail(3, 'You have used every answer check this attempt allows.');
+            if ($stored !== 1) {
+                return self::fail(3, 'Another check of this attempt was running; try again.');
             }
-            $given = array_values(array_unique(array_map('intval', $answer_ids)));
             $score = $qt->scoreTest($key, [$question_id => $row['served'][$question_id]['mode'] === 'multi' ? $given : $given[0]]);
             $correct = $key[$question_id]['AnswerIds'];
             sort($correct);
@@ -330,7 +358,7 @@ class ApiDataQualAttempts extends Ork3
                 'qual_question_id' => $question_id,
                 'correct' => (int)$score['correct'] === 1,
                 'correct_answer_ids' => array_values(array_map('intval', $correct)),
-                'checks_remaining' => max(0, $budget - (int)$row['checks_used'] - 1),
+                'checks_remaining' => count(array_diff($row['question_ids'], array_keys($locks))),
             ]);
         });
     }
@@ -341,22 +369,38 @@ class ApiDataQualAttempts extends Ork3
      * Files a player's report against a question through `QualTest::reportQuestion` (the reporter is the player, never an
      * input). Only a question the player was served (in an open attempt, or in an attempt they submitted) may be reported, as
      * the website's take and review pages are the only places a report starts; any other id, existing or not, is -1. A blank
-     * `comment` with reason `other` is 4. The domain trims the comment, folds line breaks and cuts it to 500 characters.
+     * `comment` with reason `other` is 4. One report per question each time it is served: a repeat since the latest serving (the
+     * open attempt's start, or the latest submitted attempt that held it) answers 0 and files nothing. The domain trims the comment, folds line breaks and cuts it to 500 characters.
      *
      * @return array{Status:int,Error:string,Detail:mixed}
      */
     public function report_question(int $player_id, int $question_id, string $reason, string $comment): array
     {
-        if (!$this->was_served($player_id, $question_id)) {
-            return self::fail(-1, 'Question not found');
-        }
         if ($reason === 'other' && trim($comment) === '') {
+            if ($this->served_at($player_id, $question_id) === null) {
+                return self::fail(-1, 'Question not found');
+            }
             return self::invalid('body.comment', 'Say what is wrong with the question.');
         }
-        if (!(new QualTest())->reportQuestion($question_id, $player_id, $reason, $comment)) {
-            return self::fail(1, 'The report could not be filed.');
-        }
-        return self::ok(null);
+        return $this->with_lock($player_id, function () use ($player_id, $question_id, $reason, $comment): array {
+            $since = $this->served_at($player_id, $question_id);
+            if ($since === null) {
+                return self::fail(-1, 'Question not found');
+            }
+            // One report per question each time it is served (fix round M-4): a repeat files nothing and answers as a success.
+            $repeat = $this->fetch_rows(
+                'SELECT 1 AS seen FROM ' . DB_PREFIX . 'qual_report WHERE qual_question_id = :qid AND player_id = :pid AND created_at >= :since LIMIT 1',
+                ['qid' => $question_id, 'pid' => $player_id, 'since' => $since],
+                'report_repeat'
+            );
+            if ($repeat !== []) {
+                return self::ok(null);
+            }
+            if (!(new QualTest())->reportQuestion($question_id, $player_id, $reason, $comment)) {
+                return self::fail(1, 'The report could not be filed.');
+            }
+            return self::ok(null);
+        });
     }
 
     // ---------------------------------------------------------------- shared checks
@@ -497,20 +541,29 @@ class ApiDataQualAttempts extends Ork3
         return $home !== [] && in_array((int)$home[0]['kingdom_id'], (new ApiDataQualTests())->kingdom_family($kingdom_id), true);
     }
 
-    /** True when the question was served to the player: in one of their open attempts, or in an attempt they submitted. */
-    private function was_served(int $player_id, int $question_id): bool
+    /**
+     * When the question was last served to the player (database clock, `Y-m-d H:i:s`): the start of an open attempt that holds
+     * it, or the latest attempt they submitted that held it; null when it never was.
+     */
+    private function served_at(int $player_id, int $question_id): ?string
     {
-        foreach ($this->fetch_rows('SELECT question_ids FROM ' . DB_PREFIX . 'qual_open_attempt WHERE player_id = :pid', ['pid' => $player_id], 'was_served') as $r) {
+        $latest = null;
+        foreach ($this->fetch_rows('SELECT question_ids, created_at FROM ' . DB_PREFIX . 'qual_open_attempt WHERE player_id = :pid', ['pid' => $player_id], 'served_at') as $r) {
             if (in_array($question_id, array_map('intval', (array)json_decode((string)$r['question_ids'], true)), true)) {
-                return true;
+                $latest = max((string)$latest, (string)$r['created_at']);
             }
         }
-        return $this->fetch_rows(
-            'SELECT 1 AS seen FROM ' . DB_PREFIX . 'qual_attempt_answer aa JOIN ' . DB_PREFIX . 'qual_attempt a ON a.qual_attempt_id = aa.qual_attempt_id'
-            . ' WHERE aa.qual_question_id = :qid AND a.player_id = :pid LIMIT 1',
+        $done = $this->fetch_rows(
+            'SELECT MAX(a.taken_at) AS taken FROM ' . DB_PREFIX . 'qual_attempt_answer aa JOIN ' . DB_PREFIX . 'qual_attempt a ON a.qual_attempt_id = aa.qual_attempt_id'
+            . ' WHERE aa.qual_question_id = :qid AND a.player_id = :pid',
             ['qid' => $question_id, 'pid' => $player_id],
-            'was_served'
-        ) !== [];
+            'served_at'
+        );
+        $taken = (string)($done[0]['taken'] ?? '');
+        if ($taken !== '') {
+            $latest = max((string)$latest, $taken);
+        }
+        return $latest;
     }
 
     /**
@@ -540,6 +593,53 @@ class ApiDataQualAttempts extends Ork3
         return self::LOCK_WAIT;
     }
 
+    /**
+     * Records the completed attempt through `QualTest::recordAttempt` (its id, or 0 when it failed). A seam: a test overrides it to
+     * show the refund.
+     *
+     * @param array<int,int|list<int>> $submitted
+     */
+    protected function record_attempt(QualTest $qt, int $player_id, int $kingdom_id, string $type, int $score, int $pass, bool $passed, array $submitted, string $rules): int
+    {
+        return (int)$qt->recordAttempt($player_id, $kingdom_id, $type, $score, $pass, $passed, $submitted, $rules);
+    }
+
+    /** Gives back the attempt `consume_attempt` spent when the record then failed (conditional: never below zero). */
+    private function refund_attempt(int $player_id, int $kingdom_id, string $type): void
+    {
+        $this->run(
+            'UPDATE ' . DB_PREFIX . 'qual_retake SET retake_count = retake_count - 1 WHERE player_id = :pid AND kingdom_id = :kid AND test_type = :tt AND retake_count > 0',
+            ['pid' => $player_id, 'kid' => $kingdom_id, 'tt' => $type],
+            'refund_attempt'
+        );
+    }
+
+    /** @return array<int,list<int>> qual_question_id => sorted answer ids, from the stored JSON ('' or junk is none) */
+    private static function decode_checked(string $json): array
+    {
+        $out = [];
+        foreach ((array)json_decode($json, true) as $qid => $ids) {
+            $list = array_values(array_unique(array_map('intval', (array)$ids)));
+            sort($list);
+            if ((int)$qid > 0 && $list !== []) {
+                $out[(int)$qid] = $list;
+            }
+        }
+        ksort($out);
+        return $out;
+    }
+
+    /** @param array<int,list<int>> $locks */
+    private static function encode_checked(array $locks): string
+    {
+        ksort($locks);
+        $out = [];
+        foreach ($locks as $qid => $ids) {
+            $out[(string)$qid] = array_values($ids);
+        }
+        return $out === [] ? '{}' : (string)json_encode($out);
+    }
+
     /** True while the player is under the kingdom's attempt limit (no limit when it is 0). */
     private function has_attempts_left(QualTest $qt, int $player_id, int $kingdom_id, string $type, int $max): bool
     {
@@ -547,7 +647,7 @@ class ApiDataQualAttempts extends Ork3
     }
 
     /**
-     * Answer checks left on an open attempt: one per served question, and none unless the kingdom's settings show the correct
+     * Answer checks left on an open attempt: one per served question not yet locked in by a check, and none unless the kingdom's settings show the correct
      * answers on a missed question (`show_correct_on_incorrect`).
      *
      * @param array<string,mixed> $row
@@ -558,7 +658,7 @@ class ApiDataQualAttempts extends Ork3
         if (empty($cfg['ShowCorrectOnIncorrect'])) {
             return 0;
         }
-        return max(0, count($row['question_ids']) - (int)$row['checks_used']);
+        return count(array_diff($row['question_ids'], array_keys($row['checked'])));
     }
 
     // ---------------------------------------------------------------- helpers

@@ -122,6 +122,27 @@ final class QualTakeReportTest extends ApiTestCase
         $this->assertCount(1, $this->reports($w->q1));
     }
 
+    public function testOneReportPerQuestionEachTimeItIsServed(): void
+    {
+        $w = $this->w;
+        $this->open($w->target);
+        $this->assertSame(204, $this->report($w->target, $w->q1, ['reason' => 'wording'])->status);
+        // A repeat (any reason) against the same serving answers 204 and files nothing.
+        $this->assertSame(204, $this->report($w->target, $w->q1, ['reason' => 'outdated'])->status);
+        $this->assertSame(204, $this->report($w->target, $w->q1, ['reason' => 'other', 'comment' => 'again'])->status);
+        $this->assertCount(1, $this->reports($w->q1));
+        $this->assertSame(204, $this->report($w->target, $w->q2, ['reason' => 'wording'])->status, 'another question is its own report');
+        $this->assertCount(1, $this->reports($w->q2));
+        // Served again later (a new attempt after the report), the player may report it once more.
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "qual_report SET created_at = NOW() - INTERVAL 1 HOUR WHERE player_id = {$w->target}");
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "qual_open_attempt SET created_at = NOW() - INTERVAL 2 HOUR WHERE player_id = {$w->target}");
+        $this->assertSame(204, $this->report($w->target, $w->q1, ['reason' => 'wording'])->status);
+        $this->assertCount(1, $this->reports($w->q1), 'the same serving still allows one');
+        $this->open($w->target);
+        $this->assertSame(204, $this->report($w->target, $w->q1, ['reason' => 'correct'])->status);
+        $this->assertCount(2, $this->reports($w->q1));
+    }
+
     public function testAnActingKeyReportsAsItsOwner(): void
     {
         $w = $this->w;

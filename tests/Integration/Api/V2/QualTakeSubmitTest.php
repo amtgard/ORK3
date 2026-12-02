@@ -381,25 +381,95 @@ final class QualTakeSubmitTest extends ApiTestCase
         $this->assertSame(0, (int) $this->t->openRows($w->target)[0]['checks_used']);
     }
 
-    public function testAChecksSaysWhetherAnAnswerIsRightWithinTheBudget(): void
+    public function testAChecksSaysWhetherAnAnswerIsRightAndLocksItIn(): void
     {
         $w = $this->w;
         $this->t->settings(['show_correct_on_incorrect' => 1]);
         $a = $this->open($w->target);
         $id = $a['qual_open_attempt_id'];
-        $r = $this->check($w->target, $id, $w->q1, [$this->t->wrong($w->q1)[0]]);
+        $wrong = $this->t->wrong($w->q1)[0];
+        $r = $this->check($w->target, $id, $w->q1, [$wrong]);
         $this->assertSame(200, $r->status, (string) $r->body);
         $this->assertMatchesSchema($r, 'QualAnswerCheck');
         $d = $this->json($r)['data'];
         $this->assertSame([$w->q1, false, $this->t->key($w->q1), 1], [$d['qual_question_id'], $d['correct'], $d['correct_answer_ids'], $d['checks_remaining']]);
+        $this->assertSame([(string) $w->q1 => [$wrong]], json_decode((string) $this->t->openRows($w->target)[0]['checked_answers'], true), 'the pick is stored');
+        // A second check of the same question is refused: the first one locked the answer in.
+        $again = $this->check($w->target, $id, $w->q1, [$this->t->key($w->q1)[0]]);
+        $this->assertProblem($again, 409, 'conflict');
+        $this->assertStringNotContainsString('correct_answer_ids', (string) $again->body);
         $d = $this->json($this->check($w->target, $id, $w->q2, $this->t->key($w->q2)))['data'];
         $this->assertSame([true, 0], [$d['correct'], $d['checks_remaining']]);
-        $over = $this->check($w->target, $id, $w->q1, [$this->t->key($w->q1)[0]]);
-        $this->assertProblem($over, 409, 'conflict');
-        $this->assertStringNotContainsString('correct_answer_ids', (string) $over->body);
-        $this->assertSame(2, (int) $this->t->openRows($w->target)[0]['checks_used'], 'the budget is never exceeded');
+        $this->assertSame(2, (int) $this->t->openRows($w->target)[0]['checks_used'], 'one check per question, never more');
         $this->assertNothingRecorded($w->target);
-        $this->assertSame(201, $this->submit($w->target, $id, $this->answers($a))->status, 'checks do not close the attempt');
+        // Checks do not close the attempt; the locked picks are what gets submitted and graded.
+        $r = $this->submit($w->target, $id, $this->answers($a, [$w->q1]));
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $this->assertSame([1, false], [$this->json($r)['data']['correct'], $this->json($r)['data']['passed']]);
+    }
+
+    public function testACheckedWrongAnswerCannotBeSwappedForTheRevealedKey(): void
+    {
+        $w = $this->w;
+        $this->t->settings(['show_correct_on_incorrect' => 1]);
+        $a = $this->open($w->target);
+        $id = $a['qual_open_attempt_id'];
+        // Check every question wrongly: each check reveals the key ...
+        foreach ([$w->q1, $w->q2] as $q) {
+            $this->assertSame(200, $this->check($w->target, $id, $q, [$this->t->wrong($q)[0]])->status);
+        }
+        // ... and submitting the revealed keys is refused, with nothing recorded or spent.
+        $r = $this->submit($w->target, $id, $this->answers($a));
+        $this->assertProblem($r, 422, 'validation_failed');
+        $this->assertContains('body.answers', array_column($this->json($r)['errors'] ?? [], 'field'));
+        $this->assertNothingRecorded($w->target);
+        $this->assertCount(1, $this->t->openRows($w->target), 'the attempt stays open with its locks');
+        // Submitting the locked picks grades them as missed, and qualifies nothing.
+        $r = $this->submit($w->target, $id, $this->answers($a, [$w->q1, $w->q2]));
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $d = $this->json($r)['data'];
+        $this->assertSame([0, 0, false, false, null], [$d['correct'], $d['score_percent'], $d['passed'], $d['qualification_updated'], $d['qualified_until']]);
+        $this->assertNull($this->t->result($w->target));
+        $this->assertSame(0, $this->t->qualification($w->target)['reeve_qualified']);
+    }
+
+    public function testACheckedAnswerStaysLockedWhenTheTestIsStartedAgain(): void
+    {
+        $w = $this->w;
+        $this->t->settings(['show_correct_on_incorrect' => 1]);
+        $a = $this->open($w->target);
+        $this->assertSame(200, $this->check($w->target, $a['qual_open_attempt_id'], $w->q1, [$this->t->wrong($w->q1)[0]])->status);
+        // Starting again draws afresh (here the same two questions: the bank holds two), but the lock and its spent check carry over.
+        $b = $this->open($w->target);
+        $this->assertSame(1, $b['checks_remaining']);
+        $this->assertProblem($this->check($w->target, $b['qual_open_attempt_id'], $w->q1, [$this->t->key($w->q1)[0]]), 409, 'conflict');
+        $this->assertProblem($this->submit($w->target, $b['qual_open_attempt_id'], $this->answers($b)), 422, 'validation_failed');
+        $this->assertNothingRecorded($w->target);
+        $r = $this->submit($w->target, $b['qual_open_attempt_id'], $this->answers($b, [$w->q1]));
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $this->assertFalse($this->json($r)['data']['passed']);
+        // A submission clears the locks: the next attempt starts with none.
+        $c = $this->open($w->target);
+        $this->assertSame(2, $c['checks_remaining']);
+    }
+
+    public function testAFailedRecordRefundsTheAttempt(): void
+    {
+        $w = $this->w;
+        $this->fx->insert('qual_retake', ['player_id' => $w->target, 'kingdom_id' => $w->k, 'test_type' => 'reeve', 'retake_count' => 1]);
+        $a = $this->open($w->target);
+        $data = new class () extends ApiDataQualAttempts {
+            protected function record_attempt(QualTest $qt, int $player_id, int $kingdom_id, string $type, int $score, int $pass, bool $passed, array $submitted, string $rules): int
+            {
+                return 0;
+            }
+        };
+        $r = $data->submit_attempt($w->target, $a['qual_open_attempt_id'], $this->answers($a));
+        $this->assertSame(1, $r['Status']);
+        $this->assertSame(1, $this->t->retakes($w->target), 'the attempt spent for the failed record is refunded');
+        $this->assertSame([], $this->t->attempts($w->target));
+        $this->assertNull($this->t->result($w->target));
+        $this->assertSame(0, $this->t->qualification($w->target)['reeve_qualified']);
     }
 
     public function testACheckOnlyCoversTheServedQuestionsAndOptions(): void

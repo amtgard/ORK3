@@ -30,10 +30,11 @@ use Ork\Api\V2\Support\Values;
  *                    attempt (affected rows), scoreTest, recordQuestionStats (void), recordAttempt (id or 0), recordResult
  *                    (expiry or null), syncMundaneQual (void): 0 -> 201; -1 (unknown, someone else's, already closed) -> 404;
  *                    3 (expired, switched off, a served question changed, attempts used up, lock busy) -> 409; 4 (not exactly
- *                    the served questions and options) -> 422 on body.answers; 5 -> 403; recordAttempt 0 -> 500.
- *   check_answer     getConfig, getCorrectAnswers, scoreTest, the conditional raise of checks_used (affected rows): 0 -> 200;
- *                    -1 -> 404; 3 (expired, checks not offered, changed, budget spent, lock busy) -> 409; 4 -> 422; 5 -> 403.
- *   report_question  QualTest::reportQuestion (bool): 0 -> 204; -1 (never served to the reporter, or unknown) -> 404;
+ *                    the served questions and options, or not the locked pick of a checked question) -> 422 on body.answers; 5 -> 403;
+ *                    recordAttempt 0 -> 500 after refunding the attempt spent.
+ *   check_answer     getConfig, getCorrectAnswers, scoreTest, the compare-and-set storing the pick (affected rows): 0 -> 200;
+ *                    -1 -> 404; 3 (expired, checks not offered, already checked, changed, busy) -> 409; 4 -> 422; 5 -> 403.
+ *   report_question  QualTest::reportQuestion (bool): 0 -> 204 (also a repeat since the latest serving, which files nothing); -1 (never served to the reporter, or unknown) -> 404;
  *                    4 (`other` without a comment) -> 422; false -> 500.
  * Domain request keys sent (P3-12): getConfig / getRetakeCount / getQuestionsForTest / recordAttempt / recordResult
  * `kingdom_id`, `test_type` (from the path on open, from the open attempt's own row afterwards, never a body), `player_id` and
@@ -115,7 +116,8 @@ final class QualTakeResource
         operationId: 'createQualOpenAttemptAnswer',
         summary: 'Submit your answers to a test',
         description: 'Grades your open attempt and records it. Send one entry for every question the attempt served, and no other, picking only that question\'s '
-            . 'served options (exactly one for `single`, one or more for `multi`, all or nothing); anything else is 422 and spends nothing. Submitting spends one of '
+            . 'served options (exactly one for `single`, one or more for `multi`, all or nothing), and for a question you checked exactly the options you checked '
+            . '(a check locks the answer in); anything else is 422 and spends nothing. Submitting spends one of '
             . 'the attempts the kingdom allows (409 once they are used up), closes the open attempt and returns the score and the new `qual_attempt_id`; '
             . 'read it with `GET /qual-attempts/{qual_attempt_id}`. A pass records the kingdom\'s result and sets your qualification when the test is your own '
             . 'kingdom\'s, its parent kingdom\'s, or a principality\'s of the same kingdom; another kingdom\'s test leaves your qualification as it was. '
@@ -172,11 +174,13 @@ final class QualTakeResource
     #[OA\Post(
         path: '/v2/qual-open-attempts/{qual_open_attempt_id}/checks',
         operationId: 'createQualOpenAttemptCheck',
-        summary: 'Check one answer before submitting',
-        description: 'Says whether the options you picked for one question of your open attempt are right, and which options are correct. Offered only when the kingdom\'s '
-            . 'test shows the correct answers on a missed question (409 otherwise), for a question served in this attempt and its served options (422 otherwise), '
-            . 'while the attempt is open (409 once expired, 404 once submitted). Each check spends one of a budget equal to the number of questions served '
-            . '(`checks_remaining`; 409 once spent). A check changes nothing else: the attempt stays open and no statistics are counted. '
+        summary: 'Lock in and check one answer',
+        description: 'Locks in your answer to one question of your open attempt and says whether it is right, and which options are correct. A check IS your answer, '
+            . 'as on the website ("Answer locked in"): each question can be checked once (409 for a second check), and when you submit, that question must carry '
+            . 'exactly the options you checked (422 otherwise) and is graded on them. Starting the test again keeps the lock until you submit. '
+            . 'Offered only when the kingdom\'s test shows the correct answers on a missed question (409 otherwise), for a question served in this attempt and its '
+            . 'served options (422 otherwise), while the attempt is open (409 once expired, 404 once submitted). `checks_remaining` counts the served questions '
+            . 'not yet locked in. A check does not close the attempt and counts no statistics. '
             . 'Only the player who opened the attempt, with their own session, may check it; anyone else gets 404, and a key that acts as its owner gets 403.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/QualOpenAttemptId')],
@@ -216,7 +220,8 @@ final class QualTakeResource
         operationId: 'createQualQuestionReport',
         summary: 'Report a problem with a test question',
         description: 'Tells the kingdom\'s test managers that a question you were asked is unclear, marked wrong or out of date. You may report a question served to you, '
-            . 'in your open attempt or in an attempt you submitted; any other question, and an unknown id, is 404. Reason `other` needs a `comment`. The report is '
+            . 'in your open attempt or in an attempt you submitted; any other question, and an unknown id, is 404. Reason `other` needs a `comment`. One report per question each time it is served: '
+            . 'a repeat answers 204 and files nothing. The report is '
             . 'filed under your name and shown to the managers; it is not shown back to you. Any signed-in player may report; a key that acts as its owner files it '
             . 'as the owner. An Idempotency-Key is optional and makes a retry file once.',
         security: [['orkKey' => [], 'bearer' => []]],

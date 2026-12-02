@@ -21,7 +21,7 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'pass_percent', type: 'integer', description: 'The score, as a percentage, needed to pass.', example: 80, x: ['ork-visibility' => 'authenticated']),
         new OA\Property(property: 'instructions', type: ['string', 'null'], description: 'The kingdom\'s instructions for the test; null when it has none.', example: 'Open book: keep the Rules of Play beside you.', x: ['ork-visibility' => 'authenticated']),
         new OA\Property(property: 'expires_at', type: 'string', format: 'date-time', description: 'When the attempt stops accepting answers (UTC). Open a new one after that.', example: '2026-12-02T23:00:00Z', x: ['ork-visibility' => 'authenticated']),
-        new OA\Property(property: 'checks_remaining', type: 'integer', description: 'How many answers you may still check before submitting; 0 when the kingdom does not offer checks.', example: 20, x: ['ork-visibility' => 'authenticated']),
+        new OA\Property(property: 'checks_remaining', type: 'integer', description: 'How many served questions you may still check (a check locks that answer in); 0 when the kingdom does not offer checks.', example: 20, x: ['ork-visibility' => 'authenticated']),
         new OA\Property(property: 'questions', type: 'array', description: 'The questions, in the order served.', maxItems: 200, items: new OA\Items(ref: '#/components/schemas/QualOpenAttemptQuestion'), example: [], x: ['ork-visibility' => 'authenticated']),
     ]
 )]
