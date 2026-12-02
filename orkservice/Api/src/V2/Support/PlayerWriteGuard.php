@@ -73,15 +73,16 @@ final class PlayerWriteGuard
 
     /**
      * I-2 (W-01 fix round; stricter than the website): changing ANOTHER player's username, password or email needs
-     * authority covering every grant and officer seat that player holds (ApiDataPlayers::authority_covered: HasAuthority
-     * at each grant's scope with its role, each seat's scope with the seat's role; an ORK admin for this write, i.e. with
-     * admin:write, covers all). A park officer therefore cannot take over a kingdom officer homed in their park.
+     * authority covering every grant and officer seat that player holds. The one implementation is the canonical
+     * ApiDataPlayerModeration::authority_covered (W-02; its docblock is the reference: park and kingdom scopes of each
+     * grant with the grant's role, the global admin row only by an admin with admin:write, seats by role; unit and event
+     * grants and inert rows do not count). A park officer therefore cannot take over a kingdom officer homed in their park.
      *
      * @throws Problem 403 naming $field
      */
     public static function refuseUncoveredGrants(Context $ctx, int $playerId, string $field): void
     {
-        if (!$ctx->domain(\ApiDataPlayers::class)->authority_covered($ctx->actorId(), $playerId)) {
+        if (!$ctx->domain(\ApiDataPlayerModeration::class)->authority_covered($ctx->actorId(), $playerId)) {
             self::forbidden($field, 'This player holds officer authority you do not hold or cover, so only someone who does (or an ORK admin) may change their login or email.');
         }
     }
