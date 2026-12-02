@@ -155,6 +155,175 @@ class ApiDataSurveys extends Ork3
         return ['answers_json' => (string)$rs->answers_json, 'page_index' => (int)$rs->page_index, 'started_at' => (string)$rs->started_at];
     }
 
+    // ==================================================================================================================
+    // Write side (W-18, Phase 3): definition and structure of a survey.
+    //
+    // Every wrapper takes the acting player's id (the domain's actor argument, P3-10), builds a Survey domain object with
+    // `setActor` (activity rows need it, CO-8) and returns the STANDARD flat shape (P3-06): Status 0 ok, -1 not found,
+    // 3 state conflict (409), 4 validation (422), 5 not authorized (403), 1 anything else (500); `Error`/`Detail` carry the
+    // domain's message, `Field` a body field for a 422, `Errors` the per-question problems of an opening. The domain's own
+    // vocabulary is 1 = bad request and 3 = NOT authorized, so a caller must never feed these through a plain orThrow().
+    // The Survey structure writers check no authority (P3-41a): the route's survey.manage policy is the whole gate.
+    // ==================================================================================================================
+
+    /** The domain's messages that mean "the survey is in the wrong state" (409) rather than "your input is wrong" (422). */
+    private const CONFLICT_PREFIXES = [
+        Survey::LOCKED_ERROR,
+        Survey::EDIT_UNAVAILABLE,
+        'Scope is fixed once a survey has opened',
+        'Only a draft survey can be deleted',
+        'This survey has responses and cannot be deleted',
+        'This survey is already ',
+        'A survey that is ',
+        'This survey has been opened, so it cannot go back',
+        'The closing date has passed',
+        'This survey has a bonus credit set up',
+        'This survey gives bonus credits',
+        'A survey needs at least one page',
+        'This survey already has ',
+        'This survey\'s images already use ',
+    ];
+
+    /** A fresh domain object acting as $actor. A seam: the tests override it to make a domain call fail. */
+    protected function survey_domain(int $actor): Survey
+    {
+        $survey = new Survey();
+        $survey->setActor($actor);
+        return $survey;
+    }
+
+    /**
+     * The domain's result in the standard flat vocabulary. A 1 whose text is a known state message is a 3 (409), a "not
+     * found" is -1, any other 1 is a 4 (422); the domain's 3 (denied) is a 5 (403).
+     *
+     * @param array<string,mixed> $r
+     * @return array<string,mixed>
+     */
+    private function std(array $r): array
+    {
+        if (!isset($r['Status']) || is_array($r['Status'])) {
+            return ['Status' => 1, 'Error' => ''];
+        }
+        $status = (int)$r['Status'];
+        $error = (string)($r['Error'] ?? '');
+        unset($r['Status'], $r['Error']);
+        if ($status === 0) {
+            return ['Status' => 0, 'Error' => ''] + $r;
+        }
+        if ($status === 3) {
+            return ['Status' => 5, 'Error' => $error, 'Detail' => $error];
+        }
+        if ($status !== 1) {
+            return ['Status' => 1, 'Error' => $error];
+        }
+        $code = 4;
+        if (preg_match('/ not found\.$/', $error) === 1) {
+            $code = -1;
+        } else {
+            foreach (self::CONFLICT_PREFIXES as $prefix) {
+                if (str_starts_with($error, $prefix)) {
+                    $code = 3;
+                    break;
+                }
+            }
+        }
+        $out = ['Status' => $code, 'Error' => $error, 'Detail' => $error];
+        if (isset($r['Errors']) && is_array($r['Errors'])) {
+            $out['Errors'] = $r['Errors'];
+        }
+        return $out;
+    }
+
+    /** A 422 on one body field, before any domain call. @return array<string,mixed> */
+    private function refuse_field(string $field, string $message): array
+    {
+        return ['Status' => 4, 'Error' => $message, 'Detail' => $message, 'Field' => $field];
+    }
+
+    /** The survey row (any column the domain reads), or null. @return array<string,mixed>|null */
+    public function survey_row(int $survey_id): ?array
+    {
+        return $this->one('SELECT * FROM ' . DB_PREFIX . 'survey WHERE survey_id = :id', ['id' => $survey_id], 'survey_row');
+    }
+
+    /**
+     * Survey::create. Success carries `SurveyId`.
+     *
+     * @return array<string,mixed>
+     */
+    public function create_survey(int $actor, string $scope_type, int $scope_id, string $title): array
+    {
+        return $this->std($this->survey_domain($actor)->create($actor, $scope_type, $scope_id, $title));
+    }
+
+    /**
+     * Survey::update with only the keys sent (the domain leaves an absent key alone, so no read-merge is needed). $f uses the
+     * domain's keys (`Title`, `Description`, ..., `ScopeType`/`ScopeId`). An image that is not the survey's own is a 422 on
+     * the field before the call. Status and the credit category are never keys here: they have their own routes.
+     *
+     * @param array<string,mixed> $f
+     * @return array<string,mixed>
+     */
+    public function update_survey(int $actor, int $survey_id, array $f): array
+    {
+        $fields = ['WelcomeImageId' => 'body.welcome_image_id', 'ThanksImageId' => 'body.thanks_image_id'];
+        foreach ($fields as $key => $field) {
+            if ((int)($f[$key] ?? 0) > 0 && !$this->image_in_survey((int)$f[$key], $survey_id)) {
+                return $this->refuse_field($field, 'That image does not belong to this survey.');
+            }
+        }
+        return $this->std($this->survey_domain($actor)->update($survey_id, $f));
+    }
+
+    /**
+     * Survey::setStatus. A move the transition table refuses is a 3 (409) before any write; an opening the definition
+     * check refuses is a 4 with `Errors` (survey_question_id or `page_<id>` => message).
+     *
+     * @return array<string,mixed>
+     */
+    public function set_status(int $actor, int $survey_id, string $status): array
+    {
+        $row = $this->survey_row($survey_id);
+        if ($row === null) {
+            return ['Status' => -1, 'Error' => 'Survey not found.'];
+        }
+        $refused = Survey::statusTransitionError($row, $status);
+        if ($refused !== null) {
+            return ['Status' => 3, 'Error' => $refused, 'Detail' => $refused];
+        }
+        return $this->std($this->survey_domain($actor)->setStatus($survey_id, $status));
+    }
+
+    /** Survey::cloneSurvey into a new draft owned by the actor. Success carries `SurveyId`. @return array<string,mixed> */
+    public function clone_survey(int $actor, int $survey_id): array
+    {
+        return $this->std($this->survey_domain($actor)->cloneSurvey($survey_id, $actor));
+    }
+
+    /** Survey::delete (a draft with no real responses). @return array<string,mixed> */
+    public function delete_survey(int $actor, int $survey_id): array
+    {
+        return $this->std($this->survey_domain($actor)->delete($survey_id));
+    }
+
+    /**
+     * Survey::clearResults. The count of responses to delete (dry run) or deleted. The respondent is never read: the domain
+     * counts and deletes rows without returning any of them.
+     *
+     * @return array<string,mixed> Success carries `Count` (dry run) or `Cleared`
+     */
+    public function clear_results(int $actor, int $survey_id, bool $dry_run): array
+    {
+        return $this->std($this->survey_domain($actor)->clearResults($survey_id, $actor, $dry_run));
+    }
+
+    // -- ownership checks and row readers for the structure routes (bound queries) -----------------------------------
+
+    public function image_in_survey(int $image_id, int $survey_id): bool
+    {
+        return $this->one('SELECT image_id FROM ' . DB_PREFIX . 'survey_image WHERE image_id = :id AND survey_id = :sid', ['id' => $image_id, 'sid' => $survey_id], 'image_in_survey') !== null;
+    }
+
     /** @return list<array<string,mixed>> */
     private function rows(string $sql, int $survey_id, string $method): array
     {
@@ -167,6 +336,26 @@ class ApiDataSurveys extends Ork3
             $rows[] = $rs->CurrentFieldSet();
         }
         return $rows;
+    }
+
+    /**
+     * One row of a bound query, or null.
+     *
+     * @param array<string,int|string> $params
+     * @return array<string,mixed>|null
+     */
+    private function one(string $sql, array $params, string $method): ?array
+    {
+        $this->db->Clear();
+        foreach ($params as $name => $value) {
+            $this->db->$name = $value;
+        }
+        $rs = $this->db->DataSet($sql);
+        $this->throwOnError($rs, $method);
+        if (!$rs || !$rs->Next()) {
+            return null;
+        }
+        return $rs->CurrentFieldSet();
     }
 
     private function throwOnError($rs, string $method): void

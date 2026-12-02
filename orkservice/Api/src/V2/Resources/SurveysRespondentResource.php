@@ -290,19 +290,7 @@ final class SurveysRespondentResource
     {
         $surveyId = (int) $row['survey_id'];
         $data = $ctx->domain(\ApiDataSurveys::class);
-        $images = [];
-        foreach ($data->survey_images($surveyId) as $img) {
-            $images[(int) $img['image_id']] = SurveyMapping::image($img, $survey);
-        }
-        $options = [];
-        foreach ($data->survey_options($surveyId) as $o) {
-            $options[(int) $o['question_id']][] = $o;
-        }
-        $questions = [];
-        foreach ($data->survey_questions($surveyId) as $q) {
-            $q['options'] = $options[(int) $q['question_id']] ?? [];
-            $questions[] = $q;
-        }
+        ['images' => $images, 'questions' => $questions] = SurveyMapping::load($data, $survey, $surveyId);
         // The runner's stable per-respondent shuffle (SurveyResponse::definitionForRespondent): same seed, same order.
         $seed = (int) crc32($surveyId . '-' . $actor);
         $order = static fn (array $q, array $mapped): array => !empty(SurveyMapping::settings((string) $q['type'], $q['settings'] ?? null)['randomize'])
