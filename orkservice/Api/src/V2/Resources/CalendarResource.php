@@ -13,6 +13,7 @@ use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\Kernel\Tier;
+use Ork\Api\V2\Support\CalendarItemMapping;
 
 /**
  * Calendar family (catalog sections 5 and 8): the range listing, calendar items, and the kingdom and park
@@ -97,24 +98,9 @@ final class CalendarResource
             throw new Problem(404, ErrorCodes::NOT_FOUND, 'Calendar item not found');
         }
         $p = $r->payload();
-        $parkId = $this->id($p['ParkId'] ?? 0);
-        $kingdomId = $this->id($p['KingdomId'] ?? 0);
-        $item = [
-            'calendar_item_id' => $id,
-            'kingdom_id' => $kingdomId,
-            'park_id' => $parkId,
-            'name' => (string) ($p['Name'] ?? ''),
-            'description' => $this->text($p['Description'] ?? null),
-            'all_day' => (int) ($p['AllDay'] ?? 0) === 1,
-            'start' => $this->dt($p['EventStart'] ?? null),
-            'end' => $this->dt($p['EventEnd'] ?? null),
-            'color' => (string) ($p['Color'] ?? '#64748b'),
-            'is_officer_only' => (int) ($p['IsOfficerOnly'] ?? 0) === 1,
-            'is_locals_only' => (int) ($p['IsLocalsOnly'] ?? 0) === 1,
-        ];
-        $subject = $parkId !== null ? Subject::park($parkId) : ($kingdomId !== null ? Subject::kingdom($kingdomId) : Subject::none());
+        $item = CalendarItemMapping::item($id, $p);
 
-        return Result::ok($item, 'CalendarItem', $subject);
+        return Result::ok($item, 'CalendarItem', CalendarItemMapping::subject($item));
     }
 
     #[OA\Get(
