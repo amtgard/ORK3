@@ -577,7 +577,8 @@ class ApiDataEvents extends Ork3
      * Domain request keys sent: Token, AttendanceId (0), EventId (0), EventCalendarDetailId, ParkId, KingdomId (0), MundaneId,
      * ClassId, Date, Credits, Persona (''), Note (''), Online, ReactivateInactive (true). The domain re-checks the caller's authority
      * (event edit, or staff with the attendance flag). Returns the FLAT standard status (the new attendance id in `Detail`); -1 when
-     * the occurrence is not this event's.
+     * the occurrence is not this event's; 3 when the identical sign-in already exists (re-read after the domain's InvalidParameter);
+     * 1 for any other domain refusal of the validated input.
      */
     public function add_occurrence_attendance(string $token, int $event_id, int $occurrence_id, int $player_id, int $class_id, float $credits, bool $online): array
     {
@@ -599,7 +600,7 @@ class ApiDataEvents extends Ork3
             }
         }
         $atPark = (int)($cur['at_park_id'] ?? 0);
-        $r = (new Attendance())->AddAttendance([
+        $r = $this->domain_add_attendance([
             'Token' => $token,
             'AttendanceId' => 0,
             'EventId' => 0,
@@ -615,8 +616,42 @@ class ApiDataEvents extends Ork3
             'Online' => $online ? 1 : 0,
             'ReactivateInactive' => true,
         ]);
+        $flat = self::flat_status($r) + ['Detail' => null];
+        if ((int)$flat['Status'] !== 4) {
+            return $flat;
+        }
+        // CL-P3B: the domain says InvalidParameter both for the row's unique key and for anything else it refuses. Every input
+        // was validated before the call, so only the duplicate, proven by re-reading it, is a conflict; anything else is a failure.
+        if ($this->sign_in_exists($occurrence_id, $player_id, $class_id)) {
+            return ['Status' => 3, 'Error' => 'Conflict', 'Detail' => 'This sign-in is already recorded.'];
+        }
+        error_log('ApiDataEvents::add_occurrence_attendance: the domain refused a validated sign-in: ' . (string)($flat['Detail'] ?? $flat['Error'] ?? ''));
 
-        return self::flat_status($r) + ['Detail' => null];
+        return ['Status' => 1, 'Error' => 'The sign-in could not be recorded.', 'Detail' => null];
+    }
+
+    /** `Attendance::AddAttendance`; protected so a test can make the domain refuse. @param array<string,mixed> $request */
+    protected function domain_add_attendance(array $request): array
+    {
+        $r = (new Attendance())->AddAttendance($request);
+
+        return is_array($r) ? $r : ['Status' => 1, 'Error' => '', 'Detail' => null];
+    }
+
+    /**
+     * Whether the sign-in `add_occurrence_attendance` makes already exists: the columns of the row's unique key that vary for one
+     * occurrence (player, class; persona and note are always '' here; date, park, kingdom and event follow from the occurrence).
+     */
+    private function sign_in_exists(int $occurrence_id, int $player_id, int $class_id): bool
+    {
+        $this->db->Clear();
+        $this->db->oid = $occurrence_id;
+        $this->db->mid = $player_id;
+        $this->db->cid = $class_id;
+
+        return $this->rows($this->db->DataSet(
+            'SELECT attendance_id FROM ' . DB_PREFIX . "attendance WHERE mundane_id = :mid AND event_calendardetail_id = :oid AND class_id = :cid AND persona = '' AND note = '' LIMIT 1"
+        ), 'sign_in_exists') !== [];
     }
 
     /**
