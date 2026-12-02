@@ -850,6 +850,36 @@ final class UnitsWriteTest extends ApiTestCase
         ];
     }
 
+    public function testARefusedRetireLeavesRoleAndTitleUntouched(): void
+    {
+        $u = $this->w->unit;
+        $m = $this->w->addMember($u, $this->w->legend, 'member', 'Of old');
+        $r = $this->send('PATCH', "/v2/units/$u/members/$m", $this->w->manager, ['active' => false, 'role' => 'lord', 'title' => 'Never']);
+        $this->assertProblem($r, 403, 'forbidden');
+        $row = $this->memberRow($m);
+        $this->assertSame(['member', 'Of old', 'Active'], [$row['role'], $row['title'], $row['active']]);
+    }
+
+    public function testAFailedRoleStepUndoesTheRetireAndKeepsTheGrant(): void
+    {
+        $u = $this->w->unit;
+        $m = $this->w->unitMemberMember;
+        $this->w->grantUnit($this->w->member, $u);
+        $data = new class () extends ApiDataUnits {
+            protected function set_member(array $request): mixed
+            {
+                return ['Status' => 5, 'Error' => 'refused', 'Detail' => ''];
+            }
+        };
+        $row = $data->member_row($m);
+        $r = $data->update_member($row, ['retire' => true, 'role' => 'lord', 'title' => 'Never'], $this->sessions->seedSession($this->w->manager));
+        $this->assertSame(5, (int) $r['Status']);
+        $after = $this->memberRow($m);
+        $this->assertSame(['member', 'Squire', 'Active'], [$after['role'], $after['title'], $after['active']], 'the retire was rolled back with the failed step');
+        $this->assertSame(1, $this->unitGrants($u, $this->w->member), 'the grant was not stripped');
+        $this->assertSame(0, $this->w->count('danger_audit', "method_call = 'Unit::RetireMember' AND entity = 'Unit' AND entity_id = ? AND by_whom_id = ?", [$u, $this->w->manager]));
+    }
+
     public function testAMergeThatFailsAfterTheDomainMovedEverythingLeavesEverythingAsItWas(): void
     {
         $a = $this->w->unit;

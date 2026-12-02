@@ -304,6 +304,68 @@ class ApiDataUnits extends Ork3
     }
 
     /**
+     * One PATCH of a membership as one unit of work (READ COMMITTED transaction, see `begin_read_committed`): optionally
+     * retire the member first (`Unit::RetireMember` plus every remaining unit grant of the player, as `retire_member`), then
+     * store the role and title (`Unit::SetMember`, which overwrites role, title and state, so the merged values and the
+     * resulting state are sent). Retiring goes first so a refusal (a Legend's membership stays) leaves the role and title
+     * untouched; a refusal of the second step also undoes the first. Returns the first non-zero domain result, else the
+     * last one.
+     *
+     * @param array<string,mixed> $row the membership as `member_row` reads it (unit_mundane_id, unit_id, mundane_id, role, title, member_active)
+     * @param array{retire?:bool,role?:string,title?:?string} $changes
+     * @return array<string,mixed>
+     */
+    public function update_member(array $row, array $changes, string $token): array
+    {
+        $memberId = (int)$row['unit_mundane_id'];
+        $unitId = (int)$row['unit_id'];
+        $mundaneId = (int)$row['mundane_id'];
+        $state = (string)$row['member_active'];
+        $retire = !empty($changes['retire']) && $state === 'Active';
+        $edits = array_key_exists('role', $changes) || array_key_exists('title', $changes);
+        $r = ['Status' => 0, 'Error' => '', 'Detail' => ''];
+
+        $this->begin_read_committed();
+        try {
+            if ($retire) {
+                $r = (new Unit())->RetireMember(['Token' => $token, 'UnitMundaneId' => $memberId, 'UnitId' => $unitId]);
+                if (!is_array($r) || (int)($r['Status'] ?? 1) !== 0) {
+                    $this->db->RollbackTrans();
+                    return is_array($r) ? $r : ProcessingError('The member could not be changed.');
+                }
+                $this->exec('DELETE FROM ' . DB_PREFIX . 'authorization WHERE unit_id = :uid AND mundane_id = :mid', ['uid' => $unitId, 'mid' => $mundaneId]);
+                $state = 'Retired';
+            }
+            if ($edits) {
+                $r = $this->set_member([
+                    'Token' => $token,
+                    'UnitMundaneId' => $memberId,
+                    'Role' => (string)($changes['role'] ?? $row['role']),
+                    'Title' => array_key_exists('title', $changes) ? (string)($changes['title'] ?? '') : (string)$row['title'],
+                    'Active' => $state,
+                ]);
+                if (!is_array($r) || (int)($r['Status'] ?? 1) !== 0) {
+                    $this->db->RollbackTrans();
+                    return is_array($r) ? $r : ProcessingError('The member could not be changed.');
+                }
+            }
+        } catch (\Throwable $e) {
+            $this->rollback_all();
+            return ['Status' => 1, 'Error' => 'SetMember failed', 'Detail' => 'The change was rolled back.'];
+        }
+        if (!$this->db->CommitTrans()) {
+            return ['Status' => 1, 'Error' => 'SetMember failed', 'Detail' => 'The change was rolled back.'];
+        }
+        return $r;
+    }
+
+    /** `Unit::SetMember`. A seam so a test can make the second step fail. @param array<string,mixed> $request @return mixed */
+    protected function set_member(array $request): mixed
+    {
+        return (new Unit())->SetMember($request);
+    }
+
+    /**
      * Merges unit $from into unit $into (`Unit::MergeUnits`, which deletes $from), resolving what the domain cannot: a player
      * on both rosters would collide on the unique (unit, player) key and roll the merge back. For each such player the
      * destination row is kept, becomes Active when either row was, and the source row is deleted. After the domain moves the
