@@ -199,7 +199,7 @@ final class MediaBannerUploadWriteResource
             'OffsetX' => $settings['offset_x'],
             'OffsetY' => $settings['offset_y'],
         ]);
-        DomainResult::flat($r)->orThrow();
+        DomainResult::flat($ctx->domain(\ApiDataMedia::class)->server_fault($r))->orThrow(); // 3 (could not save) is a server fault
         $after = MediaWriteSupport::state($ctx, $entity, $id);
         if (!$after['has_banner']) {
             throw new Problem(500, ErrorCodes::INTERNAL_ERROR, 'Internal error');

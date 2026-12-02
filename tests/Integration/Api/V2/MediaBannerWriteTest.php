@@ -111,6 +111,27 @@ final class MediaBannerWriteTest extends W14MediaTestCase
         $this->assertSame([], $this->w->files('banner', 'player', $this->w->player));
     }
 
+    public function testTheCapAppliesToTheReencodedOutputNotOnlyTheUpload(): void
+    {
+        // a noisy low-quality JPEG: well under the 1 MiB input cap, but the server's quality-90 re-encode is over it
+        $side = 2000;
+        $im = imagecreatetruecolor($side, $side);
+        for ($y = 0; $y < $side; $y++) {
+            for ($x = 0; $x < $side; $x++) {
+                imagesetpixel($im, $x, $y, imagecolorallocate($im, random_int(0, 255), random_int(0, 255), random_int(0, 255)));
+            }
+        }
+        ob_start();
+        imagejpeg($im, null, 10);
+        $jpeg = (string) ob_get_clean();
+        $this->assertLessThan(1048576, strlen($jpeg));
+        $r = $this->put('park', $this->w->parkA, $jpeg, $this->w->parkEdit, [], [], 'image/jpeg');
+        $this->assertProblem($r, 413, 'payload_too_large');
+        $this->assertStringContainsString('too large after re-encoding', (string) $this->json($r)['detail']);
+        $this->assertSame([], $this->w->files('banner', 'park', $this->w->parkA));
+        $this->assertSame(0, (int) $this->w->column('park', $this->w->parkA, 'has_banner'));
+    }
+
     public function testThePolyglotIsDefeatedAndExifAndGpsAreDroppedFromTheStoredCopy(): void
     {
         $id = $this->w->parkA;

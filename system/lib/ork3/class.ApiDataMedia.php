@@ -132,6 +132,7 @@ class ApiDataMedia extends Ork3
             'OffsetX' => $merged['offset_x'],
             'OffsetY' => $merged['offset_y'],
         ]);
+        $r = $this->server_fault($r);
         if ((int)($r['Status'] ?? 1) === 4 && (!$s['has_banner'] || ($entity === 'park' && !$s['active']))) {
             return ['Status' => 3, 'Error' => 'Conflict', 'Detail' => ($entity === 'park' && !$s['active'])
                 ? 'This park is retired. Restore the park before changing its banner.'
@@ -165,12 +166,26 @@ class ApiDataMedia extends Ork3
         }
         $r = (new \Banner())->CopyBanner(['Token' => $token, 'Type' => $type, 'SourceId' => $source_id, 'TargetId' => $target_id]);
         if ((int)($r['Status'] ?? 1) !== 0) {
-            return $r;
+            return $this->server_fault($r);
         }
-        // CopyBanner answers Success even when no file could be copied: the target's flag is the proof.
+        // CopyBanner answers Success even when no file could be copied, and deletes the target's file first: the flag
+        // and the target's file are the proof. A miss is a server fault, not a state conflict.
         $after = $this->media_state($entity, $target_id);
-        if ($after === null || !$after['has_banner']) {
-            return ['Status' => 3, 'Error' => 'Conflict', 'Detail' => 'The banner could not be copied.'];
+        if ($after === null || !$after['has_banner'] || $this->file_for($entity, $target_id, 1) === null) {
+            return ['Status' => 1, 'Error' => 'Internal', 'Detail' => 'The banner could not be copied.'];
+        }
+
+        return $r;
+    }
+
+    /**
+     * The domain's ProcessingError (3) means it could not write: a server fault, not a state conflict. The kernel maps 3 to 409,
+     * so the wrapper answers 1 (-> 500). Wrapper-made conflicts (no banner, retired park) are built after this and stay 3.
+     */
+    public function server_fault(array $r): array
+    {
+        if ((int)($r['Status'] ?? 1) === 3) {
+            $r['Status'] = 1;
         }
 
         return $r;

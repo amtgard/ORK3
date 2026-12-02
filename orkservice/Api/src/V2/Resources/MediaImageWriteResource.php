@@ -60,7 +60,7 @@ final class MediaImageWriteResource
             'ImageMimeType' => $upload['mime'],
             'ImageUrl' => '',
         ]);
-        DomainResult::flat($r)->orThrow();
+        DomainResult::flat($ctx->domain(\ApiDataMedia::class)->server_fault($r))->orThrow(); // 3 (could not write) is a server fault
         if (!MediaWriteSupport::state($ctx, 'player', $playerId)['has_image']) {
             throw new Problem(500, ErrorCodes::INTERNAL_ERROR, 'Internal error');
         }

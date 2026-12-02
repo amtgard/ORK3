@@ -87,6 +87,26 @@ final class MediaPlayerImageWriteTest extends W14MediaTestCase
         $this->assertSame([], $this->w->files('image', 'player', $this->w->player));
     }
 
+    public function testTheCapAppliesToTheReencodedOutputNotOnlyTheUpload(): void
+    {
+        $side = 2000;
+        $im = imagecreatetruecolor($side, $side);
+        for ($y = 0; $y < $side; $y++) {
+            for ($x = 0; $x < $side; $x++) {
+                imagesetpixel($im, $x, $y, imagecolorallocate($im, random_int(0, 255), random_int(0, 255), random_int(0, 255)));
+            }
+        }
+        ob_start();
+        imagejpeg($im, null, 8);
+        $jpeg = (string) ob_get_clean();
+        $this->assertLessThan(1000000, strlen($jpeg));
+        $r = $this->put($this->w->player, $jpeg, $this->w->parkEdit, [], [], 'image/jpeg');
+        $this->assertProblem($r, 413, 'payload_too_large');
+        $this->assertStringContainsString('too large after re-encoding', (string) $this->json($r)['detail']);
+        $this->assertSame([], $this->w->files('image', 'player', $this->w->player));
+        $this->assertSame(0, (int) $this->w->column('player', $this->w->player, 'has_image'));
+    }
+
     public function testThePolyglotIsDefeatedAndExifAndGpsAreDroppedFromTheStoredCopy(): void
     {
         $id = $this->w->player;

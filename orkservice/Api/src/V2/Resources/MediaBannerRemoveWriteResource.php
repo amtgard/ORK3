@@ -105,7 +105,7 @@ final class MediaBannerRemoveWriteResource
     {
         [$entity, $id] = MediaWriteSupport::target($request);
         $r = $ctx->domain(\Banner::class)->RemoveBanner(['Token' => $ctx->token(), 'Type' => MediaWriteSupport::type($entity), 'Id' => $id]);
-        DomainResult::flat($r)->orThrow();
+        DomainResult::flat($ctx->domain(\ApiDataMedia::class)->server_fault($r))->orThrow(); // 3 (could not clear the flag) is a server fault
 
         return Result::noContent();
     }
