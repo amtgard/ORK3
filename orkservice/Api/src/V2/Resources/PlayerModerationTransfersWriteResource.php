@@ -92,7 +92,7 @@ final class PlayerModerationTransfersWriteResource
             . 'their waiver flag, as the website does, then returns the new home. The caller needs park create authority over '
             . 'either the player\'s current park or the destination, as on the website (a kingdom officer with create authority '
             . 'covers its parks); any other caller gets 404. A Legend moves only by an ORK admin (403). Moving a '
-            . 'player to the park they already live at is 422; an unknown destination park is 404. An ORK admin acts through a secret key with `admin:write`. Report '
+            . 'player to the park they already live at is 422, so a retry after a move that went through is 422 too; an unknown destination park is 404. A player who holds a grant or officer seat the caller does not hold or cover is 403 (a global admin only by an admin). An ORK admin acts through a secret key with `admin:write`. Report '
             . 'aggregates pick the move up when their server cache expires (up to 10 minutes).',
         tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
@@ -120,7 +120,7 @@ final class PlayerModerationTransfersWriteResource
                 ['field' => 'body.park_id', 'code' => 'conflict', 'message' => 'The player already lives at this park.'],
             ]);
         }
-        DomainResult::flat($ctx->domain(\ApiDataPlayerModeration::class)->move_player($playerId, $parkId, $ctx->token()))->orThrow();
+        DomainResult::flat($ctx->domain(\ApiDataPlayerModeration::class)->move_player($playerId, $parkId, $ctx->actorId(), $ctx->token()))->orThrow();
 
         $s = PlayerModerationState::read($ctx, $playerId);
         return Result::ok([

@@ -67,7 +67,7 @@ class ApiDataDues extends Ork3
      */
     public function revoke_dues(string $token, int $dues_id): array
     {
-        $lock = 'ork_api_dues_revoke_' . (int)$dues_id;
+        $lock = self::revoke_lock_name($dues_id);
         if (!$this->lock($lock)) {
             return ['Status' => 1, 'Error' => 'Busy', 'Detail' => null, 'Busy' => true];
         }
@@ -151,24 +151,20 @@ class ApiDataDues extends Ork3
         ];
     }
 
+    /** The database-scoped named lock that serialises revocations of one dues row. Public for the tests. */
+    public static function revoke_lock_name(int $dues_id): string
+    {
+        return ApiNamedLock::lock_name('dues_revoke:' . (int)$dues_id);
+    }
+
     private function lock(string $name): bool
     {
-        $this->db->Clear();
-        $this->db->lname = $name;
-        $rs = $this->db->DataSet('SELECT GET_LOCK(:lname, ' . (int)self::LOCK_WAIT . ') AS got');
-        $this->assertOk($rs, 'lock');
-        return $rs && $rs->Next() && (int)$rs->CurrentFieldSet()['got'] === 1;
+        return (new ApiNamedLock())->acquire_lock($name, (int)self::LOCK_WAIT);
     }
 
     private function unlock(string $name): void
     {
-        $this->db->Clear();
-        $this->db->lname = $name;
-        $rs = $this->db->DataSet('SELECT RELEASE_LOCK(:lname) AS released');
-        $this->assertOk($rs, 'unlock');
-        if ($rs) {
-            $rs->Next();
-        }
+        (new ApiNamedLock())->release_lock($name);
     }
 
     private function assertOk($rs, string $method): void

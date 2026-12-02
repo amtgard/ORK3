@@ -419,10 +419,15 @@ class ApiDataPlayerModeration extends Ork3
     /**
      * `Player::MovePlayer` to `$park_id` with `Waivered` fixed to 0, as on the website (P3-12, H-02 RT-26), between the
      * roster busts of the website's `move_player` (before: the source park's rosters, after: the destination's) and
-     * the profile bust.
+     * the profile bust. Refused with 5 (403), before anything changes, when the target holds authority the actor does
+     * not cover (lenient `authority_covered`, wave 3A review I-2): otherwise an officer of the destination park alone
+     * could pull another kingdom's Monarch into their park and become that Monarch's officer.
      */
-    public function move_player(int $player_id, int $park_id, string $token): array
+    public function move_player(int $player_id, int $park_id, int $actor_id, string $token): array
     {
+        if (!$this->authority_covered($actor_id, $player_id)) {
+            return self::uncovered();
+        }
         $player = new Player();
         $player->bustRosterCachesForPlayer($player_id);
         $r = self::flat($player->MovePlayer([
