@@ -29924,6 +29924,40 @@ return [
             ],
         ],
     ],
+    'SurveyInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'scope_type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'ork',
+                    'kingdom',
+                    'park',
+                ],
+            ],
+            'scope_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'title' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 200,
+            ],
+        ],
+        'required' => [
+            'scope_type',
+            'title',
+        ],
+        'additionalProperties' => false,
+    ],
     'SurveyLinkPreview' => [
         'type' => 'object',
         'nullable' => false,
@@ -29955,6 +29989,32 @@ return [
             'audience',
             'offers_credit',
             'close_at',
+        ],
+    ],
+    'SurveyMarkdownInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'markdown' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 20000,
+            ],
+        ],
+        'required' => [
+            'markdown',
+        ],
+        'additionalProperties' => false,
+    ],
+    'SurveyMarkdownPreview' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'html' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
         ],
     ],
     'SurveyOption' => [
@@ -29998,6 +30058,98 @@ return [
                 'visibility' => 'authenticated',
             ],
         ],
+    ],
+    'SurveyOptionInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'option_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'label' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 255,
+            ],
+            'value_num' => [
+                'type' => 'number',
+                'nullable' => true,
+            ],
+            'is_other' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+            'is_exclusive' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+        ],
+        'required' => [
+            'label',
+        ],
+        'additionalProperties' => false,
+    ],
+    'SurveyOptionsInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'options' => [
+                'type' => 'array',
+                'nullable' => false,
+                'minItems' => 1,
+                'maxItems' => 200,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'option_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'minimum' => 1,
+                            'maximum' => 4294967295,
+                        ],
+                        'label' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'pattern' => '[^ \\t\\r\\n]',
+                            'minLength' => 1,
+                            'maxLength' => 255,
+                        ],
+                        'value_num' => [
+                            'type' => 'number',
+                            'nullable' => true,
+                        ],
+                        'is_other' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'default' => false,
+                        ],
+                        'is_exclusive' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'default' => false,
+                        ],
+                    ],
+                    'required' => [
+                        'label',
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+        ],
+        'required' => [
+            'options',
+        ],
+        'additionalProperties' => false,
     ],
     'SurveyPage' => [
         'type' => 'object',
@@ -30347,6 +30499,61 @@ return [
             ],
         ],
     ],
+    'SurveyPageOrder' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'survey_page_ids' => [
+                'type' => 'array',
+                'nullable' => false,
+                'minItems' => 1,
+                'maxItems' => 1000,
+                'uniqueItems' => true,
+                'items' => [
+                    'type' => 'integer',
+                    'nullable' => false,
+                    'format' => 'int64',
+                    'minimum' => 1,
+                    'maximum' => 4294967295,
+                ],
+            ],
+        ],
+        'required' => [
+            'survey_page_ids',
+        ],
+        'additionalProperties' => false,
+    ],
+    'SurveyPagePatch' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'title' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 200,
+            ],
+            'description_md' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 20000,
+            ],
+            'show_if_question_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'show_if_option_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
     'SurveyPairwisePlan' => [
         'type' => 'object',
         'nullable' => false,
@@ -30387,6 +30594,153 @@ return [
                 'visibility' => 'authenticated',
             ],
         ],
+    ],
+    'SurveyPatch' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'title' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 200,
+            ],
+            'description' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 20000,
+            ],
+            'welcome_md' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 20000,
+            ],
+            'welcome_image_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'thanks_md' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 20000,
+            ],
+            'thanks_image_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'open_at' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'local-date-time',
+            ],
+            'close_at' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'local-date-time',
+            ],
+            'audience_kingdom_ids' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 500,
+                'uniqueItems' => true,
+                'items' => [
+                    'type' => 'integer',
+                    'nullable' => false,
+                    'format' => 'int64',
+                    'minimum' => 1,
+                    'maximum' => 4294967295,
+                ],
+            ],
+            'audience_active_only' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'audience_min_tenure_months' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 1200,
+            ],
+            'audience_recent_months' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 120,
+            ],
+            'audience_occurrence_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'data_gate_enabled' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'results_share' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'scoped',
+                    'all',
+                ],
+            ],
+            'results_share_timing' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'ongoing',
+                    'after_close',
+                ],
+            ],
+            'show_banner' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'show_progress' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'allow_resume' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'allow_edit' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'accent_color' => [
+                'type' => 'string',
+                'nullable' => true,
+                'pattern' => '^#[0-9a-fA-F]{6}$',
+            ],
+            'scope_type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'ork',
+                    'kingdom',
+                    'park',
+                ],
+            ],
+            'scope_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'additionalProperties' => false,
     ],
     'SurveyQuestion' => [
         'type' => 'object',
@@ -30691,6 +31045,261 @@ return [
             ],
         ],
     ],
+    'SurveyQuestionInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'single',
+                    'multi',
+                    'dropdown',
+                    'yesno',
+                    'rating',
+                    'nps',
+                    'matrix',
+                    'ranking',
+                    'pairwise',
+                    'short_text',
+                    'paragraph',
+                    'number',
+                    'date',
+                    'section',
+                    'image',
+                ],
+            ],
+            'after_survey_question_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'type',
+        ],
+        'additionalProperties' => false,
+    ],
+    'SurveyQuestionMove' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'survey_page_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'index' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 1000,
+            ],
+        ],
+        'required' => [
+            'survey_page_id',
+        ],
+        'additionalProperties' => false,
+    ],
+    'SurveyQuestionOrder' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'survey_question_ids' => [
+                'type' => 'array',
+                'nullable' => false,
+                'minItems' => 1,
+                'maxItems' => 1000,
+                'uniqueItems' => true,
+                'items' => [
+                    'type' => 'integer',
+                    'nullable' => false,
+                    'format' => 'int64',
+                    'minimum' => 1,
+                    'maximum' => 4294967295,
+                ],
+            ],
+        ],
+        'required' => [
+            'survey_question_ids',
+        ],
+        'additionalProperties' => false,
+    ],
+    'SurveyQuestionPatch' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'single',
+                    'multi',
+                    'dropdown',
+                    'yesno',
+                    'rating',
+                    'nps',
+                    'matrix',
+                    'ranking',
+                    'pairwise',
+                    'short_text',
+                    'paragraph',
+                    'number',
+                    'date',
+                    'section',
+                    'image',
+                ],
+            ],
+            'prompt' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 5000,
+            ],
+            'help_md' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 20000,
+            ],
+            'survey_image_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'required' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'settings' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'randomize' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'min_select' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 1000,
+                    ],
+                    'max_select' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 1000,
+                    ],
+                    'scale_min' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => -1000,
+                        'maximum' => 1000,
+                    ],
+                    'scale_max' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => -1000,
+                        'maximum' => 1000,
+                    ],
+                    'min_label' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 255,
+                    ],
+                    'max_label' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 255,
+                    ],
+                    'icon' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'star',
+                            'number',
+                        ],
+                    ],
+                    'require_all_rows' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'rank_all' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'max_length' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 65535,
+                    ],
+                    'placeholder' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 255,
+                    ],
+                    'number_min' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                    ],
+                    'number_max' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                    ],
+                    'step' => [
+                        'type' => 'number',
+                        'nullable' => false,
+                        'minimum' => 0.001,
+                    ],
+                    'unit' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 255,
+                    ],
+                    'date_min' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'date',
+                    ],
+                    'date_max' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'date',
+                    ],
+                    'caption' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 500,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'show_if_question_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'show_if_option_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
     'SurveyQuestionSettings' => [
         'type' => 'object',
         'nullable' => false,
@@ -30793,6 +31402,111 @@ return [
                 'visibility' => 'authenticated',
             ],
         ],
+    ],
+    'SurveyQuestionSettingsInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'randomize' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'min_select' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 1000,
+            ],
+            'max_select' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 1000,
+            ],
+            'scale_min' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => -1000,
+                'maximum' => 1000,
+            ],
+            'scale_max' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => -1000,
+                'maximum' => 1000,
+            ],
+            'min_label' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 255,
+            ],
+            'max_label' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 255,
+            ],
+            'icon' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'star',
+                    'number',
+                ],
+            ],
+            'require_all_rows' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'rank_all' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'max_length' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 1,
+                'maximum' => 65535,
+            ],
+            'placeholder' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 255,
+            ],
+            'number_min' => [
+                'type' => 'number',
+                'nullable' => true,
+            ],
+            'number_max' => [
+                'type' => 'number',
+                'nullable' => true,
+            ],
+            'step' => [
+                'type' => 'number',
+                'nullable' => false,
+                'minimum' => 0.001,
+            ],
+            'unit' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 255,
+            ],
+            'date_min' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+            ],
+            'date_max' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+            ],
+            'caption' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 500,
+            ],
+        ],
+        'additionalProperties' => false,
     ],
     'SurveyQuestionType' => [
         'type' => 'object',
@@ -30951,6 +31665,22 @@ return [
                         ],
                     ],
                 ],
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyResponsesCleared' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'count' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'dry_run' => [
+                'type' => 'boolean',
+                'nullable' => false,
                 'visibility' => 'authenticated',
             ],
         ],
@@ -35567,6 +36297,25 @@ return [
                 'visibility' => 'authenticated',
             ],
         ],
+    ],
+    'SurveyStatusInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'status' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'open',
+                    'closed',
+                    'archived',
+                ],
+            ],
+        ],
+        'required' => [
+            'status',
+        ],
+        'additionalProperties' => false,
     ],
     'SurveySummary' => [
         'type' => 'object',
