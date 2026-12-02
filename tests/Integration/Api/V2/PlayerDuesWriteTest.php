@@ -259,14 +259,20 @@ final class PlayerDuesWriteTest extends ApiTestCase
         $this->assertSame(201, $this->post($this->target, $this->officer, ['dues_from' => $this->dbDate(300), 'terms' => 1])->status);
     }
 
-    public function testMissingKingdomDuesPeriodIs409ForTermsAndLife(): void
+    public function testMissingKingdomDuesPeriodIs409ForTermsOnly(): void
     {
         $from = $this->dbDate();
-        foreach ([['terms' => 1], ['dues_for_life' => true]] as $extra) {
-            $r = $this->post($this->bare, $this->officer, ['dues_from' => $from] + $extra);
-            $this->assertProblem($r, 409, 'conflict');
-        }
+        $this->assertProblem($this->post($this->bare, $this->officer, ['dues_from' => $from, 'terms' => 1]), 409, 'conflict');
         $this->assertSame([], $this->duesRows($this->bare), 'never a row dated from an empty period');
+        // Dues for life need no kingdom period (coordinator ruling on W-04 concern 4): Terms 0, Months 0, as the website sends.
+        $r = $this->post($this->bare, $this->officer, ['dues_from' => $from, 'dues_for_life' => true]);
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $this->assertTrue($this->json($r)['data']['dues_for_life']);
+        $this->assertNull($this->json($r)['data']['dues_until']);
+        $row = $this->duesRows($this->bare)[0];
+        $this->assertSame('1', (string) $row['dues_for_life']);
+        $this->assertSame('0', (string) $row['terms']);
+        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'dues WHERE dues_id = ' . (int) $row['dues_id']);
         // A month count needs no kingdom period.
         $r = $this->post($this->bare, $this->officer, ['dues_from' => $from, 'months' => 6]);
         $this->assertSame(201, $r->status, (string) $r->body);
@@ -282,7 +288,7 @@ final class PlayerDuesWriteTest extends ApiTestCase
         $again = $this->post($this->target, $this->officer, $body, $opts);
         $this->assertSame(201, $again->status);
         $this->assertSame('true', $this->header($again, 'Idempotent-Replayed'));
-        $this->assertSame($this->json($first)['data']['dues_id'], $this->json($again)['data']['dues_id']);
+        $this->assertSame((string) $first->body, (string) $again->body, 'the replay is the stored response, byte for byte');
         $this->assertCount(1, $this->duesRows($this->target));
     }
 
@@ -305,7 +311,48 @@ final class PlayerDuesWriteTest extends ApiTestCase
         $this->assertSame((string) $this->officer, (string) $st->fetchColumn(), 'the danger audit names the owner');
     }
 
+    public function testOfficerOfAnotherParkInTheSameKingdomIsRefused(): void
+    {
+        $park2 = $this->fx->insert('park', ['kingdom_id' => $this->kingdom, 'name' => 'W04p2' . bin2hex(random_bytes(2)), 'abbreviation' => 'W2', 'active' => 'Active']);
+        $o2 = $this->fx->player(['kingdom_id' => $this->kingdom, 'park_id' => $park2, 'is_legend' => 0, 'legend_year' => 0]);
+        $this->players[] = $o2;
+        $this->fx->insert('authorization', ['mundane_id' => $o2, 'park_id' => $park2, 'kingdom_id' => 0, 'event_id' => 0, 'unit_id' => 0, 'role' => 'edit']);
+        $this->assertProblem($this->post($this->target, $o2, ['dues_from' => $this->dbDate(), 'terms' => 1]), 403, 'forbidden');
+        $dues = $this->seedDues($this->target);
+        $before = $this->duesRow($dues);
+        $this->assertProblem($this->revoke($this->target, $dues, $o2), 403, 'forbidden');
+        $this->assertSame($before, $this->duesRow($dues));
+        $this->assertCount(1, $this->duesRows($this->target));
+    }
+
+    public function testWeekPeriodAndMonthEndArithmetic(): void
+    {
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "configuration SET value = '{\"Type\":\"week\",\"Period\":\"2\"}' WHERE type = 'Kingdom' AND id = {$this->kingdom} AND `key` = 'DuesPeriod'");
+        $r = $this->post($this->target, $this->officer, ['dues_from' => '2026-01-31', 'terms' => 3]);
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $this->assertSame('2026-03-14', $this->json($r)['data']['dues_until'], 'three two-week terms');
+        // Month-end overflow, accepted for website parity (strtotime): 2026-01-31 + 1 month is 2026-03-03.
+        $r = $this->post($this->target, $this->officer, ['dues_from' => '2026-01-31', 'months' => 1]);
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $this->assertSame('2026-03-03', $this->json($r)['data']['dues_until']);
+    }
+
     // ---- PUT /players/{player_id}/dues/{dues_id}/revocation ---------------------------------------------------
+
+    public function testRevocationWhileTheRowIsLockedIs503Busy(): void
+    {
+        $dues = $this->seedDues($this->target);
+        $this->assertSame('1', (string) $this->pdo->query("SELECT GET_LOCK('ork_api_dues_revoke_$dues', 0)")->fetchColumn());
+        try {
+            $r = $this->revoke($this->target, $dues, $this->officer);
+        } finally {
+            $this->pdo->query("SELECT RELEASE_LOCK('ork_api_dues_revoke_$dues')")->fetchColumn();
+        }
+        $this->assertProblem($r, 503, 'busy');
+        $this->assertSame('5', $this->header($r, 'Retry-After'));
+        $this->assertSame('0', (string) $this->duesRow($dues)['revoked']);
+        $this->assertSame(200, $this->revoke($this->target, $dues, $this->officer)->status, 'free again once released');
+    }
 
     public function testOfficerRevokesDues(): void
     {

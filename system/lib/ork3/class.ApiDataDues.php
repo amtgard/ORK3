@@ -9,7 +9,8 @@
  */
 class ApiDataDues extends Ork3
 {
-    /** Seconds a revocation waits for another revocation of the same row before giving up (500). */
+    /** Seconds a revocation waits for another revocation of the same row before giving up (503 `busy`). */
+    public const BUSY_RETRY_AFTER = 5;
     private const LOCK_WAIT = 5;
 
     public function __construct()
@@ -22,9 +23,11 @@ class ApiDataDues extends Ork3
      * and stamps the row with the player's park and kingdom). `$basis` is how the period is measured:
      *   'terms'  $count kingdom dues periods (the kingdom's `DuesPeriod`, e.g. 6 months each);
      *   'months' $count calendar months (`DuesPeriodType` fixed to `month`, never a request value);
-     *   'life'   dues for life ($count ignored; the domain dates it through the kingdom period with 0 terms).
-     * A kingdom without a usable `DuesPeriod` answers status 3 for 'terms' and 'life' (P3-27): the domain would date
-     * the row from an empty period (1970-01-01, or `dues_until` equal to `dues_from`).
+     *   'life'   dues for life ($count ignored). Sent as `Terms: 0, Months: 0`, as the website does; it needs no
+     *            kingdom period (the domain's `dues_until` is then `dues_from` or unset, which is meaningless for a
+     *            lifetime record and which every reader ignores because it ORs in `dues_for_life`).
+     * A kingdom without a usable `DuesPeriod` answers status 3 for 'terms' only (P3-27): the domain would date the
+     * row from an empty period (1970-01-01, or `dues_until` equal to `dues_from`).
      *
      * @param string $dues_from `Y-m-d`, already validated by the caller
      * @return array{Status:int,Error:string,Detail:mixed}
@@ -34,9 +37,9 @@ class ApiDataDues extends Ork3
         if (!in_array($basis, ['terms', 'months', 'life'], true) || preg_match('/^\d{4}-\d{2}-\d{2}$/', $dues_from) !== 1) {
             throw new \InvalidArgumentException('add_dues: bad basis or date');
         }
-        if ($basis !== 'months') {
+        if ($basis === 'terms') {
             $period = $this->dues_period($player_id);
-            if ($period !== null && ($period['type'] === null || ($basis === 'terms' && $period['period'] === null))) {
+            if ($period !== null && ($period['type'] === null || $period['period'] === null)) {
                 return ['Status' => 3, 'Error' => 'Conflict', 'Detail' => "The player's kingdom has no dues period configured."];
             }
         }
@@ -57,7 +60,8 @@ class ApiDataDues extends Ork3
     /**
      * Revokes one dues record through `Player::RevokeDues`, unless it is already revoked: then status 3, never a
      * second success that overwrites `revoked_on`/`revoked_by` (P3-27). A named lock on the row serialises two
-     * concurrent revocations, so the check and the domain write cannot interleave. Unknown id: status -1.
+     * concurrent revocations, so the check and the domain write cannot interleave. Unknown id: status -1. When the
+     * lock is not granted within LOCK_WAIT seconds the result carries `Busy => true` (the handler answers 503).
      *
      * @return array{Status:int,Error:string,Detail:mixed}
      */
@@ -65,8 +69,9 @@ class ApiDataDues extends Ork3
     {
         $lock = 'ork_api_dues_revoke_' . (int)$dues_id;
         if (!$this->lock($lock)) {
-            return ['Status' => 1, 'Error' => 'Busy', 'Detail' => null];
+            return ['Status' => 1, 'Error' => 'Busy', 'Detail' => null, 'Busy' => true];
         }
+        $inFlight = null;
         try {
             $row = $this->dues_entry($dues_id);
             if ($row === null) {
@@ -77,8 +82,18 @@ class ApiDataDues extends Ork3
             }
             $r = (new Player())->RevokeDues(['Token' => $token, 'DuesId' => $dues_id]);
             return is_array($r) ? $r : ['Status' => 1, 'Error' => 'Internal error', 'Detail' => null];
+        } catch (\Throwable $e) {
+            $inFlight = $e;
+            throw $e;
         } finally {
-            $this->unlock($lock);
+            try {
+                $this->unlock($lock);
+            } catch (\Throwable $u) {
+                if ($inFlight === null) {
+                    throw $u; // never mask the exception already in flight
+                }
+                error_log('ApiDataDues::revoke_dues: unlock failed after an earlier error: ' . $u->getMessage());
+            }
         }
     }
 

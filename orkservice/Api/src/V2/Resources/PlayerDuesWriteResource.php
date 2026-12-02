@@ -25,10 +25,11 @@ use Ork\Api\V2\Support\WriteSupport;
  * so a record of another player is 404 before the handler runs (P3-13).
  *
  * Per-call status map (P3-06), every call through `ApiDataDues`, which returns the standard FLAT status:
- *   add_dues     Player::AddDues (flat): 0 -> 201 with the re-read record; 3 (kingdom without a dues period, the
- *                wrapper's own check) -> 409; 4 (player has no park) -> 422; 5 (no authority, or a Legend) -> 403.
+ *   add_dues     Player::AddDues (flat): 0 -> 201 with the re-read record; 3 (`terms` in a kingdom without a dues
+ *                period, the wrapper's own check) -> 409; 4 (player has no park) -> 422; 5 (no authority, or a Legend) -> 403.
  *   revoke_dues  Player::RevokeDues (flat): 0 -> 200 with the re-read record; -1 -> 404; 3 (already revoked, the
- *                wrapper's own check) -> 409; 4 -> 422; 5 (no authority, or a Legend a park officer may not edit) -> 403.
+ *                wrapper's own check) -> 409; 4 -> 422; 5 (no authority, or a Legend a park officer may not edit) -> 403;
+ *                `Busy` (another revocation of the row held its lock too long) -> 503 `busy` with `Retry-After`.
  * Domain request keys sent (P3-12): AddDues `Token`, `MundaneId`, `DuesFrom`, `Terms`, `Months`, `DuesPeriodType`
  * (always `month`), `DuesForLife`; RevokeDues `Token`, `DuesId`. No `ParkId`/`KingdomId`: the domain uses the
  * player's own.
@@ -49,8 +50,8 @@ final class PlayerDuesWriteResource
         description: 'Adds a dues record for the player and returns it: paid from `dues_from` for a number of the kingdom\'s dues periods (`terms`), '
             . 'for a number of calendar months (`months`), or for life (`dues_for_life`). The record is stamped with the player\'s own home park '
             . 'and kingdom and attributed to the signed-in officer. Only officers with edit authority over the player\'s home park (or its kingdom) '
-            . 'may call it; ORK admins need a secret key with `admin:write`. A Legend has no dues (403). `terms` and dues for life need the '
-            . 'kingdom\'s dues period: a kingdom without one is 409. The roster report `/reports/rosters/dues-paid` shows the record at once; '
+            . 'may call it; ORK admins need a secret key with `admin:write`. A Legend has no dues (403). `terms` needs the kingdom\'s dues '
+            . 'period: a kingdom without one is 409 (`months` and dues for life do not). The roster report `/reports/rosters/dues-paid` shows the record at once; '
             . 'report figures that include a dues flag (`/reports/active-players`) are cached on the server and may lag by up to 10 minutes.',
         tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
@@ -132,6 +133,7 @@ final class PlayerDuesWriteResource
             new OA\Response(response: 409, ref: '#/components/responses/Problem409'),
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+            new OA\Response(response: 503, ref: '#/components/responses/Problem503'),
         ],
         x: ['ork-scope' => 'dues:write', 'ork-policy' => self::CHILD_POLICY, 'ork-cost' => 1, 'ork-replaces' => ['Player/RevokeDues']]
     )]
@@ -139,7 +141,13 @@ final class PlayerDuesWriteResource
     {
         $playerId = $request->params['player_id'];
         $duesId = $request->params['dues_id'];
-        DomainResult::flat($ctx->domain(\ApiDataDues::class)->revoke_dues($ctx->token(), $duesId))->orThrow();
+        $r = $ctx->domain(\ApiDataDues::class)->revoke_dues($ctx->token(), $duesId);
+        if (!empty($r['Busy'])) {
+            throw new Problem(503, ErrorCodes::BUSY, 'Busy', 'Another revocation of this record is in progress; retry shortly.', [], [
+                'Retry-After' => (string) \ApiDataDues::BUSY_RETRY_AFTER,
+            ]);
+        }
+        DomainResult::flat($r)->orThrow();
 
         return Result::ok(DuesMapping::entry($this->reread($ctx, $duesId)), 'PlayerDuesEntry', Subject::player($playerId));
     }
