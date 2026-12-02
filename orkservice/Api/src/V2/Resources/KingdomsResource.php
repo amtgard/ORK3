@@ -12,6 +12,8 @@ use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
+use Ork\Api\V2\Support\KingdomMapping;
+use Ork\Api\V2\Support\Values;
 
 /**
  * Kingdoms family, part 1 (catalog section 4): the kingdom list and detail, configuration, principalities and parks.
@@ -23,15 +25,6 @@ use Ork\Api\Kernel\Subject;
  */
 final class KingdomsResource
 {
-    /**
-     * The public configuration allow-list (P2-39): exactly these keys, nothing else. A key added here becomes
-     * readable by every caller, so dues money, minimums and any future setting stay out unless reviewed.
-     */
-    public const PUBLIC_CONFIG_KEYS = [
-        'AveragePeriod', 'DuesPeriod', 'AtlasColor', 'CountOnlineAttendance', 'AwardRecsPublic',
-        'QualTestReeveEnabled', 'QualTestCorporaEnabled',
-    ];
-
     #[OA\Get(
         path: '/v2/kingdoms',
         operationId: 'listKingdoms',
@@ -64,7 +57,7 @@ final class KingdomsResource
         $q = isset($query['q']) ? trim((string) $query['q']) : null;
         $rows = $ctx->domain(\ApiDataKingdoms::class)->kingdom_list($q === '' ? null : $q, (bool) ($query['active'] ?? true));
 
-        return Result::collection(array_map(self::mapSummary(...), $rows), 'KingdomSummary', null, null, ['count' => count($rows)]);
+        return Result::collection(array_map(KingdomMapping::summary(...), $rows), 'KingdomSummary', null, null, ['count' => count($rows)]);
     }
 
     #[OA\Get(
@@ -95,23 +88,8 @@ final class KingdomsResource
     {
         $kingdomId = $request->params['kingdom_id'];
         $row = $this->kingdomRow($ctx, $kingdomId);
-        $heraldry = (int) $row['has_heraldry'] === 1
-            ? self::text($ctx->domain(\Heraldry::class)->GetHeraldryUrl(['Type' => 'Kingdom', 'Id' => $kingdomId])['Url'] ?? null)
-            : null;
-        $parent = self::id($row['parent_kingdom_id']);
 
-        return Result::ok([
-            'kingdom_id' => $kingdomId,
-            'name' => (string) $row['name'],
-            'abbreviation' => self::text($row['abbreviation']),
-            'parent_kingdom_id' => $parent,
-            'active' => $row['active'] === 'Active',
-            'is_principality' => $parent !== null,
-            'description' => self::text($row['description']),
-            'url' => self::text($row['url']),
-            'heraldry_url' => $heraldry,
-            'configuration' => $this->publicConfiguration($ctx->domain(\ApiDataKingdoms::class)->public_configuration($kingdomId, self::PUBLIC_CONFIG_KEYS)),
-        ], 'Kingdom', Subject::kingdom($kingdomId));
+        return Result::ok(KingdomMapping::detail($ctx, $kingdomId, $row), 'Kingdom', Subject::kingdom($kingdomId));
     }
 
     #[OA\Get(
@@ -183,7 +161,7 @@ final class KingdomsResource
         $items = [];
         foreach ($ctx->domain(\ApiDataKingdoms::class)->kingdom_list(null, true) as $row) {
             if (in_array((int) $row['kingdom_id'], $ids, true)) {
-                $items[] = self::mapSummary($row);
+                $items[] = KingdomMapping::summary($row);
             }
         }
 
@@ -240,7 +218,7 @@ final class KingdomsResource
             $items[] = [
                 'park_id' => (int) $p['ParkId'],
                 'name' => (string) $p['Name'],
-                'abbreviation' => self::text($p['Abbreviation'] ?? null),
+                'abbreviation' => Values::text($p['Abbreviation'] ?? null),
                 'kingdom_id' => $kingdomId,
                 'kingdom_name' => (string) $kingdom['name'],
                 'active' => $active,
@@ -260,67 +238,5 @@ final class KingdomsResource
             throw new Problem(404, ErrorCodes::NOT_FOUND, 'Kingdom not found');
         }
         return $row;
-    }
-
-    /** @param array<string,string> $stored key => stored JSON text, only the allow-listed keys */
-    private function publicConfiguration(array $stored): array
-    {
-        $value = static function (string $key) use ($stored): mixed {
-            if (!array_key_exists($key, $stored)) {
-                return null;
-            }
-            $decoded = json_decode(stripslashes($stored[$key]), true);
-            return json_last_error() === JSON_ERROR_NONE ? $decoded : $stored[$key];
-        };
-        $period = static function (mixed $v): array {
-            $type = is_array($v) ? strtolower((string) ($v['Type'] ?? '')) : '';
-            $len = is_array($v) && isset($v['Period']) && is_numeric($v['Period']) ? (int) $v['Period'] : null;
-            return [in_array($type, ['month', 'week'], true) ? $type : null, $len];
-        };
-        // Flags are written bare (1) or JSON-quoted ("1"): read them as (int)Value === 1; a missing row takes the default.
-        $flag = static fn (mixed $v, bool $whenMissing): bool => $v === null ? $whenMissing : (is_scalar($v) && (int) $v === 1);
-        [$avgType, $avgLen] = $period($value('AveragePeriod'));
-        [$duesType, $duesLen] = $period($value('DuesPeriod'));
-        $color = $value('AtlasColor');
-
-        return [
-            'average_period_type' => $avgType,
-            'average_period_length' => $avgLen,
-            'dues_period_type' => $duesType,
-            'dues_period_length' => $duesLen,
-            'atlas_color' => is_string($color) && trim($color) !== '' ? $color : null,
-            'count_online_attendance' => $flag($value('CountOnlineAttendance'), true),
-            'award_recs_public' => $flag($value('AwardRecsPublic'), true),
-            'qual_test_reeve_enabled' => $flag($value('QualTestReeveEnabled'), false),
-            'qual_test_corpora_enabled' => $flag($value('QualTestCorporaEnabled'), false),
-        ];
-    }
-
-    private static function mapSummary(array $r): array
-    {
-        $parent = self::id($r['parent_kingdom_id']);
-        return [
-            'kingdom_id' => (int) $r['kingdom_id'],
-            'name' => (string) $r['name'],
-            'abbreviation' => self::text($r['abbreviation']),
-            'parent_kingdom_id' => $parent,
-            'active' => $r['active'] === 'Active',
-        ];
-    }
-
-    /** A legacy id: 0 means "none". */
-    private static function id(mixed $v): ?int
-    {
-        return is_numeric($v) && (int) $v > 0 ? (int) $v : null;
-    }
-
-    /** A legacy text column: '' means "none". */
-    private static function text(mixed $v): ?string
-    {
-        if ($v === null) {
-            return null;
-        }
-        $s = (string) $v;
-        return trim($s) === '' ? null : $s;
     }
 }
