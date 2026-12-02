@@ -499,6 +499,47 @@ final class EventScheduleWriteTest extends ApiTestCase
         $this->assertSame(['gone', 'gone'], array_column($this->json($r)['data']['results'], 'status'));
     }
 
+    /** CL-P3B: an item of ANOTHER occurrence answers exactly like one that does not exist, so a batch is no existence oracle. */
+    public function testABatchTreatsAnotherOccurrencesItemExactlyLikeAMissingOne(): void
+    {
+        $otherOcc = $this->s->w->occurrence($this->e, '2026-12-12 10:00:00', '2026-12-12 18:00:00');
+        $foreign = $this->s->item("{$this->s->w->tag} foreign", 'Other', $otherOcc);
+        $missing = $this->s->item("{$this->s->w->tag} missing");
+        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'event_schedule WHERE event_schedule_id = ' . $missing);
+        $mine = $this->s->item("{$this->s->w->tag} mine");
+        $foreignRow = $this->row($foreign);
+
+        $answer = function (int $id) use ($mine): array {
+            $r = $this->batch($this->s->creator, [
+                ['op' => 'update', 'client_ref' => 'u', 'schedule_item_id' => $id, 'changes' => ['location' => 'Probe']],
+                $this->addOp('after-probe', [], 'a'),
+                ['op' => 'remove', 'client_ref' => 'r', 'schedule_item_id' => $id],
+                ['op' => 'update', 'client_ref' => 'm', 'schedule_item_id' => $mine, 'changes' => ['location' => 'Mine ' . $id]],
+            ]);
+            $this->assertSame(200, $r->status, (string) $r->body);
+            $res = $this->json($r)['data']['results'];
+            // the parts that legitimately differ: the probed id itself, the new item and the location written to $mine
+            return [array_column($res, 'status'), array_column($res, 'client_ref'), array_column($res, 'op'), $res[0]['item'], $res[2]['item'],
+                $res[0]['schedule_item_id'] === $id, $res[2]['schedule_item_id'] === $id];
+        };
+        $this->assertSame($answer($missing), $answer($foreign), 'a foreign id is indistinguishable from a missing one');
+        $this->assertSame(['gone', 'applied', 'gone', 'applied'], $answer($foreign)[0]);
+        $this->assertSame($foreignRow, $this->row($foreign), 'the other occurrence\'s item is untouched');
+        $this->assertSame('Mine ' . $foreign, $this->row($mine)['location'], 'the rest of the batch applied');
+
+        // a batch of foreign ids only, and a later refused change still names its own index
+        $only = $this->batch($this->s->creator, [['op' => 'remove', 'schedule_item_id' => $foreign]]);
+        $this->assertSame(200, $only->status, (string) $only->body);
+        $this->assertSame(['gone'], array_column($this->json($only)['data']['results'], 'status'));
+        $bad = $this->batch($this->s->creator, [
+            ['op' => 'remove', 'schedule_item_id' => $foreign],
+            $this->addOp('outside', ['start' => '2026-12-30T10:00:00', 'end' => '2026-12-30T11:00:00']),
+        ]);
+        $this->assertProblem($bad, 422, 'validation_failed');
+        $this->assertSame(['body.ops[1]'], array_column($this->json($bad)['errors'], 'field'));
+        $this->assertSame($foreignRow, $this->row($foreign));
+    }
+
     public function testABatchRefusesAMalformedChange(): void
     {
         $before = $this->itemCount();

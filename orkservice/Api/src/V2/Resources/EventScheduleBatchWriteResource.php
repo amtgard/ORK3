@@ -48,7 +48,7 @@ final class EventScheduleBatchWriteResource
             . 'written and the answer is 422 naming it (`body.ops[i]`). Each change is the same as its single-item route; an `update` carrying '
             . '`etag` is not applied when someone else changed the item since, and says `conflict` in its result with the current item (the rest '
             . 'of the batch still applies); an `update` without `etag` is applied unchecked. An update or remove of an item that no longer '
-            . 'exists is `gone`, not an error. Items are added in order up to 500 per occurrence. The meal fields are written only when the caller '
+            . 'exists, or that is not this occurrence\'s, is `gone`, not an error. Items are added in order up to 500 per occurrence. The meal fields are written only when the caller '
             . 'may edit feast items, else dropped without an error. Needs the schedule capability (officers, admins, staff with the schedule or '
             . 'manage flag; not feast-only staff). `Idempotency-Key` is required: a retry with the same key answers with the first outcome and '
             . 'changes nothing. A draft the caller may not see is 404.',
