@@ -499,6 +499,47 @@ final class EventScheduleWriteTest extends ApiTestCase
         $this->assertSame(['gone', 'gone'], array_column($this->json($r)['data']['results'], 'status'));
     }
 
+    /** CL-P3B: an item of ANOTHER occurrence answers exactly like one that does not exist, so a batch is no existence oracle. */
+    public function testABatchTreatsAnotherOccurrencesItemExactlyLikeAMissingOne(): void
+    {
+        $otherOcc = $this->s->w->occurrence($this->e, '2026-12-12 10:00:00', '2026-12-12 18:00:00');
+        $foreign = $this->s->item("{$this->s->w->tag} foreign", 'Other', $otherOcc);
+        $missing = $this->s->item("{$this->s->w->tag} missing");
+        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'event_schedule WHERE event_schedule_id = ' . $missing);
+        $mine = $this->s->item("{$this->s->w->tag} mine");
+        $foreignRow = $this->row($foreign);
+
+        $answer = function (int $id) use ($mine): array {
+            $r = $this->batch($this->s->creator, [
+                ['op' => 'update', 'client_ref' => 'u', 'schedule_item_id' => $id, 'changes' => ['location' => 'Probe']],
+                $this->addOp('after-probe', [], 'a'),
+                ['op' => 'remove', 'client_ref' => 'r', 'schedule_item_id' => $id],
+                ['op' => 'update', 'client_ref' => 'm', 'schedule_item_id' => $mine, 'changes' => ['location' => 'Mine ' . $id]],
+            ]);
+            $this->assertSame(200, $r->status, (string) $r->body);
+            $res = $this->json($r)['data']['results'];
+            // the parts that legitimately differ: the probed id itself, the new item and the location written to $mine
+            return [array_column($res, 'status'), array_column($res, 'client_ref'), array_column($res, 'op'), $res[0]['item'], $res[2]['item'],
+                $res[0]['schedule_item_id'] === $id, $res[2]['schedule_item_id'] === $id];
+        };
+        $this->assertSame($answer($missing), $answer($foreign), 'a foreign id is indistinguishable from a missing one');
+        $this->assertSame(['gone', 'applied', 'gone', 'applied'], $answer($foreign)[0]);
+        $this->assertSame($foreignRow, $this->row($foreign), 'the other occurrence\'s item is untouched');
+        $this->assertSame('Mine ' . $foreign, $this->row($mine)['location'], 'the rest of the batch applied');
+
+        // a batch of foreign ids only, and a later refused change still names its own index
+        $only = $this->batch($this->s->creator, [['op' => 'remove', 'schedule_item_id' => $foreign]]);
+        $this->assertSame(200, $only->status, (string) $only->body);
+        $this->assertSame(['gone'], array_column($this->json($only)['data']['results'], 'status'));
+        $bad = $this->batch($this->s->creator, [
+            ['op' => 'remove', 'schedule_item_id' => $foreign],
+            $this->addOp('outside', ['start' => '2026-12-30T10:00:00', 'end' => '2026-12-30T11:00:00']),
+        ]);
+        $this->assertProblem($bad, 422, 'validation_failed');
+        $this->assertSame(['body.ops[1]'], array_column($this->json($bad)['errors'], 'field'));
+        $this->assertSame($foreignRow, $this->row($foreign));
+    }
+
     public function testABatchRefusesAMalformedChange(): void
     {
         $before = $this->itemCount();
@@ -867,18 +908,20 @@ final class EventScheduleWriteTest extends ApiTestCase
     }
 
     /**
-     * W-11 concern: staff grants confer event power, and ApiDataPlayerModeration::authority_covered counts event-related GRANTS (the
-     * `event_id` of an ork_authorization row, and events a player owns) in strict mode. A staff row is neither, so adding a player as
-     * staff, even with can_manage, adds nothing a moderator's officers must cover: it cannot shield them.
+     * W-11 concern, ruled in CL-P3B: managing staff (`can_manage`) hold event power, so the STRICT set of
+     * ApiDataPlayerModeration::authority_covered (credentials and email) counts them like an event grant: after the player is
+     * added as managing staff, an actor with no authority over the event no longer covers them. The lenient (moderation) set
+     * never counts staff.
      */
-    public function testAddingStaffDoesNotChangeWhoCoversThePlayer(): void
+    public function testManagingStaffCountInTheStrictCoverOnly(): void
     {
         $mod = new ApiDataPlayerModeration();
         $actor = $this->s->w->stranger; // no authority at all
         $this->assertTrue($mod->authority_covered($actor, $this->s->target, true));
         $this->assertTrue($mod->authority_covered($actor, $this->s->target, false));
         $this->assertSame(201, $this->addStaff($this->s->creator, ['can_manage' => true, 'can_schedule' => true, 'can_feast' => true, 'can_attendance' => true])->status);
-        $this->assertTrue($mod->authority_covered($actor, $this->s->target, true), 'a manage staff row does not shield the player');
-        $this->assertTrue($mod->authority_covered($actor, $this->s->target, false));
+        $this->assertFalse($mod->authority_covered($actor, $this->s->target, true), 'a managing staffer is protected in the strict set');
+        $this->assertTrue($mod->authority_covered($this->s->creator, $this->s->target, true), 'the event\'s own creator covers them');
+        $this->assertTrue($mod->authority_covered($actor, $this->s->target, false), 'the lenient set never counts staff');
     }
 }

@@ -738,10 +738,13 @@ final class UnitsWriteTest extends ApiTestCase
         $this->assertSame(1, $this->unitGrants($b, $this->w->manager), 'a manager of both units ends with one grant');
         $this->assertSame(0, $this->w->count('unit_mundane', 'unit_id = ?', [$a]));
         $this->assertSame($this->w->manager, (int) $this->w->audit('Unit::MergeUnits', 'Unit', $a)['by_whom_id']);
-        // A retry with the same key finds the merged unit gone: the policy runs before the idempotency store, so the answer is
-        // 404, not a replay (the key still did its job: nothing is merged twice).
+        // A retry with the same key replays the stored answer although the merged unit is gone (CL-P3B: a completed record is
+        // replayed before the policy); another player presenting the same key gets the policy's answer, not the replay.
         $retry = $this->send('POST', "/v2/units/$a/merges", $this->w->manager, ['into_unit_id' => $b], null, $h);
-        $this->assertProblem($retry, 404, 'not_found');
+        $this->assertSame(200, $retry->status, (string) $retry->body);
+        $this->assertSame('true', $this->header($retry, 'Idempotent-Replayed'));
+        $this->assertSame($this->json($r)['data'], $this->json($retry)['data']);
+        $this->assertProblem($this->send('POST', "/v2/units/$a/merges", $this->w->officer, ['into_unit_id' => $b], null, $h), 404, 'not_found');
         $this->assertSame(3, $this->w->count('unit_mundane', 'unit_id = ?', [$b]));
         // a missing key is refused before anything happens
         $this->assertProblem($this->send('POST', "/v2/units/$a/merges", $this->w->manager, ['into_unit_id' => $b]), 400, 'idempotency_key_required');
@@ -826,6 +829,127 @@ final class UnitsWriteTest extends ApiTestCase
         $this->assertSame(2, $this->w->count('unit_mundane', 'unit_id = ?', [$a]), 'the source roster is intact');
         $this->assertSame('Retired', $this->memberRow($retiredHere)['active'], 'the destination row was not revived');
         $this->assertSame(1, $this->w->count('unit', 'unit_id = ?', [$a]));
+    }
+
+    // ---- CL-P3B: the merge is one READ COMMITTED transaction ----------------------------------------------------
+
+    /** The state a failed merge must leave untouched: both units, both rosters (with state), every unit grant, the audit. */
+    private function mergeState(int $a, int $b): array
+    {
+        $rows = function (string $sql, array $params): array {
+            $st = $this->pdo->prepare($sql);
+            $st->execute($params);
+            return $st->fetchAll(PDO::FETCH_ASSOC);
+        };
+        $p = DB_PREFIX;
+        return [
+            'units' => $rows("SELECT unit_id, name, active FROM {$p}unit WHERE unit_id IN (?, ?) ORDER BY unit_id", [$a, $b]),
+            'rosters' => $rows("SELECT unit_mundane_id, unit_id, mundane_id, role, title, active FROM {$p}unit_mundane WHERE unit_id IN (?, ?) ORDER BY unit_mundane_id", [$a, $b]),
+            'grants' => $rows("SELECT authorization_id, mundane_id, unit_id, role FROM {$p}authorization WHERE unit_id IN (?, ?) ORDER BY authorization_id", [$a, $b]),
+            'audit' => $rows("SELECT danger_audit_id FROM {$p}danger_audit WHERE method_call = 'Unit::MergeUnits' AND entity = 'Unit' AND entity_id = ?", [$a]),
+        ];
+    }
+
+    public function testAMergeThatFailsAfterTheDomainMovedEverythingLeavesEverythingAsItWas(): void
+    {
+        $a = $this->w->unit;
+        [$b] = $this->secondUnit('MergeLateFail');
+        $this->w->addMember($b, $this->w->member, 'member', 'Old', 'Retired'); // a shared player the resolution would revive
+        $before = $this->mergeState($a, $b);
+        $data = new class () extends ApiDataUnits {
+            protected function dedupe_unit_grants(int $into): void
+            {
+                throw new \RuntimeException('injected failure after the domain merged');
+            }
+        };
+        $r = $data->merge_units($a, $b, $this->sessions->seedSession($this->w->manager));
+        $this->assertNotSame(0, (int) $r['Status']);
+        $this->assertSame($before, $this->mergeState($a, $b), 'the roster resolution, the domain merge and its audit are all rolled back');
+    }
+
+    public function testAMergeThatFailsInsideTheDomainLeavesEverythingAsItWas(): void
+    {
+        global $DB;
+        $a = $this->w->unit;
+        [$b] = $this->secondUnit('MergeMidFail');
+        $this->w->addMember($b, $this->w->member, 'member', 'Old', 'Retired');
+        $before = $this->mergeState($a, $b);
+        // hold the source unit's row: the domain's last statement (`delete from unit`) times out after the others ran
+        $this->pdo->beginTransaction();
+        $this->pdo->prepare('SELECT unit_id FROM ' . DB_PREFIX . 'unit WHERE unit_id = ? FOR UPDATE')->execute([$a]);
+        $DB->Execute('SET SESSION innodb_lock_wait_timeout = 1');
+        try {
+            $r = @(new ApiDataUnits())->merge_units($a, $b, $this->sessions->seedSession($this->w->manager));
+        } finally {
+            $DB->Execute('SET SESSION innodb_lock_wait_timeout = DEFAULT');
+            $this->pdo->rollBack();
+        }
+        $this->assertNotSame(0, (int) $r['Status']);
+        $this->assertSame($before, $this->mergeState($a, $b), 'the statements before the failing one are rolled back too');
+        $this->assertFalse((bool) $DB->InTrans(), 'no transaction is left open');
+    }
+
+    public function testMergeDeDuplicationKeepsTheStrongestGrant(): void
+    {
+        $a = $this->w->unit;
+        [$b] = $this->secondUnit('MergeStrongest');
+        // a co-manager with edit on the destination (older row) and create on the source (newer row): create survives
+        $co = $this->w->person('EditThenCreate');
+        $this->w->addMember($b, $co, 'member');
+        $edit = $this->w->grantUnit($co, $b, 'edit');
+        $create = $this->w->grantUnit($co, $a, 'create');
+        // two equal rows: the lowest id survives
+        $twin = $this->w->person('Twins');
+        $this->w->addMember($b, $twin, 'member');
+        $low = $this->w->grantUnit($twin, $b, 'edit');
+        $high = $this->w->grantUnit($twin, $a, 'edit');
+        $this->assertSame(200, $this->send('POST', "/v2/units/$a/merges", $this->w->manager, ['into_unit_id' => $b], null, $this->idem())->status);
+        $grants = fn (int $who): array => array_map(
+            fn (array $r): array => [(int) $r['authorization_id'], $r['role']],
+            ($st = $this->pdo->prepare('SELECT authorization_id, role FROM ' . DB_PREFIX . 'authorization WHERE unit_id = ? AND mundane_id = ? ORDER BY authorization_id')) && $st->execute([$b, $who]) ? $st->fetchAll(PDO::FETCH_ASSOC) : []
+        );
+        $this->assertSame([[$create, 'create']], $grants($co), 'create beats an older edit row');
+        $this->assertNotSame($edit, $create);
+        $this->assertSame([[$low, 'edit']], $grants($twin), 'equal roles keep the lowest id');
+        $this->assertNotSame($low, $high);
+        $this->assertSame(1, $this->unitGrants($b, $this->w->manager));
+    }
+
+    public function testTheMergeAndAMemberRetirementLeaveTheConnectionAtTheSessionIsolationLevel(): void
+    {
+        global $DB;
+        $a = $this->w->unit;
+        [$b] = $this->secondUnit('MergeIsolation');
+        $this->assertSame(200, $this->send('POST', "/v2/units/$a/merges", $this->w->manager, ['into_unit_id' => $b], null, $this->idem())->status);
+        $this->assertFalse((bool) $DB->InTrans());
+        $this->assertNextTransactionIsRepeatableRead($b, 'after a merge');
+        $row = (int) $this->w->row('SELECT unit_mundane_id FROM ' . DB_PREFIX . 'unit_mundane WHERE unit_id = ? AND mundane_id = ?', [$b, $this->w->member])['unit_mundane_id'];
+        $this->assertSame(200, $this->send('PATCH', "/v2/units/$b/members/$row", $this->w->manager, ['active' => false])->status);
+        $this->assertFalse((bool) $DB->InTrans());
+        $this->assertNextTransactionIsRepeatableRead($b, 'after a member retirement');
+    }
+
+    /** The next transaction on the app connection repeats its first read despite a commit between: REPEATABLE READ, the session default. */
+    private function assertNextTransactionIsRepeatableRead(int $unit, string $when): void
+    {
+        global $DB;
+        $read = function () use ($DB, $unit): string {
+            $DB->Clear();
+            $DB->ub = $unit;
+            $rs = $DB->DataSet('SELECT url FROM ' . DB_PREFIX . 'unit WHERE unit_id = :ub');
+            return $rs->Next() ? (string) $rs->url : '';
+        };
+        $changed = 'https://example.org/elsewhere-' . bin2hex(random_bytes(4));
+        $DB->BeginTrans();
+        try {
+            $first = $read();
+            $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'unit SET url = ? WHERE unit_id = ?')->execute([$changed, $unit]);
+            $second = $read();
+        } finally {
+            $DB->RollbackTrans();
+        }
+        $this->assertSame($first, $second, "$when: the one-shot READ COMMITTED did not leak into the next transaction");
+        $this->assertSame($changed, $read(), 'outside the transaction the commit is visible');
     }
 
     // ---- fix round 1: grants, retired units ---------------------------------------------------------------------

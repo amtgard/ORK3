@@ -27,7 +27,8 @@ use Ork\Api\V2\Support\UnitWriteSupport;
  *   TransferOwnership  Token, UnitId, MundaneId (an active member who is not a Legend, banned or suspended). The route's `unit(create)` policy is the gate and bypasses the domain's
  *                      officer branch, which authorizes on the actor's own park and kingdom, never the unit's (P3-31d).
  *   MergeUnits         Token, FromUnitId (the path unit, deleted), ToUnitId (the body's); through ApiDataUnits::merge_units, which first
- *                      resolves players on both rosters and afterwards de-duplicates grants, all in one transaction
+ *                      resolves players on both rosters and afterwards de-duplicates grants, all in one READ COMMITTED transaction
+ *                      (`ork_participant`, the legacy tournament table, is MyISAM: its unit move is the one write a rollback cannot undo)
  */
 final class UnitsTransfersWriteResource
 {
@@ -118,7 +119,7 @@ final class UnitsTransfersWriteResource
         summary: 'Merge a unit into another unit',
         description: 'Moves the roster, manager grants, awards, events and participants of the unit in the path to the destination unit, deletes the '
             . 'merged unit and returns the outcome. The caller must manage both units. Both units must be of the same type and the destination must be active (409). A player on both rosters '
-            . 'is kept once, on the destination, active if either membership was; a manager of both ends with one grant. The domain records what it deletes in the audit log. An `Idempotency-Key` is required, so a retry never '
+            . 'is kept once, on the destination, active if either membership was; a player holding a grant on both units ends with one, the stronger role. The whole merge is one transaction: one that fails part-way changes nothing (500). The domain records what it deletes in the audit log. An `Idempotency-Key` is required, so a retry never '
             . 'merges twice. A merge is not undone by anything except a restore from the audit snapshot.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/UnitId'), new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],

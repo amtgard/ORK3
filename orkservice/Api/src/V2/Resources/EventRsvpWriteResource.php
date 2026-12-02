@@ -212,15 +212,8 @@ final class EventRsvpWriteResource
         if (!empty($r['NotOpen'])) {
             throw AM::invalid('path.occurrence_id', 'sign_in_not_open', (string) $r['Detail']);
         }
-        try {
-            $created = DomainResult::flat($r)->orThrow();
-        } catch (Problem $e) {
-            // Every input was validated and the policy admitted the caller, so the one 'invalid parameter' left is the row's unique key.
-            if ($e->status === 422) {
-                throw new Problem(409, ErrorCodes::CONFLICT, 'Conflict', 'This sign-in is already recorded.');
-            }
-            throw $e;
-        }
+        // The wrapper answers 3 (409) only for the duplicate it re-read, 1 (500) for any other refusal of the validated input.
+        $created = DomainResult::flat($r)->orThrow();
         $row = $ctx->domain(\ApiDataAttendance::class)->attendance_row((int) $created->detail());
         if ($row === null) {
             throw new Problem(404, ErrorCodes::NOT_FOUND, 'Attendance not found');

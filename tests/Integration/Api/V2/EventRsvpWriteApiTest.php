@@ -342,6 +342,45 @@ final class EventRsvpWriteApiTest extends ApiTestCase
         $this->assertProblem($this->send('POST', $this->signInPath($far), $this->creator, $this->signInBody(), null, $this->idem()), 422, 'validation_failed');
     }
 
+    /** CL-P3B: the exact edges of the 24-hour window, on the database clock (the instant), written as the PHP wall clock reads it. */
+    public function testTheSignInWindowEdgesOnTheDatabaseClock(): void
+    {
+        $w = $this->w;
+        $dbNow = (int) $this->pdo->query('SELECT UNIX_TIMESTAMP()')->fetchColumn();
+        $at = fn (int $ts): string => date('Y-m-d H:i:s', $ts);
+        $justShut = $w->occurrence($w->event, $at($dbNow + 86400 + 60), $at($dbNow + 86400 + 8 * 3600));
+        $r = $this->send('POST', $this->signInPath($justShut), $this->creator, $this->signInBody(), null, $this->idem());
+        $this->assertProblem($r, 422, 'validation_failed');
+        $this->assertSame('sign_in_not_open', $this->json($r)['errors'][0]['code'] ?? null, '24h + 1 min before the start: ' . $r->body);
+        $this->assertSame([], $this->attendanceOf($w->attendee, $justShut));
+        $justOpen = $w->occurrence($w->event, $at($dbNow + 86400 - 60), $at($dbNow + 86400 + 8 * 3600));
+        $ok = $this->send('POST', $this->signInPath($justOpen), $this->creator, $this->signInBody(), null, $this->idem());
+        $this->assertSame(201, $ok->status, '24h - 1 min before the start: ' . $ok->body);
+        $this->assertCount(1, $this->attendanceOf($w->attendee, $justOpen));
+    }
+
+    /**
+     * CL-P3B: the domain answers InvalidParameter for a duplicate (the row's unique key) and for other failures alike. Only the
+     * duplicate, proven by re-reading the row, is 409 (flat 3); any other refusal of pre-validated input is a 500 (flat 1).
+     */
+    public function testOnlyTheDuplicateSignInIsAConflict(): void
+    {
+        $w = $this->w;
+        $refusing = new class () extends ApiDataEvents {
+            protected function domain_add_attendance(array $request): array
+            {
+                return InvalidParameter('refused for a reason that is not a duplicate');
+            }
+        };
+        $token = $this->sessions->seedSession($this->creator);
+        $call = fn (): array => $refusing->add_occurrence_attendance($token, $w->event, $w->occ, $w->attendee, $w->classA, 1.0, false);
+        $this->assertSame(1, (int) $call()['Status'], 'no such row: not a conflict');
+        $this->assertSame(201, $this->send('POST', $this->signInPath($w->occ), $this->creator, $this->signInBody(), null, $this->idem())->status);
+        $this->assertSame(3, (int) $call()['Status'], 'the identical row exists: a conflict');
+        $other = $refusing->add_occurrence_attendance($token, $w->event, $w->occ, $w->attendee, $w->classB, 1.0, false);
+        $this->assertSame(1, (int) $other['Status'], 'a sign-in with another class is not that row');
+    }
+
     public function testSignInAuthorityTenantsAndDrafts(): void
     {
         $w = $this->w;

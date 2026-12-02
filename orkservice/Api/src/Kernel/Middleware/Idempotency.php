@@ -138,6 +138,38 @@ final class Idempotency implements MiddlewareContract
     }
 
     /**
+     * The stored answer of a COMPLETED record for this request (same key id, actor, operation, Idempotency-Key and request
+     * hash), or null. Called by `IdempotencyReplay` before the policy; everything else stays in `handle()`. Null too when
+     * the route takes no key, the operation is never stored, the store cannot look a record up without claiming it (a
+     * test fake), or the secret is unusable (`handle()` then answers 503 after the policy, as before).
+     */
+    public function completedReplay(Request $request): ?Response
+    {
+        $route = $request->route;
+        if ($route === null || (string) ($route['idempotency'] ?? 'none') === 'none') {
+            return null;
+        }
+        $idemKey = $request->header('idempotency-key');
+        $operation = (string) ($route['id'] ?? '');
+        if ($idemKey === null || $idemKey === '' || in_array($operation, $this->neverStore, true)) {
+            return null;
+        }
+        $store = $this->store ??= new \ApiIdempotency();
+        if (!method_exists($store, 'completed_request')) {
+            return null;
+        }
+        try {
+            $requestHash = $this->requestHash($request);
+        } catch (Problem $e) {
+            return null;
+        }
+        $keyId = $request->principal !== null ? $request->principal->keyId() : 0;
+        $actorId = $request->principal !== null ? $request->principal->actorId : 0;
+        $rec = $store->completed_request($keyId, $actorId, $operation, $idemKey, $requestHash);
+        return $rec === null ? null : $this->replay($rec);
+    }
+
+    /**
      * HMAC-SHA256 (hex, so it still fits `request_hash CHAR(64)`) under ORK_API_IDEMPOTENCY_SECRET over `hashInput()`.
      * Throws 503 `unavailable` when the secret is unusable (see `secret()`).
      */

@@ -85,6 +85,9 @@ Open it beside this list and copy its shape.
    credential: one that does (`SensitiveName::isCredential`, non-empty string) is stored without its body, and a
    replay returns only the status, `Location` and `ETag`. An operation whose response is meant to carry a secret
    belongs in `Idempotency::NEVER_STORE` instead.
+   **Replay before the policy (CL-P3B).** A retry of a COMPLETED write (same key, actor, operation, Idempotency-Key and
+   body) is replayed by `IdempotencyReplay` before `PolicyCheck`, so a write that deletes the resource its path names
+   (a merge, a delete) still replays. A new key, one in progress and a mismatched body stay after the policy.
    **Extra list meta.** A list's `meta` is `next_cursor` and `count` only. Any other key the handler puts in
    `Result::collection(..., $meta)` is declared per operation with `ork-list-meta`, a map of meta key to property
    schema, each with `type` (nullable as `['T', 'null']`), a `description` of at least 10 characters and an `example`:

@@ -83,6 +83,25 @@ class ApiIdempotency extends Ork3
         return $result;
     }
 
+    /**
+     * The stored answer of a COMPLETED, unexpired record for this key whose request hash matches, or null. Read-only: it never
+     * claims, reclaims or deletes a record (the kernel calls it before the policy; `begin_request` runs after it).
+     *
+     * @return array{status:int,body:string,headers:array<string,string>}|null
+     */
+    public function completed_request(int $key_id, int $actor_id, string $operation, string $idem_key, string $request_hash): ?array
+    {
+        $row = $this->read_row_($key_id, $actor_id, $operation, hash('sha256', $idem_key));
+        if ($row === null || $row['state'] !== 'done' || !hash_equals((string) $row['request_hash'], $request_hash)) {
+            return null;
+        }
+        if ((string) $row['created_at'] < date('Y-m-d H:i:s', time() - 24 * 3600)) {
+            return null; // past its retention: begin_request deletes it and the request runs as new
+        }
+        $headers = json_decode((string) $row['response_headers'], true);
+        return ['status' => (int) $row['response_status'], 'body' => (string) $row['response_body'], 'headers' => is_array($headers) ? $headers : []];
+    }
+
     /** $headers: only Location and ETag are kept. A body over 64 KiB is dropped (status and headers only). */
     public function complete_request(int $id, int $status, string $body, array $headers): void
     {
@@ -138,7 +157,7 @@ class ApiIdempotency extends Ork3
         $this->db->actor_id = $actor_id;
         $this->db->operation = $operation;
         $this->db->key_hash = $key_hash;
-        $rs = $this->db->DataSet('SELECT api_idempotency_id, request_hash, state, response_status, response_body, response_headers'
+        $rs = $this->db->DataSet('SELECT api_idempotency_id, request_hash, state, response_status, response_body, response_headers, created_at'
             . ' FROM ' . DB_PREFIX . 'api_idempotency WHERE api_key_id = :key_id AND actor_mundane_id = :actor_id'
             . ' AND operation = :operation AND idem_key_hash = :key_hash LIMIT 1');
         if (!$rs->Next()) {
@@ -151,6 +170,7 @@ class ApiIdempotency extends Ork3
             'response_status' => $rs->response_status,
             'response_body' => $rs->response_body,
             'response_headers' => $rs->response_headers,
+            'created_at' => $rs->created_at,
         ];
     }
 }

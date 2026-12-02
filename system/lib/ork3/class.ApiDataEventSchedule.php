@@ -123,6 +123,75 @@ class ApiDataEventSchedule extends Ork3
      */
     public function apply_ops(string $token, int $event_id, int $occurrence_id, array $ops, string $batch_token): array
     {
+        // CL-P3B: the domain refuses (422) an update or remove of another occurrence's item but answers `gone` for an id that
+        // does not exist, which told a caller which ids exist elsewhere. Such a change is taken out before the call and
+        // answered `gone` in its place, exactly as a missing item; a refused change's index is mapped back to the request's.
+        $foreign = $this->foreign_item_ids($occurrence_id, array_map(
+            static fn (array $op): int => (int)($op['schedule_item_id'] ?? 0),
+            array_values(array_filter($ops, static fn (array $op): bool => ($op['op'] ?? '') !== 'add'))
+        ));
+        $sent = [];
+        $gone = [];
+        foreach (array_values($ops) as $i => $op) {
+            if (($op['op'] ?? '') !== 'add' && isset($foreign[(int)($op['schedule_item_id'] ?? 0)])) {
+                $gone[$i] = ['op' => (string)$op['op'], 'cid' => (string)($op['client_ref'] ?? ''), 'id' => (int)$op['schedule_item_id'], 'schedule' => null, 'gone' => true];
+            } else {
+                $sent[] = $i;
+            }
+        }
+        $r = $sent === []
+            ? ['Status' => 0, 'Error' => '', 'Detail' => null, 'Results' => []]
+            : $this->apply_domain_ops($token, $event_id, $occurrence_id, array_map(static fn (int $i): array => $ops[$i], $sent), $batch_token);
+        if (isset($r['FailedIndex']) && (int)$r['FailedIndex'] >= 0) {
+            $r['FailedIndex'] = $sent[(int)$r['FailedIndex']] ?? (int)$r['FailedIndex'];
+        }
+        if ($gone !== [] && (int)$r['Status'] === 0) {
+            $domainResults = array_values((array)($r['Results'] ?? []));
+            $merged = [];
+            foreach (array_keys(array_values($ops)) as $i) {
+                $merged[] = $gone[$i] ?? array_shift($domainResults);
+            }
+            $r['Results'] = $merged;
+        }
+
+        return $r;
+    }
+
+    /**
+     * Of the given schedule item ids, those that exist on an occurrence OTHER than $occurrence_id (as array keys). One bound
+     * IN list over the primary key.
+     *
+     * @param list<int> $ids
+     * @return array<int,true>
+     */
+    private function foreign_item_ids(int $occurrence_id, array $ids): array
+    {
+        $ids = array_values(array_unique(array_filter($ids, static fn (int $id): bool => $id > 0)));
+        if ($ids === []) {
+            return [];
+        }
+        $this->db->Clear();
+        $this->db->oid = $occurrence_id;
+        $names = [];
+        foreach ($ids as $n => $id) {
+            $this->db->{'i' . (int)$n} = $id;
+            $names[] = ':i' . (int)$n;
+        }
+        $rs = $this->db->DataSet(
+            'SELECT event_schedule_id FROM ' . DB_PREFIX . 'event_schedule WHERE event_schedule_id IN (' . implode(', ', $names) . ')'
+            . ' AND event_calendardetail_id <> :oid'
+        );
+        $out = [];
+        foreach ($this->rows($rs, 'foreign_item_ids') as $row) {
+            $out[(int)$row['event_schedule_id']] = true;
+        }
+
+        return $out;
+    }
+
+    /** @param list<array<string,mixed>> $ops @return array<string,mixed> */
+    private function apply_domain_ops(string $token, int $event_id, int $occurrence_id, array $ops, string $batch_token): array
+    {
         $domain = [];
         foreach ($ops as $op) {
             $one = ['op' => (string)$op['op'], 'cid' => (string)($op['client_ref'] ?? '')];

@@ -142,4 +142,56 @@ final class PlayerAuthorityCoverTest extends ApiTestCase
         $this->w->trackCredential($victim, self::NEW);
         $this->assertTrue((new ApiDataAccount())->verify_password($victim, self::NEW));
     }
+
+    // ---- CL-P3B: managing event staff count in the strict set ------------------------------------------------------
+
+    /** An occurrence of an event of the far kingdom (not the victim's), with $player on its staff with the given flags. */
+    private function staffOnForeignEvent(int $player, array $flags): int
+    {
+        $event = $this->w->fx->insert('event', ['kingdom_id' => $this->w->farKingdom, 'park_id' => $this->w->farPark, 'mundane_id' => 0, 'unit_id' => 0, 'name' => 'Cover staffed event ' . bin2hex(random_bytes(3))]);
+        $detail = $this->w->fx->insert('event_calendardetail', ['event_id' => $event, 'event_start' => '2027-06-01 09:00:00', 'event_end' => '2027-06-03 17:00:00', 'current' => 1]);
+        $this->w->fx->insert('event_staff', $flags + ['event_calendardetail_id' => $detail, 'mundane_id' => $player, 'role_name' => 'Staff', 'can_manage' => 0, 'can_attendance' => 0, 'can_schedule' => 0, 'can_feast' => 0]);
+        return $event;
+    }
+
+    public function testAManagingStafferOfAnotherKingdomsEventIsCoveredOnlyByTheHomeMonarch(): void
+    {
+        $victim = $this->w->officerHomedInPark([]);
+        $this->w->setPassword($victim, 'Old-staff-pw-61ee');
+        $this->staffOnForeignEvent($victim, ['can_manage' => 1]);
+
+        // a credential takeover would hand the park officer that event's management
+        $this->assertProblem($this->reset($victim, $this->w->officer), 403, 'forbidden');
+        $this->assertTrue((new ApiDataAccount())->verify_password($victim, 'Old-staff-pw-61ee'), 'unchanged');
+        $m = new ApiDataPlayerModeration();
+        $this->assertFalse($m->authority_covered($this->w->officer, $victim, true));
+        $this->assertTrue($m->authority_covered($this->w->officer, $victim, false), 'the lenient set never counts staff');
+
+        $monarch = $this->kingdomOfficer($this->w->kingdom, $this->w->park, 'create');
+        $r = $this->reset($victim, $monarch);
+        $this->assertSame(204, $r->status, (string) $r->body);
+        $this->w->trackCredential($victim, self::NEW);
+        $this->assertTrue((new ApiDataAccount())->verify_password($victim, self::NEW));
+    }
+
+    public function testAnEventEditorCoversTheManagingStafferOfTheirEvent(): void
+    {
+        $victim = $this->w->officerHomedInPark([]);
+        $event = $this->staffOnForeignEvent($victim, ['can_manage' => 1]);
+        $editor = $this->w->officerHomedInPark(['event_id' => $event]);
+        $m = new ApiDataPlayerModeration();
+        $this->assertTrue($m->authority_covered($editor, $victim, true), 'edit on the event covers its managing staff');
+        $this->assertFalse($m->authority_covered($this->w->stranger, $victim, true));
+    }
+
+    public function testStaffWithoutManageAreNotCounted(): void
+    {
+        $victim = $this->w->officerHomedInPark([]);
+        $this->w->setPassword($victim, 'Old-staff-pw-72ff');
+        $this->staffOnForeignEvent($victim, ['can_schedule' => 1, 'can_feast' => 1, 'can_attendance' => 1]);
+        $r = $this->reset($victim, $this->w->officer);
+        $this->assertSame(204, $r->status, (string) $r->body);
+        $this->w->trackCredential($victim, self::NEW);
+        $this->assertTrue((new ApiDataPlayerModeration())->authority_covered($this->w->officer, $victim, true));
+    }
 }
