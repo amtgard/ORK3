@@ -12,9 +12,9 @@ use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
+use Ork\Api\V2\Support\CourtLineVersion;
 use Ork\Api\V2\Support\CourtMapping;
 use Ork\Api\V2\Support\CourtReadBack;
-use Ork\Api\V2\Support\WriteSupport;
 
 /**
  * Court line writes (catalog section 11, task W-16.2 to W-16.3; rulings P3-39, P3-10, P3-13, P3-16): add, change, delete and set the status
@@ -173,9 +173,9 @@ final class CourtLinesWriteResource
             ]);
         }
         $data = $ctx->domain(\ApiDataCourts::class);
-        $expected = self::expectedVersion($request, $data, $courtId, $lineId);
+        $expected = CourtLineVersion::expected($request, $data, $courtId, $lineId);
         $r = $data->update_line($courtId, $lineId, $changes, $expected);
-        self::throwIfStale($r);
+        CourtLineVersion::throwIfStale($r);
         DomainResult::flat($r)->orThrow();
         $line = CourtReadBack::line($ctx, $courtId, $lineId);
 
@@ -209,7 +209,7 @@ final class CourtLinesWriteResource
         $courtId = $request->params['court_id'];
         $lineId = $request->params['line_id'];
         $data = $ctx->domain(\ApiDataCourts::class);
-        self::expectedVersion($request, $data, $courtId, $lineId); // 428 / 412 before anything is removed
+        CourtLineVersion::expected($request, $data, $courtId, $lineId); // 428 / 412 before anything is removed
         DomainResult::flat($data->delete_line($courtId, $lineId))->orThrow();
 
         return Result::noContent();
@@ -250,9 +250,9 @@ final class CourtLinesWriteResource
         $courtId = $request->params['court_id'];
         $lineId = $request->params['line_id'];
         $data = $ctx->domain(\ApiDataCourts::class);
-        $expected = self::expectedVersion($request, $data, $courtId, $lineId);
+        $expected = CourtLineVersion::expected($request, $data, $courtId, $lineId);
         $r = $data->set_line_status($courtId, $lineId, (string) $request->input['body']['status'], $expected);
-        self::throwIfStale($r);
+        CourtLineVersion::throwIfStale($r);
         DomainResult::flat($r)->orThrow();
         $line = CourtReadBack::line($ctx, $courtId, $lineId);
 
@@ -400,28 +400,5 @@ final class CourtLinesWriteResource
         DomainResult::flat($ctx->domain(\ApiDataCourts::class)->delete_artisan($request->params['court_id'], $request->params['line_id'], $request->params['artisan_id']))->orThrow();
 
         return Result::noContent();
-    }
-
-    /**
-     * Compares the request's `If-Match` with the line's current version (428 when missing, 412 when stale: P3-16) and returns the
-     * version to hand the domain. `If-Match: *` matches any line and is passed as the version just read.
-     */
-    private static function expectedVersion(Request $request, \ApiDataCourts $data, int $courtId, int $lineId): int
-    {
-        $line = $data->line_row($courtId, $lineId);
-        if ($line === null) {
-            throw new Problem(404, ErrorCodes::NOT_FOUND, 'Court line not found');
-        }
-        WriteSupport::ifMatch($request, CourtMapping::lineEtag($line['row_version']));
-
-        return WriteSupport::parseRv((string) $request->header('if-match')) ?? $line['row_version'];
-    }
-
-    /** A versioned write that lost a race: the domain refused and the line's version had moved. */
-    private static function throwIfStale(array $r): void
-    {
-        if (!empty($r['Stale'])) {
-            throw new Problem(412, ErrorCodes::STALE_RESOURCE, 'Stale resource', 'The line changed since you read it; fetch it again and retry.');
-        }
     }
 }

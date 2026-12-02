@@ -9,6 +9,7 @@ return [
     'name' => 'Court lines',
     'description' => 'The agenda of a court, line by line. [List the lines](op:listCourtLines) of a court and [add one](op:createCourtLine) for a recipient and an award, with or without a recommendation behind it, then [set the running order](op:reorderCourtLines). '
         . 'Every line carries its version as `etag`: send it as `If-Match` when you [change the line](op:updateCourtLine), [set its status](op:setCourtLineStatus) or [remove it](op:deleteCourtLine), and a 412 means someone else changed it first. '
+        . 'While court runs, [stage each line](op:stageCourtLine) as it is given (who conferred it, the rank and the citation), [undo a stage](op:deleteCourtLineStage), [skip a line](op:skipCourtLine) that was not given, or [pass a recommendation down](op:passCourtLineToLocal) to the recipient\'s home park; staged lines reach the players\' records only when the court is finalized. '
         . 'Alongside the court itself, [track the scroll and regalia](op:setCourtLineTracking) as they are made and [credit the artisans](op:createCourtLineArtisan) who made them; none of those need an `If-Match`.',
     'operations' => [
         'listCourtLines',
@@ -17,6 +18,10 @@ return [
         'deleteCourtLine',
         'updateCourtLine',
         'setCourtLineStatus',
+        'stageCourtLine',
+        'deleteCourtLineStage',
+        'skipCourtLine',
+        'passCourtLineToLocal',
         'setCourtLineTracking',
         'createCourtLineArtisan',
         'deleteCourtLineArtisan',

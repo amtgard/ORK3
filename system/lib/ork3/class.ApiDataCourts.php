@@ -332,7 +332,7 @@ class ApiDataCourts extends Ork3
      * One line with the facts the guards need, read through a bound query; null when there is no such line ON THIS COURT (a line of
      * another court is not found, whatever the policy proved).
      *
-     * @return array{court_award_id:int,court_id:int,status:string,row_version:int,recommendations_id:int,mundane_id:int,court_status:string,kingdom_id:int,park_id:int}|null
+     * @return array{court_award_id:int,court_id:int,status:string,row_version:int,recommendations_id:int,mundane_id:int,kingdomaward_id:int,rank:int,public_comment:string,award_id:int,court_status:string,kingdom_id:int,park_id:int,court_date:?string}|null
      */
     public function line_row(int $court_id, int $line_id): ?array
     {
@@ -340,8 +340,9 @@ class ApiDataCourts extends Ork3
         $this->db->cid = $court_id;
         $this->db->lid = $line_id;
         $rs = $this->db->DataSet(
-            'SELECT ca.court_award_id, ca.court_id, ca.status, ca.row_version, ca.recommendations_id, ca.mundane_id,'
-            . ' c.status AS court_status, c.kingdom_id, c.park_id FROM ' . DB_PREFIX . 'court_award ca JOIN ' . DB_PREFIX
+            'SELECT ca.court_award_id, ca.court_id, ca.status, ca.row_version, ca.recommendations_id, ca.mundane_id, ca.kingdomaward_id,'
+            . ' ca.rank, ca.public_comment, ca.award_id, c.status AS court_status, c.kingdom_id, c.park_id, c.court_date FROM '
+            . DB_PREFIX . 'court_award ca JOIN ' . DB_PREFIX
             . 'court c ON c.court_id = ca.court_id WHERE ca.court_award_id = :lid AND ca.court_id = :cid'
         );
         $this->assertOk($rs, 'line_row');
@@ -355,9 +356,14 @@ class ApiDataCourts extends Ork3
             'row_version' => (int)$rs->row_version,
             'recommendations_id' => (int)$rs->recommendations_id,
             'mundane_id' => (int)$rs->mundane_id,
+            'kingdomaward_id' => (int)$rs->kingdomaward_id,
+            'rank' => (int)$rs->rank,
+            'public_comment' => (string)($rs->public_comment ?? ''),
+            'award_id' => (int)$rs->award_id,
             'court_status' => (string)$rs->court_status,
             'kingdom_id' => (int)$rs->kingdom_id,
             'park_id' => (int)$rs->park_id,
+            'court_date' => $rs->court_date === null ? null : (string)$rs->court_date,
         ];
     }
 
@@ -863,6 +869,209 @@ class ApiDataCourts extends Ork3
         }
         (new Court())->removeNote($note_id);
         return self::ok($note_id);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------
+    // Running court: stage, unstage, skip, pass to local (W-17.1)
+    // ---------------------------------------------------------------------------------------------------------
+
+    /**
+     * The guard every run-of-court write shares (P3-40c): the line must be on this court (else Status -1), the court must not be
+     * complete (Status 3, the one complete-court refusal) and must be published (Status 3: a draft is still being planned, and the
+     * website refuses the same). Returns the refusal, or null when the write may go ahead.
+     */
+    private function run_closed(?array $line): ?array
+    {
+        if ($line === null) {
+            return self::fail(-1, 'Not found');
+        }
+        if ($line['court_status'] === 'complete') {
+            return self::complete();
+        }
+        if ($line['court_status'] !== 'published') {
+            return self::fail(3, 'The court must be published before court is run.');
+        }
+        return null;
+    }
+
+    /**
+     * Whether the line's recommendation was soft-deleted (granted elsewhere or dismissed) since the line was planned. Such a line is not
+     * staged, passed to local or committed: the honour may already be on the player's record, and a dismissed recommendation's text is
+     * withheld everywhere else. A walk-on (no recommendation) is never closed.
+     */
+    private function line_rec_closed(array $line): bool
+    {
+        $rid = (int)$line['recommendations_id'];
+        if ($rid <= 0) {
+            return false;
+        }
+        $rec = Ork3::$Lib->recommendationvisibility->loadRec($rid);
+        return $rec === null || $rec['Deleted'];
+    }
+
+    /** The refusal for a line whose recommendation is closed. */
+    private static function rec_closed(): array
+    {
+        return self::fail(3, 'The recommendation behind this line was already granted or dismissed. Skip the line, or restore the recommendation first.');
+    }
+
+    /** Whether the court was dated before today (a Legend may then be credited as the giver; an undated court counts as today). */
+    private static function held_before_today(?string $court_date): bool
+    {
+        $d = trim((string)$court_date);
+        return $d !== '' && self::valid_date($d) && $d < date('Y-m-d');
+    }
+
+    /**
+     * Stages a line (`Court::stageAward`, the website's "grant at court"): captures who gave it, the rank and the citation, and marks it
+     * `staged`, with the caller's version `$expected_rv`. Nothing reaches the player's record until the court is finalized. $f holds
+     * `given_by_id` (required), `rank` (null keeps the line's rank) and `public_comment` (null keeps the line's citation; a stored
+     * citation that is a hidden recommendation's text is not carried over).
+     *
+     * The domain answers a bare false for every refusal, so each is made visible first: an unknown giver, a Legend giving at a court held
+     * today or later, and a citation that is a Monarchy Only recommendation's text are Status 4; a line that is already staged, given or
+     * skipped, or whose recommendation was closed, is Status 3; a moved version is Status 3 with `Stale`.
+     *
+     * @param array{given_by_id:int,rank:?int,public_comment:?string} $f
+     * @return array<string,mixed>
+     */
+    public function stage_line(int $court_id, int $line_id, array $f, int $expected_rv): array
+    {
+        $line = $this->line_row($court_id, $line_id);
+        $closed = $this->run_closed($line);
+        if ($closed !== null) {
+            return $closed;
+        }
+        if ($line['status'] === 'given') {
+            return self::fail(3, 'This line was already given.');
+        }
+        if ($line['status'] === 'staged') {
+            return self::fail(3, 'This line is already staged; unstage it first to change who gave it.');
+        }
+        if ($line['status'] === 'cancelled') {
+            return self::fail(3, 'This line was skipped; set it back to planned before staging it.');
+        }
+        if ($this->line_rec_closed($line)) {
+            return self::rec_closed();
+        }
+        $giver = (int)$f['given_by_id'];
+        if (!$this->player_exists($giver)) {
+            return self::fail(4, 'There is no such giver.');
+        }
+        if (\Legend::isLegend($giver) && !self::held_before_today($line['court_date'])) {
+            return self::fail(4, 'A Legend cannot be credited as the giver at a court held today or later.');
+        }
+        $domain = new Court();
+        if ($f['public_comment'] === null) {
+            $comment = $line['public_comment'];
+            if ($comment !== '' && $domain->isHiddenRecCitation($line_id, $comment)) {
+                $comment = ''; // never carry a hidden recommendation's text forward as the citation
+            }
+        } else {
+            $comment = trim((string)$f['public_comment']);
+            if ($domain->isHiddenRecCitation($line_id, $comment)) {
+                return self::fail(4, Court::HIDDEN_CITATION_MESSAGE);
+            }
+        }
+        $rank = $f['rank'] === null ? $line['rank'] : (int)$f['rank'];
+        if (!$domain->stageAward($line_id, $giver, $comment, $rank, $expected_rv)) {
+            return $this->write_refused($court_id, $line_id, $expected_rv, 'The line could not be staged.');
+        }
+        return self::ok($line_id);
+    }
+
+    /**
+     * Undoes a stage (`Court::unstageAward`): `staged` back to `planned`, clearing the captured giver and citation, with the caller's
+     * version. A line that is not staged is Status 3; a moved version is Status 3 with `Stale`.
+     *
+     * @return array<string,mixed>
+     */
+    public function unstage_line(int $court_id, int $line_id, int $expected_rv): array
+    {
+        $line = $this->line_row($court_id, $line_id);
+        $closed = $this->run_closed($line);
+        if ($closed !== null) {
+            return $closed;
+        }
+        if ($line['status'] !== 'staged') {
+            return self::fail(3, 'This line is not staged.');
+        }
+        if (!(new Court())->unstageAward($line_id, $expected_rv)) {
+            return $this->write_refused($court_id, $line_id, $expected_rv, 'This line is no longer staged.');
+        }
+        return self::ok($line_id);
+    }
+
+    /**
+     * Skips a line (`Court::skipAward`): it becomes `cancelled`, from any state but `given`, with the caller's version. A staged line can
+     * be skipped (it then is not committed). A given line is Status 3; a moved version is Status 3 with `Stale`.
+     *
+     * @return array<string,mixed>
+     */
+    public function skip_line(int $court_id, int $line_id, int $expected_rv): array
+    {
+        $line = $this->line_row($court_id, $line_id);
+        $closed = $this->run_closed($line);
+        if ($closed !== null) {
+            return $closed;
+        }
+        if ($line['status'] === 'given') {
+            return self::fail(3, 'This line was already given and can no longer be skipped.');
+        }
+        if (!(new Court())->skipAward($line_id, $expected_rv)) {
+            return $this->write_refused($court_id, $line_id, $expected_rv, 'This line can no longer be skipped.');
+        }
+        return self::ok($line_id);
+    }
+
+    /**
+     * Hands a recommendation-backed line down to the recipient's local park (the website's `pass_award_to_local`): marks the
+     * recommendation passed to local through `Player::SetRecommendationPassedToLocal` with the caller's token, then removes the line
+     * (`Court::removeAward`). The recommendation's own rule stands: the caller needs kingdom create authority over the RECIPIENT's
+     * kingdom (a park officer, or an officer of another kingdom, is Status 5), and a recommendation they may not see is Status 5 too, so
+     * a hidden one never shows. A walk-on, a line already staged, given or skipped, and a line whose recommendation was closed are Status
+     * 3, checked before anything is written. A complete court is Status 3; a draft court may pass lines (website parity).
+     *
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function pass_line_to_local(int $court_id, int $line_id, string $token): array
+    {
+        $line = $this->line_row($court_id, $line_id);
+        if ($line === null) {
+            return self::fail(-1, 'Not found');
+        }
+        if ($line['court_status'] === 'complete') {
+            return self::complete();
+        }
+        if ($line['recommendations_id'] <= 0) {
+            return self::fail(3, 'This line has no recommendation behind it, so it cannot be passed to the local park.');
+        }
+        if ($line['status'] === 'given') {
+            return self::fail(3, 'This line was already given, so it cannot be passed to the local park.');
+        }
+        if (in_array($line['status'], ['staged', 'cancelled'], true)) {
+            return self::fail(3, 'This line is already resolved on this court, so it cannot be passed to the local park.');
+        }
+        if ($this->line_rec_closed($line)) {
+            return self::rec_closed();
+        }
+        $r = Ork3::$Lib->player->SetRecommendationPassedToLocal([
+            'Token' => $token,
+            'RecommendationsId' => $line['recommendations_id'],
+            'Passed' => 1,
+        ]);
+        $status = is_array($r) && isset($r['Status']) && !is_array($r['Status']) ? (int)$r['Status'] : 1;
+        if ($status === 5 || $status === 4) {
+            // 4 is the domain's answer for a recommendation the caller may not see: answered like a refusal, so it never shows.
+            return ['Status' => 5, 'Error' => 'No authorization', 'Detail' => 'Only an officer of the recipient\'s kingdom may pass this recommendation to the local park.'];
+        }
+        if ($status !== 0) {
+            return self::fail(1, 'The recommendation could not be passed to the local park.');
+        }
+        if (!(new Court())->removeAward($line_id)) {
+            return self::fail(3, 'This line was already given, so it stays on the court.');
+        }
+        return self::ok($line_id);
     }
 
     // ---------------------------------------------------------------------------------------------------------
