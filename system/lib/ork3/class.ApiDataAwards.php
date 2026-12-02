@@ -331,6 +331,97 @@ class ApiDataAwards extends Ork3
         return $this->after((array)$r, $player_id);
     }
 
+    /**
+     * Player::RevokeAllAwards in one transaction (the domain revokes row by row with none). A player who holds no award
+     * answers success with `Revoked` 0, not the domain's InvalidParameter (P3-17).
+     *
+     * @return array flat status; on success also Revoked (int)
+     */
+    public function revoke_all_awards(int $player_id, string $revocation, string $token): array
+    {
+        if ($this->held_count($player_id) === 0) {
+            return ['Status' => 0, 'Error' => 'Success', 'Detail' => 0, 'Revoked' => 0];
+        }
+        $this->db->BeginTrans();
+        try {
+            $r = (array)(new Player())->RevokeAllAwards(['Token' => $token, 'MundaneId' => $player_id, 'Revocation' => $revocation]);
+        } catch (\Throwable $e) {
+            $this->db->RollbackTrans();
+            throw $e;
+        }
+        $status = isset($r['Status']) && !is_array($r['Status']) ? (int)$r['Status'] : 1;
+        if ($status !== 0) {
+            $this->db->RollbackTrans();
+            return ['Status' => $status, 'Error' => (string)($r['Error'] ?? ''), 'Detail' => $r['Detail'] ?? null];
+        }
+        if (!$this->db->CommitTrans()) {
+            throw new \RuntimeException('ApiDataAwards::revoke_all_awards: the transaction did not commit');
+        }
+        $out = $this->after($r, $player_id);
+        return $out + ['Revoked' => (int)($r['Detail'] ?? 0)];
+    }
+
+    /**
+     * Player::ReconcileAward with P3-11's merge: it replaces the award, rank, giver, note and place on every call (and
+     * never writes the date), so the stored row is read, the sent keys laid over it, and the domain called once. A new
+     * `kingdom_award_id` must exist and belong to the holder's kingdom family (P3-26 e) and clears the custom name, as
+     * the website's reconcile does; otherwise the custom name is kept. The place is one group, as in update_award. The
+     * domain stamps the record as entered by the actor (by_whom_id) unless nothing changed and it already had an enterer.
+     */
+    public function reconcile_award(int $awards_id, array $changes, string $token): array
+    {
+        $cur = $this->award_raw($awards_id);
+        if ($cur === null) {
+            return ['Status' => -1, 'Error' => 'Not found', 'Detail' => null];
+        }
+        $holder = (int)$cur['mundane_id'];
+        $ka = (int)$cur['kingdomaward_id'];
+        $customName = (string)$cur['custom_name'];
+        if (array_key_exists('kingdom_award_id', $changes) && (int)$changes['kingdom_award_id'] !== $ka) {
+            $award = $this->kingdom_award_for($holder, (int)$changes['kingdom_award_id']);
+            if ($award === null) {
+                return self::invalid('kingdom_award_id', 'No such award.');
+            }
+            if (!$award['in_family']) {
+                return self::invalid('kingdom_award_id', 'That award does not belong to the player\'s kingdom.');
+            }
+            $ka = (int)$changes['kingdom_award_id'];
+            $customName = '';
+        }
+        $givenBy = array_key_exists('given_by_id', $changes) ? (int)$changes['given_by_id'] : (int)$cur['given_by_id'];
+        if (array_key_exists('given_by_id', $changes) && !$this->player_exists($givenBy)) {
+            return self::invalid('given_by_id', 'No such player.');
+        }
+        $place = $this->place_of($changes, $cur);
+        if (isset($place['Status'])) {
+            return $place;
+        }
+        $r = (new Player())->ReconcileAward([
+            'Token' => $token,
+            'AwardsId' => $awards_id,
+            'KingdomAwardId' => $ka,
+            'CustomName' => $customName,
+            'Rank' => array_key_exists('rank', $changes) ? (int)$changes['rank'] : (int)$cur['rank'],
+            'Date' => '',
+            'GivenById' => $givenBy,
+            'Note' => array_key_exists('note', $changes) ? (string)($changes['note'] ?? '') : (string)$cur['note'],
+            'ParkId' => $place['park_id'],
+            'KingdomId' => $place['kingdom_id'],
+            'EventId' => $place['event_id'],
+        ]);
+        return $this->after((array)$r, $holder);
+    }
+
+    /** Awards the player holds now (revoked ones are held by nobody). */
+    private function held_count(int $player_id): int
+    {
+        $this->db->Clear();
+        $this->db->pid = $player_id;
+        $rs = $this->db->DataSet('SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'awards aw WHERE aw.mundane_id = :pid');
+        $this->assertOk($rs, 'held_count');
+        return $rs && $rs->Next() ? (int)$rs->n : 0;
+    }
+
     /** A legacy flat result as the standard one; on success the player's profile caches are busted, as the website's model does. */
     private function after(array $r, int $player_id): array
     {

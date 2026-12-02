@@ -427,4 +427,91 @@ final class PlayerAwardsWriteTest extends ApiTestCase
         $list = $this->json($this->call('GET', "/v2/players/{$this->w->target}/awards", ['key' => self::KEY]))['data'];
         $this->assertContains($id, array_column($list, 'player_award_id'));
     }
+
+    // ---- W-03.3: revoke all (confirm), reconciliation ------------------------------------------------------------
+
+    public function testBoundaryCasesDispatch3(): void
+    {
+        $id = $this->seeded();
+        $this->assertBoundary('createPlayerAwardRevocations', ['player_id' => $this->w->target], ['revocation' => 'Typo'], ['confirm' => 'true']);
+        $this->assertBoundary('setPlayerAwardReconciliation', ['player_id' => $this->w->target, 'player_award_id' => $id], ['rank' => 3]);
+        $this->assertSame($this->w->target, (int) $this->w->row('awards', 'awards_id', $id)['mundane_id']);
+    }
+
+    public function testRevokeAllNeedsConfirmAndRevokesEveryHeldAward(): void
+    {
+        $ids = [$this->seeded(), $this->seeded(), $this->w->award($this->w->target, $this->w->custom, '2024-01-01', 0)];
+        $other = $this->seeded($this->w->plain);
+        $path = "/v2/players/{$this->w->target}/awards/revocations";
+        $body = ['revocation' => 'Duplicate account'];
+
+        $r = $this->call('POST', $path, ['key' => self::KEY, 'actor' => $this->w->editOfficer, 'body' => $body]);
+        $this->assertProblem($r, 422, 'validation_failed');
+        $this->assertContains('query.confirm', array_column($this->json($r)['errors'] ?? [], 'field'));
+        $this->assertProblem($this->call('POST', $path, ['key' => self::KEY, 'actor' => $this->w->farOfficer, 'body' => $body, 'query' => ['confirm' => 'true']]), 403, 'forbidden');
+        $this->assertProblem($this->call('POST', $path, ['key' => self::KEY, 'actor' => $this->w->plain, 'body' => $body, 'query' => ['confirm' => 'true']]), 403, 'forbidden');
+        foreach ($ids as $id) {
+            $this->assertSame($this->w->target, (int) $this->w->row('awards', 'awards_id', $id)['mundane_id']);
+        }
+
+        // Edit authority is enough here (the domain gates revoke-all on edit).
+        $r = $this->call('POST', $path, ['key' => self::KEY, 'actor' => $this->w->editOfficer, 'body' => $body, 'query' => ['confirm' => 'true']]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'PlayerAwardRevocations');
+        $this->assertSame(['revoked' => 3], $this->json($r)['data']);
+        foreach ($ids as $id) {
+            $row = $this->w->row('awards', 'awards_id', $id);
+            $this->assertSame([0, $this->w->target, 1, 'Duplicate account', $this->w->editOfficer], [(int) $row['mundane_id'], (int) $row['stripped_from'], (int) $row['revoked'], $row['revocation'], (int) $row['revoked_by_id']]);
+        }
+        $this->assertSame($this->w->plain, (int) $this->w->row('awards', 'awards_id', $other)['mundane_id']);
+
+        // Nothing left to revoke: 200 with 0, not the domain's 422.
+        $r = $this->call('POST', $path, ['key' => self::KEY, 'actor' => $this->w->editOfficer, 'body' => $body, 'query' => ['confirm' => 'true']]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame(['revoked' => 0], $this->json($r)['data']);
+    }
+
+    public function testRevokeAllOnALegendNeedsAKingdomOfficer(): void
+    {
+        $id = $this->seeded($this->w->legend);
+        $path = "/v2/players/{$this->w->legend}/awards/revocations";
+        $opts = ['key' => self::KEY, 'body' => ['revocation' => 'x'], 'query' => ['confirm' => 'true']];
+        $this->assertProblem($this->call('POST', $path, $opts + ['actor' => $this->w->officer]), 403, 'forbidden');
+        $this->assertSame($this->w->legend, (int) $this->w->row('awards', 'awards_id', $id)['mundane_id'], 'nothing revoked');
+        $r = $this->call('POST', $path, $opts + ['actor' => $this->w->kingdomOfficer]);
+        $this->assertSame(['revoked' => 1], $this->json($r)['data'], (string) $r->body);
+    }
+
+    public function testReconcileMergesChecksTheFamilyAndKeepsTheDate(): void
+    {
+        $id = $this->w->award($this->w->target, $this->w->ladder, '2010-05-05', 0, ['given_by_id' => 0, 'by_whom_id' => 0, 'note' => 'Paper ledger', 'custom_name' => 'Old name']);
+        $base = "/v2/players/{$this->w->target}/awards/$id/reconciliation";
+        $this->assertField($this->send('PUT', $base, $this->w->editOfficer, ['kingdom_award_id' => $this->w->farAward]), 'body.kingdom_award_id');
+        $this->assertField($this->send('PUT', $base, $this->w->editOfficer, ['kingdom_award_id' => 2147000000]), 'body.kingdom_award_id');
+        $this->assertField($this->send('PUT', $base, $this->w->editOfficer, ['given_by_id' => 2147000000]), 'body.given_by_id');
+        $this->assertProblem($this->send('PUT', $base, $this->w->farOfficer, ['rank' => 4]), 403, 'forbidden');
+        $other = $this->seeded($this->w->plain);
+        $this->assertProblem($this->send('PUT', "/v2/players/{$this->w->target}/awards/$other/reconciliation", $this->w->editOfficer, ['rank' => 4]), 404, 'not_found');
+        $this->assertSame(0, (int) $this->w->row('awards', 'awards_id', $id)['by_whom_id'], 'unchanged so far');
+
+        // Rank and giver only: the award, custom name, note and place are kept.
+        $r = $this->send('PUT', $base, $this->w->editOfficer, ['rank' => 4, 'given_by_id' => $this->w->giver]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'PlayerAward');
+        $row = $this->w->row('awards', 'awards_id', $id);
+        $this->assertSame(
+            [$this->w->ladder, 4, $this->w->giver, 'Paper ledger', 'Old name', '2010-05-05', $this->w->park, $this->w->editOfficer],
+            [(int) $row['kingdomaward_id'], (int) $row['rank'], (int) $row['given_by_id'], $row['note'], $row['custom_name'], $row['date'], (int) $row['at_park_id'], (int) $row['by_whom_id']]
+        );
+
+        // A principality award of the same family: the award changes, the custom name is cleared, the date never moves.
+        $r = $this->send('PUT', $base, $this->w->editOfficer, ['kingdom_award_id' => $this->w->princeAward, 'note' => null]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $row = $this->w->row('awards', 'awards_id', $id);
+        $this->assertSame(
+            [$this->w->princeAward, $this->w->roseAwardId, '', '', '2010-05-05', 4],
+            [(int) $row['kingdomaward_id'], (int) $row['award_id'], $row['custom_name'], $row['note'], $row['date'], (int) $row['rank']]
+        );
+        $this->assertSame("W03PRose{$this->w->tag}", $this->json($r)['data']['name']);
+    }
 }
