@@ -70,6 +70,55 @@ class ApiDataGrants extends Ork3
         return $this->mapRows($rs, 'ork', 0);
     }
 
+    /**
+     * The authorization roster REPORT of one org (GET /v2/reports/rosters/authorizations; replaces Report::GetAuthorizations,
+     * which concatenated the id through the no-op escape). Unlike `grant_list` it keeps the report's semantics: a row is
+     * listed under EVERY scope column it names (a park-plus-event row appears in both reports), once per office it backs
+     * (the officer join is not grouped), ordered by the office (`o.role`, NULL first) then id, as the legacy `ORDER BY
+     * <scope name>, o.role` did (the scope name is the same on every row). Rows without a holder or with a role outside
+     * edit/create/admin are left out (the resource dropped them), capped at MAX_LIST.
+     *
+     * Real names: as the legacy method, only when the viewer holds `edit` over the org (`HasAuthority`, so an ORK admin too)
+     * and the holder is not restricted; '' otherwise. Never a username.
+     *
+     * @return list<array{authorization_id:int,player_id:int,role:string,persona:string,officer_role:?string,given_name:string,surname:string}>
+     */
+    public function roster_authorizations(string $type, int $id, int $viewer_id): array
+    {
+        $column = ['park' => 'a.park_id', 'kingdom' => 'a.kingdom_id', 'event' => 'a.event_id', 'unit' => 'a.unit_id'][$type] ?? null;
+        if ($column === null || $id <= 0) {
+            return [];
+        }
+        $names = $viewer_id > 0 && Ork3::$Lib->authorization->HasAuthority($viewer_id, self::DOMAIN_TYPE[$type], $id, AUTH_EDIT);
+        $this->db->Clear();
+        $this->db->sid = $id;
+        $rs = $this->db->DataSet(
+            'SELECT a.authorization_id, a.mundane_id, a.role, m.persona, m.given_name, m.surname, m.restricted, o.role AS officer_role'
+            . ' FROM ' . DB_PREFIX . 'authorization a'
+            . ' LEFT JOIN ' . DB_PREFIX . 'officer o ON o.authorization_id = a.authorization_id'
+            . ' LEFT JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = a.mundane_id'
+            . ' WHERE ' . $column . " = :sid AND a.mundane_id > 0 AND a.role IN ('edit', 'create', 'admin')"
+            . ' ORDER BY o.role, a.authorization_id'
+            . ' LIMIT ' . self::MAX_LIST
+        );
+        $this->assertOk($rs, 'roster_authorizations');
+        $out = [];
+        while ($rs && $rs->Next()) {
+            $r = $rs->CurrentFieldSet();
+            $show = $names && (int)($r['restricted'] ?? 0) === 0;
+            $out[] = [
+                'authorization_id' => (int)$r['authorization_id'],
+                'player_id' => (int)$r['mundane_id'],
+                'role' => (string)$r['role'],
+                'persona' => (string)($r['persona'] ?? ''),
+                'officer_role' => isset($r['officer_role']) ? (string)$r['officer_role'] : null,
+                'given_name' => $show ? (string)($r['given_name'] ?? '') : '',
+                'surname' => $show ? (string)($r['surname'] ?? '') : '',
+            ];
+        }
+        return $out;
+    }
+
     /** One grant of the scope as grant_list maps it, or null when the grant is not one of that scope's. */
     public function grant_of_scope(string $type, int $id, int $authorization_id): ?array
     {

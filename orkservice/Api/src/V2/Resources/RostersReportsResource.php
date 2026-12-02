@@ -19,7 +19,8 @@ use Ork\Api\V2\Support\OfficerRoles;
  * Rosters family, part 2 (catalog section 13): the officer reports over a park's or kingdom's players.
  * Part 1 (rosters, officer directory) is RostersResource; part 3 (the ladder grid) is RostersLadderGridResource.
  *
- * Sources (P2-22): authorizations are Report::GetAuthorizations (NESTED; its username is never mapped); dues paid is
+ * Sources (P2-22): authorizations are the bound ApiDataGrants::roster_authorizations (CL-P3B; it replaced
+ * Report::GetAuthorizations, whose id went through the no-op escape, with identical output; never a username); dues paid is
  * Report::GetDuesPaidList (the `ork_dues` source; RAW: a bare [] when nothing is paid, else rows plus a status);
  * voting eligibility is Report::GetVotingEligible (RAW, no status on success); the status reconciliation is the bound
  * query ApiDataRosters::status_reconciliation_page (the legacy method's cache key collides park and kingdom ids).
@@ -65,29 +66,19 @@ final class RostersReportsResource
     public function listAuthorizations(Request $request, Context $ctx): Result
     {
         [$type, $id] = $this->scope($ctx, $request->input['query']);
-        $authType = ['park' => AUTH_PARK, 'kingdom' => AUTH_KINGDOM, 'event' => AUTH_EVENT, 'unit' => AUTH_UNIT][$type];
-        // GetAuthorizations: NESTED status; Type and Id are a constant and an int, `Officers` is passed explicitly.
-        $payload = DomainResult::nested($ctx->domain(\Report::class)->GetAuthorizations([
-            'Type' => $authType, 'Id' => $id, 'Officers' => 'Both', 'Token' => $ctx->token(),
-        ]))->orThrow()->payload();
-
+        // CL-P3B: the bound ApiDataGrants query keeps Report::GetAuthorizations' semantics (a row under every scope it names,
+        // one row per office, real names only for a viewer with edit over the org and an unrestricted holder).
         $items = [];
-        foreach ((array) ($payload['Authorizations'] ?? []) as $a) {
-            $playerId = (int) ($a['MundaneId'] ?? 0);
-            $role = (string) ($a['Role'] ?? '');
-            if ($playerId <= 0 || !in_array($role, ['edit', 'create', 'admin'], true)) {
-                continue; // a grant without a holder
-            }
+        foreach ($ctx->domain(\ApiDataGrants::class)->roster_authorizations($type, $id, $ctx->actorId()) as $a) {
             $items[] = [
-                'authorization_id' => (int) $a['AuthorizationId'],
-                'role' => $role,
-                'player_id' => $playerId,
-                'persona' => (string) ($a['Persona'] ?? ''),
-                'officer_role' => OfficerRoles::map($a['OfficerRole'] ?? null),
-                // The domain blanks names for a restricted holder; the Presenter applies the officer tier per holder.
-                'given_name' => self::text($a['GivenName'] ?? null),
-                'surname' => self::text($a['Surname'] ?? null),
-                // UserName is never mapped (P2-22).
+                'authorization_id' => $a['authorization_id'],
+                'role' => $a['role'],
+                'player_id' => $a['player_id'],
+                'persona' => $a['persona'],
+                'officer_role' => OfficerRoles::map($a['officer_role']),
+                // The Presenter applies the officer tier per holder on top.
+                'given_name' => self::text($a['given_name']),
+                'surname' => self::text($a['surname']),
             ];
             if (count($items) >= self::MAX_AUTHORIZATIONS) {
                 break;
