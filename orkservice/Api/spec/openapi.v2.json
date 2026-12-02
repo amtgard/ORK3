@@ -10530,7 +10530,7 @@
                     "Players"
                 ],
                 "summary": "Change a player's profile",
-                "description": "Changes the profile properties sent and leaves the others as they are, then returns the profile as GET /v2/players/{player_id} shows it to the caller. Who may change what is declared per property (`x-ork-writable`): the player (or an ORK admin) changes persona, pronouns, about texts, profile design, name display, visibility opt-ins and fonts; an officer with edit authority over the player's home park or kingdom (or an admin) changes real names, email, active, park membership date and the Reeve and Corpora qualifications. Your own email changes only through PUT /v2/me/email (it asks for your password); another player's email needs authority covering every officer grant they hold, and a key that acts as its owner may not change it. Sending a property above your tier is 403 naming it, and nothing is changed. Only an ORK admin may change another ORK admin. An admin acting only through the admin grant needs a secret key with `admin:write`. Username and password are changed through PUT …/credentials. Free text is checked for offensive words (422 on the field).\n\nAccess: scope `players:write`; policy the player themself, an officer with edit authority over the player's home park or kingdom, or an ORK admin (player `path.player_id`); cost 1; body at most 64 KiB.",
+                "description": "Changes the profile properties sent and leaves the others as they are, then returns the profile as GET /v2/players/{player_id} shows it to the caller. Who may change what is declared per property (`x-ork-writable`): the player (or an ORK admin) changes persona, pronouns, about texts, profile design, name display, visibility opt-ins and fonts; an officer with edit authority over the player's home park or kingdom (or an admin) changes real names, email, park membership date and the Reeve and Corpora qualifications; on another player those officer fields also need authority covering every officer grant and seat that player holds (403 otherwise, nothing changes). Retiring a player is PUT …/active, not this route. Your own email changes only through PUT /v2/me/email (it asks for your password); another player's email needs authority covering every officer grant they hold, and a key that acts as its owner may not change it. Sending a property above your tier is 403 naming it, and nothing is changed. Only an ORK admin may change another ORK admin. An admin acting only through the admin grant needs a secret key with `admin:write`. Username and password are changed through PUT …/credentials. Free text is checked for offensive words (422 on the field).\n\nAccess: scope `players:write`; policy the player themself, an officer with edit authority over the player's home park or kingdom, or an ORK admin (player `path.player_id`); cost 1; body at most 64 KiB.",
                 "operationId": "updatePlayer",
                 "parameters": [
                     {
@@ -40206,12 +40206,6 @@
                         "format": "email",
                         "maxLength": 165,
                         "example": "bob@example.org",
-                        "x-ork-writable": "officer"
-                    },
-                    "active": {
-                        "description": "False retires the player.",
-                        "type": "boolean",
-                        "example": true,
                         "x-ork-writable": "officer"
                     },
                     "park_member_since": {

@@ -10694,10 +10694,6 @@ return [
                         'format' => 'email',
                         'maxLength' => 165,
                     ],
-                    'active' => [
-                        'type' => 'boolean',
-                        'nullable' => false,
-                    ],
                     'park_member_since' => [
                         'type' => 'string',
                         'nullable' => false,
