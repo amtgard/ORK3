@@ -116,6 +116,18 @@
     "EraPhoenice/GetToday": [
         "getEraPhoeniceToday"
     ],
+    "Event/CreateEvent": [
+        "createEvent"
+    ],
+    "Event/CreateEventDetails": [
+        "createEventOccurrence"
+    ],
+    "Event/DeleteEvent": [
+        "deleteEvent"
+    ],
+    "Event/DeleteEventDetail": [
+        "deleteEventOccurrence"
+    ],
     "Event/GetEvent": [
         "getEvent"
     ],
@@ -133,6 +145,28 @@
     ],
     "Event/GetUpcomingRsvps": [
         "listMyRsvps"
+    ],
+    "Event/SetCurrent": [
+        "setEventOccurrenceCurrent"
+    ],
+    "Event/SetEvent": [
+        "updateEvent"
+    ],
+    "Event/SetEventDetails": [
+        "updateEventOccurrence"
+    ],
+    "EventPlanning/CreateEventWithCopy": [
+        "createEvent"
+    ],
+    "EventPlanning/SetCalendarDetailEventType": [
+        "updateEventOccurrence"
+    ],
+    "EventPlanning/SetCalendarDetailFeesAndLinks": [
+        "createEventOccurrence",
+        "updateEventOccurrence"
+    ],
+    "EventPlanning/SetEventStatus": [
+        "setEventStatus"
     ],
     "Heraldry/GetHeraldryUrl": [
         "getEventHeraldry",

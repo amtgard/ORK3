@@ -6309,6 +6309,89 @@ return [
             'heraldry_url',
         ],
     ],
+    'EventCopyFrom' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'event_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'start' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'local-date-time',
+            ],
+            'end' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'local-date-time',
+            ],
+            'modules' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'details' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'schedule' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'staff' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'feast' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'banner' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+        ],
+        'required' => [
+            'event_id',
+            'start',
+            'end',
+        ],
+        'additionalProperties' => false,
+    ],
+    'EventCopyModules' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'details' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'schedule' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'staff' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'feast' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'banner' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
     'EventCopySource' => [
         'type' => 'object',
         'nullable' => false,
@@ -6672,6 +6755,109 @@ return [
             'schedule',
         ],
     ],
+    'EventInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 100,
+            ],
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'unit_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'status' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'draft',
+                    'published',
+                ],
+                'default' => 'published',
+            ],
+            'copy_from' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'start' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'local-date-time',
+                    ],
+                    'end' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'local-date-time',
+                    ],
+                    'modules' => [
+                        'type' => 'object',
+                        'nullable' => false,
+                        'properties' => [
+                            'details' => [
+                                'type' => 'boolean',
+                                'nullable' => false,
+                            ],
+                            'schedule' => [
+                                'type' => 'boolean',
+                                'nullable' => false,
+                            ],
+                            'staff' => [
+                                'type' => 'boolean',
+                                'nullable' => false,
+                            ],
+                            'feast' => [
+                                'type' => 'boolean',
+                                'nullable' => false,
+                            ],
+                            'banner' => [
+                                'type' => 'boolean',
+                                'nullable' => false,
+                            ],
+                        ],
+                        'additionalProperties' => false,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                    'start',
+                    'end',
+                ],
+                'additionalProperties' => false,
+            ],
+        ],
+        'required' => [
+            'name',
+        ],
+        'additionalProperties' => false,
+    ],
     'EventNearbyOccurrence' => [
         'type' => 'object',
         'nullable' => false,
@@ -6906,6 +7092,27 @@ return [
                 'format' => 'int64',
                 'visibility' => 'public',
             ],
+            'event_type' => [
+                'type' => 'string',
+                'nullable' => true,
+                'enum' => [
+                    'coronation',
+                    'midreign',
+                    'endreign',
+                    'crown_qualifications',
+                    'day_event',
+                    'park_raid',
+                    'meeting',
+                    'althing',
+                    'interkingdom_event',
+                    'weaponmaster',
+                    'warmaster',
+                    'dragonmaster',
+                    'other',
+                    null,
+                ],
+                'visibility' => 'public',
+            ],
             'modified' => [
                 'type' => 'string',
                 'nullable' => true,
@@ -6932,6 +7139,7 @@ return [
             'map_url',
             'map_url_name',
             'at_park_id',
+            'event_type',
             'modified',
         ],
     ],
@@ -7086,6 +7294,27 @@ return [
                         'format' => 'int64',
                         'visibility' => 'public',
                     ],
+                    'event_type' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'enum' => [
+                            'coronation',
+                            'midreign',
+                            'endreign',
+                            'crown_qualifications',
+                            'day_event',
+                            'park_raid',
+                            'meeting',
+                            'althing',
+                            'interkingdom_event',
+                            'weaponmaster',
+                            'warmaster',
+                            'dragonmaster',
+                            'other',
+                            null,
+                        ],
+                        'visibility' => 'public',
+                    ],
                     'modified' => [
                         'type' => 'string',
                         'nullable' => true,
@@ -7112,6 +7341,7 @@ return [
                     'map_url',
                     'map_url_name',
                     'at_park_id',
+                    'event_type',
                     'modified',
                 ],
                 'visibility' => 'public',
@@ -7465,6 +7695,20 @@ return [
             'url',
             'icon',
         ],
+    ],
+    'EventPatch' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 100,
+            ],
+        ],
+        'additionalProperties' => false,
     ],
     'EventRsvp' => [
         'type' => 'object',
@@ -7827,6 +8071,24 @@ return [
             'role',
             'lead_categories',
         ],
+    ],
+    'EventStatusInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'status' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'draft',
+                    'published',
+                ],
+            ],
+        ],
+        'required' => [
+            'status',
+        ],
+        'additionalProperties' => false,
     ],
     'EventSummary' => [
         'type' => 'object',
@@ -8844,6 +9106,29 @@ return [
             'player_award_id',
             'cells',
         ],
+    ],
+    'FeeInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'admission_type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 1,
+                'maxLength' => 100,
+            ],
+            'cost' => [
+                'type' => 'number',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 999999.99,
+            ],
+        ],
+        'required' => [
+            'admission_type',
+            'cost',
+        ],
+        'additionalProperties' => false,
     ],
     'HeraldryInfo' => [
         'type' => 'object',
@@ -9968,6 +10253,36 @@ return [
             'active',
         ],
     ],
+    'LinkInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'title' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 1,
+                'maxLength' => 100,
+            ],
+            'url' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'uri',
+                'maxLength' => 500,
+            ],
+            'icon' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^(fab fa-facebook|fab fa-discord|fas fa-globe|far fa-clipboard|fas fa-link|fas fa-ticket-alt)$',
+                'maxLength' => 20,
+                'default' => 'fas fa-link',
+            ],
+        ],
+        'required' => [
+            'title',
+            'url',
+        ],
+        'additionalProperties' => false,
+    ],
     'LiveParkWeather' => [
         'type' => 'object',
         'nullable' => false,
@@ -10680,6 +10995,339 @@ return [
                 'visibility' => 'self',
             ],
         ],
+    ],
+    'OccurrenceInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'start' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'local-date-time',
+            ],
+            'end' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'local-date-time',
+            ],
+            'current' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => true,
+            ],
+            'price' => [
+                'type' => 'number',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 9999.99,
+                'default' => 0,
+            ],
+            'description' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 20000,
+            ],
+            'url' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'uri',
+                'maxLength' => 255,
+            ],
+            'url_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 40,
+            ],
+            'address' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 255,
+            ],
+            'city' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 50,
+            ],
+            'province' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 35,
+            ],
+            'postal_code' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 10,
+            ],
+            'country' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 50,
+            ],
+            'map_url' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'uri',
+                'maxLength' => 2000,
+            ],
+            'map_url_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 40,
+            ],
+            'at_park_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'event_type' => [
+                'type' => 'string',
+                'nullable' => true,
+                'enum' => [
+                    'coronation',
+                    'midreign',
+                    'endreign',
+                    'crown_qualifications',
+                    'day_event',
+                    'park_raid',
+                    'meeting',
+                    'althing',
+                    'interkingdom_event',
+                    'weaponmaster',
+                    'warmaster',
+                    'dragonmaster',
+                    'other',
+                    null,
+                ],
+            ],
+            'fees' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 20,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'admission_type' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'minLength' => 1,
+                            'maxLength' => 100,
+                        ],
+                        'cost' => [
+                            'type' => 'number',
+                            'nullable' => false,
+                            'minimum' => 0,
+                            'maximum' => 999999.99,
+                        ],
+                    ],
+                    'required' => [
+                        'admission_type',
+                        'cost',
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+            'links' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 20,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'title' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'minLength' => 1,
+                            'maxLength' => 100,
+                        ],
+                        'url' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'format' => 'uri',
+                            'maxLength' => 500,
+                        ],
+                        'icon' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'pattern' => '^(fab fa-facebook|fab fa-discord|fas fa-globe|far fa-clipboard|fas fa-link|fas fa-ticket-alt)$',
+                            'maxLength' => 20,
+                            'default' => 'fas fa-link',
+                        ],
+                    ],
+                    'required' => [
+                        'title',
+                        'url',
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+        ],
+        'required' => [
+            'start',
+            'end',
+        ],
+        'additionalProperties' => false,
+    ],
+    'OccurrencePatch' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'start' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'local-date-time',
+            ],
+            'end' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'local-date-time',
+            ],
+            'price' => [
+                'type' => 'number',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 9999.99,
+            ],
+            'description' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 20000,
+            ],
+            'url' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'uri',
+                'maxLength' => 255,
+            ],
+            'url_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 40,
+            ],
+            'address' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 255,
+            ],
+            'city' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 50,
+            ],
+            'province' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 35,
+            ],
+            'postal_code' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 10,
+            ],
+            'country' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 50,
+            ],
+            'map_url' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'uri',
+                'maxLength' => 2000,
+            ],
+            'map_url_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 40,
+            ],
+            'event_type' => [
+                'type' => 'string',
+                'nullable' => true,
+                'enum' => [
+                    'coronation',
+                    'midreign',
+                    'endreign',
+                    'crown_qualifications',
+                    'day_event',
+                    'park_raid',
+                    'meeting',
+                    'althing',
+                    'interkingdom_event',
+                    'weaponmaster',
+                    'warmaster',
+                    'dragonmaster',
+                    'other',
+                    null,
+                ],
+            ],
+            'fees' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 20,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'admission_type' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'minLength' => 1,
+                            'maxLength' => 100,
+                        ],
+                        'cost' => [
+                            'type' => 'number',
+                            'nullable' => false,
+                            'minimum' => 0,
+                            'maximum' => 999999.99,
+                        ],
+                    ],
+                    'required' => [
+                        'admission_type',
+                        'cost',
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+            'links' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 20,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'title' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'minLength' => 1,
+                            'maxLength' => 100,
+                        ],
+                        'url' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'format' => 'uri',
+                            'maxLength' => 500,
+                        ],
+                        'icon' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'pattern' => '^(fab fa-facebook|fab fa-discord|fas fa-globe|far fa-clipboard|fas fa-link|fas fa-ticket-alt)$',
+                            'maxLength' => 20,
+                            'default' => 'fas fa-link',
+                        ],
+                    ],
+                    'required' => [
+                        'title',
+                        'url',
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+        ],
+        'additionalProperties' => false,
     ],
     'OccurrenceSummary' => [
         'type' => 'object',

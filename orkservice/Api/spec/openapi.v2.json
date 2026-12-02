@@ -74,7 +74,7 @@
         },
         {
             "name": "Events",
-            "description": "Events and their occurrences (each date an event runs). [List events](#events--list-events), or a [kingdom's](#events--list-kingdom-events) or [park's](#events--list-park-events) events, and [get one](#events--get-event). Planning a new event starts from [past events to copy](#events--list-events-copy-sources) or [a kingdom's events as templates](#events--list-kingdom-event-templates). [List an event's occurrences](#events--list-event-occurrences) and [get one with its page details](#events--get-event-occurrence), or [by its id alone](#events--get-occurrence). Event times are local to the event, without an offset.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+            "description": "Events and their occurrences (each date an event runs). [List events](#events--list-events), or a [kingdom's](#events--list-kingdom-events) or [park's](#events--list-park-events) events, and [get one](#events--get-event). Planning a new event starts from [past events to copy](#events--list-events-copy-sources) or [a kingdom's events as templates](#events--list-kingdom-event-templates). [Create an event](#events--create-event) (optionally copying an earlier one), [rename it](#events--update-event), [publish or hide it](#events--set-event-status) as a draft, or [delete it](#events--delete-event) once it has no occurrences. [List an event's occurrences](#events--list-event-occurrences), [add one](#events--create-event-occurrence) with its fees and links, [get one with its page details](#events--get-event-occurrence), [change it](#events--update-event-occurrence), [make it the current one](#events--set-event-occurrence-current) or [delete it](#events--delete-event-occurrence) while it has no RSVPs or attendance; an occurrence can also be [read by its id alone](#events--get-occurrence). Event times are local to the event, without an offset.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         },
         {
             "name": "Event schedule and staff",
@@ -8556,6 +8556,92 @@
                 "tags": [
                     "Events"
                 ]
+            },
+            "post": {
+                "summary": "Create an event",
+                "description": "Creates an event and returns it. The owner is exactly one of `kingdom_id`, `park_id` or `unit_id`, and the caller needs create authority over it (a park's kingdom is derived from the park); with none of the three the event is personal, owned by the caller, and needs no authority. There is no owner field in the body. `status: draft` hides the event from everyone who cannot manage it. With `copy_from` the new event starts from an earlier event of the same kingdom or park (visible to the caller): its latest occurrence is copied to the new dates, with the parts named in `modules`; the new event then has that one occurrence. An event has no occurrence until one is added or copied; dates, fees and links are set with the occurrence routes. An `Idempotency-Key` is required, so a retry never creates a second event.\n\nAccess: scope `events:write`; policy any signed-in user; cost 1; `Idempotency-Key` required.",
+                "operationId": "createEvent",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/EventInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The event was created.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the new event.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Idempotent-Replayed": {
+                                "description": "The string `true`, present only when this response is a replay of an earlier request with the same Idempotency-Key.",
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true"
+                                    ]
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EventEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "events:write",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "required",
+                "x-ork-replaces": [
+                    "Event/CreateEvent",
+                    "EventPlanning/CreateEventWithCopy"
+                ],
+                "tags": [
+                    "Events"
+                ]
             }
         },
         "/v2/kingdoms/{kingdom_id}/events": {
@@ -8718,58 +8804,6 @@
                 ]
             }
         },
-        "/v2/events/{event_id}": {
-            "get": {
-                "summary": "Get an event",
-                "description": "Returns one event: its name, host kingdom, park and unit, and heraldry. Occurrences (the dated instances) are a separate operation. A draft event answers 404 unless the caller may manage it (the creator, event officers and staff, admins). No credentials are needed for a published event.\n\nWith a Bearer token: draft events the caller may manage, and the creator's player id for officers of the event\n\nAccess: no scope (public); policy public, no credentials needed; cost 1.",
-                "operationId": "getEvent",
-                "parameters": [
-                    {
-                        "$ref": "#/components/parameters/EventId"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "The event.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/EventEnvelope"
-                                }
-                            }
-                        }
-                    },
-                    "404": {
-                        "$ref": "#/components/responses/Problem404"
-                    },
-                    "429": {
-                        "$ref": "#/components/responses/Problem429"
-                    }
-                },
-                "security": [
-                    {},
-                    {
-                        "orkKey": []
-                    },
-                    {
-                        "orkKey": [],
-                        "bearer": []
-                    }
-                ],
-                "x-ork-scope": "public",
-                "x-ork-policy": {
-                    "name": "public"
-                },
-                "x-ork-cost": 1,
-                "x-ork-actor-adds": "draft events the caller may manage, and the creator's player id for officers of the event",
-                "x-ork-replaces": [
-                    "Event/GetEvent"
-                ],
-                "tags": [
-                    "Events"
-                ]
-            }
-        },
         "/v2/events/copy-sources": {
             "get": {
                 "summary": "List past events a new event can be copied from",
@@ -8924,6 +8958,234 @@
                 ]
             }
         },
+        "/v2/events/{event_id}": {
+            "get": {
+                "summary": "Get an event",
+                "description": "Returns one event: its name, host kingdom, park and unit, and heraldry. Occurrences (the dated instances) are a separate operation. A draft event answers 404 unless the caller may manage it (the creator, event officers and staff, admins). No credentials are needed for a published event.\n\nWith a Bearer token: draft events the caller may manage, and the creator's player id for officers of the event\n\nAccess: no scope (public); policy public, no credentials needed; cost 1.",
+                "operationId": "getEvent",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The event.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EventEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "orkKey": []
+                    },
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "public"
+                },
+                "x-ork-cost": 1,
+                "x-ork-actor-adds": "draft events the caller may manage, and the creator's player id for officers of the event",
+                "x-ork-replaces": [
+                    "Event/GetEvent"
+                ],
+                "tags": [
+                    "Events"
+                ]
+            },
+            "delete": {
+                "summary": "Delete an event",
+                "description": "Deletes an event that has no occurrences; delete or move its occurrences first (409 while any exist, of any date). Needs create authority over the event, which is stricter than renaming it (as on the website). A draft the caller may not see is 404.\n\nAccess: scope `events:write`; policy create authority over the event (id `path.event_id`); cost 1.",
+                "operationId": "deleteEvent",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The event was deleted."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "events:write",
+                "x-ork-policy": {
+                    "name": "event",
+                    "id": "path.event_id",
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Event/DeleteEvent"
+                ],
+                "tags": [
+                    "Events"
+                ]
+            },
+            "patch": {
+                "summary": "Rename an event",
+                "description": "Changes the event's name and returns the event. The name is the only property: the owner is fixed when the event is created, the draft or published state is `PUT /events/{event_id}/status`, and the heraldry and banner are uploads. Needs edit authority over the event (its officers, and officers of its kingdom, park or unit). A draft the caller may not see is 404.\n\nAccess: scope `events:write`; policy edit authority over the event (id `path.event_id`); cost 1.",
+                "operationId": "updateEvent",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/EventPatch"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The changed event.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EventEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "events:write",
+                "x-ork-policy": {
+                    "name": "event",
+                    "id": "path.event_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Event/SetEvent"
+                ],
+                "tags": [
+                    "Events"
+                ]
+            }
+        },
+        "/v2/events/{event_id}/status": {
+            "put": {
+                "summary": "Publish or unpublish an event",
+                "description": "Sets whether the event is a `draft` (hidden, with its occurrences, from everyone who cannot manage it) or `published`. Repeating the call is harmless. Needs manage authority over the event: its officers and staff holding the manage flag. A draft the caller may not see is 404.\n\nAccess: scope `events:write`; policy an event planning capability on the event or occurrence (event `path.event_id`, cap manage); cost 1.",
+                "operationId": "setEventStatus",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/EventStatusInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "The status was set."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "events:write",
+                "x-ork-policy": {
+                    "name": "event.cap",
+                    "event": "path.event_id",
+                    "cap": "manage"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "EventPlanning/SetEventStatus"
+                ],
+                "tags": [
+                    "Events"
+                ]
+            }
+        },
         "/v2/events/{event_id}/occurrences": {
             "get": {
                 "summary": "List an event's occurrences",
@@ -8971,6 +9233,94 @@
                 "x-ork-actor-adds": "the occurrences of draft events the caller may manage (the response is then `private, no-store`)",
                 "x-ork-replaces": [
                     "Event/GetEventDetails"
+                ],
+                "tags": [
+                    "Events"
+                ]
+            },
+            "post": {
+                "summary": "Add an occurrence to an event",
+                "description": "Adds a dated occurrence to the event and returns it with its page details. `start` and `end` are wall-clock times at the event, never converted. By default the new occurrence becomes the current one (`current: true`), which retires the others. With neither `at_park_id` nor an address the event's own park is used as the venue. Fees and links are lists of at most 20, in display order; a link target is an http, https or mailto address. A given address is looked up on the map, which sets the coordinates; the lookup is not guaranteed, and a failed one leaves the coordinates empty. Needs create authority over the event. A draft the caller may not see is 404. An `Idempotency-Key` makes a retry safe.\n\nAccess: scope `events:write`; policy create authority over the event (id `path.event_id`); cost 1; `Idempotency-Key` optional.",
+                "operationId": "createEventOccurrence",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OccurrenceInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The occurrence was added.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the new occurrence.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Idempotent-Replayed": {
+                                "description": "The string `true`, present only when this response is a replay of an earlier request with the same Idempotency-Key.",
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true"
+                                    ]
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EventOccurrenceDetailEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "events:write",
+                "x-ork-policy": {
+                    "name": "event",
+                    "id": "path.event_id",
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "optional",
+                "x-ork-replaces": [
+                    "Event/CreateEventDetails",
+                    "EventPlanning/SetCalendarDetailFeesAndLinks"
                 ],
                 "tags": [
                     "Events"
@@ -9024,6 +9374,191 @@
                 },
                 "x-ork-cost": 1,
                 "x-ork-actor-adds": "occurrences of draft events the caller may manage, and staff capability flags for officers of the event",
+                "tags": [
+                    "Events"
+                ]
+            },
+            "delete": {
+                "summary": "Delete an occurrence",
+                "description": "Deletes one occurrence of the event and expires its attendance links; the deletion is recorded in the ORK audit trail. 409 while the occurrence has RSVPs (remove them first) or attendance entered: both would be lost. Needs create authority over the event. An occurrence that is not this event's, or belongs to a draft the caller may not see, is 404.\n\nAccess: scope `events:write`; policy create authority over the event (id occurrence.event_id of `path.occurrence_id`, which must match `path.event_id`); cost 1.",
+                "operationId": "deleteEventOccurrence",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/OccurrenceId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The occurrence was deleted."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "events:write",
+                "x-ork-policy": {
+                    "name": "event",
+                    "id": {
+                        "fact": "occurrence",
+                        "id": "path.occurrence_id",
+                        "field": "event_id",
+                        "parent": "path.event_id"
+                    },
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Event/DeleteEventDetail"
+                ],
+                "tags": [
+                    "Events"
+                ]
+            },
+            "patch": {
+                "summary": "Change an occurrence",
+                "description": "Changes the properties sent and leaves the others as they are (`null` clears a nullable one); returns the occurrence with its page details. `fees` and `links`, when sent, replace the whole list (at most 20 each, in display order; a link target is an http, https or mailto address). The occurrence being current has its own route, `PUT .../current`, and the venue park is set when the occurrence is created. The change is read, merged and written in one request, so two simultaneous changes can overwrite each other, and it is made in up to three steps (details, then fees and links, then type): a failure after the first leaves the earlier steps in place. An address is looked up on the map whenever the occurrence has one, which can refresh the coordinates; an occurrence with no address, city, province or postal code keeps no country either.  Needs manage authority over the event: its officers and staff holding the manage flag. An occurrence that is not this event's, or belongs to a draft the caller may not see, is 404.\n\nAccess: scope `events:write`; policy an event planning capability on the event or occurrence (event `path.event_id`, occurrence `path.occurrence_id`, cap manage); cost 1.",
+                "operationId": "updateEventOccurrence",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/OccurrenceId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OccurrencePatch"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The changed occurrence with its page details.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EventOccurrenceDetailEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "events:write",
+                "x-ork-policy": {
+                    "name": "event.cap",
+                    "event": "path.event_id",
+                    "occurrence": "path.occurrence_id",
+                    "cap": "manage"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Event/SetEventDetails",
+                    "EventPlanning/SetCalendarDetailFeesAndLinks",
+                    "EventPlanning/SetCalendarDetailEventType"
+                ],
+                "tags": [
+                    "Events"
+                ]
+            }
+        },
+        "/v2/events/{event_id}/occurrences/{occurrence_id}/current": {
+            "put": {
+                "summary": "Make an occurrence the current one",
+                "description": "Makes this occurrence the event's current one, the one listings and the nearby search show, and retires the event's other occurrences from that role. There is no body, and no way to unset it directly: make another occurrence current instead. Repeating the call is harmless. Needs create authority over the event. An occurrence that is not this event's, or belongs to a draft the caller may not see, is 404.\n\nAccess: scope `events:write`; policy create authority over the event (id occurrence.event_id of `path.occurrence_id`, which must match `path.event_id`); cost 1.",
+                "operationId": "setEventOccurrenceCurrent",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/OccurrenceId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The occurrence is now current."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "events:write",
+                "x-ork-policy": {
+                    "name": "event",
+                    "id": {
+                        "fact": "occurrence",
+                        "id": "path.occurrence_id",
+                        "field": "event_id",
+                        "parent": "path.event_id"
+                    },
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Event/SetCurrent"
+                ],
                 "tags": [
                     "Events"
                 ]
@@ -29193,6 +29728,84 @@
                 },
                 "type": "object"
             },
+            "EventCopyFrom": {
+                "description": "The earlier event to copy and the dates of the new occurrence.",
+                "required": [
+                    "event_id",
+                    "start",
+                    "end"
+                ],
+                "properties": {
+                    "event_id": {
+                        "description": "The event to copy. It must be visible to the caller and belong to the same kingdom (for a kingdom event) or park (for a park event).",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1
+                    },
+                    "start": {
+                        "description": "Start of the new occurrence, wall-clock at the event.",
+                        "type": "string",
+                        "format": "local-date-time",
+                        "example": "2027-05-01T10:00:00"
+                    },
+                    "end": {
+                        "description": "End of the new occurrence, wall-clock at the event; not before `start`.",
+                        "type": "string",
+                        "format": "local-date-time",
+                        "example": "2027-05-01T18:00:00"
+                    },
+                    "modules": {
+                        "$ref": "#/components/schemas/EventCopyModules",
+                        "description": "What to copy besides the dates. Nothing is copied when omitted."
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "event_id": 88,
+                    "start": "2027-05-01T10:00:00",
+                    "end": "2027-05-01T18:00:00",
+                    "modules": {
+                        "details": true,
+                        "schedule": true
+                    }
+                },
+                "additionalProperties": false
+            },
+            "EventCopyModules": {
+                "description": "Which parts of the source occurrence to copy. Each defaults to false.",
+                "properties": {
+                    "details": {
+                        "description": "Price, description, links, address and fees.",
+                        "type": "boolean"
+                    },
+                    "schedule": {
+                        "description": "The schedule items, moved to the new dates.",
+                        "type": "boolean"
+                    },
+                    "staff": {
+                        "description": "The staff.",
+                        "type": "boolean"
+                    },
+                    "feast": {
+                        "description": "The feast items of the schedule.",
+                        "type": "boolean",
+                        "example": false
+                    },
+                    "banner": {
+                        "description": "The banner.",
+                        "type": "boolean",
+                        "example": false
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "details": true,
+                    "schedule": true,
+                    "staff": false
+                },
+                "additionalProperties": false
+            },
             "EventCopySource": {
                 "description": "A past published event offered as a source to copy a new event from. Times are wall-clock at the event.",
                 "required": [
@@ -29633,6 +30246,64 @@
                     }
                 }
             },
+            "EventInput": {
+                "description": "A new event. Give at most one owner scope; give none for a personal event owned by the caller.",
+                "required": [
+                    "name"
+                ],
+                "properties": {
+                    "name": {
+                        "description": "Event name, 1 to 100 non-blank characters.",
+                        "type": "string",
+                        "maxLength": 100,
+                        "minLength": 1,
+                        "pattern": "[^ \\t\\r\\n]"
+                    },
+                    "kingdom_id": {
+                        "description": "Host the event at this kingdom. Needs create authority over the kingdom. Not with `park_id` or `unit_id`.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 3
+                    },
+                    "park_id": {
+                        "description": "Host the event at this park (its kingdom is derived). Needs create authority over the park. Not with `kingdom_id` or `unit_id`.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1
+                    },
+                    "unit_id": {
+                        "description": "Host the event at this unit (company or household). Needs create authority over the unit. Not with `kingdom_id` or `park_id`.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 21
+                    },
+                    "status": {
+                        "description": "Whether the event starts as a draft (visible only to people who manage it) or published. Default `published`.",
+                        "type": "string",
+                        "default": "published",
+                        "enum": [
+                            "draft",
+                            "published"
+                        ]
+                    },
+                    "copy_from": {
+                        "$ref": "#/components/schemas/EventCopyFrom",
+                        "description": "Start from an earlier event of the same kingdom or park: its latest occurrence is copied to the new dates. Not for unit or personal events."
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "name": "Midwinter Melee",
+                    "park_id": 7,
+                    "status": "draft"
+                },
+                "additionalProperties": false
+            },
             "EventNearbyOccurrence": {
                 "description": "An upcoming occurrence near the requested point, with its distance. Start and end are wall-clock times at the event.",
                 "required": [
@@ -29921,6 +30592,7 @@
                     "map_url",
                     "map_url_name",
                     "at_park_id",
+                    "event_type",
                     "modified"
                 ],
                 "properties": {
@@ -30077,6 +30749,31 @@
                         ],
                         "format": "int64",
                         "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "event_type": {
+                        "description": "What kind of event this is, for the calendar; null when none is set. The same values the occurrence writes accept.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "enum": [
+                            "coronation",
+                            "midreign",
+                            "endreign",
+                            "crown_qualifications",
+                            "day_event",
+                            "park_raid",
+                            "meeting",
+                            "althing",
+                            "interkingdom_event",
+                            "weaponmaster",
+                            "warmaster",
+                            "dragonmaster",
+                            "other",
+                            null
+                        ],
+                        "example": "day_event",
                         "x-ork-visibility": "public"
                     },
                     "modified": {
@@ -30394,6 +31091,24 @@
                         }
                     }
                 }
+            },
+            "EventPatch": {
+                "description": "Changes to an event; absent properties are left unchanged.",
+                "properties": {
+                    "name": {
+                        "description": "Event name, 1 to 100 non-blank characters.",
+                        "type": "string",
+                        "maxLength": 100,
+                        "minLength": 1,
+                        "pattern": "[^ \\t\\r\\n]",
+                        "example": "Midwinter Melee XII"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "name": "Midwinter Melee XII"
+                },
+                "additionalProperties": false
             },
             "EventRsvp": {
                 "description": "A player who answered an occurrence's RSVP, with the facts event staff need at check-in.",
@@ -31151,6 +31866,27 @@
                         }
                     }
                 }
+            },
+            "EventStatusInput": {
+                "description": "Whether the event is a draft or published.",
+                "required": [
+                    "status"
+                ],
+                "properties": {
+                    "status": {
+                        "description": "`draft` hides the event and its occurrences from everyone who cannot manage it; `published` shows them.",
+                        "type": "string",
+                        "enum": [
+                            "draft",
+                            "published"
+                        ]
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "status": "published"
+                },
+                "additionalProperties": false
             },
             "EventSummary": {
                 "description": "An event as another item embeds or lists it. Draft events are never listed here (they carry no flag).",
@@ -32259,6 +32995,33 @@
                     }
                 },
                 "type": "object"
+            },
+            "FeeInput": {
+                "description": "One admission type and its cost.",
+                "required": [
+                    "admission_type",
+                    "cost"
+                ],
+                "properties": {
+                    "admission_type": {
+                        "description": "Admission type, 1 to 100 characters.",
+                        "type": "string",
+                        "maxLength": 100,
+                        "minLength": 1
+                    },
+                    "cost": {
+                        "description": "Cost, 0 to 999999.99 (currency is not recorded); stored to two decimals.",
+                        "type": "number",
+                        "maximum": 999999.99,
+                        "minimum": 0
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "admission_type": "Weekend, adult",
+                    "cost": 25
+                },
+                "additionalProperties": false
             },
             "HeraldryInfo": {
                 "description": "The heraldry image of one player, park, kingdom, unit or event. `url` is a cache-busted address of the image file and is null when none has been uploaded.",
@@ -33825,6 +34588,41 @@
                     }
                 }
             },
+            "LinkInput": {
+                "description": "An external link shown on the occurrence: a web page (http or https) or an email address (mailto).",
+                "required": [
+                    "title",
+                    "url"
+                ],
+                "properties": {
+                    "title": {
+                        "description": "Link label, 1 to 100 characters.",
+                        "type": "string",
+                        "maxLength": 100,
+                        "minLength": 1
+                    },
+                    "url": {
+                        "description": "Link target: an http, https or mailto address, up to 500 characters.",
+                        "type": "string",
+                        "format": "uri",
+                        "maxLength": 500
+                    },
+                    "icon": {
+                        "description": "Icon to show, as the occurrence reads give it: `fab fa-facebook`, `fab fa-discord`, `fas fa-globe`, `far fa-clipboard`, `fas fa-link` or `fas fa-ticket-alt`. Default `fas fa-link`.",
+                        "type": "string",
+                        "default": "fas fa-link",
+                        "maxLength": 20,
+                        "pattern": "^(fab fa-facebook|fab fa-discord|fas fa-globe|far fa-clipboard|fas fa-link|fas fa-ticket-alt)$"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "title": "Facebook event",
+                    "url": "https://example.org/e/1",
+                    "icon": "fab fa-facebook"
+                },
+                "additionalProperties": false
+            },
             "LiveParkWeather": {
                 "description": "Current weather of a park as the live view shows it, from the ORK weather cache (degrees Fahrenheit, miles per hour).",
                 "required": [
@@ -34650,6 +35448,372 @@
                         }
                     }
                 }
+            },
+            "OccurrenceInput": {
+                "description": "A new dated occurrence of an event. Start and end are wall-clock times at the event, with no zone.",
+                "required": [
+                    "start",
+                    "end"
+                ],
+                "properties": {
+                    "start": {
+                        "description": "Start, wall-clock at the event.",
+                        "type": "string",
+                        "format": "local-date-time",
+                        "example": "2027-05-01T10:00:00"
+                    },
+                    "end": {
+                        "description": "End, wall-clock at the event; not before `start`.",
+                        "type": "string",
+                        "format": "local-date-time",
+                        "example": "2027-05-01T18:00:00"
+                    },
+                    "current": {
+                        "description": "Whether this becomes the event's current occurrence (the one listings show), which retires the others. Default true. Change it later with `PUT .../current`.",
+                        "type": "boolean",
+                        "default": true,
+                        "example": true
+                    },
+                    "price": {
+                        "description": "Base admission price, 0 to 9999.99 (currency is not recorded). Default 0.",
+                        "type": "number",
+                        "default": 0,
+                        "maximum": 9999.99,
+                        "minimum": 0,
+                        "example": 10
+                    },
+                    "description": {
+                        "description": "Description, HTML from the website editor allowed.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 20000,
+                        "example": "Bring armor and a canned good."
+                    },
+                    "url": {
+                        "description": "Event website: an http, https or mailto address.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uri",
+                        "maxLength": 255,
+                        "example": "https://example.org/midwinter"
+                    },
+                    "url_name": {
+                        "description": "Label for the website link.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 40,
+                        "example": "Event site"
+                    },
+                    "address": {
+                        "description": "Street address. A given address is looked up on the map, which fills in the coordinates.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255,
+                        "example": "1 Main St"
+                    },
+                    "city": {
+                        "description": "City.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 50,
+                        "example": "Austin"
+                    },
+                    "province": {
+                        "description": "State or province.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 35,
+                        "example": "TX"
+                    },
+                    "postal_code": {
+                        "description": "Postal code.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 10,
+                        "example": "78701"
+                    },
+                    "country": {
+                        "description": "Country.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 50,
+                        "example": "US"
+                    },
+                    "map_url": {
+                        "description": "Map link: an http, https or mailto address.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uri",
+                        "maxLength": 2000,
+                        "example": "https://maps.example.org/?q=1+Main+St"
+                    },
+                    "map_url_name": {
+                        "description": "Label for the map link.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 40,
+                        "example": "Map"
+                    },
+                    "at_park_id": {
+                        "description": "The park the occurrence is held at. When neither this nor an address is given, the event's own park is used. Set at creation only.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 7
+                    },
+                    "event_type": {
+                        "description": "What kind of event this is, for the calendar: `crown_qualifications` for crown qualifications, `weaponmaster`, `warmaster` and `dragonmaster` for those events, `other` when none fits.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "enum": [
+                            "coronation",
+                            "midreign",
+                            "endreign",
+                            "crown_qualifications",
+                            "day_event",
+                            "park_raid",
+                            "meeting",
+                            "althing",
+                            "interkingdom_event",
+                            "weaponmaster",
+                            "warmaster",
+                            "dragonmaster",
+                            "other",
+                            null
+                        ],
+                        "example": "day_event"
+                    },
+                    "fees": {
+                        "description": "Admission fees, in display order (at most 20).",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/FeeInput"
+                        },
+                        "maxItems": 20
+                    },
+                    "links": {
+                        "description": "External links, in display order (at most 20).",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/LinkInput"
+                        },
+                        "maxItems": 20
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "start": "2027-05-01T10:00:00",
+                    "end": "2027-05-01T18:00:00",
+                    "price": 10,
+                    "description": "Bring armor.",
+                    "fees": [
+                        {
+                            "admission_type": "Weekend, adult",
+                            "cost": 25
+                        }
+                    ],
+                    "links": [
+                        {
+                            "title": "Event page",
+                            "url": "https://example.org/e/1"
+                        }
+                    ]
+                },
+                "additionalProperties": false
+            },
+            "OccurrencePatch": {
+                "description": "Changes to an occurrence; absent properties are left unchanged. Start and end are wall-clock times at the event, with no zone.",
+                "properties": {
+                    "start": {
+                        "description": "Start, wall-clock at the event.",
+                        "type": "string",
+                        "format": "local-date-time",
+                        "example": "2027-05-01T10:00:00"
+                    },
+                    "end": {
+                        "description": "End, wall-clock at the event; not before `start`.",
+                        "type": "string",
+                        "format": "local-date-time",
+                        "example": "2027-05-01T18:00:00"
+                    },
+                    "price": {
+                        "description": "Base admission price, 0 to 9999.99 (currency is not recorded).",
+                        "type": "number",
+                        "maximum": 9999.99,
+                        "minimum": 0,
+                        "example": 10
+                    },
+                    "description": {
+                        "description": "Description, HTML from the website editor allowed.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 20000,
+                        "example": "Bring armor and a canned good."
+                    },
+                    "url": {
+                        "description": "Event website: an http, https or mailto address.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uri",
+                        "maxLength": 255,
+                        "example": "https://example.org/midwinter"
+                    },
+                    "url_name": {
+                        "description": "Label for the website link.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 40,
+                        "example": "Event site"
+                    },
+                    "address": {
+                        "description": "Street address. A given address is looked up on the map, which fills in the coordinates.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255,
+                        "example": "1 Main St"
+                    },
+                    "city": {
+                        "description": "City.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 50,
+                        "example": "Austin"
+                    },
+                    "province": {
+                        "description": "State or province.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 35,
+                        "example": "TX"
+                    },
+                    "postal_code": {
+                        "description": "Postal code.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 10,
+                        "example": "78701"
+                    },
+                    "country": {
+                        "description": "Country.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 50,
+                        "example": "US"
+                    },
+                    "map_url": {
+                        "description": "Map link: an http, https or mailto address.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uri",
+                        "maxLength": 2000,
+                        "example": "https://maps.example.org/?q=1+Main+St"
+                    },
+                    "map_url_name": {
+                        "description": "Label for the map link.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 40,
+                        "example": "Map"
+                    },
+                    "event_type": {
+                        "description": "What kind of event this is, for the calendar: `crown_qualifications` for crown qualifications, `weaponmaster`, `warmaster` and `dragonmaster` for those events, `other` when none fits.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "enum": [
+                            "coronation",
+                            "midreign",
+                            "endreign",
+                            "crown_qualifications",
+                            "day_event",
+                            "park_raid",
+                            "meeting",
+                            "althing",
+                            "interkingdom_event",
+                            "weaponmaster",
+                            "warmaster",
+                            "dragonmaster",
+                            "other",
+                            null
+                        ],
+                        "example": "day_event"
+                    },
+                    "fees": {
+                        "description": "Admission fees, in display order (at most 20). Replaces the whole list; an empty list removes every fee.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/FeeInput"
+                        },
+                        "maxItems": 20
+                    },
+                    "links": {
+                        "description": "External links, in display order (at most 20). Replaces the whole list; an empty list removes every link.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/LinkInput"
+                        },
+                        "maxItems": 20
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "price": 12,
+                    "description": "Bring armor and a canned good.",
+                    "fees": [
+                        {
+                            "admission_type": "Weekend, adult",
+                            "cost": 25
+                        }
+                    ]
+                },
+                "additionalProperties": false
             },
             "OccurrenceSummary": {
                 "description": "One dated occurrence of an event as another item embeds or lists it. Start and end are wall-clock times at the event, with no zone.",
