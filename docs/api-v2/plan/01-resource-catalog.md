@@ -270,13 +270,13 @@ A principality is a kingdom with `parent_kingdom_id`. There is no separate resou
 | GET `/events` | - | public | pg. `?q=&kingdom_id=&park_id=&unit_id=&from=&to=`. new query. Drafts only for actors who can manage them; there is no draft flag. ← SearchService/Event, Event/GetEvents |
 | GET `/events/nearby` | account | authenticated | `Event::PlayAmtgard`. cost 5. Scope `account` because lint OP-07 allows scope public only with policy `public` or `link_token` (P2-05) |
 | GET `/events/copy-sources` | events:write | org(scope from query, create) | `ListCopySourceEvents`, drafts filtered |
-| POST `/events` | events:write | authenticated, then the handler authorizes the one chosen owner scope: kingdom(create), park(create) or unit(create); personal events are owned by the actor (P3-32a) | `CreateEvent`, or `CreateEventWithCopy` when `copy_from` is present (the source must be visible to the actor). Idempotency required |
+| POST `/events` | events:write | authenticated, then the handler authorizes the one chosen owner scope: kingdom(create) or park(create). **User decision 2026-12-02: events are for officers; exactly one of `kingdom_id` or `park_id` is required, so there are no personal or unit events (422)** | `CreateEvent`, or `CreateEventWithCopy` when `copy_from` is present (the source must be visible to the actor and kingdom- or park-owned). Idempotency required |
 | GET `/events/{event_id}` | - | public | Draft → 404 unless manager. Seeing drafts is an officer-tier power: an ORK admin whose key lacks `admin:read` still sees them (R-05 ruling, P2-28). Creator id is O. ← Event/GetEvent |
 | PATCH `/events/{event_id}` | events:write | event(edit) | `SetEvent` |
-| DELETE `/events/{event_id}` | events:write | event(create) | `DeleteEvent` |
+| DELETE `/events/{event_id}` | events:write | event(create) | `DeleteEvent`, then the event's `ork_authorization` grants, in one transaction (W-10 fix round 2). 409 while occurrences exist |
 | PUT `/events/{event_id}/status` | events:write | event.cap(manage) | `draft` or `published`. `SetEventStatus` |
 | GET `/events/{event_id}/occurrences` | - | public | `GetEventDetails` behind the draft rule. cache 60. ← Event/GetEventDetails |
-| POST `/events/{event_id}/occurrences` | events:write | event(create) | `CreateEventDetails` |
+| POST `/events/{event_id}/occurrences` | events:write | event(create) | `CreateEventDetails`. 409 for a legacy event with no kingdom or park owner (user decision 2026-12-02) |
 | GET `/occurrences/{occ}` | - | public | Lookup by occurrence id. ← Event/GetEventDetail, Search/CalendarDetail |
 | GET `/events/{event_id}/occurrences/{occ}` | - | public | Page bundle (`GetOccurrencePageData` with Principal-derived viewer). Staff list: role and persona P; capability flags O |
 | PATCH `/events/{event_id}/occurrences/{occ}` | events:write | event.cap(manage) | `SetEventDetails`, fees, links, type |
@@ -297,7 +297,7 @@ A principality is a kingdom with `parent_kingdom_id`. There is no separate resou
 | DELETE `…/occurrences/{occ}/rsvps/{player_id}` | events:write | event.cap(manage or attendance) | `RemoveRsvp` |
 | GET `…/occurrences/{occ}/dietary-summary` | events:write | event.cap(feast) | `GetDietarySummaryForOccurrence`, behind the website's `CanManageFeast` set (schedule-only staff are refused; R-05 ruling). Rows flagged anonymous are not listed: they are collapsed into a `meta` aggregate, so persona sort order cannot re-identify them. Allergens are `[{name, severity}]` with severity `none`, `mild` or `severe` (R-05 rulings). One row per person (P2-16) |
 | GET `…/occurrences/{occ}/attendance` | attendance:read | key | `Report::AttendanceForEvent`. ← Report/AttendanceForEvent |
-| POST `…/occurrences/{occ}/attendance` | attendance:write | event.cap(attendance) | Add attendance at the event |
+| POST `…/occurrences/{occ}/attendance` | attendance:write | event.cap(attendance) | Add attendance at the event. 409 for a legacy event with no kingdom or park owner (user decision 2026-12-02) |
 | POST `…/occurrences/{occ}/attendance/reconciliations` | attendance:write | event(create) | `ReconcilePastAttendance`. Idempotency required |
 | GET/POST/DELETE `/events/{event_id}/authorizations[/{id}]` | events:write | event(create) | Shared grants handler |
 

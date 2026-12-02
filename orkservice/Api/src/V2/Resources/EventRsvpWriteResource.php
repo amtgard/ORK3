@@ -13,6 +13,7 @@ use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\AttendanceMapping as AM;
+use Ork\Api\V2\Support\EventMapping as M;
 use Ork\Api\V2\Support\EventPageData;
 use Ork\Api\V2\Support\EventVisibility;
 
@@ -160,7 +161,7 @@ final class EventRsvpWriteResource
             . 'takes the occurrence\'s own date, is credited to the occurrence\'s park, and reactivates an inactive player. Sign-ins open 24 hours '
             . 'before the occurrence starts (422, code `sign_in_not_open`, before that). The class must be an active one, credits are '
             . 'above 0 and at most 99.99 (default 1), and the player must exist and must not be a Legend. Recording the identical sign-in twice is '
-            . '409. Needs the event\'s officers or staff holding the attendance flag; a draft the caller may not see is 404. The row is attributed to '
+            . '409, and so is a sign-in at an event owned by a player or a unit (an old record; manage it on the website). Needs the event\'s officers or staff holding the attendance flag; a draft the caller may not see is 404. The row is attributed to '
             . 'the caller. Requires an Idempotency-Key, because clients retry on a lost response. The Location header names the player\'s attendance list.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/EventId'), new OA\Parameter(ref: '#/components/parameters/OccurrenceId'), new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],
@@ -189,6 +190,7 @@ final class EventRsvpWriteResource
         $eventId = $request->params['event_id'];
         $occurrenceId = $request->params['occurrence_id'];
         $in = $request->input['body'];
+        M::requireOrgOwned($ctx, $eventId); // a legacy player- or unit-owned event takes no attendance through the API
         $playerId = (int) $in['player_id'];
         $credits = (float) ($in['credits'] ?? 1);
         if ($ctx->playerScope($playerId) === null) {

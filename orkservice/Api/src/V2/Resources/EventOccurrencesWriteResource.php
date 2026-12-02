@@ -67,7 +67,7 @@ final class EventOccurrencesWriteResource
             . 'With neither `at_park_id` nor an address the event\'s own park is used as the venue. Fees and links are lists of at most 20, '
             . 'in display order; a link target is an http, https or mailto address. A given address is looked up on the map, which sets the '
             . 'coordinates; the lookup is not guaranteed, and a failed one leaves the coordinates empty. Needs create authority over the '
-            . 'event. A draft the caller may not see is 404. An `Idempotency-Key` makes a retry safe.',
+            . 'event. An event owned by a player or a unit (an old record) is 409: manage it on the website. A draft the caller may not see is 404. An `Idempotency-Key` makes a retry safe.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/EventId'), new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/OccurrenceInput')),
@@ -84,6 +84,7 @@ final class EventOccurrencesWriteResource
             new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
             new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
             new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
+            new OA\Response(response: 409, ref: '#/components/responses/Problem409'),
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
@@ -93,6 +94,7 @@ final class EventOccurrencesWriteResource
     {
         $eventId = $request->params['event_id'];
         $in = $request->input['body'];
+        M::requireOrgOwned($ctx, $eventId);
         $start = M::domainDateTime((string) $in['start']);
         $end = M::domainDateTime((string) $in['end']);
         self::orderedDates($start, $end);

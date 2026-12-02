@@ -503,6 +503,53 @@ class ApiDataEvents extends Ork3
         return Success();
     }
 
+    /**
+     * Event::DeleteEvent plus the clean-up the domain leaves out: it deletes only the event row, so the grants held on the event
+     * (`ork_authorization.event_id`) stayed behind, could not be revoked through the API (their event is gone, 404) and kept
+     * blocking merges and credential cover (W-10 fix round 2, review minor 1). Both happen in ONE transaction opened at READ
+     * COMMITTED (the domain opens none of its own; the level is the wave 3B pattern for wrapping domain statements), so a refusal
+     * or a failed statement leaves every grant in place. The domain refuses an event with occurrences, and staff rows hang off
+     * occurrences, so none remain to delete. Returns the domain's flat result.
+     *
+     * @param string $token the caller's session token
+     */
+    public function delete_event(string $token, int $event_id): array
+    {
+        if (!$this->db->InTrans()) {
+            $this->db->Clear();
+            if (!$this->db->ExecuteChecked('SET TRANSACTION ISOLATION LEVEL READ COMMITTED')) {
+                return ProcessingError('The event could not be deleted.');
+            }
+        }
+        $this->db->BeginTrans();
+        try {
+            $r = (new Event())->DeleteEvent(['Token' => $token, 'EventId' => $event_id]);
+            if (self::status_of($r) !== 0) {
+                $this->db->RollbackTrans();
+
+                return self::flat_status($r);
+            }
+            $this->db->Clear();
+            $this->db->eid = $event_id;
+            if (!$this->db->ExecuteChecked('DELETE FROM ' . DB_PREFIX . 'authorization WHERE event_id = :eid')) {
+                $this->db->RollbackTrans();
+
+                return ProcessingError('The event could not be deleted.');
+            }
+        } catch (\Throwable $e) {
+            while ($this->db->InTrans() && $this->db->RollbackTrans()) {
+            }
+            error_log('ApiDataEvents::delete_event rolled back: ' . $e->getMessage());
+
+            return ProcessingError('The event could not be deleted.');
+        }
+        if (!$this->db->CommitTrans()) {
+            return ProcessingError('The event could not be deleted.');
+        }
+
+        return Success();
+    }
+
     /** Fees of an occurrence in display order, in the shape sync_fees_links takes. @return list<array{admission_type:string,cost:float}> */
     private function occurrence_fees(int $occurrence_id): array
     {
