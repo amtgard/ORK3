@@ -465,6 +465,188 @@ class ApiDataQualTests extends Ork3
         return ['times_answered' => (int)($r[0]['times_answered'] ?? 0), 'times_correct' => (int)($r[0]['times_correct'] ?? 0)];
     }
 
+    // ---------------------------------------------------------------- versions (sets)
+
+    /** Longest version name and rules edition; matches qual_question_set.name and rules_version. */
+    public const MAX_SET_TEXT = 100;
+
+    /**
+     * Starts the next version (the draft) through `QualTest::createDraft`, which clones the live version's questions. A kingdom with
+     * no live version cannot start one (3; its first questions create the first draft by themselves), and neither can one that already has
+     * a draft (3: the domain returns a bare 0). A blank name is numbered by the domain ("Version 3"). `$f` holds `name` and `rules_version`
+     * (both optional strings). The new id is in `Detail`.
+     *
+     * @param array<string,mixed> $f
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function create_draft(int $actor, int $kingdom_id, string $type, array $f): array
+    {
+        $qt = new QualTest();
+        if ($qt->getPublishedSet($kingdom_id, $type) === null) {
+            return self::fail(3, 'This test has no live version yet. Add your first question, which creates it, then start the next version.');
+        }
+        if ($qt->getDraftSet($kingdom_id, $type) !== null) {
+            return self::fail(3, 'A draft version already exists for this test.');
+        }
+        $id = $qt->createDraft($kingdom_id, $type, (string)($f['name'] ?? ''), (string)($f['rules_version'] ?? ''), $actor);
+        return $id > 0 ? self::ok($id) : self::fail(3, 'A draft version already exists for this test.');
+    }
+
+    /**
+     * PATCH over `QualTest::updateSet` (P3-11), which writes both columns: reads the version, overlays the sent `name` and
+     * `rules_version`, writes. Unknown version -1; a retired one 3. The rules edition of a PUBLISHED version cannot be blanked:
+     * publishing demands it, and a PATCH must not undo that guard (4). The status never changes here (publish and discard own it).
+     *
+     * @param array<string,mixed> $changes
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function update_set(int $set_id, array $changes): array
+    {
+        $qt = new QualTest();
+        $set = $qt->getSetById($set_id);
+        if ($set === null) {
+            return self::fail(-1, 'Version not found');
+        }
+        if ($set['Status'] === 'retired') {
+            return self::fail(3, 'Previous versions cannot be edited.');
+        }
+        $name = array_key_exists('name', $changes) ? trim((string)$changes['name']) : (string)$set['Name'];
+        $rules = array_key_exists('rules_version', $changes) ? trim((string)$changes['rules_version']) : trim((string)$set['RulesVersion']);
+        if ($name === '') {
+            return self::invalid('body.name', 'A version needs a name.');
+        }
+        if ($rules === '' && $set['Status'] === 'published') {
+            return self::invalid('body.rules_version', 'The live version needs a rules edition; it cannot be blank.');
+        }
+        $qt->updateSet($set_id, $name, $rules);
+        return self::ok(null);
+    }
+
+    /**
+     * Throws a draft away through `QualTest::discardDraft` (its questions stay in the bank). Unknown version -1; anything but a draft 3.
+     *
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function discard_draft(int $set_id): array
+    {
+        $qt = new QualTest();
+        $set = $qt->getSetById($set_id);
+        if ($set === null) {
+            return self::fail(-1, 'Version not found');
+        }
+        if ($set['Status'] !== 'draft') {
+            return self::fail(3, 'Only a draft can be discarded.');
+        }
+        return $qt->discardDraft($set_id) ? self::ok(null) : self::fail(3, 'Only a draft can be discarded.');
+    }
+
+    /**
+     * Adds a question to a version through `QualTest::addQuestionToSet` (a repeat is a no-op). The website checks only that the
+     * question belongs to the version's kingdom; this also requires the same test type (a corpora question in a reeve version would be
+     * drawn into the wrong test). A question of another kingdom or test, and an unknown one, is -1 with one message. A retired
+     * version is 3.
+     *
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function add_set_question(int $set_id, int $question_id): array
+    {
+        $r = $this->member_checks($set_id, $question_id);
+        if ($r !== null) {
+            return $r;
+        }
+        (new QualTest())->addQuestionToSet($set_id, $question_id);
+        return self::ok(null);
+    }
+
+    /**
+     * Takes a question out of a version through `QualTest::removeQuestionFromSet` (the question stays in the bank and in other versions).
+     * The same checks as adding; a question that is not in the version is -1.
+     *
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function remove_set_question(int $set_id, int $question_id): array
+    {
+        $r = $this->member_checks($set_id, $question_id);
+        if ($r !== null) {
+            return $r;
+        }
+        if (!in_array($question_id, $this->set_member_ids($set_id), true)) {
+            return self::fail(-1, 'Question not found');
+        }
+        (new QualTest())->removeQuestionFromSet($set_id, $question_id);
+        return self::ok(null);
+    }
+
+    /**
+     * Publishes a draft through `QualTest::publishSet`, which retires the live version in the same transaction. A version that is not a
+     * draft is 3, a blank rules edition 4, and the domain's own refusals (too few active questions, a question missing answers) 3 with its
+     * message. Unknown version -1.
+     *
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function publish_set(int $set_id): array
+    {
+        $qt = new QualTest();
+        $set = $qt->getSetById($set_id);
+        if ($set === null) {
+            return self::fail(-1, 'Version not found');
+        }
+        if ($set['Status'] !== 'draft') {
+            return self::fail(3, 'That is not a draft version.');
+        }
+        if (trim((string)$set['RulesVersion']) === '') {
+            return self::invalid('rules_version', 'Set a rules edition on the version before publishing it.');
+        }
+        $r = $qt->publishSet($set_id);
+        return !empty($r['ok']) ? self::ok(null) : self::fail(3, (string)($r['error'] ?? 'The version could not be published.'));
+    }
+
+    /**
+     * One version in the shape of `QualTest::getSets` (with its member counts), or null.
+     *
+     * @return array<string,mixed>|null
+     */
+    public function set_summary(int $set_id): ?array
+    {
+        $qt = new QualTest();
+        $set = $qt->getSetById($set_id);
+        if ($set === null) {
+            return null;
+        }
+        foreach ($qt->getSets((int)$set['KingdomId'], (string)$set['TestType']) as $row) {
+            if ((int)$row['SetId'] === $set_id) {
+                return $row;
+            }
+        }
+        return null;
+    }
+
+    /** The version must exist and be editable, and the question must belong to its kingdom AND test type. */
+    private function member_checks(int $set_id, int $question_id): ?array
+    {
+        $set = (new QualTest())->getSetById($set_id);
+        if ($set === null) {
+            return self::fail(-1, 'Version not found');
+        }
+        $q = $this->question_row($question_id);
+        if ($q === null || (int)$q['kingdom_id'] !== (int)$set['KingdomId'] || $q['test_type'] !== $set['TestType']) {
+            return self::fail(-1, 'Question not found');
+        }
+        if ($set['Status'] === 'retired') {
+            return self::fail(3, 'Previous versions cannot be edited.');
+        }
+        return null;
+    }
+
+    /** @return list<int> */
+    private function set_member_ids(int $set_id): array
+    {
+        return array_map(
+            static fn (array $r): int => (int)$r['qual_question_id'],
+            $this->fetch_rows('SELECT qual_question_id FROM ' . DB_PREFIX . 'qual_set_question WHERE qual_question_set_id = :sid', ['sid' => $set_id], 'set_members')
+        );
+    }
+
     // ---------------------------------------------------------------- versions (checks shared by the question writes)
 
     /**
