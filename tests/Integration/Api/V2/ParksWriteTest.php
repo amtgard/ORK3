@@ -237,14 +237,44 @@ final class ParksWriteTest extends ApiTestCase
         $this->assertSame(0, $this->parksNamed("PWnew{$this->tag}"));
     }
 
-    public function testADuplicateNameGetsTheWebsitesSuffix(): void
+    public function testANameUsedInAnotherKingdomGetsTheWebsitesSuffix(): void
     {
-        $r = $this->send('POST', '/v2/parks', $this->admin, $this->newPark(['name' => "PWpark{$this->tag}"]), $this->adminKey(), $this->idem());
+        $r = $this->send('POST', '/v2/parks', $this->admin, $this->newPark(['name' => "PWfar{$this->tag}"]), $this->adminKey(), $this->idem());
         $this->assertSame(201, $r->status, (string) $r->body);
         $d = $this->json($r)['data'];
         $this->track($d['park_id']);
-        $this->assertNotSame("PWpark{$this->tag}", $d['name']);
-        $this->assertStringStartsWith("PWpark{$this->tag}-", $d['name']);
+        $this->assertStringStartsWith("PWfar{$this->tag}-", $d['name']);
+    }
+
+    /** I-1: a name the kingdom already uses is refused before the domain runs, whatever its length, and nothing is written. */
+    public function testASameKingdomNameClashWritesNothing(): void
+    {
+        $count = fn (string $table): int => (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . "$table WHERE kingdom_id = {$this->kingdom}")->fetchColumn();
+        foreach ([96, 100] as $len) {
+            $name = substr(str_pad("PWlong{$this->tag}", $len, 'x'), 0, $len);
+            $this->fx->insert('park', ['kingdom_id' => $this->kingdom, 'name' => $name, 'abbreviation' => 'PL', 'active' => 'Active', 'parktitle_id' => $this->title]);
+            $before = [$count('officer'), $count('event'), (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'authorization WHERE kingdom_id = ' . $this->kingdom . ' OR park_id = 0 AND mundane_id = 0')->fetchColumn(), $count('park')];
+            $r = $this->send('POST', '/v2/parks', $this->admin, $this->newPark(['name' => $name, 'abbreviation' => 'QX' . ($len === 96 ? 'A' : 'B')]), $this->adminKey(), $this->idem());
+            $this->assertContains($r->status, [409, 422], "$len: " . $r->body);
+            if ($len === 96) {
+                $this->assertProblem($r, 409, 'conflict');
+                $this->assertSame('park_name_taken', $this->json($r)['errors'][0]['code'] ?? null);
+            }
+            $after = [$count('officer'), $count('event'), (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'authorization WHERE kingdom_id = ' . $this->kingdom . ' OR park_id = 0 AND mundane_id = 0')->fetchColumn(), $count('park')];
+            $this->assertSame($before, $after, "$len: no seat, grant, event or park was written");
+        }
+    }
+
+    public function testABlankOrTooLongNameIs422(): void
+    {
+        foreach (['   ', "\t", str_repeat('x', 97)] as $name) {
+            $r = $this->send('POST', '/v2/parks', $this->admin, $this->newPark(['name' => $name]), $this->adminKey(), $this->idem());
+            $this->assertProblem($r, 422, 'validation_failed');
+            $this->assertContains('body.name', array_column($this->json($r)['errors'] ?? [], 'field'));
+            $r = $this->send('PATCH', "/v2/parks/{$this->park}", $this->kingdomOfficer, ['name' => $name]);
+            $this->assertProblem($r, 422, 'validation_failed');
+        }
+        $this->assertSame("PWpark{$this->tag}", $this->row($this->park)['name']);
     }
 
     // ---- W-07.1: PATCH /parks/{park_id} -------------------------------------------------------------------------

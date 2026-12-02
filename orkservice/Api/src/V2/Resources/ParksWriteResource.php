@@ -73,8 +73,8 @@ final class ParksWriteResource
         description: 'Creates a park in a kingdom, with its five officer seats (vacant) and the kingdom\'s standard events, and returns it. '
             . 'Only ORK administrators may create parks (as on the website, where kingdom officers cannot): the key must be a secret key '
             . 'that holds `admin:write` and the caller an ORK admin. The kingdom must exist, the park title must belong to it and the '
-            . 'abbreviation must be unused in the kingdom. A name that another park already uses gets a short suffix (website behaviour); '
-            . 'read the name from the response. An `Idempotency-Key` is required, so a retry never creates a second park. '
+            . 'abbreviation must be unused in the kingdom. A name that a park of the same kingdom already uses is 409 `park_name_taken`; a name used in another kingdom gets a short suffix '
+            . '(website behaviour), so read the name from the response. An `Idempotency-Key` is required, so a retry never creates a second park. '
             . 'The meeting place, website and heraldry are set afterwards.',
         tags: ['Parks'],
         security: [['orkKey' => [], 'bearer' => []]],
@@ -108,6 +108,14 @@ final class ParksWriteResource
         if ($ctx->domain(\ApiDataParks::class)->park_title_kingdom((int) $in['park_title_id']) !== $kingdomId) {
             throw ParkWriteSupport::invalid('body.park_title_id', 'invalid', 'This park title does not belong to the kingdom.');
         }
+        $name = trim((string) $in['name']);
+        // The table is unique on (kingdom, name): a clash is refused here, never handed to the domain, whose suffix for a
+        // taken name could otherwise collide again and drop the save (id 0) after it has begun writing seats and events.
+        if ($ctx->domain(\ApiDataParks::class)->park_name_taken($kingdomId, $name, 0)) {
+            throw new Problem(409, ErrorCodes::CONFLICT, 'Conflict', 'The kingdom already has a park with this name.', [
+                ['field' => 'body.name', 'code' => 'park_name_taken', 'message' => 'The kingdom already has a park with this name.'],
+            ]);
+        }
         $abbreviation = strtoupper((string) $in['abbreviation']);
         if ($ctx->domain(\ParkProfile::class)->CheckParkAbbreviationTaken($kingdomId, $abbreviation, 0)) {
             throw ParkWriteSupport::invalid('body.abbreviation', 'conflict', 'This abbreviation is already used by another park of the kingdom.');
@@ -115,7 +123,7 @@ final class ParksWriteResource
 
         $created = DomainResult::flat($ctx->domain(\Park::class)->CreatePark([
             'Token' => $ctx->token(),
-            'Name' => trim((string) $in['name']),
+            'Name' => $name,
             'Abbreviation' => $abbreviation,
             'KingdomId' => $kingdomId,
             'ParkTitleId' => (int) $in['park_title_id'],
@@ -123,6 +131,7 @@ final class ParksWriteResource
         ]))->orThrow();
         $parkId = (int) $created->detail(); // Success($new_park_id): the id is the flat result's Detail
         if ($parkId < 1) {
+            // The save was dropped. Stop here: nothing is read back and no response is built from park 0.
             throw new Problem(500, ErrorCodes::INTERNAL_ERROR, 'Internal error');
         }
 
