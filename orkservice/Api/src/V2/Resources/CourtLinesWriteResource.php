@@ -28,7 +28,7 @@ use Ork\Api\V2\Support\WriteSupport;
  *
  * Versions (P3-16): the line PATCH, DELETE and status carry `If-Match: "rv-<n>"`, the line's `etag` (its `row_version`). The handler
  * compares the header with the line's current version first (428 missing, 412 stale) and passes the number to the domain, which
- * guards its UPDATE with it (`updateAward`, `setAwardStatus`); a write that still loses a race is 412 too. `removeAward` takes no
+ * guards the write with it (`updateAward`, `setAwardStatus`); a write that still loses a race is 412 too. `removeAward` takes no
  * version, so the DELETE compares just before the call and the residual race is documented. Every line in a response carries its new
  * `etag` in the body and a single line also in the `ETag` header.
  *
@@ -289,7 +289,7 @@ final class CourtLinesWriteResource
         foreach ($request->input['body']['order'] as $e) {
             $entries[] = ['type' => (string) $e['type'], 'id' => (int) $e['id']];
         }
-        DomainResult::flat($ctx->domain(\ApiDataCourts::class)->reorder($courtId, $entries))->orThrow();
+        DomainResult::flat($ctx->domain(\ApiDataCourts::class)->reorder_agenda($courtId, $entries))->orThrow();
 
         return Result::ok(CourtReadBack::court($ctx, $courtId), 'Court', Subject::none());
     }

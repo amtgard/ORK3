@@ -71,7 +71,7 @@ class ApiDataCourts extends Ork3
      *
      * @return array{detail:array<string,mixed>,state:array<string,mixed>,lines:list<array<string,mixed>>,notes:list<array<string,mixed>>}|null
      */
-    public function agenda(int $court_id, int $viewer_id): ?array
+    public function court_agenda(int $court_id, int $viewer_id): ?array
     {
         $court = new Court();
         $detail = $court->getCourtDetail($court_id);
@@ -559,7 +559,7 @@ class ApiDataCourts extends Ork3
      * @param list<array{type:string,id:int}> $entries
      * @return array{Status:int,Error:string,Detail:mixed}
      */
-    public function reorder(int $court_id, array $entries): array
+    public function reorder_agenda(int $court_id, array $entries): array
     {
         $court = $this->court_row($court_id);
         if ($court === null) {
@@ -603,19 +603,23 @@ class ApiDataCourts extends Ork3
      */
     public function set_tracking_status(int $line_id, string $kind, int $status): bool
     {
-        $column = ['scroll' => 'scroll_status', 'regalia' => 'regalia_status'][$kind] ?? null;
-        if ($column === null || $status < 0 || $status > 2 || $line_id <= 0) {
+        if (!in_array($kind, ['scroll', 'regalia'], true) || $status < 0 || $status > 2 || $line_id <= 0) {
             return false;
         }
+        // Two literal statements, one per column: a column name is never spliced into the SQL.
         $this->db->Clear();
         $this->db->lid = $line_id;
         $this->db->st = $status;
-        $this->db->Execute('UPDATE ' . DB_PREFIX . 'court_award SET ' . $column . ' = :st WHERE court_award_id = :lid');
+        if ($kind === 'scroll') {
+            $this->db->Execute('UPDATE ' . DB_PREFIX . 'court_award SET scroll_status = :st WHERE court_award_id = :lid');
+        } else {
+            $this->db->Execute('UPDATE ' . DB_PREFIX . 'court_award SET regalia_status = :st WHERE court_award_id = :lid');
+        }
         $this->db->Clear();
         $this->db->lid = $line_id;
-        $rs = $this->db->DataSet('SELECT ' . $column . ' AS v FROM ' . DB_PREFIX . 'court_award WHERE court_award_id = :lid');
+        $rs = $this->db->DataSet('SELECT scroll_status, regalia_status FROM ' . DB_PREFIX . 'court_award WHERE court_award_id = :lid');
         $this->assertOk($rs, 'set_tracking_status');
-        return (bool)($rs && $rs->Next() && (int)$rs->v === $status);
+        return (bool)($rs && $rs->Next() && (int)$rs->{$kind . '_status'} === $status);
     }
 
     /**
@@ -708,14 +712,19 @@ class ApiDataCourts extends Ork3
     private function ids_on_court(int $court_id): array
     {
         $out = ['lines' => [], 'notes' => []];
-        foreach (['lines' => ['court_award', 'court_award_id'], 'notes' => ['court_note', 'court_note_id']] as $key => [$table, $pk]) {
-            $this->db->Clear();
-            $this->db->cid = $court_id;
-            $rs = $this->db->DataSet('SELECT ' . $pk . ' AS id FROM ' . DB_PREFIX . $table . ' WHERE court_id = :cid');
-            $this->assertOk($rs, 'ids_on_court');
-            while ($rs && $rs->Next()) {
-                $out[$key][] = (int)$rs->id;
-            }
+        $this->db->Clear();
+        $this->db->cid = $court_id;
+        $rs = $this->db->DataSet('SELECT court_award_id AS id FROM ' . DB_PREFIX . 'court_award WHERE court_id = :cid');
+        $this->assertOk($rs, 'ids_on_court');
+        while ($rs && $rs->Next()) {
+            $out['lines'][] = (int)$rs->id;
+        }
+        $this->db->Clear();
+        $this->db->cid = $court_id;
+        $rs = $this->db->DataSet('SELECT court_note_id AS id FROM ' . DB_PREFIX . 'court_note WHERE court_id = :cid');
+        $this->assertOk($rs, 'ids_on_court');
+        while ($rs && $rs->Next()) {
+            $out['notes'][] = (int)$rs->id;
         }
         return $out;
     }
@@ -723,6 +732,102 @@ class ApiDataCourts extends Ork3
     private function is_legend(int $player_id): bool
     {
         return \Legend::isLegend($player_id);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------
+    // Notes (W-16.4)
+    // ---------------------------------------------------------------------------------------------------------
+
+    /** Longest note title the column holds. */
+    public const NOTE_TITLE_MAX = 150;
+
+    /**
+     * One note of THIS court as the domain returns it (`CourtNoteId`, `Title`, `Details`, `SortOrder`); null when the court has no
+     * such note (a note of another court is not found), read through the uncached `Court::getCourtNotes`.
+     *
+     * @return array<string,mixed>|null
+     */
+    public function note_view(int $court_id, int $note_id): ?array
+    {
+        foreach ((new Court())->getCourtNotes($court_id) as $n) {
+            if ((int)$n['CourtNoteId'] === $note_id) {
+                return $n;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * `Court::addNote`: a note at the `top` or `bottom` of the running order, created by $actor_id. The title is required (1 to 150
+     * characters, Status 4); a complete court is Status 3. On success `Detail` is the new note id.
+     *
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function add_note(int $actor_id, int $court_id, string $title, string $details, string $position): array
+    {
+        $court = $this->court_row($court_id);
+        if ($court === null) {
+            return self::fail(-1, 'Not found');
+        }
+        if ($court['status'] === 'complete') {
+            return self::complete();
+        }
+        $title = trim($title);
+        if ($title === '' || mb_strlen($title) > self::NOTE_TITLE_MAX) {
+            return self::fail(4, 'A note needs a title of 1 to ' . self::NOTE_TITLE_MAX . ' characters.');
+        }
+        $note = (new Court())->addNote($court_id, $title, $details, $position === 'top' ? 'top' : 'bottom', $actor_id);
+        if ($note === false) {
+            return self::fail(4, 'The note could not be added.');
+        }
+        return self::ok((int)$note['CourtNoteId']);
+    }
+
+    /**
+     * PATCH over `Court::updateNote`, which rewrites the title and the details together: reads the note, overlays the keys in
+     * $changes (`title`, `details`) and calls the domain once. Without If-Match the read-merge-write race is accepted. A note of
+     * another court is Status -1; a complete court is Status 3; a blank or too long title is Status 4.
+     *
+     * @param array<string,mixed> $changes
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function update_note(int $court_id, int $note_id, array $changes): array
+    {
+        $court = $this->court_row($court_id);
+        $note = $this->note_view($court_id, $note_id);
+        if ($court === null || $note === null) {
+            return self::fail(-1, 'Not found');
+        }
+        if ($court['status'] === 'complete') {
+            return self::complete();
+        }
+        $title = array_key_exists('title', $changes) ? trim((string)$changes['title']) : (string)$note['Title'];
+        $details = array_key_exists('details', $changes) ? (string)$changes['details'] : (string)$note['Details'];
+        if ($title === '' || mb_strlen($title) > self::NOTE_TITLE_MAX) {
+            return self::fail(4, 'A note needs a title of 1 to ' . self::NOTE_TITLE_MAX . ' characters.');
+        }
+        if (!(new Court())->updateNote($note_id, $title, $details)) {
+            return self::fail(4, 'The note could not be changed.');
+        }
+        return self::ok($note_id);
+    }
+
+    /**
+     * `Court::removeNote`. A note of another court is Status -1; a complete court is Status 3.
+     *
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function delete_note(int $court_id, int $note_id): array
+    {
+        $court = $this->court_row($court_id);
+        if ($court === null || $this->note_view($court_id, $note_id) === null) {
+            return self::fail(-1, 'Not found');
+        }
+        if ($court['status'] === 'complete') {
+            return self::complete();
+        }
+        (new Court())->removeNote($note_id);
+        return self::ok($note_id);
     }
 
     // ---------------------------------------------------------------------------------------------------------
