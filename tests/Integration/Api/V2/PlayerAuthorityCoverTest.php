@@ -86,4 +86,60 @@ final class PlayerAuthorityCoverTest extends ApiTestCase
         $this->assertFalse($m->authority_covered($this->w->officer, $leader, true));
         $this->assertTrue($m->authority_covered($this->w->officer, $leader, false), 'the lenient set never counts unit grants');
     }
+
+    // ---- W-08 review: I-1 (a foreign grant in the lenient set), I-2 (a personal event grant in the strict set) -------
+
+    private function suspend(int $player, int $actor): \Ork\Api\Kernel\Response
+    {
+        return $this->call('PUT', '/v2/players/' . $player . '/suspension', ['key' => self::KEY, 'actor' => $actor, 'body' => ['suspended' => true]]);
+    }
+
+    private function kingdomOfficer(int $kingdom, int $park, string $role): int
+    {
+        $id = $this->w->player(['kingdom_id' => $kingdom, 'park_id' => $park]);
+        $this->w->grant($id, ['kingdom_id' => $kingdom], $role);
+        return $id;
+    }
+
+    public function testAForeignGrantDoesNotShieldAPlayerFromTheirOwnMonarch(): void
+    {
+        // a kingdom-B player holds edit on a park of kingdom A (granted by someone in A)
+        $player = $this->w->player(['kingdom_id' => $this->w->farKingdom, 'park_id' => $this->w->farPark]);
+        $this->w->setPassword($player, 'Old-foreign-pw-31cc');
+        $this->w->grant($player, ['park_id' => $this->w->park], 'edit');
+        $monarchB = $this->kingdomOfficer($this->w->farKingdom, $this->w->farPark, 'create');
+        $editB = $this->kingdomOfficer($this->w->farKingdom, $this->w->farPark, 'edit');
+
+        $r = $this->suspend($player, $monarchB);
+        $this->assertSame(200, $r->status, 'kingdom B create covers the foreign grant for moderation: ' . $r->body);
+        $this->assertSame(1, (int) $this->w->column($player, 'suspended'));
+
+        // strict set unchanged: a credential takeover must not hand over kingdom A's park
+        $this->assertProblem($this->reset($player, $monarchB), 403, 'forbidden');
+        $this->assertTrue((new ApiDataAccount())->verify_password($player, 'Old-foreign-pw-31cc'));
+
+        // edit over kingdom B is not enough
+        $other = $this->w->player(['kingdom_id' => $this->w->farKingdom, 'park_id' => $this->w->farPark]);
+        $this->w->grant($other, ['park_id' => $this->w->park], 'edit');
+        $this->assertProblem($this->suspend($other, $editB), 403, 'forbidden');
+        $this->assertSame(0, (int) $this->w->column($other, 'suspended'));
+    }
+
+    public function testAPlantedPersonalEventGrantYieldsToTheHomeMonarch(): void
+    {
+        $event = $this->w->fx->insert('event', ['kingdom_id' => $this->w->farKingdom, 'park_id' => $this->w->farPark, 'mundane_id' => $this->w->farOfficer, 'unit_id' => 0, 'name' => 'Cover personal event']);
+        $victim = $this->w->officerHomedInPark([]);
+        $this->w->setPassword($victim, 'Old-event-pw-42dd');
+        $this->w->grant($victim, ['event_id' => $event], 'edit');
+
+        // the home park officer still cannot (Monarch level only)
+        $this->assertProblem($this->reset($victim, $this->w->officer), 403, 'forbidden');
+        $this->assertTrue((new ApiDataAccount())->verify_password($victim, 'Old-event-pw-42dd'));
+
+        $monarch = $this->kingdomOfficer($this->w->kingdom, $this->w->park, 'create');
+        $r = $this->reset($victim, $monarch);
+        $this->assertSame(204, $r->status, (string) $r->body);
+        $this->w->trackCredential($victim, self::NEW);
+        $this->assertTrue((new ApiDataAccount())->verify_password($victim, self::NEW));
+    }
 }
