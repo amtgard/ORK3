@@ -119,7 +119,14 @@ class ApiDataPlayerModeration extends Ork3
      * STRICT set (`$strict = true`; orchestrator ruling at the W-01 re-review): credential and email writes to another
      * player hand the whole account to the actor, so they ALSO count, in addition to everything above:
      *   - `event_id` on a grant row: `HasAuthority(actor, Event, event_id, <row role>)`;
-     *   - `unit_id` on a grant row: `HasAuthority(actor, Unit, unit_id, <row role>)`;
+     *   - `unit_id` on a grant row: covered when the actor holds unit-officer authority over that unit
+     *     (`Authorization::HasUnitOfficerAuthority`, the check the kernel's `unit.officer` policy uses: a global admin,
+     *     or EDIT authority over a park or kingdom where an ACTIVE member of the unit is homed; for a unit with no
+     *     active member, any park or kingdom of anyone ever on its roster), or `HasAuthority(actor, Unit, unit_id,
+     *     <row role>)`. Wave 3B fix (W-09 review): any player can plant a unit manager grant on another (create a unit,
+     *     add them, hand them ownership); a unit officer already holds the power the grant carries, so the victim's own
+     *     park officer is not locked out of their credentials. A unit whose roster sits only elsewhere still needs an
+     *     officer of THAT park or kingdom;
      *   - every event the target owns (`ork_event.mundane_id`): `HasAuthority(actor, Event, event_id, edit)`.
      * Moderation callers keep the lenient set (`false`).
      */
@@ -156,7 +163,9 @@ class ApiDataPlayerModeration extends Ork3
             if ($strict && (int)$g['event_id'] > 0 && !$auth->HasAuthority($actor_id, AUTH_EVENT, (int)$g['event_id'], $role)) {
                 return false;
             }
-            if ($strict && (int)$g['unit_id'] > 0 && !$auth->HasAuthority($actor_id, AUTH_UNIT, (int)$g['unit_id'], $role)) {
+            if ($strict && (int)$g['unit_id'] > 0
+                && !$auth->HasUnitOfficerAuthority($actor_id, (int)$g['unit_id'])
+                && !$auth->HasAuthority($actor_id, AUTH_UNIT, (int)$g['unit_id'], $role)) {
                 return false;
             }
             // lenient set: unit_id / event_id are not counted
