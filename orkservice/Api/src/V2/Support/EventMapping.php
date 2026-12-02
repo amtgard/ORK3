@@ -66,11 +66,17 @@ final class EventMapping
         'other' => 'Other',
     ];
 
-    /** A stored event type as its API value; null for none or a value outside the list. */
+    /**
+     * A stored event type as its API value: null for none (NULL or ''), the matching key for a listed type, and `other` for a
+     * stored legacy value outside the list (the column is free text), so a typed occurrence never reads as untyped (CL-P3B).
+     */
     public static function eventType(mixed $v): ?string
     {
-        $k = is_string($v) ? array_search($v, self::EVENT_TYPES, true) : false;
-        return $k === false ? null : (string) $k;
+        if (!is_string($v) || trim($v) === '') {
+            return null;
+        }
+        $k = array_search($v, self::EVENT_TYPES, true);
+        return $k === false ? 'other' : (string) $k;
     }
 
     /**

@@ -309,15 +309,19 @@ class ApiDataEvents extends Ork3
      */
     public function occurrence_types(array $occurrence_ids): array
     {
-        $ids = array_values(array_filter(array_map('intval', array_slice($occurrence_ids, 0, 1000)), static fn (int $i): bool => $i > 0));
+        $ids = array_values(array_unique(array_filter(array_map('intval', array_slice($occurrence_ids, 0, 1000)), static fn (int $i): bool => $i > 0)));
         if ($ids === []) {
             return [];
         }
-        $list = implode(',', $ids); // integers only, by the intval mapping above
+        // one bound placeholder per id (CL-P3B; no string-built list)
         $this->db->Clear();
-        // sql-gate: ok - $list is a comma list of integers built by intval() above
+        $names = [];
+        foreach ($ids as $n => $id) {
+            $this->db->{'o' . (int)$n} = $id;
+            $names[] = ':o' . (int)$n;
+        }
         $rs = $this->db->DataSet(
-            'SELECT event_calendardetail_id, event_type FROM ' . DB_PREFIX . 'event_calendardetail WHERE event_calendardetail_id IN (' . $list . ')'
+            'SELECT event_calendardetail_id, event_type FROM ' . DB_PREFIX . 'event_calendardetail WHERE event_calendardetail_id IN (' . implode(', ', $names) . ')'
         );
         $out = [];
         foreach ($this->rows($rs, 'occurrence_types') as $r) {

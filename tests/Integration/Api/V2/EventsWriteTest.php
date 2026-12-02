@@ -850,4 +850,26 @@ final class EventsWriteTest extends ApiTestCase
         $this->assertNull($this->json($n)['data']['occurrence']['event_type']);
         $this->assertNull($this->json($this->call('GET', "/v2/occurrences/$occ", $read))['data']['event_type']);
     }
+
+    /** CL-P3B: a stored legacy type outside the list reads as `other`, never as none; an empty one is none. */
+    public function testALegacyStoredEventTypeReadsAsOther(): void
+    {
+        $e = $this->fxEvent('LegacyType');
+        $r = $this->send('POST', "/v2/events/$e/occurrences", $this->kingdomCreator, $this->occBody(['event_type' => 'day_event']));
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $occ = $this->json($r)['data']['occurrence']['occurrence_id'];
+        $read = ['key' => ['key_type' => 'secret', 'scopes' => ['players:read']]];
+        $set = $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'event_calendardetail SET event_type = ? WHERE event_calendardetail_id = ?');
+        $set->execute(['Feast Day', $occ]);
+        $g = $this->call('GET', "/v2/occurrences/$occ", $read);
+        $this->assertSame('other', $this->json($g)['data']['event_type'], (string) $g->body);
+        $this->assertMatchesSchema($g, 'EventOccurrence');
+        $this->assertSame('other', $this->json($this->call('GET', "/v2/events/$e/occurrences", $read))['data'][0]['event_type']);
+        $set->execute(['', $occ]);
+        $this->assertNull($this->json($this->call('GET', "/v2/occurrences/$occ", $read))['data']['event_type']);
+        $this->assertSame(\Ork\Api\V2\Support\EventMapping::eventType(null), null);
+        // the bound IN list: unknown and repeated ids are harmless, and only the asked-for rows come back
+        $types = (new ApiDataEvents())->occurrence_types([$occ, $occ, 0, -4, 2147000000]);
+        $this->assertSame([$occ => null], $types);
+    }
 }
