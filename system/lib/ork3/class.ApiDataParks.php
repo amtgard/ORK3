@@ -157,6 +157,80 @@ class ApiDataParks extends Ork3
         return ($rs && $rs->Next()) ? (int)$rs->kingdom_id : null;
     }
 
+    /** A park's name, abbreviation and kingdom straight from the table, null when there is no such park. @return array{name:string,abbreviation:string,kingdom_id:int}|null */
+    public function park_identity(int $park_id): ?array
+    {
+        $this->db->Clear();
+        $this->db->pid = $park_id;
+        $rs = $this->db->DataSet('SELECT name, abbreviation, kingdom_id FROM ' . DB_PREFIX . 'park WHERE park_id = :pid');
+        $this->assertOk($rs, 'park_identity');
+
+        return ($rs && $rs->Next())
+            ? ['name' => (string)$rs->name, 'abbreviation' => (string)$rs->abbreviation, 'kingdom_id' => (int)$rs->kingdom_id]
+            : null;
+    }
+
+    /** Whether another park of the kingdom already has this exact name (park names are unique per kingdom). */
+    public function park_name_taken(int $kingdom_id, string $name, int $exclude_park_id): bool
+    {
+        $this->db->Clear();
+        $this->db->kid = $kingdom_id;
+        $this->db->pname = $name;
+        $this->db->xid = $exclude_park_id;
+        $rs = $this->db->DataSet('SELECT park_id FROM ' . DB_PREFIX . 'park WHERE kingdom_id = :kid AND name = :pname AND park_id <> :xid LIMIT 1');
+        $this->assertOk($rs, 'park_name_taken');
+
+        return (bool)($rs && $rs->Next());
+    }
+
+    /** Number of players whose home park is this park (served by the mundane park_id index). */
+    public function park_player_count(int $park_id): int
+    {
+        $this->db->Clear();
+        $this->db->pid = $park_id;
+        $rs = $this->db->DataSet('SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'mundane WHERE park_id = :pid');
+        $this->assertOk($rs, 'park_player_count');
+
+        return ($rs && $rs->Next()) ? (int)$rs->n : 0;
+    }
+
+    /**
+     * Park::TransferPark through a wrapper (P3-06, P3-13): ids are cast to int, a destination that already has a park of
+     * the same name is refused before anything moves (the table's unique key would drop the save silently while the
+     * players and officers still moved), and the result is read back, because the domain answers Success when the park
+     * did not change. Returns the domain's FLAT status: 0 ok, 3 conflict, anything else as the domain gave it.
+     *
+     * @param array{Token:string,ParkId:int,KingdomId:int,Abbreviation:string} $request
+     */
+    public function transfer_park(array $request): array
+    {
+        $park_id = (int)$request['ParkId'];
+        $kingdom_id = (int)$request['KingdomId'];
+        $before = $this->park_identity($park_id);
+        if ($before === null) {
+            return InvalidParameter('There is no such park.');
+        }
+        if ($this->park_name_taken($kingdom_id, $before['name'], $park_id)) {
+            return ProcessingError('The destination kingdom already has a park with this name.');
+        }
+        $park = new Park();
+        $r = $park->TransferPark([
+            'Token' => (string)$request['Token'],
+            'ParkId' => $park_id,
+            'KingdomId' => $kingdom_id,
+            'Abbreviation' => (string)($request['Abbreviation'] ?? ''),
+        ]);
+        if (!is_array($r) || (int)($r['Status'] ?? 1) !== 0) {
+            return is_array($r) ? $r : ProcessingError('The park could not be transferred.');
+        }
+        $after = $this->park_identity($park_id);
+        if ($after === null || $after['kingdom_id'] !== $kingdom_id) {
+            return ProcessingError('The park was not moved.');
+        }
+
+        return $r;
+    }
+
     /** A failed query never returns false (db->query() contract): read the SQLSTATE and throw. */
     private function assertOk($rs, string $what): void
     {

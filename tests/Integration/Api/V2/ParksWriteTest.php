@@ -386,4 +386,120 @@ final class ParksWriteTest extends ApiTestCase
         $this->assertCount(1, $write);
         $this->assertSame($this->parkOfficer, (int) $write[0]['actor_mundane_id'], 'the request.write row names the owner');
     }
+
+    // ---- W-07.2: POST /parks/{park_id}/merges and /transfers ----------------------------------------------------
+
+    private function parkOf(int $player): array
+    {
+        $st = $this->pdo->prepare('SELECT park_id, kingdom_id FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = ?');
+        $st->execute([$player]);
+        return array_map('intval', (array) $st->fetch(PDO::FETCH_ASSOC));
+    }
+
+    /** A seat of $park held by $holder, with its grant: what a merge deletes. */
+    private function seatOf(int $parkId, int $kingdomId, int $holder, string $role = 'Monarch'): int
+    {
+        $auth = $this->fx->insert('authorization', ['mundane_id' => $holder, 'park_id' => $parkId, 'kingdom_id' => 0, 'event_id' => 0, 'unit_id' => 0, 'role' => 'create']);
+        return $this->fx->insert('officer', ['kingdom_id' => $kingdomId, 'park_id' => $parkId, 'mundane_id' => $holder, 'role' => $role, 'authorization_id' => $auth]);
+    }
+
+    private function officerRows(int $parkId): int
+    {
+        return (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'officer WHERE park_id = ' . $parkId)->fetchColumn();
+    }
+
+    public function testMergeAndTransferBoundaryCases(): void
+    {
+        $h = $this->idem();
+        $path = "/v2/parks/{$this->park}/merges";
+        $body = ['into_park_id' => $this->otherPark];
+        $scope = ['key_type' => 'secret', 'scopes' => ['admin:write']];
+        $this->assertProblem($this->call('POST', $path, ['body' => $body, 'headers' => $h]), 401, 'key_required');
+        $this->assertProblem($this->call('POST', $path, ['body' => $body, 'headers' => $h, 'key' => ['key_type' => 'secret', 'scopes' => ['org:write']]]), 403, 'insufficient_scope');
+        $this->assertProblem($this->call('POST', $path, ['body' => $body, 'headers' => $h, 'key' => $scope]), 401, 'actor_required');
+        $r = $this->call('POST', $path, ['body' => $body + ['zz_not_a_property' => 1], 'headers' => $h, 'key' => $scope]);
+        $this->assertProblem($r, 422, 'validation_failed');
+        $this->assertContains('body.zz_not_a_property', array_column($this->json($r)['errors'] ?? [], 'field'), (string) $r->body);
+        $this->assertBoundary('createParkTransfer', ['park_id' => $this->park], ['kingdom_id' => $this->farKingdom]);
+        $this->assertSame($this->kingdom, (int) $this->row($this->park)['kingdom_id']);
+    }
+
+    public function testAnAdminMergesAParkIntoAnotherKingdomsPark(): void
+    {
+        $mover = $this->fx->player(['kingdom_id' => $this->kingdom, 'park_id' => $this->otherPark]);
+        $this->seatOf($this->otherPark, $this->kingdom, $mover);
+        $this->assertSame(1, $this->officerRows($this->otherPark));
+        $h = $this->idem();
+        $r = $this->send('POST', "/v2/parks/{$this->otherPark}/merges", $this->admin, ['into_park_id' => $this->farPark], $this->adminKey(), $h);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame([
+            'from_park_id' => $this->otherPark, 'into_park_id' => $this->farPark, 'into_kingdom_id' => $this->farKingdom, 'players_moved' => 1,
+        ], $this->json($r)['data']);
+        $this->assertMatchesSchema($r, 'ParkMerge');
+        $this->assertSame(['park_id' => $this->farPark, 'kingdom_id' => $this->farKingdom], $this->parkOf($mover));
+        $this->assertSame(0, $this->officerRows($this->otherPark), 'the merged park\'s seats are gone');
+        $replay = $this->send('POST', "/v2/parks/{$this->otherPark}/merges", $this->admin, ['into_park_id' => $this->farPark], $this->adminKey(), $h);
+        $this->assertSame('true', $this->header($replay, 'Idempotent-Replayed'));
+        $this->assertSame((string) $r->body, (string) $replay->body);
+        // the audit snapshot the domain writes names the admin
+        $st = $this->pdo->prepare('SELECT by_whom_id FROM ' . DB_PREFIX . "danger_audit WHERE method_call = 'Park::MergeParks' AND entity_id = ? ORDER BY danger_audit_id DESC LIMIT 1");
+        $st->execute([$this->otherPark]);
+        $this->assertSame($this->admin, (int) $st->fetchColumn());
+    }
+
+    public function testMergeIsRefusedToNonAdminsAndInvalidTargets(): void
+    {
+        $h = $this->idem();
+        $mover = $this->fx->player(['kingdom_id' => $this->kingdom, 'park_id' => $this->park]);
+        $before = $this->parkOf($mover);
+        $path = "/v2/parks/{$this->park}/merges";
+        $body = ['into_park_id' => $this->otherPark];
+        foreach ([$this->kingdomOfficer, $this->parkOfficer, $this->stranger] as $who) {
+            $this->assertProblem($this->send('POST', $path, $who, $body, $this->adminKey(), $h), 403, 'forbidden');
+        }
+        $this->assertProblem($this->send('POST', $path, $this->admin, $body, ['key_type' => 'secret', 'scopes' => ['org:write'], 'owner_mundane_id' => $this->admin], $h), 403, 'insufficient_scope');
+        $this->assertProblem($this->send('POST', $path, $this->admin, ['into_park_id' => $this->park], $this->adminKey(), $this->idem()), 422, 'validation_failed');
+        $this->assertProblem($this->send('POST', $path, $this->admin, ['into_park_id' => 2147000000], $this->adminKey(), $this->idem()), 422, 'validation_failed');
+        $this->assertProblem($this->send('POST', '/v2/parks/2147000000/merges', $this->admin, $body, $this->adminKey(), $this->idem()), 404, 'not_found');
+        $this->assertSame($before, $this->parkOf($mover), 'no player moved');
+    }
+
+    public function testAnAdminTransfersAParkToAnotherKingdom(): void
+    {
+        $mover = $this->fx->player(['kingdom_id' => $this->kingdom, 'park_id' => $this->otherPark]);
+        $this->seatOf($this->otherPark, $this->kingdom, $mover);
+        $r = $this->send('POST', "/v2/parks/{$this->otherPark}/transfers", $this->admin, ['kingdom_id' => $this->farKingdom, 'abbreviation' => 'pz'], $this->adminKey());
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $d = $this->json($r)['data'];
+        $this->assertSame($this->farKingdom, $d['kingdom_id']);
+        $this->assertSame('PZ', $d['abbreviation']);
+        $this->assertMatchesSchema($r, 'Park');
+        $this->assertSame($this->farKingdom, $this->parkOf($mover)['kingdom_id'], 'the park\'s players move with it');
+        $this->assertSame($this->otherPark, $this->parkOf($mover)['park_id']);
+        $this->assertSame($this->farKingdom, (int) $this->pdo->query('SELECT kingdom_id FROM ' . DB_PREFIX . 'officer WHERE park_id = ' . $this->otherPark)->fetchColumn(), 'and so do its seats');
+    }
+
+    public function testTransferRefusesCollisionsAndInvalidInput(): void
+    {
+        $key = $this->adminKey();
+        $path = "/v2/parks/{$this->park}/transfers";
+        // $park holds PA in $kingdom; $farPark already holds PA in $farKingdom
+        $r = $this->send('POST', $path, $this->admin, ['kingdom_id' => $this->farKingdom], $key);
+        $this->assertProblem($r, 422, 'validation_failed');
+        $this->assertContains('body.abbreviation', array_column($this->json($r)['errors'] ?? [], 'field'));
+        $this->assertProblem($this->send('POST', $path, $this->admin, ['kingdom_id' => $this->farKingdom, 'abbreviation' => 'PA'], $key), 422, 'validation_failed');
+        // a same-named park in the destination: 409, and nothing moved
+        $this->fx->insert('park', ['kingdom_id' => $this->farKingdom, 'name' => "PWpark{$this->tag}", 'abbreviation' => 'PQ', 'active' => 'Active', 'parktitle_id' => $this->farTitle]);
+        $r = $this->send('POST', $path, $this->admin, ['kingdom_id' => $this->farKingdom, 'abbreviation' => 'PY'], $key);
+        $this->assertProblem($r, 409, 'conflict');
+        $this->assertSame($this->kingdom, (int) $this->row($this->park)['kingdom_id']);
+        $this->assertProblem($this->send('POST', $path, $this->admin, ['kingdom_id' => $this->kingdom], $key), 422, 'validation_failed');
+        $this->assertProblem($this->send('POST', $path, $this->admin, ['kingdom_id' => 2147000000], $key), 422, 'validation_failed');
+        $this->assertProblem($this->send('POST', '/v2/parks/2147000000/transfers', $this->admin, ['kingdom_id' => $this->farKingdom], $key), 404, 'not_found');
+        foreach ([$this->kingdomOfficer, $this->farOfficer, $this->stranger] as $who) {
+            $this->assertProblem($this->send('POST', $path, $who, ['kingdom_id' => $this->farKingdom, 'abbreviation' => 'PY'], $key), 403, 'forbidden');
+        }
+        $this->assertProblem($this->send('POST', $path, $this->admin, ['kingdom_id' => $this->farKingdom, 'abbreviation' => 'PY'], ['key_type' => 'secret', 'scopes' => ['org:write'], 'owner_mundane_id' => $this->admin]), 403, 'insufficient_scope');
+        $this->assertSame($this->kingdom, (int) $this->row($this->park)['kingdom_id']);
+    }
 }
