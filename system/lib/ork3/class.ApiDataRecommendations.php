@@ -98,16 +98,16 @@ class ApiDataRecommendations extends Ork3
      * recipients homed in that park; a kingdom scope the recipients homed in it or in a principality its
      * recommendation lists fold in (Kingdom::GetStatsKingdomIds, as the website's Recommendations Manager lists them).
      */
-    public function in_scope(array $rec, int $kingdom_id, int $park_id): bool
+    public function in_scope(int $recipient_kingdom, int $recipient_park, int $kingdom_id, int $park_id): bool
     {
         if ($park_id > 0) {
-            return $rec['park_id'] === $park_id;
+            return $recipient_park === $park_id;
         }
-        if ($kingdom_id <= 0 || $rec['kingdom_id'] <= 0) {
+        if ($kingdom_id <= 0 || $recipient_kingdom <= 0) {
             return false;
         }
         $ids = array_map('intval', (array)Ork3::$Lib->kingdom->GetStatsKingdomIds($kingdom_id));
-        return in_array($rec['kingdom_id'], $ids, true);
+        return in_array($recipient_kingdom, $ids, true);
     }
 
     /** Live recommendations of one (recipient, kingdom award, rank) cluster (Player::LiveRecommendationClause). */

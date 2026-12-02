@@ -209,9 +209,11 @@ abstract class RecommendationMapping
      *      author and officers with create authority (and admins) see it, through `$ctx->authorize` with a fact
      *      reference to the recommendation and `hidden: true`.
      * `$idRef` is the fact reference's id: the path parameter on a `/{recommendation_id}` route, the literal id for a
-     * batch member. Returns RecommendationVisibility::loadRec's row.
+     * batch member. `$kingdomMemo` (a batch) keeps step 3's answer per kingdom, which depends on the kingdom alone, so a
+     * batch asks it (and records a refusal) once per kingdom, not once per id. Returns RecommendationVisibility::loadRec's
+     * row.
      */
-    protected static function requireVisible(Context $ctx, int $recId, mixed $idRef = 'path.recommendation_id', bool $dismissed = false): array
+    protected static function requireVisible(Context $ctx, int $recId, mixed $idRef = 'path.recommendation_id', bool $dismissed = false, ?array &$kingdomMemo = null): array
     {
         $vis = $ctx->domain(\RecommendationVisibility::class);
         if (!$vis->canSeeRecId($ctx->actorId(), $recId)) {
@@ -227,11 +229,28 @@ abstract class RecommendationMapping
             throw self::recNotFound();
         }
         if ($ctx->actorId() !== (int) $rec['RecommendedById'] && !self::recsPublic($ctx, (int) $rec['KingdomId'])) {
-            $ctx->authorize([
-                'name' => 'kingdom',
-                'id' => ['fact' => 'recommendation', 'id' => $idRef, 'field' => 'kingdom_id'],
-                'role' => 'create',
-            ], true);
+            $kid = (int) $rec['KingdomId'];
+            if ($kingdomMemo !== null && array_key_exists($kid, $kingdomMemo)) {
+                if (!$kingdomMemo[$kid]) {
+                    throw self::recNotFound();
+                }
+                return $rec;
+            }
+            try {
+                $ctx->authorize([
+                    'name' => 'kingdom',
+                    'id' => ['fact' => 'recommendation', 'id' => $idRef, 'field' => 'kingdom_id'],
+                    'role' => 'create',
+                ], true);
+            } catch (Problem $e) {
+                if ($kingdomMemo !== null) {
+                    $kingdomMemo[$kid] = false;
+                }
+                throw $e;
+            }
+            if ($kingdomMemo !== null) {
+                $kingdomMemo[$kid] = true;
+            }
         }
         return $rec;
     }

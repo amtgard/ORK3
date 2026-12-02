@@ -29,5 +29,7 @@ return [
         'listRecommendationsDeleted',
         'restoreRecommendation',
         'getRecommendationsExportCsv',
+        'createRecommendationBatch',
+        'createRecommendationClusterResolution',
     ],
 ];
