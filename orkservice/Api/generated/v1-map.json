@@ -132,6 +132,15 @@
         "getPlayerHeraldry",
         "getUnitHeraldry"
     ],
+    "Kingdom/CreateAward": [
+        "createKingdomAward"
+    ],
+    "Kingdom/CreateKingdom": [
+        "createKingdom"
+    ],
+    "Kingdom/EditAward": [
+        "updateKingdomAward"
+    ],
     "Kingdom/GetAwardList": [
         "listKingdomAwards"
     ],
@@ -156,11 +165,39 @@
     "Kingdom/GetPrincipalities": [
         "listKingdomPrincipalities"
     ],
+    "Kingdom/RemoveAward": [
+        "deleteKingdomAward"
+    ],
+    "Kingdom/RestoreKingdom": [
+        "setKingdomActive"
+    ],
+    "Kingdom/RetireKingdom": [
+        "setKingdomActive"
+    ],
+    "Kingdom/SetKingdomDetails": [
+        "updateKingdom",
+        "updateKingdomConfiguration"
+    ],
+    "Kingdom/SetKingdomParent": [
+        "setKingdomParent"
+    ],
+    "Kingdom/SetKingdomParkTitles": [
+        "replaceKingdomParkTitles"
+    ],
+    "Kingdom/SetOfficer": [
+        "setKingdomOfficer"
+    ],
+    "Kingdom/VacateOfficer": [
+        "vacateKingdomOfficer"
+    ],
     "KingdomProfile/ExportKingdomEventsIcs": [
         "getKingdomEventsIcs"
     ],
     "KingdomProfile/GetKingdomCalendarFeed": [
         "listKingdomCalendar"
+    ],
+    "KingdomProfile/SetAwardRecsPublic": [
+        "setKingdomRecommendationVisibility"
     ],
     "Live/GetRecent": [
         "listLiveRecent"

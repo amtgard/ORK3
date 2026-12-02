@@ -8691,6 +8691,20 @@ return [
             'configuration',
         ],
     ],
+    'KingdomActiveInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'active' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+        ],
+        'required' => [
+            'active',
+        ],
+        'additionalProperties' => false,
+    ],
     'KingdomAward' => [
         'type' => 'object',
         'nullable' => false,
@@ -8766,6 +8780,56 @@ return [
             'officer_role',
             'peerage',
         ],
+    ],
+    'KingdomAwardInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 1,
+                'maxLength' => 100,
+            ],
+            'award_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'reign_limit' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 127,
+                'default' => 0,
+            ],
+            'month_limit' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 127,
+                'default' => 0,
+            ],
+            'is_title' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+            'title_class' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 1000,
+                'default' => 0,
+            ],
+        ],
+        'required' => [
+            'name',
+            'award_id',
+        ],
+        'additionalProperties' => false,
     ],
     'KingdomAwardOptionGroup' => [
         'type' => 'object',
@@ -8869,6 +8933,41 @@ return [
             'items',
         ],
     ],
+    'KingdomAwardPatch' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 1,
+                'maxLength' => 100,
+            ],
+            'reign_limit' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 127,
+            ],
+            'month_limit' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 127,
+            ],
+            'is_title' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'title_class' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 1000,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
     'KingdomConfiguration' => [
         'type' => 'object',
         'nullable' => false,
@@ -8880,7 +8979,7 @@ return [
             ],
             'value_type' => [
                 'type' => 'string',
-                'nullable' => false,
+                'nullable' => true,
                 'enum' => [
                     'string',
                     'fixed',
@@ -8888,6 +8987,7 @@ return [
                     'number',
                     'date',
                     'color',
+                    null,
                 ],
                 'visibility' => 'public',
             ],
@@ -8914,6 +9014,144 @@ return [
             'user_setting',
             'allowed_values',
         ],
+    ],
+    'KingdomConfigurationPatch' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'AveragePeriod' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'month',
+                            'week',
+                        ],
+                    ],
+                    'period' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 52,
+                    ],
+                ],
+                'required' => [
+                    'type',
+                    'period',
+                ],
+                'additionalProperties' => false,
+            ],
+            'AttendanceWeeklyMinimum' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'minimum' => 0,
+                'maximum' => 1000000,
+            ],
+            'AttendanceDailyMinimum' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'minimum' => 0,
+                'maximum' => 1000000,
+            ],
+            'AttendanceCreditMinimum' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'minimum' => 0,
+                'maximum' => 1000000,
+            ],
+            'MonthlyCreditMaximum' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'minimum' => 0,
+                'maximum' => 1000000,
+            ],
+            'DuesPeriod' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'month',
+                            'week',
+                        ],
+                    ],
+                    'period' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 52,
+                    ],
+                ],
+                'required' => [
+                    'type',
+                    'period',
+                ],
+                'additionalProperties' => false,
+            ],
+            'DuesAmount' => [
+                'type' => 'number',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 1000000,
+            ],
+            'KingdomDuesTake' => [
+                'type' => 'number',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 1000000,
+            ],
+            'AtlasColor' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^[0-9a-fA-F]{6}$',
+            ],
+            'AwardRecsPublic' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'enum' => [
+                    0,
+                    1,
+                ],
+            ],
+            'IncludePrincipalityInStatistics' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'enum' => [
+                    0,
+                    1,
+                ],
+            ],
+            'CountOnlineAttendance' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'enum' => [
+                    0,
+                    1,
+                ],
+            ],
+            'QualTestReeveEnabled' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'enum' => [
+                    0,
+                    1,
+                ],
+            ],
+            'QualTestCorporaEnabled' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'enum' => [
+                    0,
+                    1,
+                ],
+            ],
+        ],
+        'additionalProperties' => false,
     ],
     'KingdomConfigurationPublic' => [
         'type' => 'object',
@@ -8987,6 +9225,139 @@ return [
             'qual_test_corpora_enabled',
         ],
     ],
+    'KingdomInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 1,
+                'maxLength' => 100,
+            ],
+            'abbreviation' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^[A-Za-z0-9]{1,3}$',
+            ],
+            'parent_kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'attendance_period_type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'week',
+                    'month',
+                ],
+                'default' => 'week',
+            ],
+            'attendance_period' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 1,
+                'maximum' => 52,
+                'default' => 26,
+            ],
+            'attendance_weekly_minimum' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'minimum' => 0,
+                'maximum' => 1000000,
+            ],
+            'attendance_daily_minimum' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'minimum' => 0,
+                'maximum' => 1000000,
+            ],
+            'attendance_credit_minimum' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'minimum' => 0,
+                'maximum' => 1000000,
+            ],
+            'monthly_credit_maximum' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'minimum' => 0,
+                'maximum' => 1000000,
+            ],
+            'dues_period_type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'week',
+                    'month',
+                ],
+                'default' => 'month',
+            ],
+            'dues_period' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 1,
+                'maximum' => 52,
+                'default' => 6,
+            ],
+            'dues_amount' => [
+                'type' => 'number',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 1000000,
+                'default' => 6,
+            ],
+            'kingdom_dues_take' => [
+                'type' => 'number',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 1000000,
+                'default' => 1,
+            ],
+        ],
+        'required' => [
+            'name',
+            'abbreviation',
+        ],
+        'additionalProperties' => false,
+    ],
+    'KingdomOfficerInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'player_id',
+        ],
+        'additionalProperties' => false,
+    ],
+    'KingdomParentInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'parent_kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'parent_kingdom_id',
+        ],
+        'additionalProperties' => false,
+    ],
     'KingdomParkTitle' => [
         'type' => 'object',
         'nullable' => false,
@@ -9041,6 +9412,209 @@ return [
             'period',
             'period_length',
         ],
+    ],
+    'KingdomParkTitleInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'park_title_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'title' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 1,
+                'maxLength' => 50,
+            ],
+            'class' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 1000,
+            ],
+            'minimum_attendance' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 100000,
+            ],
+            'minimum_cutoff' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 100000,
+            ],
+            'period' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'month',
+                    'week',
+                ],
+            ],
+            'period_length' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 1,
+                'maximum' => 520,
+            ],
+        ],
+        'required' => [
+            'title',
+            'class',
+            'minimum_attendance',
+            'minimum_cutoff',
+            'period',
+            'period_length',
+        ],
+        'additionalProperties' => false,
+    ],
+    'KingdomParkTitlesInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'park_titles' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 100,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'park_title_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'minimum' => 1,
+                            'maximum' => 4294967295,
+                        ],
+                        'title' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'minLength' => 1,
+                            'maxLength' => 50,
+                        ],
+                        'class' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'minimum' => 0,
+                            'maximum' => 1000,
+                        ],
+                        'minimum_attendance' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'minimum' => 0,
+                            'maximum' => 100000,
+                        ],
+                        'minimum_cutoff' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'minimum' => 0,
+                            'maximum' => 100000,
+                        ],
+                        'period' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'month',
+                                'week',
+                            ],
+                        ],
+                        'period_length' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'minimum' => 1,
+                            'maximum' => 520,
+                        ],
+                    ],
+                    'required' => [
+                        'title',
+                        'class',
+                        'minimum_attendance',
+                        'minimum_cutoff',
+                        'period',
+                        'period_length',
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+        ],
+        'required' => [
+            'park_titles',
+        ],
+        'additionalProperties' => false,
+    ],
+    'KingdomPatch' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 1,
+                'maxLength' => 100,
+            ],
+            'abbreviation' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^[A-Za-z0-9]{1,3}$',
+            ],
+            'description' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 10000,
+            ],
+            'url' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'uri',
+                'maxLength' => 512,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
+    'KingdomPeriodInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'month',
+                    'week',
+                ],
+            ],
+            'period' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 1,
+                'maximum' => 52,
+            ],
+        ],
+        'required' => [
+            'type',
+            'period',
+        ],
+        'additionalProperties' => false,
+    ],
+    'KingdomRecommendationVisibilityInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'public' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+        ],
+        'required' => [
+            'public',
+        ],
+        'additionalProperties' => false,
     ],
     'KingdomSummary' => [
         'type' => 'object',

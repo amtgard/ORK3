@@ -4612,6 +4612,88 @@
                     "Kingdom/GetKingdoms",
                     "Search/Kingdom"
                 ]
+            },
+            "post": {
+                "tags": [
+                    "Kingdoms"
+                ],
+                "summary": "Create a kingdom or principality",
+                "description": "Creates a kingdom with its standard setup (configuration, the five officer seats, park titles, the standing events, the award catalogue and treasury accounts) and returns it. `parent_kingdom_id` makes it a principality; the parent must exist and must not itself be a principality. The name and the one-to-three character abbreviation (upper-cased) must be unused. Only ORK admins may call this, with a secret key that has the `admin:write` scope. Creating a kingdom clears the whole application cache (the domain does this for any change to the kingdom tree), which also resets login throttles for a moment.\n\nAccess: scope `admin:write`; policy an ORK admin; cost 1; `Idempotency-Key` required.",
+                "operationId": "createKingdom",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/KingdomInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The kingdom was created.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the new kingdom.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Idempotent-Replayed": {
+                                "description": "The string `true`, present only when this response replays an earlier request with the same Idempotency-Key.",
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true"
+                                    ]
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/KingdomEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "admin:write",
+                "x-ork-policy": {
+                    "name": "admin"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "required",
+                "x-ork-replaces": [
+                    "Kingdom/CreateKingdom"
+                ]
             }
         },
         "/v2/kingdoms/{kingdom_id}": {
@@ -4660,6 +4742,142 @@
                 "x-ork-replaces": [
                     "Kingdom/GetKingdomShortInfo",
                     "Kingdom/GetKingdomDetails"
+                ]
+            },
+            "patch": {
+                "tags": [
+                    "Kingdoms"
+                ],
+                "summary": "Change a kingdom's details",
+                "description": "Changes the name, abbreviation, description or website that are sent and leaves the rest as they are (`null` clears the description or website); returns the kingdom. A new name or abbreviation must be unused by another kingdom (409). Heraldry and configuration are separate operations. Only officers with edit authority over the kingdom and ORK admins may call this.\n\nAccess: scope `org:write`; policy edit authority over the kingdom (id `path.kingdom_id`); cost 1.",
+                "operationId": "updateKingdom",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/KingdomPatch"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The changed kingdom.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/KingdomEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "org:write",
+                "x-ork-policy": {
+                    "name": "kingdom",
+                    "id": "path.kingdom_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Kingdom/SetKingdomDetails"
+                ]
+            }
+        },
+        "/v2/kingdoms/{kingdom_id}/active": {
+            "put": {
+                "tags": [
+                    "Kingdoms"
+                ],
+                "summary": "Retire or restore a kingdom",
+                "description": "Sets whether the kingdom is active: `active: false` retires it, `active: true` restores it; returns the kingdom. Setting the state it already has succeeds. Only ORK admins may call this, with a secret key that has the `admin:write` scope. Retiring or restoring clears the whole application cache (the domain does this for any change to the kingdom tree), which also resets login throttles for a moment.\n\nAccess: scope `admin:write`; policy an ORK admin; cost 1.",
+                "operationId": "setKingdomActive",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/KingdomActiveInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The kingdom in its new state.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/KingdomEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "admin:write",
+                "x-ork-policy": {
+                    "name": "admin"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Kingdom/RetireKingdom",
+                    "Kingdom/RestoreKingdom"
                 ]
             }
         },
@@ -4779,6 +4997,241 @@
                 "x-ork-cache": 300,
                 "x-ork-replaces": [
                     "Kingdom/GetAwardList"
+                ]
+            },
+            "post": {
+                "tags": [
+                    "Kingdoms"
+                ],
+                "summary": "Add an award to a kingdom's catalogue",
+                "description": "Adds an award the kingdom offers under its own name, based on an award definition, and returns it. The name must not be used by another of the kingdom's awards (409) and the award definition must exist (422). Only officers with create authority over the kingdom and ORK admins may call this.\n\nAccess: scope `org:write`; policy create authority over the kingdom (id `path.kingdom_id`); cost 1; `Idempotency-Key` optional.",
+                "operationId": "createKingdomAward",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional client-chosen unique key (a UUID is ideal). A retry with the same key and body replays the stored response with `Idempotent-Replayed: true` and adds no second award; a different body under the same key is `422 idempotency_key_reuse`.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 128,
+                            "minLength": 8,
+                            "example": "6f1c2a5e-4b7d-4c1e-9a3f-2d8e7b6c5a41"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/KingdomAwardInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The award was added.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the new award.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Idempotent-Replayed": {
+                                "description": "The string `true`, present only when this response replays an earlier request with the same Idempotency-Key.",
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true"
+                                    ]
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/KingdomAwardEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "org:write",
+                "x-ork-policy": {
+                    "name": "kingdom",
+                    "id": "path.kingdom_id",
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "optional",
+                "x-ork-replaces": [
+                    "Kingdom/CreateAward"
+                ]
+            }
+        },
+        "/v2/kingdoms/{kingdom_id}/awards/{kingdom_award_id}": {
+            "delete": {
+                "tags": [
+                    "Kingdoms"
+                ],
+                "summary": "Remove an award from a kingdom's catalogue",
+                "description": "Removes the award. It is refused with 409 while any player award, recommendation or court award refers to it, because the domain deletes the row without checking; the website lets this through, this route does not. The deletion is recorded in the ORK audit trail. An award id that does not belong to this kingdom is 404. Only officers with create authority over the kingdom and ORK admins may call this.\n\nAccess: scope `org:write`; policy create authority over the kingdom (id kingdom_award.kingdom_id of `path.kingdom_award_id`, which must match `path.kingdom_id`); cost 1.",
+                "operationId": "deleteKingdomAward",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/KingdomAwardId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The award was removed."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "org:write",
+                "x-ork-policy": {
+                    "name": "kingdom",
+                    "id": {
+                        "fact": "kingdom_award",
+                        "id": "path.kingdom_award_id",
+                        "field": "kingdom_id",
+                        "parent": "path.kingdom_id"
+                    },
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Kingdom/RemoveAward"
+                ]
+            },
+            "patch": {
+                "tags": [
+                    "Kingdoms"
+                ],
+                "summary": "Change a kingdom award",
+                "description": "Changes the name, limits, title flag or title class that are sent and leaves the rest as they are; returns the award. The award definition cannot be changed. A new name must not be used by another of the kingdom's awards (409). An award id that does not belong to this kingdom is 404. Only officers with create authority over the kingdom and ORK admins may call this.\n\nAccess: scope `org:write`; policy create authority over the kingdom (id kingdom_award.kingdom_id of `path.kingdom_award_id`, which must match `path.kingdom_id`); cost 1.",
+                "operationId": "updateKingdomAward",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/KingdomAwardId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/KingdomAwardPatch"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The changed award.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/KingdomAwardEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "org:write",
+                "x-ork-policy": {
+                    "name": "kingdom",
+                    "id": {
+                        "fact": "kingdom_award",
+                        "id": "path.kingdom_award_id",
+                        "field": "kingdom_id",
+                        "parent": "path.kingdom_id"
+                    },
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Kingdom/EditAward"
                 ]
             }
         },
@@ -5013,6 +5466,72 @@
                     "role": "edit"
                 },
                 "x-ork-cost": 1
+            },
+            "patch": {
+                "tags": [
+                    "Kingdoms"
+                ],
+                "summary": "Change a kingdom's configuration",
+                "description": "Changes the settings that are sent, by their stored names (`AveragePeriod`, `DuesAmount`, `AtlasColor` and so on; the request schema lists the writable ones) and returns the kingdom's full configuration. Settings that are not sent are left as they are; a name outside the list, the treasury account map included, is a 422 and nothing is written. Values are validated before the first write and are stored the way the website stores them. Each change is recorded in the ORK audit trail. Only this kingdom's cached figures (attendance averages and rosters) are cleared; the rest catch up within their cache lifetime, up to half an hour. Only officers with edit authority over the kingdom and ORK admins may call this.\n\nAccess: scope `org:write`; policy edit authority over the kingdom (id `path.kingdom_id`); cost 1.",
+                "operationId": "updateKingdomConfiguration",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/KingdomConfigurationPatch"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The full configuration after the change.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/KingdomConfigurationListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "org:write",
+                "x-ork-policy": {
+                    "name": "kingdom",
+                    "id": "path.kingdom_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Kingdom/SetKingdomDetails"
+                ]
             }
         },
         "/v2/kingdoms/{kingdom_id}/event-templates": {
@@ -5307,6 +5826,198 @@
                 ]
             }
         },
+        "/v2/kingdoms/{kingdom_id}/officers/{role}": {
+            "put": {
+                "tags": [
+                    "Kingdoms"
+                ],
+                "summary": "Seat a kingdom officer",
+                "description": "Puts the player in the office (`monarch`, `regent`, `prime_minister`, `champion` or `gmr`) and returns the officer. The player must exist, belong to this kingdom and not be a Legend (422). For the Monarch, Regent and Prime Minister the seat's create authority moves to the new holder. Seating the person already in the seat succeeds. Only officers with create authority over the kingdom and ORK admins may call this; this is stricter than the website, which lets an edit officer do it.\n\nAccess: scope `org:write`; policy create authority over the kingdom (id `path.kingdom_id`); cost 1.",
+                "operationId": "setKingdomOfficer",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Role"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/KingdomOfficerInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The officer now in the seat.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OfficerEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "org:write",
+                "x-ork-policy": {
+                    "name": "kingdom",
+                    "id": "path.kingdom_id",
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Kingdom/SetOfficer"
+                ]
+            },
+            "delete": {
+                "tags": [
+                    "Kingdoms"
+                ],
+                "summary": "Vacate a kingdom office",
+                "description": "Empties the office; for the Monarch, Regent and Prime Minister the seat's create authority goes with it. Vacating an office that is already empty succeeds. Only officers with create authority over the kingdom and ORK admins may call this; this is stricter than the website, which lets an edit officer do it.\n\nAccess: scope `org:write`; policy create authority over the kingdom (id `path.kingdom_id`); cost 1.",
+                "operationId": "vacateKingdomOfficer",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Role"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The office is empty."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "org:write",
+                "x-ork-policy": {
+                    "name": "kingdom",
+                    "id": "path.kingdom_id",
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Kingdom/VacateOfficer"
+                ]
+            }
+        },
+        "/v2/kingdoms/{kingdom_id}/parent": {
+            "put": {
+                "tags": [
+                    "Kingdoms"
+                ],
+                "summary": "Set a kingdom's parent",
+                "description": "Makes the kingdom a principality of the given kingdom, or an independent kingdom when `parent_kingdom_id` is null; returns the kingdom. The parent must exist, must not itself be a principality, must not be this kingdom or one of its descendants, and the kingdom must not have principalities of its own (422 each). Only ORK admins may call this, with a secret key that has the `admin:write` scope. Re-parenting clears the whole application cache (the domain does this for any change to the kingdom tree), which also resets login throttles for a moment.\n\nAccess: scope `admin:write`; policy an ORK admin; cost 1.",
+                "operationId": "setKingdomParent",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/KingdomParentInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The kingdom with its new parent.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/KingdomEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "admin:write",
+                "x-ork-policy": {
+                    "name": "admin"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Kingdom/SetKingdomParent"
+                ]
+            }
+        },
         "/v2/kingdoms/{kingdom_id}/park-titles": {
             "get": {
                 "tags": [
@@ -5352,6 +6063,75 @@
                 "x-ork-cache": 300,
                 "x-ork-replaces": [
                     "Kingdom/GetKingdomParkTitles"
+                ]
+            },
+            "put": {
+                "tags": [
+                    "Kingdoms"
+                ],
+                "summary": "Replace a kingdom's park titles",
+                "description": "Makes the kingdom's park titles exactly the list sent and returns it, highest class first. An item with a `park_title_id` changes that title (it must be one of this kingdom's: 422 otherwise), an item without one adds a title, and a current title that is not in the list is removed, unless a park holds it (409). Titles that did not change are not written. Only officers with edit authority over the kingdom and ORK admins may call this.\n\nAccess: scope `org:write`; policy edit authority over the kingdom (id `path.kingdom_id`); cost 1.",
+                "operationId": "replaceKingdomParkTitles",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/KingdomParkTitlesInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The park titles after the change.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/KingdomParkTitleListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "org:write",
+                "x-ork-policy": {
+                    "name": "kingdom",
+                    "id": "path.kingdom_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Kingdom/SetKingdomParkTitles"
                 ]
             }
         },
@@ -6161,6 +6941,67 @@
                     "kingdom": "path.kingdom_id"
                 },
                 "x-ork-cost": 1
+            }
+        },
+        "/v2/kingdoms/{kingdom_id}/recommendation-visibility": {
+            "put": {
+                "tags": [
+                    "Kingdoms"
+                ],
+                "summary": "Show or hide award recommendations",
+                "description": "Sets whether the kingdom shows its award recommendations to everyone (`public: true`) or keeps them private to the monarchy and the people who submitted them (`public: false`). Setting the value it already has succeeds. Only officers with edit authority over the kingdom and ORK admins may call this.\n\nAccess: scope `org:write`; policy edit authority over the kingdom (id `path.kingdom_id`); cost 1.",
+                "operationId": "setKingdomRecommendationVisibility",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/KingdomRecommendationVisibilityInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "The visibility was set."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "org:write",
+                "x-ork-policy": {
+                    "name": "kingdom",
+                    "id": "path.kingdom_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "KingdomProfile/SetAwardRecsPublic"
+                ]
             }
         },
         "/v2/kingdoms/{kingdom_id}/voting-rules": {
@@ -29040,6 +29881,24 @@
                 },
                 "type": "object"
             },
+            "KingdomActiveInput": {
+                "description": "Whether the kingdom is active.",
+                "required": [
+                    "active"
+                ],
+                "properties": {
+                    "active": {
+                        "description": "False retires the kingdom, true restores it.",
+                        "type": "boolean",
+                        "example": false
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "active": false
+                },
+                "additionalProperties": false
+            },
             "KingdomAward": {
                 "description": "An award as one kingdom offers it: the kingdom's name for it, its limits, whether it is a ladder or a title, and the base award it is built on (none for a kingdom original).",
                 "required": [
@@ -29138,6 +29997,101 @@
                     }
                 },
                 "type": "object"
+            },
+            "KingdomAwardEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `KingdomAward`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/KingdomAward"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "KingdomAwardInput": {
+                "description": "A new award the kingdom offers under its own name.",
+                "required": [
+                    "name",
+                    "award_id"
+                ],
+                "properties": {
+                    "name": {
+                        "description": "The kingdom's own name for the award; unique within the kingdom.",
+                        "type": "string",
+                        "maxLength": 100,
+                        "minLength": 1,
+                        "example": "Order of the Test"
+                    },
+                    "award_id": {
+                        "description": "The award definition this is a version of.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 12
+                    },
+                    "reign_limit": {
+                        "description": "How many times one player may receive it in a reign; 0 for no limit.",
+                        "type": "integer",
+                        "default": 0,
+                        "maximum": 127,
+                        "minimum": 0,
+                        "example": 3
+                    },
+                    "month_limit": {
+                        "description": "How many times one player may receive it in a month; 0 for no limit.",
+                        "type": "integer",
+                        "default": 0,
+                        "maximum": 127,
+                        "minimum": 0,
+                        "example": 1
+                    },
+                    "is_title": {
+                        "description": "True when the award is a title.",
+                        "type": "boolean",
+                        "default": false,
+                        "example": false
+                    },
+                    "title_class": {
+                        "description": "Rank among titles; a higher class outranks a lower one.",
+                        "type": "integer",
+                        "default": 0,
+                        "maximum": 1000,
+                        "minimum": 0,
+                        "example": 0
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "name": "Order of the Test",
+                    "award_id": 12,
+                    "reign_limit": 3,
+                    "month_limit": 1,
+                    "is_title": false,
+                    "title_class": 0
+                },
+                "additionalProperties": false
             },
             "KingdomAwardListEnvelope": {
                 "type": "object",
@@ -29298,6 +30252,49 @@
                     }
                 }
             },
+            "KingdomAwardPatch": {
+                "description": "Changes to a kingdom award; absent properties are left unchanged. The award definition cannot be changed.",
+                "properties": {
+                    "name": {
+                        "description": "The kingdom's own name for the award; unique within the kingdom.",
+                        "type": "string",
+                        "maxLength": 100,
+                        "minLength": 1,
+                        "example": "Order of the Test"
+                    },
+                    "reign_limit": {
+                        "description": "How many times one player may receive it in a reign; 0 for no limit.",
+                        "type": "integer",
+                        "maximum": 127,
+                        "minimum": 0,
+                        "example": 2
+                    },
+                    "month_limit": {
+                        "description": "How many times one player may receive it in a month; 0 for no limit.",
+                        "type": "integer",
+                        "maximum": 127,
+                        "minimum": 0,
+                        "example": 1
+                    },
+                    "is_title": {
+                        "description": "True when the award is a title.",
+                        "type": "boolean",
+                        "example": false
+                    },
+                    "title_class": {
+                        "description": "Rank among titles; a higher class outranks a lower one.",
+                        "type": "integer",
+                        "maximum": 1000,
+                        "minimum": 0,
+                        "example": 0
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "reign_limit": 2
+                },
+                "additionalProperties": false
+            },
             "KingdomConfiguration": {
                 "description": "One configuration setting of a kingdom: its key, kind, current value and the values it may take. Officer view; dues money is included.",
                 "required": [
@@ -29315,15 +30312,19 @@
                         "x-ork-visibility": "public"
                     },
                     "value_type": {
-                        "description": "Kind of value the setting holds.",
-                        "type": "string",
+                        "description": "Kind of value the setting holds; null on a legacy row that never recorded one.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
                         "enum": [
                             "string",
                             "fixed",
                             "mixed",
                             "number",
                             "date",
-                            "color"
+                            "color",
+                            null
                         ],
                         "example": "fixed",
                         "x-ork-visibility": "public"
@@ -29412,6 +30413,135 @@
                         }
                     }
                 }
+            },
+            "KingdomConfigurationPatch": {
+                "description": "Settings to change, by their stored names; absent settings are left unchanged. The minimums and maximum may be null for none.",
+                "properties": {
+                    "AveragePeriod": {
+                        "$ref": "#/components/schemas/KingdomPeriodInput",
+                        "description": "Window the attendance averages cover."
+                    },
+                    "AttendanceWeeklyMinimum": {
+                        "description": "Weekly attendance minimum; null for none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "maximum": 1000000,
+                        "minimum": 0,
+                        "example": 1
+                    },
+                    "AttendanceDailyMinimum": {
+                        "description": "Daily attendance minimum; null for none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "maximum": 1000000,
+                        "minimum": 0,
+                        "example": 6
+                    },
+                    "AttendanceCreditMinimum": {
+                        "description": "Credit minimum; null for none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "maximum": 1000000,
+                        "minimum": 0,
+                        "example": 9
+                    },
+                    "MonthlyCreditMaximum": {
+                        "description": "Monthly credit maximum; null for none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "maximum": 1000000,
+                        "minimum": 0,
+                        "example": 6
+                    },
+                    "DuesPeriod": {
+                        "$ref": "#/components/schemas/KingdomPeriodInput",
+                        "description": "Length of one dues period."
+                    },
+                    "DuesAmount": {
+                        "description": "Dues amount.",
+                        "type": "number",
+                        "maximum": 1000000,
+                        "minimum": 0,
+                        "example": 10
+                    },
+                    "KingdomDuesTake": {
+                        "description": "The kingdom's share of the dues.",
+                        "type": "number",
+                        "maximum": 1000000,
+                        "minimum": 0,
+                        "example": 7
+                    },
+                    "AtlasColor": {
+                        "description": "Colour of the kingdom on the Atlas: six hex digits, no `#`; stored upper-case.",
+                        "type": "string",
+                        "pattern": "^[0-9a-fA-F]{6}$",
+                        "example": "FE7569"
+                    },
+                    "AwardRecsPublic": {
+                        "description": "1 shows award recommendations to everyone, 0 keeps them private.",
+                        "type": "integer",
+                        "enum": [
+                            0,
+                            1
+                        ],
+                        "example": 1
+                    },
+                    "IncludePrincipalityInStatistics": {
+                        "description": "1 counts the kingdom's principalities in its statistics.",
+                        "type": "integer",
+                        "enum": [
+                            0,
+                            1
+                        ],
+                        "example": 0
+                    },
+                    "CountOnlineAttendance": {
+                        "description": "1 counts online attendance.",
+                        "type": "integer",
+                        "enum": [
+                            0,
+                            1
+                        ],
+                        "example": 1
+                    },
+                    "QualTestReeveEnabled": {
+                        "description": "1 turns the Reeve qualification test on.",
+                        "type": "integer",
+                        "enum": [
+                            0,
+                            1
+                        ],
+                        "example": 1
+                    },
+                    "QualTestCorporaEnabled": {
+                        "description": "1 turns the Corpora qualification test on.",
+                        "type": "integer",
+                        "enum": [
+                            0,
+                            1
+                        ],
+                        "example": 0
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "AveragePeriod": {
+                        "type": "month",
+                        "period": 6
+                    },
+                    "DuesAmount": 10,
+                    "AtlasColor": "FE7569",
+                    "AwardRecsPublic": 1
+                },
+                "additionalProperties": false
             },
             "KingdomConfigurationPublic": {
                 "description": "The configuration settings of a kingdom that any caller may read. Other settings (dues amounts, attendance minimums) are officer only and are not part of this object.",
@@ -29540,6 +30670,189 @@
                     }
                 }
             },
+            "KingdomInput": {
+                "description": "A new kingdom or principality. `parent_kingdom_id` makes it a principality of that kingdom.",
+                "required": [
+                    "name",
+                    "abbreviation"
+                ],
+                "properties": {
+                    "name": {
+                        "description": "Kingdom name; unique among kingdoms.",
+                        "type": "string",
+                        "maxLength": 100,
+                        "minLength": 1,
+                        "example": "Kingdom of the Test Marches"
+                    },
+                    "abbreviation": {
+                        "description": "One to three letters or digits, unique among kingdoms; stored upper-case.",
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9]{1,3}$",
+                        "example": "TM"
+                    },
+                    "parent_kingdom_id": {
+                        "description": "Id of the parent kingdom for a principality; null (or absent) for a kingdom. The parent must exist and must not itself be a principality.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": null
+                    },
+                    "attendance_period_type": {
+                        "description": "Unit of the attendance averaging window.",
+                        "type": "string",
+                        "default": "week",
+                        "enum": [
+                            "week",
+                            "month"
+                        ],
+                        "example": "week"
+                    },
+                    "attendance_period": {
+                        "description": "Length of the attendance averaging window.",
+                        "type": "integer",
+                        "default": 26,
+                        "maximum": 52,
+                        "minimum": 1,
+                        "example": 26
+                    },
+                    "attendance_weekly_minimum": {
+                        "description": "Weekly attendance minimum; null for none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "maximum": 1000000,
+                        "minimum": 0,
+                        "example": null
+                    },
+                    "attendance_daily_minimum": {
+                        "description": "Daily attendance minimum; null for none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "maximum": 1000000,
+                        "minimum": 0,
+                        "example": null
+                    },
+                    "attendance_credit_minimum": {
+                        "description": "Credit minimum; null for none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "maximum": 1000000,
+                        "minimum": 0,
+                        "example": null
+                    },
+                    "monthly_credit_maximum": {
+                        "description": "Monthly credit maximum; null for none.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "maximum": 1000000,
+                        "minimum": 0,
+                        "example": null
+                    },
+                    "dues_period_type": {
+                        "description": "Unit of the dues period.",
+                        "type": "string",
+                        "default": "month",
+                        "enum": [
+                            "week",
+                            "month"
+                        ],
+                        "example": "month"
+                    },
+                    "dues_period": {
+                        "description": "Length of the dues period.",
+                        "type": "integer",
+                        "default": 6,
+                        "maximum": 52,
+                        "minimum": 1,
+                        "example": 6
+                    },
+                    "dues_amount": {
+                        "description": "Dues amount.",
+                        "type": "number",
+                        "default": 6,
+                        "maximum": 1000000,
+                        "minimum": 0,
+                        "example": 6
+                    },
+                    "kingdom_dues_take": {
+                        "description": "The kingdom's share of the dues.",
+                        "type": "number",
+                        "default": 1,
+                        "maximum": 1000000,
+                        "minimum": 0,
+                        "example": 1
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "name": "Kingdom of the Test Marches",
+                    "abbreviation": "TM",
+                    "parent_kingdom_id": null,
+                    "attendance_period_type": "week",
+                    "attendance_period": 26,
+                    "dues_period_type": "month",
+                    "dues_period": 6,
+                    "dues_amount": 6,
+                    "kingdom_dues_take": 1
+                },
+                "additionalProperties": false
+            },
+            "KingdomOfficerInput": {
+                "description": "The player who takes the office.",
+                "required": [
+                    "player_id"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "Id of the player who takes the office. They must exist, belong to this kingdom and not be a Legend.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 12
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "player_id": 12
+                },
+                "additionalProperties": false
+            },
+            "KingdomParentInput": {
+                "description": "The kingdom's parent. `null` makes it an independent kingdom.",
+                "required": [
+                    "parent_kingdom_id"
+                ],
+                "properties": {
+                    "parent_kingdom_id": {
+                        "description": "Id of the new parent kingdom, or null for none. The parent must exist, must not itself be a principality and must not be this kingdom or one of its descendants.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 12
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "parent_kingdom_id": 12
+                },
+                "additionalProperties": false
+            },
             "KingdomParkTitle": {
                 "description": "A park title (Shire, Barony, Duchy and so on) and the attendance a park needs to hold it.",
                 "required": [
@@ -29601,6 +30914,85 @@
                     }
                 },
                 "type": "object"
+            },
+            "KingdomParkTitleInput": {
+                "description": "A park title the kingdom awards its parks. With `park_title_id` it changes that title; without one it adds a title.",
+                "required": [
+                    "title",
+                    "class",
+                    "minimum_attendance",
+                    "minimum_cutoff",
+                    "period",
+                    "period_length"
+                ],
+                "properties": {
+                    "park_title_id": {
+                        "description": "Id of the existing title this item changes; null or absent adds a new title. It must be a title of this kingdom.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 41
+                    },
+                    "title": {
+                        "description": "Name of the title.",
+                        "type": "string",
+                        "maxLength": 50,
+                        "minLength": 1,
+                        "example": "Barony"
+                    },
+                    "class": {
+                        "description": "Rank of the title; a higher class outranks a lower one.",
+                        "type": "integer",
+                        "maximum": 1000,
+                        "minimum": 0,
+                        "example": 20
+                    },
+                    "minimum_attendance": {
+                        "description": "Average attendance a park needs to hold the title.",
+                        "type": "integer",
+                        "maximum": 100000,
+                        "minimum": 0,
+                        "example": 12
+                    },
+                    "minimum_cutoff": {
+                        "description": "Minimum number of sign-ins that counts a player toward the average.",
+                        "type": "integer",
+                        "maximum": 100000,
+                        "minimum": 0,
+                        "example": 2
+                    },
+                    "period": {
+                        "description": "Unit of the averaging window.",
+                        "type": "string",
+                        "enum": [
+                            "month",
+                            "week"
+                        ],
+                        "example": "month"
+                    },
+                    "period_length": {
+                        "description": "Length of the averaging window in that unit.",
+                        "type": "integer",
+                        "maximum": 520,
+                        "minimum": 1,
+                        "example": 6
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "park_title_id": 41,
+                    "title": "Barony",
+                    "class": 20,
+                    "minimum_attendance": 12,
+                    "minimum_cutoff": 2,
+                    "period": "month",
+                    "period_length": 6
+                },
+                "additionalProperties": false
             },
             "KingdomParkTitleListEnvelope": {
                 "type": "object",
@@ -29665,6 +31057,129 @@
                         }
                     }
                 }
+            },
+            "KingdomParkTitlesInput": {
+                "description": "The kingdom's complete list of park titles. A current title that is not listed is removed.",
+                "required": [
+                    "park_titles"
+                ],
+                "properties": {
+                    "park_titles": {
+                        "description": "Every title the kingdom should have afterwards.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/KingdomParkTitleInput"
+                        },
+                        "maxItems": 100
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "park_titles": [
+                        {
+                            "park_title_id": 41,
+                            "title": "Barony",
+                            "class": 20,
+                            "minimum_attendance": 12,
+                            "minimum_cutoff": 2,
+                            "period": "month",
+                            "period_length": 6
+                        }
+                    ]
+                },
+                "additionalProperties": false
+            },
+            "KingdomPatch": {
+                "description": "Changes to a kingdom's identity and descriptive fields; absent properties are left unchanged.",
+                "properties": {
+                    "name": {
+                        "description": "Kingdom name; unique among kingdoms.",
+                        "type": "string",
+                        "maxLength": 100,
+                        "minLength": 1,
+                        "example": "Kingdom of the Test Marches"
+                    },
+                    "abbreviation": {
+                        "description": "One to three letters or digits, unique among kingdoms; stored upper-case.",
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9]{1,3}$",
+                        "example": "TM"
+                    },
+                    "description": {
+                        "description": "Free-text description; null clears it.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 10000,
+                        "example": "A kingdom of test fixtures."
+                    },
+                    "url": {
+                        "description": "The kingdom's own website; null clears it.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uri",
+                        "maxLength": 512,
+                        "example": "https://example.org/kingdom"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "description": "A kingdom of test fixtures.",
+                    "url": "https://example.org/kingdom"
+                },
+                "additionalProperties": false
+            },
+            "KingdomPeriodInput": {
+                "description": "A window of `period` weeks or months.",
+                "required": [
+                    "type",
+                    "period"
+                ],
+                "properties": {
+                    "type": {
+                        "description": "Unit of the window.",
+                        "type": "string",
+                        "enum": [
+                            "month",
+                            "week"
+                        ],
+                        "example": "month"
+                    },
+                    "period": {
+                        "description": "Length of the window in that unit.",
+                        "type": "integer",
+                        "maximum": 52,
+                        "minimum": 1,
+                        "example": 6
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "type": "month",
+                    "period": 6
+                },
+                "additionalProperties": false
+            },
+            "KingdomRecommendationVisibilityInput": {
+                "description": "Whether the kingdom shows award recommendations to everyone.",
+                "required": [
+                    "public"
+                ],
+                "properties": {
+                    "public": {
+                        "description": "True shows award recommendations to everyone, false keeps them private (monarchy and submitters only).",
+                        "type": "boolean",
+                        "example": false
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "public": false
+                },
+                "additionalProperties": false
             },
             "KingdomSummary": {
                 "description": "A kingdom or principality as another item embeds or lists it.",
