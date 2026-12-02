@@ -92,15 +92,27 @@ class ApiDataPlayerModeration extends Ork3
     }
 
     /**
-     * Whether every authority the target player holds is held or covered by the actor (orchestrator ruling on W-02,
-     * shared with W-01): moderation of ANOTHER player (suspension, ban, restriction, deactivation) is refused when the
-     * target holds a grant or an officer seat beyond the actor's, so a kingdom officer cannot suspend a global admin and
-     * lock them out of the ORK, nor a park officer retire their own Monarch.
+     * The CANONICAL "is the target's authority covered by the actor" check (orchestrator rulings on W-02; W-01's
+     * `ApiDataPlayers::authority_covered` is to be consolidated onto this one). Moderation of ANOTHER player
+     * (suspension, ban, restriction, deactivation) is refused (403) when the target holds org authority beyond the
+     * actor's, so a kingdom officer cannot suspend a global admin and lock them out of the ORK, nor a park officer retire
+     * their own Monarch. Stricter than the website.
+     *
+     * What counts:
      *   - the actor is the target: true (self-service is the route policy's business);
-     *   - each `ork_authorization` row of the target: a global-admin row (no scope) needs the actor to be a global admin;
-     *     a scoped row needs `HasAuthority(actor, <its scope>, <its id>, <its role>)`;
-     *   - each `ork_officer` seat of the target: `HasAuthority(actor, Park|Kingdom, <seat org>, create)` (a seat moves
-     *     its org's create grant, P3-28b).
+     *   - an `ork_authorization` row with role `admin` and every scope column zero (the global-admin grant): the actor
+     *     must be a global admin;
+     *   - any other `ork_authorization` row: for EACH non-zero `park_id` and `kingdom_id` on it (a legacy row may carry
+     *     both, and a different kingdom than its park's), `HasAuthority(actor, Park|Kingdom, id, <row role>)`;
+     *   - each `ork_officer` seat: Monarch, Regent and Prime Minister need `create`, Champion, GMR and any other seat
+     *     `edit`, over the seat's park (when set) or kingdom.
+     * What does not count (they confer no power over players or orgs):
+     *   - `unit_id` and `event_id` on a grant row (unit leaders and event staff stay moderatable by their Monarch);
+     *   - a non-admin row with every scope column zero (inert);
+     *   - event ownership (`ork_event.mundane_id`). The merge guard (`merge_player`) does count it, because a merge
+     *     hands the ownership, and its AUTH_EVENT, to the survivor.
+     * A grant or seat in another kingdom is covered only by someone who covers that scope (intended).
+     *
      * Checks run on `Ork3::$Lib->authorization`, which is the masked instance on an API write (U-P3-2): an admin
      * covers everything only through a key with `admin:write`.
      */
@@ -120,33 +132,35 @@ class ApiDataPlayerModeration extends Ork3
         }
         foreach ($grants as $g) {
             $role = (string)$g['role'];
-            if ((int)$g['park_id'] > 0) {
-                $ok = $auth->HasAuthority($actor_id, AUTH_PARK, (int)$g['park_id'], $role);
-            } elseif ((int)$g['kingdom_id'] > 0) {
-                $ok = $auth->HasAuthority($actor_id, AUTH_KINGDOM, (int)$g['kingdom_id'], $role);
-            } elseif ((int)$g['event_id'] > 0) {
-                $ok = $auth->HasAuthority($actor_id, AUTH_EVENT, (int)$g['event_id'], $role);
-            } elseif ((int)$g['unit_id'] > 0) {
-                $ok = $auth->HasAuthority($actor_id, AUTH_UNIT, (int)$g['unit_id'], $role);
-            } else {
-                $ok = $auth->HasAuthority($actor_id, AUTH_ADMIN, 0, AUTH_ADMIN);
+            $park = (int)$g['park_id'];
+            $kingdom = (int)$g['kingdom_id'];
+            if ($park === 0 && $kingdom === 0 && (int)$g['event_id'] === 0 && (int)$g['unit_id'] === 0) {
+                if ($role === AUTH_ADMIN && !$auth->HasAuthority($actor_id, AUTH_ADMIN, 0, AUTH_ADMIN)) {
+                    return false; // the global-admin grant
+                }
+                continue; // otherwise an inert row
             }
-            if (!$ok) {
+            if ($park > 0 && !$auth->HasAuthority($actor_id, AUTH_PARK, $park, $role)) {
                 return false;
             }
+            if ($kingdom > 0 && !$auth->HasAuthority($actor_id, AUTH_KINGDOM, $kingdom, $role)) {
+                return false;
+            }
+            // unit_id / event_id alone: not counted
         }
         $this->db->Clear();
         $this->db->mid = $target_id;
-        $rs = $this->db->DataSet('SELECT park_id, kingdom_id FROM ' . DB_PREFIX . 'officer WHERE mundane_id = :mid');
+        $rs = $this->db->DataSet('SELECT park_id, kingdom_id, role FROM ' . DB_PREFIX . 'officer WHERE mundane_id = :mid');
         $this->check($rs, 'authority_covered');
         $seats = [];
         while ($rs && $rs->Next()) {
             $seats[] = $rs->CurrentFieldSet();
         }
         foreach ($seats as $seat) {
+            $need = in_array((string)$seat['role'], ['Monarch', 'Regent', 'Prime Minister'], true) ? AUTH_CREATE : AUTH_EDIT;
             $ok = (int)$seat['park_id'] > 0
-                ? $auth->HasAuthority($actor_id, AUTH_PARK, (int)$seat['park_id'], AUTH_CREATE)
-                : $auth->HasAuthority($actor_id, AUTH_KINGDOM, (int)$seat['kingdom_id'], AUTH_CREATE);
+                ? $auth->HasAuthority($actor_id, AUTH_PARK, (int)$seat['park_id'], $need)
+                : $auth->HasAuthority($actor_id, AUTH_KINGDOM, (int)$seat['kingdom_id'], $need);
             if (!$ok) {
                 return false;
             }
