@@ -524,6 +524,251 @@ final class KingdomsWriteTest extends ApiTestCase
         $this->assertProblem($bad, 422, 'validation_failed');
     }
 
+    // ---- W-06.3: officer seats and the award catalogue ---------------------------------------------------------
+
+    private function seat(string $role, int $kingdom, ?int $player, string $method = 'PUT', array $opts = []): \Ork\Api\Kernel\Response
+    {
+        return $this->call($method, "/v2/kingdoms/$kingdom/officers/$role", ($player === null ? [] : ['body' => ['player_id' => $player]]) + $opts + ['key' => self::ORG_KEY, 'actor' => $this->w->create]);
+    }
+
+    private function seatRow(int $kingdom, string $office): array
+    {
+        return $this->w->row('SELECT o.mundane_id, o.authorization_id, a.mundane_id AS auth_mundane, a.role AS auth_role FROM ' . DB_PREFIX . 'officer o LEFT JOIN ' . DB_PREFIX . 'authorization a ON a.authorization_id = o.authorization_id WHERE o.kingdom_id = ? AND o.park_id = 0 AND o.role = ?', [$kingdom, $office]);
+    }
+
+    public function testSeatsBoundary(): void
+    {
+        $this->assertBoundary('setKingdomOfficer', ['kingdom_id' => $this->w->kingdom, 'role' => 'monarch'], ['player_id' => $this->w->member]);
+        $this->assertBoundary('vacateKingdomOfficer', ['kingdom_id' => $this->w->kingdom, 'role' => 'monarch']);
+        $award = $this->award('Boundary Award');
+        $this->assertBoundary('createKingdomAward', ['kingdom_id' => $this->w->kingdom], ['name' => 'B', 'award_id' => $this->awardDefinition()]);
+        $this->assertBoundary('updateKingdomAward', ['kingdom_id' => $this->w->kingdom, 'kingdom_award_id' => $award], ['reign_limit' => 1]);
+        $this->assertBoundary('deleteKingdomAward', ['kingdom_id' => $this->w->kingdom, 'kingdom_award_id' => $award]);
+    }
+
+    public function testSeatingMovesTheCreateGrantToTheNewHolder(): void
+    {
+        $before = $this->seatRow($this->w->kingdom, 'Monarch');
+        $this->assertNotSame($this->w->member, (int) $before['mundane_id']);
+        $r = $this->seat('monarch', $this->w->kingdom, $this->w->member);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'Officer');
+        $d = $this->json($r)['data'];
+        $this->assertSame(['monarch', $this->w->member], [$d['role'], $d['player_id']]);
+        $this->assertArrayHasKey('given_name', $d, 'a create officer holds the officer tier of the kingdom');
+        $after = $this->seatRow($this->w->kingdom, 'Monarch');
+        $this->assertSame([$this->w->member, $this->w->member, 'create'], [(int) $after['mundane_id'], (int) $after['auth_mundane'], $after['auth_role']]);
+        $this->assertSame($before['authorization_id'], $after['authorization_id'], 'the same grant row moved');
+        // the list GET shows the same officer
+        $list = $this->json($this->call('GET', "/v2/kingdoms/{$this->w->kingdom}/officers", ['key' => self::ORG_KEY, 'actor' => $this->w->create]))['data'];
+        $this->assertContains($d, $list);
+        // the seat is audited with the actor, and nothing flushed memcached
+        $by = $this->w->row('SELECT by_whom_id FROM ' . DB_PREFIX . "danger_audit WHERE entity = 'Kingdom' AND entity_id = ? AND method_call = 'Kingdom::SetOfficer' ORDER BY danger_audit_id DESC LIMIT 1", [$this->w->kingdom]);
+        $this->assertSame($this->w->create, (int) $by['by_whom_id']);
+        $this->assertSame(0, $this->spy->flushes);
+        // seating the holder again succeeds
+        $this->assertSame(200, $this->seat('monarch', $this->w->kingdom, $this->w->member)->status);
+        // a seat with no grant (Champion) is just a seat
+        $r = $this->seat('champion', $this->w->kingdom, $this->w->member);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame($this->w->member, (int) $this->seatRow($this->w->kingdom, 'Champion')['mundane_id']);
+        $r = $this->seat('prime_minister', $this->w->kingdom, $this->w->member);
+        $this->assertSame('prime_minister', $this->json($r)['data']['role']);
+        $this->assertSame($this->w->member, (int) $this->seatRow($this->w->kingdom, 'Prime Minister')['auth_mundane']);
+    }
+
+    public function testSeatingRefusals(): void
+    {
+        $before = $this->seatRow($this->w->kingdom, 'Regent');
+        $legend = $this->w->player($this->w->kingdom, ['is_legend' => 1]);
+        $outsider = $this->w->player($this->w->other);
+        foreach ([$legend, $outsider, 2147000000] as $player) {
+            $r = $this->seat('regent', $this->w->kingdom, $player);
+            $this->assertProblem($r, 422, 'validation_failed');
+        }
+        // an edit officer may not move a seat's create grant, nor may anyone from outside
+        foreach ([$this->w->edit, $this->w->far, $this->w->stranger, $this->w->member] as $actor) {
+            $this->assertProblem($this->seat('regent', $this->w->kingdom, $this->w->member, 'PUT', ['actor' => $actor]), 403, 'forbidden');
+            $this->assertProblem($this->seat('regent', $this->w->kingdom, null, 'DELETE', ['actor' => $actor]), 403, 'forbidden');
+        }
+        $this->assertSame($before, $this->seatRow($this->w->kingdom, 'Regent'));
+        $this->assertProblem($this->seat('regent', 2147000000, $this->w->member), 404, 'not_found');
+        $r = $this->seat('king', $this->w->kingdom, $this->w->member);
+        $this->assertContains($r->status, [404, 422], (string) $r->body);
+        $this->assertSame($before, $this->seatRow($this->w->kingdom, 'Regent'));
+        // the admin needs the admin scope for the grant to count
+        $this->assertProblem($this->seat('regent', $this->w->kingdom, $this->w->member, 'PUT', ['actor' => $this->w->admin]), 403, 'insufficient_scope');
+        $this->assertSame(200, $this->seat('regent', $this->w->kingdom, $this->w->member, 'PUT', ['actor' => $this->w->admin, 'key' => self::ADMIN_KEY])->status);
+    }
+
+    public function testVacatingASeat(): void
+    {
+        $this->assertSame(200, $this->seat('regent', $this->w->kingdom, $this->w->member)->status);
+        $r = $this->seat('regent', $this->w->kingdom, null, 'DELETE');
+        $this->assertSame(204, $r->status, (string) $r->body);
+        $row = $this->seatRow($this->w->kingdom, 'Regent');
+        $this->assertSame([0, 0], [(int) $row['mundane_id'], (int) $row['auth_mundane']]);
+        $this->assertSame(204, $this->seat('regent', $this->w->kingdom, null, 'DELETE')->status, 'an empty seat stays empty');
+        $this->assertSame(204, $this->seat('gmr', $this->w->kingdom, null, 'DELETE')->status);
+        $this->assertProblem($this->seat('regent', 2147000000, null, 'DELETE'), 404, 'not_found');
+        $this->assertSame(0, $this->spy->flushes);
+        // the list no longer shows it
+        $list = $this->json($this->call('GET', "/v2/kingdoms/{$this->w->kingdom}/officers"))['data'];
+        $this->assertNotContains('regent', array_column($list, 'role'));
+    }
+
+    // awards
+
+    private function awardDefinition(): int
+    {
+        return (int) $this->pdo->query('SELECT award_id FROM ' . DB_PREFIX . "award WHERE name = 'Order of the Rose' LIMIT 1")->fetchColumn();
+    }
+
+    private function award(string $name, ?int $kingdom = null): int
+    {
+        return $this->w->fx->insert('kingdomaward', ['kingdom_id' => $kingdom ?? $this->w->kingdom, 'award_id' => $this->awardDefinition(), 'name' => "{$this->w->tag} $name", 'reign_limit' => 3, 'month_limit' => 1, 'is_title' => 0, 'title_class' => 0]);
+    }
+
+    private function postAward(array $body, array $opts = [], ?int $kingdom = null): \Ork\Api\Kernel\Response
+    {
+        return $this->call('POST', '/v2/kingdoms/' . ($kingdom ?? $this->w->kingdom) . '/awards', ['body' => $body] + $opts + ['key' => self::ORG_KEY, 'actor' => $this->w->create]);
+    }
+
+    public function testCreateAward(): void
+    {
+        $name = "{$this->w->tag} Order of Writes";
+        $r = $this->postAward(['name' => "  $name  ", 'award_id' => $this->awardDefinition(), 'reign_limit' => 2, 'is_title' => true, 'title_class' => 15]);
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'KingdomAward');
+        $d = $this->json($r)['data'];
+        $this->assertSame("/api/v2/kingdoms/{$this->w->kingdom}/awards/{$d['kingdom_award_id']}", $this->header($r, 'Location'));
+        $this->assertSame([$name, 2, 0, true, 15], [$d['name'], $d['reign_limit'], $d['month_limit'], $d['is_title'], $d['title_class']]);
+        $row = $this->w->row('SELECT kingdom_id, award_id, name, reign_limit, is_title FROM ' . DB_PREFIX . 'kingdomaward WHERE kingdomaward_id = ?', [$d['kingdom_award_id']]);
+        $this->assertSame([$this->w->kingdom, $this->awardDefinition(), $name, 2, 1], [(int) $row['kingdom_id'], (int) $row['award_id'], $row['name'], (int) $row['reign_limit'], (int) $row['is_title']]);
+        // the catalogue GET lists exactly this object
+        $list = $this->json($this->call('GET', "/v2/kingdoms/{$this->w->kingdom}/awards"))['data'];
+        $this->assertContains($d, $list);
+    }
+
+    public function testCreateAwardRefusals(): void
+    {
+        $name = "{$this->w->tag} Dup";
+        $this->award('Dup');
+        $count = fn () => $this->w->count('kingdomaward', 'kingdom_id = ?', [$this->w->kingdom]);
+        $before = $count();
+        $def = $this->awardDefinition();
+        $this->assertProblem($this->postAward(['name' => $name, 'award_id' => $def]), 409, 'conflict');
+        $r = $this->postAward(['name' => 'No such award', 'award_id' => 2147000000]);
+        $this->assertProblem($r, 422, 'validation_failed');
+        $this->assertSame('body.award_id', $this->json($r)['errors'][0]['field']);
+        foreach ([['name' => ''], ['name' => '   '], ['reign_limit' => 128], ['month_limit' => -1], ['title_class' => 1001], ['is_title' => 'yes'], ['award_id' => 0]] as $bad) {
+            $this->assertProblem($this->postAward($bad + ['name' => 'Valid Name', 'award_id' => $def]), 422, 'validation_failed');
+        }
+        foreach ([$this->w->edit, $this->w->far, $this->w->stranger, $this->w->member] as $actor) {
+            $this->assertProblem($this->postAward(['name' => 'Denied', 'award_id' => $def], ['actor' => $actor]), 403, 'forbidden');
+        }
+        $this->assertProblem($this->postAward(['name' => 'Nowhere', 'award_id' => $def], [], 2147000000), 404, 'not_found');
+        $this->assertSame($before, $count());
+        $this->assertSame(0, $this->w->count('kingdomaward', 'name = ?', [$this->w->tag . ' Denied']));
+    }
+
+    public function testCreateAwardReplayWithTheSameKeyAddsOne(): void
+    {
+        $body = ['name' => "{$this->w->tag} Replayed", 'award_id' => $this->awardDefinition()];
+        $headers = ['Idempotency-Key' => 'award-' . bin2hex(random_bytes(6))];
+        $first = $this->postAward($body, ['headers' => $headers]);
+        $this->assertSame(201, $first->status, (string) $first->body);
+        $second = $this->postAward($body, ['headers' => $headers]);
+        $this->assertSame(201, $second->status);
+        $this->assertSame('true', $this->header($second, 'Idempotent-Replayed'));
+        $this->assertSame($this->json($first)['data']['kingdom_award_id'], $this->json($second)['data']['kingdom_award_id']);
+        $this->assertSame(1, $this->w->count('kingdomaward', 'kingdom_id = ? AND name = ?', [$this->w->kingdom, "{$this->w->tag} Replayed"]));
+    }
+
+    private function patchAward(int $kingdom, int $award, array $body, array $opts = []): \Ork\Api\Kernel\Response
+    {
+        return $this->call('PATCH', "/v2/kingdoms/$kingdom/awards/$award", ['body' => $body] + $opts + ['key' => self::ORG_KEY, 'actor' => $this->w->create]);
+    }
+
+    public function testPatchAwardChangesOnlyWhatIsSent(): void
+    {
+        $id = $this->award('Patch Me');
+        $r = $this->patchAward($this->w->kingdom, $id, ['reign_limit' => 5]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'KingdomAward');
+        $d = $this->json($r)['data'];
+        $this->assertSame(["{$this->w->tag} Patch Me", 5, 1], [$d['name'], $d['reign_limit'], $d['month_limit']], 'name and month_limit kept');
+        $r = $this->patchAward($this->w->kingdom, $id, ['name' => "{$this->w->tag} Patched", 'is_title' => true, 'title_class' => 7, 'month_limit' => 0]);
+        $d = $this->json($r)['data'];
+        $this->assertSame(["{$this->w->tag} Patched", 5, 0, true, 7], [$d['name'], $d['reign_limit'], $d['month_limit'], $d['is_title'], $d['title_class']]);
+        $this->assertSame($this->awardDefinition(), (int) $this->w->row('SELECT award_id FROM ' . DB_PREFIX . 'kingdomaward WHERE kingdomaward_id = ?', [$id])['award_id'], 'the definition never changes');
+        $this->assertSame(200, $this->patchAward($this->w->kingdom, $id, [])->status, 'an empty body is a no-op');
+        $this->assertSame(200, $this->patchAward($this->w->kingdom, $id, ['name' => "{$this->w->tag} Patched"])->status, 'its own name is not a conflict');
+    }
+
+    public function testPatchAwardRefusalsAndTenancy(): void
+    {
+        $mine = $this->award('Mine');
+        $other = $this->award('Theirs');
+        $foreign = $this->award('Foreign', $this->w->other);
+        $snapshot = fn () => $this->w->row('SELECT SUM(reign_limit) AS r, GROUP_CONCAT(name ORDER BY kingdomaward_id) AS n FROM ' . DB_PREFIX . 'kingdomaward WHERE kingdomaward_id IN (?, ?, ?)', [$mine, $other, $foreign]);
+        $before = $snapshot();
+        $this->assertProblem($this->patchAward($this->w->kingdom, $mine, ['name' => "{$this->w->tag} Theirs"]), 409, 'conflict');
+        $this->assertProblem($this->patchAward($this->w->kingdom, $mine, ['name' => '  ']), 422, 'validation_failed');
+        $this->assertProblem($this->patchAward($this->w->kingdom, $mine, ['reign_limit' => 200]), 422, 'validation_failed');
+        // an award of another kingdom under this kingdom's path is not found, whoever asks; so is the reverse
+        $this->assertProblem($this->patchAward($this->w->kingdom, $foreign, ['reign_limit' => 9]), 404, 'not_found');
+        $this->assertProblem($this->patchAward($this->w->other, $mine, ['reign_limit' => 9], ['actor' => $this->w->far]), 404, 'not_found');
+        $this->assertProblem($this->patchAward($this->w->kingdom, 2147000000, ['reign_limit' => 9]), 404, 'not_found');
+        foreach ([$this->w->edit, $this->w->far, $this->w->stranger] as $actor) {
+            $this->assertProblem($this->patchAward($this->w->kingdom, $mine, ['reign_limit' => 9], ['actor' => $actor]), 403, 'forbidden');
+        }
+        $this->assertSame($before, $snapshot());
+    }
+
+    private function deleteAward(int $kingdom, int $award, array $opts = []): \Ork\Api\Kernel\Response
+    {
+        return $this->call('DELETE', "/v2/kingdoms/$kingdom/awards/$award", $opts + ['key' => self::ORG_KEY, 'actor' => $this->w->create]);
+    }
+
+    public function testDeleteAwardAndTheInUseGuard(): void
+    {
+        $free = $this->award('Free');
+        $r = $this->deleteAward($this->w->kingdom, $free);
+        $this->assertSame(204, $r->status, (string) $r->body);
+        $this->assertSame(0, $this->w->count('kingdomaward', 'kingdomaward_id = ?', [$free]));
+        $by = $this->w->row('SELECT by_whom_id FROM ' . DB_PREFIX . "danger_audit WHERE entity = 'Kingdom' AND entity_id = ? AND method_call = 'Kingdom::RemoveAward' ORDER BY danger_audit_id DESC LIMIT 1", [$this->w->kingdom]);
+        $this->assertSame($this->w->create, (int) $by['by_whom_id']);
+        $this->assertProblem($this->deleteAward($this->w->kingdom, $free), 404, 'not_found');
+
+        // one award per kind of reference: each blocks the delete and leaves the row
+        $given = $this->award('Given');
+        $this->w->fx->insert('awards', ['kingdomaward_id' => $given, 'mundane_id' => $this->w->member, 'kingdom_id' => $this->w->kingdom, 'award_id' => $this->awardDefinition()]);
+        $recommended = $this->award('Recommended');
+        $this->w->fx->insert('recommendations', ['kingdomaward_id' => $recommended, 'mundane_id' => $this->w->member, 'award_id' => $this->awardDefinition()]);
+        $courted = $this->award('Courted');
+        $this->w->fx->insert('court_award', ['kingdomaward_id' => $courted, 'mundane_id' => $this->w->member, 'award_id' => $this->awardDefinition()]);
+        foreach ([$given, $recommended, $courted] as $id) {
+            $r = $this->deleteAward($this->w->kingdom, $id);
+            $this->assertProblem($r, 409, 'conflict');
+            $this->assertSame(1, $this->w->count('kingdomaward', 'kingdomaward_id = ?', [$id]));
+        }
+    }
+
+    public function testDeleteAwardTenancyAndAuthority(): void
+    {
+        $mine = $this->award('Keep');
+        $foreign = $this->award('Foreign Keep', $this->w->other);
+        $this->assertProblem($this->deleteAward($this->w->kingdom, $foreign), 404, 'not_found');
+        $this->assertProblem($this->deleteAward($this->w->other, $mine, ['actor' => $this->w->far]), 404, 'not_found');
+        foreach ([$this->w->edit, $this->w->far, $this->w->stranger, $this->w->member] as $actor) {
+            $this->assertProblem($this->deleteAward($this->w->kingdom, $mine, ['actor' => $actor]), 403, 'forbidden');
+        }
+        $this->assertProblem($this->deleteAward($this->w->kingdom, $mine, ['actor' => $this->w->admin]), 403, 'insufficient_scope');
+        $this->assertSame(2, $this->w->count('kingdomaward', 'kingdomaward_id IN (?, ?)', [$mine, $foreign]));
+        $this->assertSame(204, $this->deleteAward($this->w->kingdom, $mine, ['actor' => $this->w->admin, 'key' => self::ADMIN_KEY])->status);
+    }
+
     /** Replaces the Memcached client behind Ghettocache with one that counts flushes and remembers busted keys. */
     private function spyMemcache(): object
     {
