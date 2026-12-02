@@ -24,7 +24,7 @@ use Ork\Api\V2\Support\PlayerModerationState;
  *     P3-21) or over the destination park. Either end is enough, exactly as `Player::MovePlayer` and the website
  *     (the user's decision of 2026-10-04 recorded there; orchestrator ruling on W-02).
  *
- * Both go through `ApiDataPlayerModeration` (merge: the source-grant refusal of P3-25d and the status map; move: the
+ * Both go through `ApiDataPlayerModeration` (merge: the source-authority refusal of P3-25d: grants, officer seats, owned events and the status map; move: the
  * `Waivered` reset and the roster busts). Domain request keys sent (P3-12): `Token`, `FromMundaneId`, `ToMundaneId`;
  * `Token`, `MundaneId`, `ParkId`, `Waivered` (always 0).
  */
@@ -47,8 +47,8 @@ final class PlayerModerationTransfersWriteResource
         description: 'Moves every record of `from_player_id` (attendance, awards, notes, dues, units, recommendations, grants and the '
             . 'rest) to the path player and deletes the duplicate, then returns both ids. Officers with edit authority over both '
             . 'players may call it; the ORK then requires park edit authority when both share a park, kingdom edit authority '
-            . 'when they share a kingdom, and an ORK admin across kingdoms (403 otherwise). A duplicate that holds officer or '
-            . 'other authorization grants is refused with 409 unless the caller is an ORK admin (stricter than the website). '
+            . 'when they share a kingdom, and an ORK admin across kingdoms (403 otherwise). A duplicate that holds any authorization '
+            . 'grant or officer seat, or owns an event, is refused with 409 unless the caller is an ORK admin (stricter than the website). '
             . 'Two Legends merge only for someone who may manage both; a Legend and a non-Legend never (403). Not transactional: '
             . 'the ORK rewrites about thirty tables in turn. Requires an `Idempotency-Key`, so a retry sent while the first request '
             . 'still runs is `409 idempotency_in_progress`; once the merge went through, the duplicate no longer exists and any '

@@ -62,11 +62,107 @@ class ApiDataPlayerModeration extends Ork3
     }
 
     /**
+     * `Report::SetPlayerActiveStatus` (standard flat result; the domain busts its own caches), after the
+     * `authority_covered` guard (orchestrator ruling on W-02: retiring another player who holds authority the actor does
+     * not hold or cover is 403).
+     */
+    public function set_active(int $player_id, bool $active, int $actor_id, string $token): array
+    {
+        if (!$this->authority_covered($actor_id, $player_id)) {
+            return self::uncovered();
+        }
+        return self::flat((new Report())->SetPlayerActiveStatus([
+            'Token' => $token,
+            'MundaneId' => $player_id,
+            'Active' => $active ? 1 : 0,
+        ]));
+    }
+
+    /** `Player::SetBan` (standard flat result), after the `authority_covered` guard. */
+    public function set_ban(int $player_id, bool $banned, int $actor_id, string $token): array
+    {
+        if (!$this->authority_covered($actor_id, $player_id)) {
+            return self::uncovered();
+        }
+        return self::flat((new Player())->SetBan([
+            'Token' => $token,
+            'MundaneId' => $player_id,
+            'Banned' => $banned ? 1 : 0,
+        ]));
+    }
+
+    /**
+     * Whether every authority the target player holds is held or covered by the actor (orchestrator ruling on W-02,
+     * shared with W-01): moderation of ANOTHER player (suspension, ban, restriction, deactivation) is refused when the
+     * target holds a grant or an officer seat beyond the actor's, so a kingdom officer cannot suspend a global admin and
+     * lock them out of the ORK, nor a park officer retire their own Monarch.
+     *   - the actor is the target: true (self-service is the route policy's business);
+     *   - each `ork_authorization` row of the target: a global-admin row (no scope) needs the actor to be a global admin;
+     *     a scoped row needs `HasAuthority(actor, <its scope>, <its id>, <its role>)`;
+     *   - each `ork_officer` seat of the target: `HasAuthority(actor, Park|Kingdom, <seat org>, create)` (a seat moves
+     *     its org's create grant, P3-28b).
+     * Checks run on `Ork3::$Lib->authorization`, which is the masked instance on an API write (U-P3-2): an admin
+     * covers everything only through a key with `admin:write`.
+     */
+    public function authority_covered(int $actor_id, int $target_id): bool
+    {
+        if ($actor_id > 0 && $actor_id === $target_id) {
+            return true;
+        }
+        $auth = Ork3::$Lib->authorization;
+        $this->db->Clear();
+        $this->db->mid = $target_id;
+        $rs = $this->db->DataSet('SELECT park_id, kingdom_id, event_id, unit_id, role FROM ' . DB_PREFIX . 'authorization WHERE mundane_id = :mid');
+        $this->check($rs, 'authority_covered');
+        $grants = [];
+        while ($rs && $rs->Next()) {
+            $grants[] = $rs->CurrentFieldSet();
+        }
+        foreach ($grants as $g) {
+            $role = (string)$g['role'];
+            if ((int)$g['park_id'] > 0) {
+                $ok = $auth->HasAuthority($actor_id, AUTH_PARK, (int)$g['park_id'], $role);
+            } elseif ((int)$g['kingdom_id'] > 0) {
+                $ok = $auth->HasAuthority($actor_id, AUTH_KINGDOM, (int)$g['kingdom_id'], $role);
+            } elseif ((int)$g['event_id'] > 0) {
+                $ok = $auth->HasAuthority($actor_id, AUTH_EVENT, (int)$g['event_id'], $role);
+            } elseif ((int)$g['unit_id'] > 0) {
+                $ok = $auth->HasAuthority($actor_id, AUTH_UNIT, (int)$g['unit_id'], $role);
+            } else {
+                $ok = $auth->HasAuthority($actor_id, AUTH_ADMIN, 0, AUTH_ADMIN);
+            }
+            if (!$ok) {
+                return false;
+            }
+        }
+        $this->db->Clear();
+        $this->db->mid = $target_id;
+        $rs = $this->db->DataSet('SELECT park_id, kingdom_id FROM ' . DB_PREFIX . 'officer WHERE mundane_id = :mid');
+        $this->check($rs, 'authority_covered');
+        $seats = [];
+        while ($rs && $rs->Next()) {
+            $seats[] = $rs->CurrentFieldSet();
+        }
+        foreach ($seats as $seat) {
+            $ok = (int)$seat['park_id'] > 0
+                ? $auth->HasAuthority($actor_id, AUTH_PARK, (int)$seat['park_id'], AUTH_CREATE)
+                : $auth->HasAuthority($actor_id, AUTH_KINGDOM, (int)$seat['kingdom_id'], AUTH_CREATE);
+            if (!$ok) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * `Player::SetRestriction`, then the roster and profile busts the website's `update_player` does after a
      * restriction change (a restricted player must stop matching by real name in roster searches at once).
      */
-    public function set_restriction(int $player_id, bool $restricted, string $token): array
+    public function set_restriction(int $player_id, bool $restricted, int $actor_id, string $token): array
     {
+        if (!$this->authority_covered($actor_id, $player_id)) {
+            return self::uncovered();
+        }
         $r = (new Player())->SetRestriction([
             'Token' => $token,
             'MundaneId' => $player_id,
@@ -81,10 +177,12 @@ class ApiDataPlayerModeration extends Ork3
 
     /**
      * `Player::SetPlayerSuspension` with the actor fields filled on the server (P3-25a, P3-10):
-     *   - `SuspendedById` through `InferSuspendedById` with the actor: a new suspension names the actor; an edit of a
-     *     standing suspension keeps whoever suspended (the website's KingdomAjax rule);
-     *   - `SuspendedAt` is the server date for a new suspension, and the standing start for an edit (the website's
-     *     form posts the existing start back on an edit).
+     *   - a suspension is STANDING when it is set and its end is empty or not yet past by the database clock;
+     *   - `SuspendedById`: a new suspension (or one replacing an expired one) names the actor; an edit of a standing
+     *     suspension keeps whoever suspended (`InferSuspendedById`, the website's KingdomAjax rule);
+     *   - `SuspendedAt`: `CURDATE()` for a new suspension, the standing start for an edit;
+     *   - `SuspensionPropagates`: as sent; an edit that omits it keeps the standing value.
+     * Refused with 5 (403) when the target holds authority the actor does not cover (`authority_covered`).
      * The domain answers `null` on success (P3-06), mapped to 0 here. Afterwards the roster and profile busts of the
      * website's `suspend_player`.
      *
@@ -95,6 +193,9 @@ class ApiDataPlayerModeration extends Ork3
         $current = $this->moderation_state($player_id);
         if ($current === null) {
             return ['Status' => -1, 'Error' => 'Not found', 'Detail' => null];
+        }
+        if (!$this->authority_covered($actor_id, $player_id)) {
+            return self::uncovered();
         }
         $until = (string)($in['suspended_until'] ?? '');
         if ($in['suspended'] && $until !== '' && $this->before_today($until)) {
@@ -108,15 +209,29 @@ class ApiDataPlayerModeration extends Ork3
             'Suspended' => (bool)$in['suspended'],
         ];
         if ($in['suspended']) {
-            $byId = $player->InferSuspendedById($player_id, 0, $actor_id);
-            $request['SuspendedById'] = $byId > 0 ? $byId : null; // null: yapo leaves the stored value as it is
-            $standing = $current['suspended'] && preg_match('/^\d{4}-\d{2}-\d{2}$/', $current['suspended_at']) === 1 && $current['suspended_at'] !== '0000-00-00';
-            $request['SuspendedAt'] = $standing ? $current['suspended_at'] : date('Y-m-d');
+            $today = $this->db_today();
+            // Standing = suspended and not yet expired by the database clock. An expired suspension is cleared by the
+            // domain's _ClearSuspensions before it writes, so a new one then names this actor and starts today.
+            $curUntil = $current['suspended_until'];
+            $standing = $current['suspended']
+                && (preg_match('/^\d{4}-\d{2}-\d{2}$/', $curUntil) !== 1 || $curUntil === '0000-00-00' || $curUntil >= $today);
+            if ($standing) {
+                $byId = $player->InferSuspendedById($player_id, 0, $actor_id); // the standing officer (0 when none recorded)
+                $request['SuspendedById'] = $byId > 0 ? $byId : null; // null: yapo leaves the stored value as it is
+                $at = $current['suspended_at'];
+                $request['SuspendedAt'] = preg_match('/^\d{4}-\d{2}-\d{2}$/', $at) === 1 && $at !== '0000-00-00' ? $at : $today;
+            } else {
+                $request['SuspendedById'] = $actor_id;
+                $request['SuspendedAt'] = $today;
+            }
             // '' clears (the website sends the trimmed form value, '' for "none")
             $request['SuspendedUntil'] = $until;
             $request['Suspension'] = (string)($in['reason'] ?? '');
             if (isset($in['propagates'])) {
                 $request['SuspensionPropagates'] = $in['propagates'] ? 1 : 0;
+            } elseif ($standing) {
+                // an edit that does not name the scope keeps the standing one (the domain would default it to 1)
+                $request['SuspensionPropagates'] = $current['suspension_propagates'] ? 1 : 0;
             }
         }
         $r = $player->SetPlayerSuspension($request);
@@ -221,9 +336,11 @@ class ApiDataPlayerModeration extends Ork3
     /**
      * `Player::MergePlayer` of `$from_id` into `$to_id` (P3-25d). Before the domain runs:
      *   - the source must still exist, else 3 (409; a retry after a merge that went through);
-     *   - the source must hold no `ork_authorization` row, unless the actor is a global admin, else 3 (409):
-     *     `MergePlayer` moves every grant of the source to the survivor and checks only the destination's scope, so
-     *     without this a park officer could merge a Monarch's account into another and inherit its grants.
+     *   - the source must hold no authority, unless the actor is a global admin, else 3 (409): no `ork_authorization`
+     *     row, no `ork_officer` seat (QualTest, Court and recommendation visibility read seats) and no owned
+     *     `ork_event` (ownership gives AUTH_EVENT). `MergePlayer` moves all three to the survivor and checks only the
+     *     destination's scope, so without this a park officer could merge a Monarch's (or another kingdom's GMR's)
+     *     account into another and inherit its authority.
      *     **Stricter than the website.** The admin check is the masked `Ork3::$Lib->authorization` (U-P3-2): an admin
      *     without `admin:write` counts as a non-admin here too.
      * The domain's `ProcessingError` (3, "memories could not be moved") is an internal failure, mapped to 1 (500), not
@@ -235,13 +352,11 @@ class ApiDataPlayerModeration extends Ork3
         if ($this->moderation_state($from_id) === null) {
             return ['Status' => 3, 'Error' => 'Conflict', 'Detail' => 'The source player no longer exists.'];
         }
-        $this->db->Clear();
-        $this->db->mid = $from_id;
-        $rs = $this->db->DataSet('SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'authorization WHERE mundane_id = :mid');
-        $this->check($rs, 'merge_player');
-        $grants = $rs && $rs->Next() ? (int)$rs->n : 0;
-        if ($grants > 0 && !Ork3::$Lib->authorization->HasAuthority($actor_id, AUTH_ADMIN, 0, AUTH_ADMIN)) {
-            return ['Status' => 3, 'Error' => 'Conflict', 'Detail' => 'The source player holds authorization grants; only an ORK admin may merge them.'];
+        if (!Ork3::$Lib->authorization->HasAuthority($actor_id, AUTH_ADMIN, 0, AUTH_ADMIN)) {
+            $held = $this->authority_held($from_id);
+            if ($held !== null) {
+                return ['Status' => 3, 'Error' => 'Conflict', 'Detail' => 'The source player holds ' . $held . '; only an ORK admin may merge them.'];
+            }
         }
         $player = new Player();
         $player->bustRosterCachesForPlayer($from_id);
@@ -278,6 +393,46 @@ class ApiDataPlayerModeration extends Ork3
             $this->bust($player_id);
         }
         return $r;
+    }
+
+    /** What authority the player holds, as a phrase for the 409 detail, or null when none (merge guard, P3-25d). */
+    private function authority_held(int $player_id): ?string
+    {
+        $this->db->Clear();
+        $this->db->mid = $player_id;
+        $this->db->mid2 = $player_id;
+        $this->db->mid3 = $player_id;
+        $rs = $this->db->DataSet(
+            'SELECT (SELECT COUNT(*) FROM ' . DB_PREFIX . 'authorization WHERE mundane_id = :mid) AS grants,'
+            . ' (SELECT COUNT(*) FROM ' . DB_PREFIX . 'officer WHERE mundane_id = :mid2) AS seats,'
+            . ' (SELECT COUNT(*) FROM ' . DB_PREFIX . 'event WHERE mundane_id = :mid3) AS events'
+        );
+        $this->check($rs, 'authority_held');
+        if (!$rs || !$rs->Next()) {
+            return null;
+        }
+        if ((int)$rs->grants > 0) {
+            return 'authorization grants';
+        }
+        if ((int)$rs->seats > 0) {
+            return 'an officer seat';
+        }
+        return (int)$rs->events > 0 ? 'event ownership' : null;
+    }
+
+    /** Today by the database clock (`Y-m-d`), the clock `_ClearSuspensions` compares with. */
+    private function db_today(): string
+    {
+        $this->db->Clear();
+        $rs = $this->db->DataSet('SELECT CURDATE() AS d');
+        $this->check($rs, 'db_today');
+        return $rs && $rs->Next() ? substr((string)$rs->d, 0, 10) : date('Y-m-d');
+    }
+
+    /** Status 5 for a target whose authority the actor does not cover. */
+    private static function uncovered(): array
+    {
+        return ['Status' => 5, 'Error' => 'Not authorized', 'Detail' => 'The player holds authority you do not hold.'];
     }
 
     /** Whether a Y-m-d date is before today by the database clock (the clock `_ClearSuspensions` compares with). */

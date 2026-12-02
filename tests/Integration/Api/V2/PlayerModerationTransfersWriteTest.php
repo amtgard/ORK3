@@ -134,6 +134,61 @@ final class PlayerModerationTransfersWriteTest extends ApiTestCase
         $this->assertSame(1, $this->grantsOf($this->w->target), 'the grant moved to the survivor');
     }
 
+    public function testASourceHoldingAnOfficerSeatIsRefused(): void
+    {
+        // cross-kingdom GMR: homed in kingdom A, seated as kingdom B's GMR, with no ork_authorization row at all
+        $gmr = $this->w->player($this->w->kA, $this->w->parkA);
+        $seat = $this->w->fx->insert('officer', ['kingdom_id' => $this->w->kB, 'park_id' => 0, 'mundane_id' => $gmr, 'role' => 'GMR', 'system' => 0, 'authorization_id' => 0]);
+        $r = $this->merge($this->w->target, $gmr, $this->w->parkEdit);
+        $this->assertProblem($r, 409, 'conflict');
+        $this->assertStringContainsString('officer seat', (string) $this->json($r)['detail']);
+        $this->assertTrue($this->exists($gmr));
+        $holder = fn (): int => (int) $this->pdo->query('SELECT mundane_id FROM ' . DB_PREFIX . 'officer WHERE officer_id = ' . (int) $seat)->fetchColumn();
+        $this->assertSame($gmr, $holder(), 'the seat did not move');
+
+        $r = $this->merge($this->w->target, $gmr, $this->w->admin, $this->adminKey());
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame($this->w->target, $holder(), 'an admin may merge it; the seat moves to the survivor');
+    }
+
+    public function testASourceOwningAnEventIsRefused(): void
+    {
+        $owner = $this->w->player($this->w->kA, $this->w->parkA);
+        $event = $this->w->fx->insert('event', ['kingdom_id' => $this->w->kB, 'park_id' => $this->w->parkB, 'mundane_id' => $owner, 'unit_id' => 0, 'name' => 'W02 merge guard event']);
+        $r = $this->merge($this->w->target, $owner, $this->w->parkEdit);
+        $this->assertProblem($r, 409, 'conflict');
+        $this->assertStringContainsString('event ownership', (string) $this->json($r)['detail']);
+        $this->assertTrue($this->exists($owner));
+        $this->assertFalse((bool) \Ork3::$Lib->authorization->HasAuthority($this->w->target, AUTH_EVENT, $event, AUTH_EDIT), 'the survivor gained nothing');
+
+        $r = $this->merge($this->w->target, $owner, $this->w->admin, $this->adminKey());
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame($this->w->target, (int) $this->pdo->query('SELECT mundane_id FROM ' . DB_PREFIX . 'event WHERE event_id = ' . (int) $event)->fetchColumn());
+    }
+
+    public function testMergeMovesTheDuplicatesRecords(): void
+    {
+        $dup = $this->w->player($this->w->kA, $this->w->parkA);
+        $class = (int) $this->pdo->query('SELECT class_id FROM ' . DB_PREFIX . 'class WHERE active = 1 ORDER BY class_id LIMIT 1')->fetchColumn();
+        $award = $this->w->fx->insert('awards', ['mundane_id' => $dup, 'date' => '2025-05-05', 'custom_name' => 'W02 merge award', 'entered_at' => '2025-05-05 10:00:00']);
+        $att = $this->w->fx->insert('attendance', ['mundane_id' => $dup, 'class_id' => $class, 'date' => '2024-03-03', 'park_id' => $this->w->parkA, 'kingdom_id' => $this->w->kA, 'credits' => 1, 'entered_at' => '2024-03-03 10:00:00']);
+        $dues = $this->w->fx->insert('dues', ['mundane_id' => $dup, 'kingdom_id' => $this->w->kA, 'park_id' => $this->w->parkA, 'terms' => 1]);
+        $this->w->fx->insert('class_reconciliation', ['mundane_id' => $dup, 'class_id' => $class, 'reconciled' => 7]);
+        $unit = $this->w->fx->insert('unit', ['name' => 'W02 merge unit', 'description' => '', 'history' => '', 'url' => '']);
+        $member = $this->w->fx->insert('unit_mundane', ['unit_id' => $unit, 'mundane_id' => $dup, 'title' => '']);
+
+        $r = $this->merge($this->w->target, $dup, $this->w->parkEdit);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $owner = fn (string $table, string $pk, int $id): int => (int) $this->pdo->query('SELECT mundane_id FROM ' . DB_PREFIX . $table . ' WHERE ' . $pk . ' = ' . $id)->fetchColumn();
+        $this->assertSame($this->w->target, $owner('awards', 'awards_id', $award));
+        $this->assertSame($this->w->target, $owner('attendance', 'attendance_id', $att));
+        $this->assertSame($this->w->target, $owner('dues', 'dues_id', $dues));
+        $this->assertSame($this->w->target, $owner('unit_mundane', 'unit_mundane_id', $member));
+        $st = $this->pdo->prepare('SELECT reconciled FROM ' . DB_PREFIX . 'class_reconciliation WHERE mundane_id = ? AND class_id = ?');
+        $st->execute([$this->w->target, $class]);
+        $this->assertSame(7, (int) $st->fetchColumn(), 'reconciled credits move to the survivor');
+    }
+
     public function testAnAdminWhoAlsoOfficersBothSidesStillNeedsAdminWriteForGrants(): void
     {
         // a park officer who is also an ORK admin, on a publishable key: the policy passes on the park grant, but the

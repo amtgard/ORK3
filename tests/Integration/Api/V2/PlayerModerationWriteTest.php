@@ -143,7 +143,7 @@ final class PlayerModerationWriteTest extends ApiTestCase
         $this->assertSame($until, $data['suspended_until']);
         $this->assertSame('Conduct', $data['suspension_reason']);
         $this->assertFalse($data['propagates']);
-        $this->assertSame(date('Y-m-d'), $data['suspended_at'], 'the server date (the website writes PHP\'s date too)');
+        $this->assertSame($this->dbDate(), $data['suspended_at'], 'today by the database clock');
         $this->assertSame($this->w->kingdomEdit, (int) $this->w->column($this->w->target, 'suspended_by_id'));
         $this->assertNotEmpty($this->w->dangerAudit('Player', $this->w->target, 'Player::SetPlayerSuspension'));
 
@@ -156,7 +156,7 @@ final class PlayerModerationWriteTest extends ApiTestCase
         $data = $this->json($r)['data'];
         $this->assertSame($this->dbDate(-3), $data['suspended_at']);
         $this->assertNull($data['suspended_until'], 'indefinite when no end is sent');
-        $this->assertTrue($data['propagates'], 'the default');
+        $this->assertFalse($data['propagates'], 'an edit that omits it keeps the standing scope');
         $this->assertSame($this->w->kingdomEdit, (int) $this->w->column($this->w->target, 'suspended_by_id'));
 
         // lifted
@@ -165,6 +165,78 @@ final class PlayerModerationWriteTest extends ApiTestCase
         $this->assertSame(['suspended' => false, 'suspended_until' => null, 'suspended_at' => null, 'suspension_reason' => null, 'propagates' => null], $this->json($r)['data']);
         $this->assertSame(0, (int) $this->w->column($this->w->target, 'suspended'));
         $this->assertNull($this->w->column($this->w->target, 'suspended_by_id'));
+    }
+
+    public function testAnExpiredSuspensionIsReplacedInTheNewOfficersName(): void
+    {
+        $old = $this->w->player($this->w->kA, $this->w->parkA);
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'mundane SET suspended = 1, suspended_by_id = ?, suspended_at = ?, suspended_until = ? WHERE mundane_id = ?')
+            ->execute([$old, $this->dbDate(-60), $this->dbDate(-2), $this->w->target]);
+        $r = $this->put('suspension', $this->w->target, ['suspended' => true, 'reason' => 'New'], $this->w->kingdomEdit);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame($this->dbDate(), $this->json($r)['data']['suspended_at'], 'a new suspension starts today');
+        $this->assertSame($this->w->kingdomEdit, (int) $this->w->column($this->w->target, 'suspended_by_id'), 'and names the new officer');
+    }
+
+    public function testAnEditWithoutPropagatesKeepsTheStandingScope(): void
+    {
+        $this->put('suspension', $this->w->target, ['suspended' => true, 'propagates' => false], $this->w->kingdomEdit);
+        $r = $this->put('suspension', $this->w->target, ['suspended' => true, 'suspended_until' => $this->dbDate(10)], $this->w->kingdomEdit);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertFalse($this->json($r)['data']['propagates']);
+        $this->assertSame(0, (int) $this->w->column($this->w->target, 'suspension_propagates'));
+    }
+
+    // -- target authority (orchestrator ruling) ------------------------------------------------------------------
+
+    public function testAGlobalAdminTargetNeedsAnAdmin(): void
+    {
+        $adm = $this->w->player($this->w->kA, $this->w->parkA);
+        $this->w->grant($adm, [], 'admin');
+        $this->assertProblem($this->put('suspension', $adm, ['suspended' => true], $this->w->kingdomEdit), 403, 'forbidden');
+        $this->assertProblem($this->put('restriction', $adm, ['restricted' => true], $this->w->parkEdit), 403, 'forbidden');
+        $this->assertProblem($this->put('active', $adm, ['active' => false], $this->w->kingdomEdit), 403, 'forbidden');
+        $this->assertSame(0, (int) $this->w->column($adm, 'suspended'));
+        $this->assertSame(0, (int) $this->w->column($adm, 'restricted'));
+        $this->assertSame(1, (int) $this->w->column($adm, 'active'));
+
+        $r = $this->put('suspension', $adm, ['suspended' => true], $this->w->admin, $this->adminKey());
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame(1, (int) $this->w->column($adm, 'suspended'));
+    }
+
+    public function testATargetWithAuthorityBeyondTheActorIsRefused(): void
+    {
+        // parkCreate holds park A create: a park edit officer and a kingdom edit officer do not cover it
+        $this->assertProblem($this->put('restriction', $this->w->parkCreate, ['restricted' => true], $this->w->parkEdit), 403, 'forbidden');
+        $this->assertProblem($this->put('suspension', $this->w->parkCreate, ['suspended' => true], $this->w->kingdomEdit), 403, 'forbidden');
+        $this->assertSame(0, (int) $this->w->column($this->w->parkCreate, 'restricted'));
+        $this->assertSame(0, (int) $this->w->column($this->w->parkCreate, 'suspended'));
+        // a kingdom create officer covers it
+        $kc = $this->w->player($this->w->kA, $this->w->parkA);
+        $this->w->grant($kc, ['kingdom_id' => $this->w->kA], 'create');
+        $this->assertSame(200, $this->put('suspension', $this->w->parkCreate, ['suspended' => true], $kc)->status);
+
+        // an officer seat with no grant row (a kingdom GMR) counts too
+        $gmr = $this->w->player($this->w->kA, $this->w->parkA);
+        $this->w->fx->insert('officer', ['kingdom_id' => $this->w->kA, 'park_id' => 0, 'mundane_id' => $gmr, 'role' => 'GMR', 'system' => 0, 'authorization_id' => 0]);
+        $this->assertProblem($this->put('suspension', $gmr, ['suspended' => true], $this->w->kingdomEdit), 403, 'forbidden');
+        $this->assertSame(200, $this->put('suspension', $gmr, ['suspended' => true], $kc)->status);
+    }
+
+    public function testAnOfficerMayChangeTheirOwnRecord(): void
+    {
+        $r = $this->put('restriction', $this->w->parkEdit, ['restricted' => true], $this->w->parkEdit);
+        $this->assertSame(200, $r->status, (string) $r->body);
+    }
+
+    public function testAPlainWriteIsAudited(): void
+    {
+        $this->put('restriction', $this->w->target, ['restricted' => true], $this->w->parkEdit);
+        $rows = $this->auditRows($this->lastRequest->requestId);
+        $this->assertSame(['request.write'], array_column($rows, 'event'));
+        $this->assertSame('setPlayerRestriction', $rows[0]['operation']);
+        $this->assertSame($this->w->parkEdit, (int) $rows[0]['actor_mundane_id']);
     }
 
     public function testSuspensionRefusalsAre404(): void

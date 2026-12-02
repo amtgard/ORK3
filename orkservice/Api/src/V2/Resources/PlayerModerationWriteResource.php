@@ -22,9 +22,13 @@ use Ork\Api\V2\Support\Values;
  * `ApiDataPlayerModeration::moderation_state` (a bound primary-key read, never a cached getter; P3-14), presented
  * with the player as Subject so the tiers are the profile's (J-5).
  *
+ * Target authority (orchestrator ruling on W-02): every route here refuses with 403 a change to ANOTHER player who holds
+ * a grant or officer seat the actor does not hold or cover (`ApiDataPlayerModeration::authority_covered`); a global-admin
+ * target only for an admin through `admin:write`. Stricter than the website.
+ *
  * Domain calls and the status map (P3-06):
- *   - `Report::SetPlayerActiveStatus` and `Player::SetBan` answer the standard FLAT vocabulary, unwrapped here with
- *     `DomainResult::flat` (4 → 422, 5 → 403);
+ *   - `Report::SetPlayerActiveStatus` and `Player::SetBan` answer the standard FLAT vocabulary, through
+ *     `ApiDataPlayerModeration::set_active` / `set_ban` for the target-authority guard (4 → 422, 5 → 403);
  *   - `Player::SetRestriction` goes through `ApiDataPlayerModeration::set_restriction` (flat; adds the roster and
  *     profile busts the website's model does);
  *   - `Player::SetPlayerSuspension` answers `null` on success, so it goes through
@@ -50,7 +54,7 @@ final class PlayerModerationWriteResource
         description: 'Retires the player (`active: false`) or makes them active again, and returns the flag read back. Officers with '
             . 'edit authority over the player\'s home park may call it, but the change itself needs park create authority over '
             . 'that park or kingdom edit authority (the website\'s rule): an edit-only park officer gets 403 from the ORK. A Legend\'s '
-            . 'active flag is fixed (403). An ORK admin acts through a secret key with `admin:write`.' . self::REPORT_LAG,
+            . 'active flag is fixed (403). A player who holds a grant or officer seat the caller does not hold or cover can only be changed by someone who does (403; a global admin only by an admin). An ORK admin acts through a secret key with `admin:write`.' . self::REPORT_LAG,
         tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
@@ -70,11 +74,12 @@ final class PlayerModerationWriteResource
         $playerId = $request->params['player_id'];
         // FLAT; the domain needs park create or kingdom edit (stricter than the policy, P3-20) and busts the profile
         // and status-reconciliation caches itself.
-        DomainResult::flat($ctx->domain(\Report::class)->SetPlayerActiveStatus([
-            'Token' => $ctx->token(),
-            'MundaneId' => $playerId,
-            'Active' => $request->input['body']['active'] ? 1 : 0,
-        ]))->orThrow();
+        DomainResult::flat($ctx->domain(\ApiDataPlayerModeration::class)->set_active(
+            $playerId,
+            $request->input['body']['active'] === true,
+            $ctx->actorId(),
+            $ctx->token()
+        ))->orThrow();
 
         return Result::ok(['active' => PlayerModerationState::read($ctx, $playerId)['active']], 'PlayerActiveState', Subject::player($playerId));
     }
@@ -85,7 +90,7 @@ final class PlayerModerationWriteResource
         summary: 'Set whether a player\'s real name is restricted',
         description: 'Restricts (or lifts the restriction on) the visibility of the player\'s real name and email, and returns the flag '
             . 'read back. Officers with edit authority over the player\'s home park or its kingdom may call it; a Legend\'s record '
-            . 'can only be changed by those who may manage it (403 otherwise). Rosters reflect the change at once. An ORK admin '
+            . 'can only be changed by those who may manage it (403 otherwise). A player who holds a grant or officer seat the caller does not hold or cover is 403 (a global admin only by an admin). Rosters reflect the change at once. An ORK admin '
             . 'acts through a secret key with `admin:write`.',
         tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
@@ -107,6 +112,7 @@ final class PlayerModerationWriteResource
         DomainResult::flat($ctx->domain(\ApiDataPlayerModeration::class)->set_restriction(
             $playerId,
             $request->input['body']['restricted'] === true,
+            $ctx->actorId(),
             $ctx->token()
         ))->orThrow();
 
@@ -119,9 +125,10 @@ final class PlayerModerationWriteResource
         summary: 'Suspend a player, change or lift a suspension',
         description: 'Sets the player\'s suspension (`suspended: true` with an optional last day, reason and scope) or lifts it '
             . '(`suspended: false`, nothing else), and returns the suspension read back. The suspending officer is the signed-in '
-            . 'player and the start is today; changing a standing suspension keeps its original officer and start. Officers with '
+            . 'player and the start is today; changing a standing (not yet expired) suspension keeps its original officer and start. Officers with '
             . 'edit authority over the player\'s kingdom may call it; any other caller gets 404 (the kingdom is resolved from the '
-            . 'player). An ORK admin acts through a secret key with `admin:write`.' . self::REPORT_LAG,
+            . 'player). A player who holds a grant or officer seat the caller does not hold or cover is 403 (a global admin only by an '
+            . 'admin). An edit that omits `propagates` keeps the standing scope. An ORK admin acts through a secret key with `admin:write`.' . self::REPORT_LAG,
         tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
@@ -193,11 +200,12 @@ final class PlayerModerationWriteResource
         $playerId = $request->params['player_id'];
         // The admin policy reads no player: check existence here (404), so SetBan's InvalidParameter never stands for it.
         Exists::player($ctx, $playerId);
-        DomainResult::flat($ctx->domain(\Player::class)->SetBan([
-            'Token' => $ctx->token(),
-            'MundaneId' => $playerId,
-            'Banned' => $request->input['body']['banned'] ? 1 : 0,
-        ]))->orThrow();
+        DomainResult::flat($ctx->domain(\ApiDataPlayerModeration::class)->set_ban(
+            $playerId,
+            $request->input['body']['banned'] === true,
+            $ctx->actorId(),
+            $ctx->token()
+        ))->orThrow();
 
         return Result::ok(['banned' => PlayerModerationState::read($ctx, $playerId)['banned']], 'PlayerBanState', Subject::player($playerId));
     }
