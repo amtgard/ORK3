@@ -63,7 +63,7 @@ When the derivation is awkward the task proposes an id in its PR; the orchestrat
 | `{player_id}`, `{kingdom_id}`, `{park_id}`, `{unit_id}`, `{event_id}`, `{court_id}`, `{line_id}`, `{artisan_id}`, `{milestone_id}`, `{dues_id}`, `{park_day_id}`, `{kingdom_award_id}`, `{award_id}`, `{notification_id}`, `{granter_id}`, `{second_id}`, `{staff_id}` | unchanged | integer ids |
 | `{occ}` | `occurrence_id` | `event_calendardetail_id` |
 | `{rec_id}` | `recommendation_id` | |
-| `{awards_id}` | `player_award_id` | a row of `ork_awards` |
+| `{player_award_id}` | `player_award_id` | a row of `ork_awards` |
 | `{note_id}` under `/players` | `note_id` | under `/courts` it is `court_note_id` |
 | `{item_id}` under `…/schedule` | `schedule_item_id` | under `/calendar-items` it is `calendar_item_id` |
 | `{member_id}` under `/units` | `unit_member_id` | |
@@ -156,11 +156,11 @@ When the derivation is awkward the task proposes an id in its PR; the orchestrat
 | GET `/players/{player_id}/awards` | players:read | key | pg. new query. Vis P incl. note (shown on the public profile). Revoked rows with a recipient (`mundane_id > 0`) are listed, as on the website (R-09 ruling); revocation detail is on `/awards/revoked`. Item id `player_award_id` (CL-REN). ← Player/AwardsForPlayer, Search/PlayerAward |
 | GET `/players/{player_id}/awards/revoked` | players:sensitive | player.officer (website shows revocations only to park officers; orchestrator ruling after R-09 review) | `GetRevokedAwardsForPlayer` |
 | POST `/players/{player_id}/awards` | awards:write | player.officer(create) | `AddAward`. Read the FLAT status. Idempotency required. ← Player/AddAward |
-| PATCH `/players/{player_id}/awards/{awards_id}` | awards:write | player.officer(create) | `UpdateAward` |
-| DELETE `/players/{player_id}/awards/{awards_id}` | awards:write | player.officer(create) | `RemoveAward` |
-| PUT `/players/{player_id}/awards/{awards_id}/revocation` | awards:write | player.officer(create) | `RevokeAward`; DELETE = `ReactivateAward` |
+| PATCH `/players/{player_id}/awards/{player_award_id}` | awards:write | player.officer(create) | `UpdateAward` |
+| DELETE `/players/{player_id}/awards/{player_award_id}` | awards:write | player.officer(create) | `RemoveAward` |
+| PUT `/players/{player_id}/awards/{player_award_id}/revocation` | awards:write | player.officer(create) | `RevokeAward`; DELETE = `ReactivateAward` |
 | POST `/players/{player_id}/awards/revocations` | awards:write | player.officer(edit) | `RevokeAllAwards`. Requires `?confirm=true` (P3-17); no awards → 200 `{revoked: 0}` |
-| PUT `/players/{player_id}/awards/{awards_id}/reconciliation` | awards:write | player.officer(edit) | `ReconcileAward` |
+| PUT `/players/{player_id}/awards/{player_award_id}/reconciliation` | awards:write | player.officer(edit) | `ReconcileAward` |
 | GET `/players/{player_id}/awards/reconciliation` | awards:write | player.officer(edit) | `GetReconcilePageData` |
 | GET `/players/{player_id}/classes` | players:read | key | `GetPlayerClasses`. cache 60 (keyless not allowed). ← Player/GetPlayerClasses |
 | PUT `/players/{player_id}/classes/reconciled-credits` | players:write | player.officer(edit) | `SetPlayerReconciledCredits` |
