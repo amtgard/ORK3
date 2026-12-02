@@ -22759,6 +22759,822 @@ return [
             'member_since',
         ],
     ],
+    'ScheduleBatchInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'ops' => [
+                'type' => 'array',
+                'nullable' => false,
+                'minItems' => 1,
+                'maxItems' => 200,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'op' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'add',
+                                'update',
+                                'remove',
+                            ],
+                        ],
+                        'client_ref' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'maxLength' => 64,
+                        ],
+                        'item' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'title' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'pattern' => '[^ \\t\\r\\n]',
+                                    'minLength' => 1,
+                                    'maxLength' => 255,
+                                ],
+                                'start' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'format' => 'local-date-time',
+                                ],
+                                'end' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'format' => 'local-date-time',
+                                ],
+                                'location' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'maxLength' => 255,
+                                ],
+                                'description' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'maxLength' => 4000,
+                                ],
+                                'category' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'maxLength' => 50,
+                                    'default' => 'Other',
+                                ],
+                                'secondary_category' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'maxLength' => 50,
+                                ],
+                                'menu' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'maxLength' => 4000,
+                                ],
+                                'cost' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'minimum' => 0,
+                                    'maximum' => 999999.99,
+                                ],
+                                'dietary' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'maxLength' => 500,
+                                ],
+                                'allergens' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'maxLength' => 500,
+                                ],
+                                'leads' => [
+                                    'type' => 'array',
+                                    'nullable' => false,
+                                    'maxItems' => 20,
+                                    'items' => [
+                                        'type' => 'object',
+                                        'nullable' => false,
+                                        'properties' => [
+                                            'player_id' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'format' => 'int64',
+                                                'minimum' => 1,
+                                                'maximum' => 4294967295,
+                                            ],
+                                            'auto' => [
+                                                'type' => 'boolean',
+                                                'nullable' => false,
+                                                'default' => false,
+                                            ],
+                                        ],
+                                        'required' => [
+                                            'player_id',
+                                        ],
+                                        'additionalProperties' => false,
+                                    ],
+                                ],
+                            ],
+                            'required' => [
+                                'title',
+                                'start',
+                                'end',
+                            ],
+                            'additionalProperties' => false,
+                        ],
+                        'schedule_item_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'minimum' => 1,
+                            'maximum' => 4294967295,
+                        ],
+                        'etag' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'maxLength' => 255,
+                        ],
+                        'changes' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'title' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'pattern' => '[^ \\t\\r\\n]',
+                                    'minLength' => 1,
+                                    'maxLength' => 255,
+                                ],
+                                'start' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'format' => 'local-date-time',
+                                ],
+                                'end' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'format' => 'local-date-time',
+                                ],
+                                'location' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'maxLength' => 255,
+                                ],
+                                'description' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'maxLength' => 4000,
+                                ],
+                                'category' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'maxLength' => 50,
+                                ],
+                                'secondary_category' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'maxLength' => 50,
+                                ],
+                                'menu' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'maxLength' => 4000,
+                                ],
+                                'cost' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'minimum' => 0,
+                                    'maximum' => 999999.99,
+                                ],
+                                'dietary' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'maxLength' => 500,
+                                ],
+                                'allergens' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'maxLength' => 500,
+                                ],
+                                'leads' => [
+                                    'type' => 'array',
+                                    'nullable' => false,
+                                    'maxItems' => 20,
+                                    'items' => [
+                                        'type' => 'object',
+                                        'nullable' => false,
+                                        'properties' => [
+                                            'player_id' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'format' => 'int64',
+                                                'minimum' => 1,
+                                                'maximum' => 4294967295,
+                                            ],
+                                            'auto' => [
+                                                'type' => 'boolean',
+                                                'nullable' => false,
+                                                'default' => false,
+                                            ],
+                                        ],
+                                        'required' => [
+                                            'player_id',
+                                        ],
+                                        'additionalProperties' => false,
+                                    ],
+                                ],
+                            ],
+                            'additionalProperties' => false,
+                        ],
+                    ],
+                    'required' => [
+                        'op',
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+        ],
+        'required' => [
+            'ops',
+        ],
+        'additionalProperties' => false,
+    ],
+    'ScheduleBatchOp' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'op' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'add',
+                    'update',
+                    'remove',
+                ],
+            ],
+            'client_ref' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 64,
+            ],
+            'item' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'title' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '[^ \\t\\r\\n]',
+                        'minLength' => 1,
+                        'maxLength' => 255,
+                    ],
+                    'start' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'local-date-time',
+                    ],
+                    'end' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'local-date-time',
+                    ],
+                    'location' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 255,
+                    ],
+                    'description' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 4000,
+                    ],
+                    'category' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 50,
+                        'default' => 'Other',
+                    ],
+                    'secondary_category' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 50,
+                    ],
+                    'menu' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 4000,
+                    ],
+                    'cost' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'minimum' => 0,
+                        'maximum' => 999999.99,
+                    ],
+                    'dietary' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 500,
+                    ],
+                    'allergens' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 500,
+                    ],
+                    'leads' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 20,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'player_id' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'minimum' => 1,
+                                    'maximum' => 4294967295,
+                                ],
+                                'auto' => [
+                                    'type' => 'boolean',
+                                    'nullable' => false,
+                                    'default' => false,
+                                ],
+                            ],
+                            'required' => [
+                                'player_id',
+                            ],
+                            'additionalProperties' => false,
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'title',
+                    'start',
+                    'end',
+                ],
+                'additionalProperties' => false,
+            ],
+            'schedule_item_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'etag' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 255,
+            ],
+            'changes' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'title' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '[^ \\t\\r\\n]',
+                        'minLength' => 1,
+                        'maxLength' => 255,
+                    ],
+                    'start' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'local-date-time',
+                    ],
+                    'end' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'local-date-time',
+                    ],
+                    'location' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 255,
+                    ],
+                    'description' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 4000,
+                    ],
+                    'category' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 50,
+                    ],
+                    'secondary_category' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 50,
+                    ],
+                    'menu' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 4000,
+                    ],
+                    'cost' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'minimum' => 0,
+                        'maximum' => 999999.99,
+                    ],
+                    'dietary' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 500,
+                    ],
+                    'allergens' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 500,
+                    ],
+                    'leads' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 20,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'player_id' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'minimum' => 1,
+                                    'maximum' => 4294967295,
+                                ],
+                                'auto' => [
+                                    'type' => 'boolean',
+                                    'nullable' => false,
+                                    'default' => false,
+                                ],
+                            ],
+                            'required' => [
+                                'player_id',
+                            ],
+                            'additionalProperties' => false,
+                        ],
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+        ],
+        'required' => [
+            'op',
+        ],
+        'additionalProperties' => false,
+    ],
+    'ScheduleBatchResult' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'results' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'op' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'add',
+                                'update',
+                                'remove',
+                            ],
+                            'visibility' => 'public',
+                        ],
+                        'client_ref' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                        'schedule_item_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'public',
+                        ],
+                        'status' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'applied',
+                                'conflict',
+                                'gone',
+                            ],
+                            'visibility' => 'public',
+                        ],
+                        'item' => [
+                            'type' => 'object',
+                            'nullable' => true,
+                            'properties' => [
+                                'schedule_item_id' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'public',
+                                ],
+                                'title' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                                'start' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'format' => 'local-date-time',
+                                    'visibility' => 'public',
+                                ],
+                                'end' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'format' => 'local-date-time',
+                                    'visibility' => 'public',
+                                ],
+                                'location' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'visibility' => 'public',
+                                ],
+                                'description' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'visibility' => 'public',
+                                ],
+                                'category' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                                'secondary_category' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'visibility' => 'public',
+                                ],
+                                'menu' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'visibility' => 'public',
+                                ],
+                                'cost' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'public',
+                                ],
+                                'dietary' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'visibility' => 'public',
+                                ],
+                                'allergens' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'visibility' => 'public',
+                                ],
+                                'leads' => [
+                                    'type' => 'array',
+                                    'nullable' => false,
+                                    'items' => [
+                                        'type' => 'object',
+                                        'nullable' => false,
+                                        'properties' => [
+                                            'player_id' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'format' => 'int64',
+                                                'visibility' => 'public',
+                                            ],
+                                            'persona' => [
+                                                'type' => 'string',
+                                                'nullable' => false,
+                                                'visibility' => 'public',
+                                            ],
+                                            'auto' => [
+                                                'type' => 'boolean',
+                                                'nullable' => false,
+                                                'visibility' => 'public',
+                                            ],
+                                        ],
+                                        'required' => [
+                                            'player_id',
+                                            'persona',
+                                            'auto',
+                                        ],
+                                    ],
+                                    'visibility' => 'public',
+                                ],
+                                'etag' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                            ],
+                            'required' => [
+                                'schedule_item_id',
+                                'title',
+                                'start',
+                                'end',
+                                'location',
+                                'description',
+                                'category',
+                                'secondary_category',
+                                'menu',
+                                'cost',
+                                'dietary',
+                                'allergens',
+                                'leads',
+                                'etag',
+                            ],
+                            'visibility' => 'public',
+                        ],
+                    ],
+                    'required' => [
+                        'op',
+                        'client_ref',
+                        'schedule_item_id',
+                        'status',
+                        'item',
+                    ],
+                ],
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'results',
+        ],
+    ],
+    'ScheduleBatchResultItem' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'op' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'add',
+                    'update',
+                    'remove',
+                ],
+                'visibility' => 'public',
+            ],
+            'client_ref' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'schedule_item_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'status' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'applied',
+                    'conflict',
+                    'gone',
+                ],
+                'visibility' => 'public',
+            ],
+            'item' => [
+                'type' => 'object',
+                'nullable' => true,
+                'properties' => [
+                    'schedule_item_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'public',
+                    ],
+                    'title' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'start' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'local-date-time',
+                        'visibility' => 'public',
+                    ],
+                    'end' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'local-date-time',
+                        'visibility' => 'public',
+                    ],
+                    'location' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'description' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'category' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'secondary_category' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'menu' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'cost' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'dietary' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'allergens' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'leads' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'player_id' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'public',
+                                ],
+                                'persona' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                                'auto' => [
+                                    'type' => 'boolean',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                            ],
+                            'required' => [
+                                'player_id',
+                                'persona',
+                                'auto',
+                            ],
+                        ],
+                        'visibility' => 'public',
+                    ],
+                    'etag' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                ],
+                'required' => [
+                    'schedule_item_id',
+                    'title',
+                    'start',
+                    'end',
+                    'location',
+                    'description',
+                    'category',
+                    'secondary_category',
+                    'menu',
+                    'cost',
+                    'dietary',
+                    'allergens',
+                    'leads',
+                    'etag',
+                ],
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'op',
+            'client_ref',
+            'schedule_item_id',
+            'status',
+            'item',
+        ],
+    ],
     'ScheduleCategory' => [
         'type' => 'object',
         'nullable' => false,
@@ -22846,6 +23662,377 @@ return [
             'keywords',
             'keyword_rank',
         ],
+    ],
+    'ScheduleCopyInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'source_occurrence_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'source_occurrence_id',
+        ],
+        'additionalProperties' => false,
+    ],
+    'ScheduleCopyResult' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'items' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'schedule_item_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'public',
+                        ],
+                        'title' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'start' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'format' => 'local-date-time',
+                            'visibility' => 'public',
+                        ],
+                        'end' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'format' => 'local-date-time',
+                            'visibility' => 'public',
+                        ],
+                        'location' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                        'description' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                        'category' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'secondary_category' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                        'menu' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                        'cost' => [
+                            'type' => 'number',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                        'dietary' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                        'allergens' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                        'leads' => [
+                            'type' => 'array',
+                            'nullable' => false,
+                            'items' => [
+                                'type' => 'object',
+                                'nullable' => false,
+                                'properties' => [
+                                    'player_id' => [
+                                        'type' => 'integer',
+                                        'nullable' => false,
+                                        'format' => 'int64',
+                                        'visibility' => 'public',
+                                    ],
+                                    'persona' => [
+                                        'type' => 'string',
+                                        'nullable' => false,
+                                        'visibility' => 'public',
+                                    ],
+                                    'auto' => [
+                                        'type' => 'boolean',
+                                        'nullable' => false,
+                                        'visibility' => 'public',
+                                    ],
+                                ],
+                                'required' => [
+                                    'player_id',
+                                    'persona',
+                                    'auto',
+                                ],
+                            ],
+                            'visibility' => 'public',
+                        ],
+                        'etag' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                    ],
+                    'required' => [
+                        'schedule_item_id',
+                        'title',
+                        'start',
+                        'end',
+                        'location',
+                        'description',
+                        'category',
+                        'secondary_category',
+                        'menu',
+                        'cost',
+                        'dietary',
+                        'allergens',
+                        'leads',
+                        'etag',
+                    ],
+                ],
+                'visibility' => 'public',
+            ],
+            'skipped_feast' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'items',
+            'skipped_feast',
+        ],
+    ],
+    'ScheduleItemInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'title' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 255,
+            ],
+            'start' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'local-date-time',
+            ],
+            'end' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'local-date-time',
+            ],
+            'location' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 255,
+            ],
+            'description' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 4000,
+            ],
+            'category' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 50,
+                'default' => 'Other',
+            ],
+            'secondary_category' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 50,
+            ],
+            'menu' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 4000,
+            ],
+            'cost' => [
+                'type' => 'number',
+                'nullable' => true,
+                'minimum' => 0,
+                'maximum' => 999999.99,
+            ],
+            'dietary' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 500,
+            ],
+            'allergens' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 500,
+            ],
+            'leads' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 20,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'player_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'minimum' => 1,
+                            'maximum' => 4294967295,
+                        ],
+                        'auto' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'default' => false,
+                        ],
+                    ],
+                    'required' => [
+                        'player_id',
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+        ],
+        'required' => [
+            'title',
+            'start',
+            'end',
+        ],
+        'additionalProperties' => false,
+    ],
+    'ScheduleItemPatch' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'title' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 255,
+            ],
+            'start' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'local-date-time',
+            ],
+            'end' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'local-date-time',
+            ],
+            'location' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 255,
+            ],
+            'description' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 4000,
+            ],
+            'category' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 50,
+            ],
+            'secondary_category' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 50,
+            ],
+            'menu' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 4000,
+            ],
+            'cost' => [
+                'type' => 'number',
+                'nullable' => true,
+                'minimum' => 0,
+                'maximum' => 999999.99,
+            ],
+            'dietary' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 500,
+            ],
+            'allergens' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 500,
+            ],
+            'leads' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 20,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'player_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'minimum' => 1,
+                            'maximum' => 4294967295,
+                        ],
+                        'auto' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'default' => false,
+                        ],
+                    ],
+                    'required' => [
+                        'player_id',
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
+    'ScheduleLeadInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'auto' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+        ],
+        'required' => [
+            'player_id',
+        ],
+        'additionalProperties' => false,
     ],
     'SearchHit' => [
         'type' => 'object',
@@ -23129,6 +24316,61 @@ return [
         ],
         'required' => [
             'class_id',
+        ],
+        'additionalProperties' => false,
+    ],
+    'StaffInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'role' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 100,
+            ],
+            'can_manage' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+            'can_attendance' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+            'can_schedule' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+            'can_feast' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+            'lead_categories' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 20,
+                'items' => [
+                    'type' => 'string',
+                    'nullable' => false,
+                    'maxLength' => 50,
+                ],
+            ],
+        ],
+        'required' => [
+            'player_id',
+            'role',
         ],
         'additionalProperties' => false,
     ],

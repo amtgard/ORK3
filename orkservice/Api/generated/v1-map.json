@@ -211,11 +211,29 @@
     "Event/WithdrawRsvp": [
         "withdrawMyEventOccurrenceRsvp"
     ],
+    "EventPlanning/AddEventSchedule": [
+        "createEventOccurrenceScheduleItem"
+    ],
+    "EventPlanning/AddEventStaff": [
+        "createEventOccurrenceStaff"
+    ],
+    "EventPlanning/ApplyScheduleOps": [
+        "createEventOccurrenceScheduleBatch"
+    ],
+    "EventPlanning/CopyScheduleInto": [
+        "createEventOccurrenceScheduleCopy"
+    ],
     "EventPlanning/CreateEventWithCopy": [
         "createEvent"
     ],
     "EventPlanning/ReconcilePastAttendance": [
         "createEventOccurrenceAttendanceReconciliation"
+    ],
+    "EventPlanning/RemoveEventSchedule": [
+        "deleteEventOccurrenceScheduleItem"
+    ],
+    "EventPlanning/RemoveEventStaff": [
+        "deleteEventOccurrenceStaff"
     ],
     "EventPlanning/SetCalendarDetailEventType": [
         "updateEventOccurrence"
@@ -226,6 +244,9 @@
     ],
     "EventPlanning/SetEventStatus": [
         "setEventStatus"
+    ],
+    "EventPlanning/UpdateEventSchedule": [
+        "updateEventOccurrenceScheduleItem"
     ],
     "Heraldry/GetHeraldryUrl": [
         "getEventHeraldry",

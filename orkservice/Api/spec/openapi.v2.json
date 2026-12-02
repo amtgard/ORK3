@@ -78,7 +78,7 @@
         },
         {
             "name": "Event schedule and staff",
-            "description": "The organiser's view of one occurrence. [The schedule](#event-schedule-and-staff--list-event-occurrence-schedule) lists what happens when; [schedules of other occurrences](#event-schedule-and-staff--list-event-occurrence-schedule-copy-sources) can be copied in, and [the embed view](#event-schedule-and-staff--get-event-embed) puts a schedule on another site. [The staff list](#event-schedule-and-staff--list-event-occurrence-staff) names who runs the occurrence.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+            "description": "The organiser's view of one occurrence. [The schedule](#event-schedule-and-staff--list-event-occurrence-schedule) lists what happens when: [add an item](#event-schedule-and-staff--create-event-occurrence-schedule-item), then [change it](#event-schedule-and-staff--update-event-occurrence-schedule-item) or [delete it](#event-schedule-and-staff--delete-event-occurrence-schedule-item), each guarded by the item's `etag` in `If-Match`. Many changes at once go in [a batch](#event-schedule-and-staff--create-event-occurrence-schedule-batch), applied all or none. [Schedules of other occurrences](#event-schedule-and-staff--list-event-occurrence-schedule-copy-sources) can be [copied in](#event-schedule-and-staff--create-event-occurrence-schedule-copy), and [the embed view](#event-schedule-and-staff--get-event-embed) puts a schedule on another site. [The staff list](#event-schedule-and-staff--list-event-occurrence-staff) names who runs the occurrence: [add a staff member](#event-schedule-and-staff--create-event-occurrence-staff) with the capabilities they need, or [remove one](#event-schedule-and-staff--delete-event-occurrence-staff).\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         },
         {
             "name": "Event attendees",
@@ -11330,6 +11330,363 @@
                 "tags": [
                     "Event schedule and staff"
                 ]
+            },
+            "post": {
+                "summary": "Add a schedule item",
+                "description": "Adds one item to the occurrence's schedule and returns it with its `etag`. `start` and `end` are wall-clock times at the event and must fall within a week either side of the occurrence's dates. `category` is one of the names of the schedule categories reference list (default `Other`). Without `leads` the item gets the occurrence's category leads for its primary category as automatic leads. The meal fields (`menu`, `cost`, `dietary`, `allergens`) are written only for a caller who may edit feast items (event officers, admins, staff with the schedule, feast or manage flag); for schedule-only staff they are dropped without an error. A staff member with only the feast flag may add only feast items (category or secondary category `Feast and Food`), else 403. At most 500 items per occurrence (422). Needs the schedule or feast capability on the occurrence. A draft the caller may not see is 404. An `Idempotency-Key` makes a retry safe; without one a retried request adds a second item.\n\nAccess: scope `events:write`; policy an event planning capability on the event or occurrence (event `path.event_id`, occurrence `path.occurrence_id`, cap feast); cost 1; `Idempotency-Key` optional.",
+                "operationId": "createEventOccurrenceScheduleItem",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/OccurrenceId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ScheduleItemInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The item was added.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the new item.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "ETag": {
+                                "description": "The item's version, the `If-Match` value for changing or deleting it.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Idempotent-Replayed": {
+                                "description": "The string `true`, present only when this response is a replay of an earlier request with the same Idempotency-Key.",
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true"
+                                    ]
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EventScheduleItemEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "events:write",
+                "x-ork-policy": {
+                    "name": "event.cap",
+                    "event": "path.event_id",
+                    "occurrence": "path.occurrence_id",
+                    "cap": "feast"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "optional",
+                "x-ork-replaces": [
+                    "EventPlanning/AddEventSchedule"
+                ],
+                "tags": [
+                    "Event schedule and staff"
+                ]
+            }
+        },
+        "/v2/events/{event_id}/occurrences/{occurrence_id}/schedule/{schedule_item_id}": {
+            "delete": {
+                "summary": "Delete a schedule item",
+                "description": "Deletes one schedule item and its leads. `If-Match` is required and carries the item's `etag`: when someone else changed the item since, nothing is deleted and the answer is 412. The version is read just before the delete, which the domain does not check itself, so a change made in that instant can still be lost. A staff member with only the feast flag may delete feast items only (403). Needs the schedule or feast capability on the occurrence. An item that is not on this occurrence, or belongs to a draft the caller may not see, is 404.\n\nAccess: scope `events:write`; policy an event planning capability on the event or occurrence (event `path.event_id`, occurrence schedule_item.occurrence_id of `path.schedule_item_id`, which must match `path.occurrence_id`, cap feast); cost 1; `If-Match` required.",
+                "operationId": "deleteEventOccurrenceScheduleItem",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/OccurrenceId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/ScheduleItemId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IfMatch"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The item was deleted."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "412": {
+                        "$ref": "#/components/responses/Problem412"
+                    },
+                    "428": {
+                        "$ref": "#/components/responses/Problem428"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "events:write",
+                "x-ork-policy": {
+                    "name": "event.cap",
+                    "event": "path.event_id",
+                    "occurrence": {
+                        "fact": "schedule_item",
+                        "id": "path.schedule_item_id",
+                        "field": "occurrence_id",
+                        "parent": "path.occurrence_id"
+                    },
+                    "cap": "feast"
+                },
+                "x-ork-cost": 1,
+                "x-ork-if-match": true,
+                "x-ork-replaces": [
+                    "EventPlanning/RemoveEventSchedule"
+                ],
+                "tags": [
+                    "Event schedule and staff"
+                ]
+            },
+            "patch": {
+                "summary": "Change a schedule item",
+                "description": "Changes the properties sent and leaves the others as they are (`null` clears a nullable one); returns the item with its new `etag`. `If-Match` is required and carries the item's `etag` from the schedule list or an earlier write: when someone else changed the item since, nothing is changed and the answer is 412. The item is read, merged and written in one request; the domain writes the whole item, so `start` and `end` are always checked, and an item whose stored times lie outside a week either side of the occurrence's dates cannot be changed until they are moved into it (422). Changing `category` swaps the item's automatic leads for the new category's; `leads`, when sent, replaces them all. The meal fields change only for a caller who may edit feast items; for schedule-only staff they are dropped without an error. A staff member with only the feast flag may change feast items only, and the item must stay a feast item (403, 422). Needs the schedule or feast capability on the occurrence. An item that is not on this occurrence, or belongs to a draft the caller may not see, is 404.\n\nAccess: scope `events:write`; policy an event planning capability on the event or occurrence (event `path.event_id`, occurrence schedule_item.occurrence_id of `path.schedule_item_id`, which must match `path.occurrence_id`, cap feast); cost 1; `If-Match` required.",
+                "operationId": "updateEventOccurrenceScheduleItem",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/OccurrenceId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/ScheduleItemId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IfMatch"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ScheduleItemPatch"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The changed item.",
+                        "headers": {
+                            "ETag": {
+                                "description": "The item's new version.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EventScheduleItemEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "412": {
+                        "$ref": "#/components/responses/Problem412"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "428": {
+                        "$ref": "#/components/responses/Problem428"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "events:write",
+                "x-ork-policy": {
+                    "name": "event.cap",
+                    "event": "path.event_id",
+                    "occurrence": {
+                        "fact": "schedule_item",
+                        "id": "path.schedule_item_id",
+                        "field": "occurrence_id",
+                        "parent": "path.occurrence_id"
+                    },
+                    "cap": "feast"
+                },
+                "x-ork-cost": 1,
+                "x-ork-if-match": true,
+                "x-ork-replaces": [
+                    "EventPlanning/UpdateEventSchedule"
+                ],
+                "tags": [
+                    "Event schedule and staff"
+                ]
+            }
+        },
+        "/v2/events/{event_id}/occurrences/{occurrence_id}/schedule/batches": {
+            "post": {
+                "summary": "Apply a batch of schedule changes",
+                "description": "Applies up to 200 changes (add, update, remove) to the occurrence's schedule in order, all or none: when one is refused nothing is written and the answer is 422 naming it (`body.ops[i]`). Each change is the same as its single-item route; an `update` carrying `etag` is not applied when someone else changed the item since, and says `conflict` in its result with the current item (the rest of the batch still applies); an `update` without `etag` is applied unchecked. An update or remove of an item that no longer exists is `gone`, not an error. Items are added in order up to 500 per occurrence. The meal fields are written only when the caller may edit feast items, else dropped without an error. Needs the schedule capability (officers, admins, staff with the schedule or manage flag; not feast-only staff). `Idempotency-Key` is required: a retry with the same key answers with the first outcome and changes nothing. A draft the caller may not see is 404.\n\nAccess: scope `events:write`; policy an event planning capability on the event or occurrence (event `path.event_id`, occurrence `path.occurrence_id`, cap schedule); cost 5; `Idempotency-Key` required; body at most 1 MiB.",
+                "operationId": "createEventOccurrenceScheduleBatch",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/OccurrenceId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ScheduleBatchInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The outcome of each change, in order.",
+                        "headers": {
+                            "Idempotent-Replayed": {
+                                "description": "The string `true`, present only when this response is a replay of an earlier request with the same Idempotency-Key.",
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true"
+                                    ]
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ScheduleBatchResultEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "413": {
+                        "$ref": "#/components/responses/Problem413"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "events:write",
+                "x-ork-policy": {
+                    "name": "event.cap",
+                    "event": "path.event_id",
+                    "occurrence": "path.occurrence_id",
+                    "cap": "schedule"
+                },
+                "x-ork-cost": 5,
+                "x-ork-idempotent": "required",
+                "x-ork-max-body": 1048576,
+                "x-ork-replaces": [
+                    "EventPlanning/ApplyScheduleOps"
+                ],
+                "tags": [
+                    "Event schedule and staff"
+                ]
             }
         },
         "/v2/events/{event_id}/occurrences/{occurrence_id}/schedule/copy-sources": {
@@ -11383,6 +11740,96 @@
                     "cap": "schedule"
                 },
                 "x-ork-cost": 1,
+                "tags": [
+                    "Event schedule and staff"
+                ]
+            }
+        },
+        "/v2/events/{event_id}/occurrences/{occurrence_id}/schedule/copies": {
+            "post": {
+                "summary": "Copy another occurrence's schedule into this one",
+                "description": "Appends a copy of the source occurrence's schedule to this one, every item moved by the whole days between the two occurrences' start dates (clock times kept). The source must be one of the occurrences the schedule copy-sources list gives for this occurrence, else 403. Feast items are skipped, and counted in `skipped_feast`, for a caller who may not edit feast items. A copied item with no lead gets the occurrence's category leads. More than 500 items on this occurrence in all is 422 and nothing is copied. Needs the schedule capability (officers, admins, staff with the schedule or manage flag). `Idempotency-Key` is required: a retry with the same key answers with the first copy's items and copies nothing. A draft the caller may not see is 404.\n\nAccess: scope `events:write`; policy an event planning capability on the event or occurrence (event `path.event_id`, occurrence `path.occurrence_id`, cap schedule); cost 5; `Idempotency-Key` required.",
+                "operationId": "createEventOccurrenceScheduleCopy",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/OccurrenceId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ScheduleCopyInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The items the copy added.",
+                        "headers": {
+                            "Idempotent-Replayed": {
+                                "description": "The string `true`, present only when this response is a replay of an earlier request with the same Idempotency-Key.",
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true"
+                                    ]
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ScheduleCopyResultEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "events:write",
+                "x-ork-policy": {
+                    "name": "event.cap",
+                    "event": "path.event_id",
+                    "occurrence": "path.occurrence_id",
+                    "cap": "schedule"
+                },
+                "x-ork-cost": 5,
+                "x-ork-idempotent": "required",
+                "x-ork-replaces": [
+                    "EventPlanning/CopyScheduleInto"
+                ],
                 "tags": [
                     "Event schedule and staff"
                 ]
@@ -11480,6 +11927,154 @@
                 },
                 "x-ork-cost": 1,
                 "x-ork-actor-adds": "staff of a draft event's occurrence for those who may see it, and the capability flags for officers of the event",
+                "tags": [
+                    "Event schedule and staff"
+                ]
+            },
+            "post": {
+                "summary": "Add a staff member to an occurrence",
+                "description": "Makes a player a staff member of the occurrence, with a role title and the capabilities `can_manage`, `can_attendance`, `can_schedule` and `can_feast` (all default false) and, optionally, the schedule categories they lead. A player who is already on the staff has their entry replaced by this one and the answer is 200 instead of 201 (an absent `lead_categories` keeps their categories). The capabilities confer real power over the occurrence, and staff with `can_manage` may grant `can_manage` too; each add or change is recorded in the ORK audit trail. The player must exist and cannot be a Legend (403). Needs create authority over the event: officers, admins and staff with `can_manage`. An occurrence that is not this event's, or belongs to a draft the caller may not see, is 404.\n\nAccess: scope `events:write`; policy an event planning capability on the event or occurrence (event `path.event_id`, occurrence `path.occurrence_id`, cap create); cost 1.",
+                "operationId": "createEventOccurrenceStaff",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/OccurrenceId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StaffInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The staff member was added.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the staff entry.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EventStaffMemberEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "200": {
+                        "description": "The player was already staff and their entry was replaced.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EventStaffMemberEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "events:write",
+                "x-ork-policy": {
+                    "name": "event.cap",
+                    "event": "path.event_id",
+                    "occurrence": "path.occurrence_id",
+                    "cap": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "EventPlanning/AddEventStaff"
+                ],
+                "tags": [
+                    "Event schedule and staff"
+                ]
+            }
+        },
+        "/v2/events/{event_id}/occurrences/{occurrence_id}/staff/{staff_id}": {
+            "delete": {
+                "summary": "Remove a staff member from an occurrence",
+                "description": "Removes the staff entry and, with it, the automatic leads the person held on schedule items through their lead categories (those items get the other leads of the category, if any). The removal is recorded in the ORK audit trail. Needs create authority over the event: officers, admins and staff with `can_manage`. A staff id that is not on this occurrence, or an occurrence that is not this event's, or a draft the caller may not see, is 404.\n\nAccess: scope `events:write`; policy an event planning capability on the event or occurrence (event `path.event_id`, occurrence event_staff.occurrence_id of `path.staff_id`, which must match `path.occurrence_id`, cap create); cost 1.",
+                "operationId": "deleteEventOccurrenceStaff",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/OccurrenceId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/StaffId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The staff member was removed."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "events:write",
+                "x-ork-policy": {
+                    "name": "event.cap",
+                    "event": "path.event_id",
+                    "occurrence": {
+                        "fact": "event_staff",
+                        "id": "path.staff_id",
+                        "field": "occurrence_id",
+                        "parent": "path.occurrence_id"
+                    },
+                    "cap": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "EventPlanning/RemoveEventStaff"
+                ],
                 "tags": [
                     "Event schedule and staff"
                 ]
@@ -36683,6 +37278,37 @@
                 },
                 "type": "object"
             },
+            "EventScheduleItemEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `EventScheduleItem`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/EventScheduleItem"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
             "EventScheduleItemListEnvelope": {
                 "type": "object",
                 "description": "Envelope of a list of `EventScheduleItem`.",
@@ -36854,6 +37480,37 @@
                     }
                 },
                 "type": "object"
+            },
+            "EventStaffMemberEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `EventStaffMember`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/EventStaffMember"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
             },
             "EventStaffMemberListEnvelope": {
                 "type": "object",
@@ -56672,6 +57329,209 @@
                     }
                 }
             },
+            "ScheduleBatchInput": {
+                "description": "The changes of one schedule batch, applied in order and all or none.",
+                "required": [
+                    "ops"
+                ],
+                "properties": {
+                    "ops": {
+                        "description": "The changes, in the order they are applied (1 to 200).",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ScheduleBatchOp"
+                        },
+                        "maxItems": 200,
+                        "minItems": 1
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "ops": [
+                        {
+                            "op": "add",
+                            "client_ref": "a",
+                            "item": {
+                                "title": "Opening court",
+                                "start": "2027-05-01T10:00:00",
+                                "end": "2027-05-01T11:00:00"
+                            }
+                        },
+                        {
+                            "op": "remove",
+                            "schedule_item_id": 9031
+                        }
+                    ]
+                },
+                "additionalProperties": false
+            },
+            "ScheduleBatchOp": {
+                "description": "One change of a schedule batch. `add` needs `item`; `update` needs `schedule_item_id` and `changes` (and, to be safe against another editor, `etag`); `remove` needs `schedule_item_id`. Sending a property the change does not use is 422.",
+                "required": [
+                    "op"
+                ],
+                "properties": {
+                    "op": {
+                        "description": "What to do.",
+                        "type": "string",
+                        "enum": [
+                            "add",
+                            "update",
+                            "remove"
+                        ]
+                    },
+                    "client_ref": {
+                        "description": "Your own label for this change, up to 64 characters; it comes back in the matching result.",
+                        "type": "string",
+                        "maxLength": 64,
+                        "example": "row-3"
+                    },
+                    "item": {
+                        "$ref": "#/components/schemas/ScheduleItemInput",
+                        "description": "The new item (`add` only)."
+                    },
+                    "schedule_item_id": {
+                        "description": "The item to change or remove (`update` and `remove`).",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 9031
+                    },
+                    "etag": {
+                        "description": "The item's `etag` as you last read it (`update` only). When someone else changed the item since, this change is not applied and its result says `conflict`. Without it the update is applied unchecked.",
+                        "type": "string",
+                        "maxLength": 255,
+                        "example": "\"2026-11-30 12:04:05\""
+                    },
+                    "changes": {
+                        "$ref": "#/components/schemas/ScheduleItemPatch",
+                        "description": "The properties to change (`update` only); absent ones stay as they are."
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "op": "update",
+                    "schedule_item_id": 9031,
+                    "etag": "\"2026-11-30 12:04:05\"",
+                    "changes": {
+                        "location": "Hall B"
+                    }
+                },
+                "additionalProperties": false
+            },
+            "ScheduleBatchResult": {
+                "description": "The outcome of a schedule batch.",
+                "required": [
+                    "results"
+                ],
+                "properties": {
+                    "results": {
+                        "description": "One outcome per change, in the order sent.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ScheduleBatchResultItem"
+                        },
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ScheduleBatchResultEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `ScheduleBatchResult`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/ScheduleBatchResult"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "ScheduleBatchResultItem": {
+                "description": "The outcome of one change, in the order the changes were sent.",
+                "required": [
+                    "op",
+                    "client_ref",
+                    "schedule_item_id",
+                    "status",
+                    "item"
+                ],
+                "properties": {
+                    "op": {
+                        "description": "The change that was sent.",
+                        "type": "string",
+                        "enum": [
+                            "add",
+                            "update",
+                            "remove"
+                        ],
+                        "example": "update",
+                        "x-ork-visibility": "public"
+                    },
+                    "client_ref": {
+                        "description": "The `client_ref` sent with the change; null when none was.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "row-3",
+                        "x-ork-visibility": "public"
+                    },
+                    "schedule_item_id": {
+                        "description": "The item added, changed or removed.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 9031,
+                        "x-ork-visibility": "public"
+                    },
+                    "status": {
+                        "description": "`applied`; `conflict` (an update whose `etag` was stale: not applied, `item` is the current version); `gone` (an update or remove of an item that no longer exists: nothing to do).",
+                        "type": "string",
+                        "enum": [
+                            "applied",
+                            "conflict",
+                            "gone"
+                        ],
+                        "example": "applied",
+                        "x-ork-visibility": "public"
+                    },
+                    "item": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/EventScheduleItem",
+                                "description": "The item as the batch left it (or, for a conflict, as the other editor left it); null for a remove and for a gone item."
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "The item as the batch left it (or, for a conflict, as the other editor left it); null for a remove and for a gone item.",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
             "ScheduleCategory": {
                 "description": "A category an event schedule item can carry, with the colours and icon the website draws it in.",
                 "required": [
@@ -56839,6 +57699,335 @@
                         }
                     }
                 }
+            },
+            "ScheduleCopyInput": {
+                "description": "The occurrence whose schedule is copied into this one.",
+                "required": [
+                    "source_occurrence_id"
+                ],
+                "properties": {
+                    "source_occurrence_id": {
+                        "description": "The occurrence to copy from; it must be one of the copy sources the schedule copy-sources list gives for this occurrence.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 405
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "source_occurrence_id": 405
+                },
+                "additionalProperties": false
+            },
+            "ScheduleCopyResult": {
+                "description": "The items a schedule copy added.",
+                "required": [
+                    "items",
+                    "skipped_feast"
+                ],
+                "properties": {
+                    "items": {
+                        "description": "The copied items now on the occurrence, in copy order.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/EventScheduleItem"
+                        },
+                        "x-ork-visibility": "public"
+                    },
+                    "skipped_feast": {
+                        "description": "Feast items not copied because the caller may not edit feast items.",
+                        "type": "integer",
+                        "example": 0,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ScheduleCopyResultEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `ScheduleCopyResult`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/ScheduleCopyResult"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "ScheduleItemInput": {
+                "description": "A new schedule item. Start and end are wall-clock times at the event, with no zone. The meal fields (`menu`, `cost`, `dietary`, `allergens`) are written only for a caller who may edit feast items (event officers, staff with the schedule, feast or manage flag); for anyone else they are dropped without an error.",
+                "required": [
+                    "title",
+                    "start",
+                    "end"
+                ],
+                "properties": {
+                    "title": {
+                        "description": "Title, 1 to 255 characters.",
+                        "type": "string",
+                        "maxLength": 255,
+                        "minLength": 1,
+                        "pattern": "[^ \\t\\r\\n]",
+                        "example": "Opening court"
+                    },
+                    "start": {
+                        "description": "Start, wall-clock at the event. It must fall within a week either side of the occurrence's dates.",
+                        "type": "string",
+                        "format": "local-date-time",
+                        "example": "2027-05-01T10:00:00"
+                    },
+                    "end": {
+                        "description": "End, wall-clock at the event; not before `start`.",
+                        "type": "string",
+                        "format": "local-date-time",
+                        "example": "2027-05-01T11:00:00"
+                    },
+                    "location": {
+                        "description": "Where on site, up to 255 characters.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255,
+                        "example": "Main field"
+                    },
+                    "description": {
+                        "description": "Description, up to 4000 characters.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 4000,
+                        "example": "All are welcome."
+                    },
+                    "category": {
+                        "description": "Schedule category name, one of the names the schedule categories reference list gives. Default `Other`. A staff member who may edit only feast items must use `Feast and Food` here or as the secondary category.",
+                        "type": "string",
+                        "default": "Other",
+                        "maxLength": 50,
+                        "example": "Court"
+                    },
+                    "secondary_category": {
+                        "description": "Secondary category, from the same list; null for none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 50,
+                        "example": null
+                    },
+                    "menu": {
+                        "description": "Menu, for a meal, up to 4000 characters.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 4000,
+                        "example": null
+                    },
+                    "cost": {
+                        "description": "Cost, for a meal, 0 to 999999.99; null for none.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "maximum": 999999.99,
+                        "minimum": 0,
+                        "example": null
+                    },
+                    "dietary": {
+                        "description": "Dietary notes, for a meal, up to 500 characters.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 500,
+                        "example": null
+                    },
+                    "allergens": {
+                        "description": "Allergen notes, for a meal, up to 500 characters.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 500,
+                        "example": null
+                    },
+                    "leads": {
+                        "description": "The players leading the item (at most 20). When absent, the item gets the occurrence's category leads for its primary category as automatic leads; an empty list means no leads at all.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ScheduleLeadInput"
+                        },
+                        "maxItems": 20
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "title": "Opening court",
+                    "start": "2027-05-01T10:00:00",
+                    "end": "2027-05-01T11:00:00",
+                    "location": "Main field",
+                    "category": "Court"
+                },
+                "additionalProperties": false
+            },
+            "ScheduleItemPatch": {
+                "description": "Changes to a schedule item; absent properties are left unchanged and `null` clears a nullable one. The meal fields (`menu`, `cost`, `dietary`, `allergens`) change only for a caller who may edit feast items; for anyone else they are dropped without an error.",
+                "properties": {
+                    "title": {
+                        "description": "Title, 1 to 255 characters.",
+                        "type": "string",
+                        "maxLength": 255,
+                        "minLength": 1,
+                        "pattern": "[^ \\t\\r\\n]",
+                        "example": "Opening court"
+                    },
+                    "start": {
+                        "description": "Start, wall-clock at the event.",
+                        "type": "string",
+                        "format": "local-date-time",
+                        "example": "2027-05-01T10:00:00"
+                    },
+                    "end": {
+                        "description": "End, wall-clock at the event; not before the (merged) start.",
+                        "type": "string",
+                        "format": "local-date-time",
+                        "example": "2027-05-01T11:00:00"
+                    },
+                    "location": {
+                        "description": "Where on site, up to 255 characters.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255,
+                        "example": "Hall B"
+                    },
+                    "description": {
+                        "description": "Description, up to 4000 characters.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 4000,
+                        "example": "All are welcome."
+                    },
+                    "category": {
+                        "description": "Schedule category name, from the schedule categories reference list. Changing it swaps the item's automatic leads for the new category's.",
+                        "type": "string",
+                        "maxLength": 50,
+                        "example": "Court"
+                    },
+                    "secondary_category": {
+                        "description": "Secondary category; null for none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 50,
+                        "example": null
+                    },
+                    "menu": {
+                        "description": "Menu, up to 4000 characters.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 4000,
+                        "example": null
+                    },
+                    "cost": {
+                        "description": "Cost, 0 to 999999.99.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "maximum": 999999.99,
+                        "minimum": 0,
+                        "example": null
+                    },
+                    "dietary": {
+                        "description": "Dietary notes, up to 500 characters.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 500,
+                        "example": null
+                    },
+                    "allergens": {
+                        "description": "Allergen notes, up to 500 characters.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 500,
+                        "example": null
+                    },
+                    "leads": {
+                        "description": "Replaces the item's leads (at most 20); an empty list removes them all. Absent leaves them as they are.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ScheduleLeadInput"
+                        },
+                        "maxItems": 20
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "location": "Hall B"
+                },
+                "additionalProperties": false
+            },
+            "ScheduleLeadInput": {
+                "description": "A player who leads a schedule item.",
+                "required": [
+                    "player_id"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "Player id of the lead. An ineligible player (for example a retired or banned one) is refused with 422.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 4412
+                    },
+                    "auto": {
+                        "description": "Mark the lead as filled in from a staff member's lead category. Honoured only when that player leads the item's primary category on this occurrence; otherwise stored as a hand-picked lead. Default false.",
+                        "type": "boolean",
+                        "default": false,
+                        "example": false
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "player_id": 4412
+                },
+                "additionalProperties": false
             },
             "SearchHit": {
                 "description": "One search result: a player (by persona), park, kingdom or unit. `kind` says which; `id` is that thing's own id. `kingdom_id`, `kingdom_name`, `park_id` and `park_name` describe where it belongs (a player's home, a park's kingdom) and are null when it has none.",
@@ -57430,6 +58619,76 @@
                 "type": "object",
                 "example": {
                     "class_id": 6
+                },
+                "additionalProperties": false
+            },
+            "StaffInput": {
+                "description": "A staff member of an occurrence: who, their role title and what they may do. A player already on the staff has their entry replaced by this one.",
+                "required": [
+                    "player_id",
+                    "role"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "The player to add. A Legend cannot be added (403).",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 4412
+                    },
+                    "role": {
+                        "description": "Role title as shown on the event page, 1 to 100 non-blank characters.",
+                        "type": "string",
+                        "maxLength": 100,
+                        "minLength": 1,
+                        "pattern": "[^ \\t\\r\\n]",
+                        "example": "Autocrat"
+                    },
+                    "can_manage": {
+                        "description": "May manage the occurrence (change its details, and add and remove staff). Default false.",
+                        "type": "boolean",
+                        "default": false,
+                        "example": true
+                    },
+                    "can_attendance": {
+                        "description": "May record attendance. Default false.",
+                        "type": "boolean",
+                        "default": false,
+                        "example": false
+                    },
+                    "can_schedule": {
+                        "description": "May edit the schedule. Default false.",
+                        "type": "boolean",
+                        "default": false,
+                        "example": false
+                    },
+                    "can_feast": {
+                        "description": "May edit feast items and see the dietary summary. Default false.",
+                        "type": "boolean",
+                        "default": false,
+                        "example": false
+                    },
+                    "lead_categories": {
+                        "description": "Schedule categories this person leads (names from the schedule categories reference list). Items of those categories without a lead get them as an automatic lead. When absent, a new entry has none and an existing entry keeps its categories; a list replaces them.",
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "maxLength": 50,
+                            "example": "Feast and Food"
+                        },
+                        "maxItems": 20
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "player_id": 4412,
+                    "role": "Autocrat",
+                    "can_manage": true,
+                    "can_schedule": true,
+                    "lead_categories": [
+                        "Feast and Food"
+                    ]
                 },
                 "additionalProperties": false
             },
