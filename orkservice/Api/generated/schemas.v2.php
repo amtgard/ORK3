@@ -10501,6 +10501,29 @@ return [
             'persona',
         ],
     ],
+    'MyEmailInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'email' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'email',
+                'maxLength' => 165,
+            ],
+            'current_password' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 1,
+                'maxLength' => 128,
+            ],
+        ],
+        'required' => [
+            'email',
+            'current_password',
+        ],
+        'additionalProperties' => false,
+    ],
     'Notification' => [
         'type' => 'object',
         'nullable' => false,
@@ -12893,6 +12916,273 @@ return [
             'reconciled_credits',
         ],
     ],
+    'PlayerCreateInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'username' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^[^ \\t\\r\\n]([^\\t\\r\\n]*[^ \\t\\r\\n])?$',
+                'minLength' => 4,
+                'maxLength' => 190,
+            ],
+            'persona' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 1,
+                'maxLength' => 100,
+            ],
+            'password' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 10,
+                'maxLength' => 128,
+            ],
+            'given_name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 50,
+            ],
+            'surname' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 50,
+            ],
+            'other_name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 50,
+            ],
+            'email' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'email',
+                'maxLength' => 165,
+            ],
+            'pronoun_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'pronoun_custom' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 255,
+            ],
+            'waivered' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+            'active' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => true,
+            ],
+        ],
+        'required' => [
+            'park_id',
+            'username',
+            'persona',
+            'password',
+        ],
+        'additionalProperties' => false,
+    ],
+    'PlayerCreated' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'public',
+                    ],
+                    'persona' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'visibility' => 'public',
+                    ],
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'visibility' => 'public',
+                    ],
+                    'active' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'suspended' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'is_legend' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'legend_year' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'pronouns' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'park_member_since' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'date',
+                        'visibility' => 'public',
+                    ],
+                    'about_persona' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'about_story' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'heraldry_url' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'image_url' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'given_name' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'player.given_name',
+                    ],
+                    'surname' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'player.surname',
+                    ],
+                    'email' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'player.email',
+                    ],
+                    'other_name' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'player.self_or_officer',
+                    ],
+                    'waivered' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'visibility' => 'player.self_or_officer',
+                    ],
+                    'restricted' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'visibility' => 'player.self_or_officer',
+                    ],
+                    'suspended_at' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'date',
+                        'visibility' => 'player.self_or_officer',
+                    ],
+                    'suspended_until' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'date',
+                        'visibility' => 'public',
+                    ],
+                    'suspension_reason' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'player.self_or_officer',
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                    'persona',
+                    'park_id',
+                    'kingdom_id',
+                    'active',
+                    'suspended',
+                    'suspended_until',
+                    'is_legend',
+                    'legend_year',
+                    'pronouns',
+                    'park_member_since',
+                    'about_persona',
+                    'about_story',
+                    'heraldry_url',
+                    'image_url',
+                ],
+                'visibility' => 'public',
+            ],
+            'username' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'officer',
+            ],
+        ],
+        'required' => [
+            'player',
+        ],
+    ],
+    'PlayerCredentialsInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'username' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^[^ \\t\\r\\n]([^\\t\\r\\n]*[^ \\t\\r\\n])?$',
+                'minLength' => 4,
+                'maxLength' => 190,
+            ],
+            'password' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 10,
+                'maxLength' => 128,
+            ],
+            'current_password' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 1,
+                'maxLength' => 128,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
     'PlayerDietaryPreferences' => [
         'type' => 'object',
         'nullable' => false,
@@ -13149,6 +13439,233 @@ return [
             ],
         ],
         'required' => [],
+    ],
+    'PlayerDietaryPreferencesInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'is_anonymous' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'no_restrictions' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'diet_vegetarian' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'diet_vegan' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'diet_halal' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'diet_kosher' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'diet_keto' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'diet_paleo' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'restrict_dairy' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'restrict_eggs' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'restrict_fish' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'restrict_honey' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'restrict_poultry' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'restrict_beef' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'restrict_pork' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'restrict_shellfish' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'allergen_milk' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'mild',
+                    'severe',
+                ],
+            ],
+            'allergen_eggs' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'mild',
+                    'severe',
+                ],
+            ],
+            'allergen_fish' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'mild',
+                    'severe',
+                ],
+            ],
+            'allergen_shellfish' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'mild',
+                    'severe',
+                ],
+            ],
+            'allergen_treenuts' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'mild',
+                    'severe',
+                ],
+            ],
+            'allergen_peanuts' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'mild',
+                    'severe',
+                ],
+            ],
+            'allergen_wheat' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'mild',
+                    'severe',
+                ],
+            ],
+            'allergen_soy' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'mild',
+                    'severe',
+                ],
+            ],
+            'allergen_sesame' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'mild',
+                    'severe',
+                ],
+            ],
+            'allergen_garlic' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'mild',
+                    'severe',
+                ],
+            ],
+            'allergen_gluten' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'mild',
+                    'severe',
+                ],
+            ],
+            'allergen_onion' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'mild',
+                    'severe',
+                ],
+            ],
+            'allergen_mushroom' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'mild',
+                    'severe',
+                ],
+            ],
+            'allergen_corn' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'mild',
+                    'severe',
+                ],
+            ],
+            'allergen_coconut' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'mild',
+                    'severe',
+                ],
+            ],
+            'allergen_cocoa' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'mild',
+                    'severe',
+                ],
+            ],
+            'allergen_nightshades' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'mild',
+                    'severe',
+                ],
+            ],
+        ],
+        'required' => [
+            'is_anonymous',
+        ],
+        'additionalProperties' => false,
     ],
     'PlayerDuesEntry' => [
         'type' => 'object',
@@ -13431,6 +13948,59 @@ return [
             'milestone_id',
         ],
     ],
+    'PlayerMilestoneInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'description' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 1,
+                'maxLength' => 500,
+            ],
+            'milestone_date' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date',
+            ],
+            'icon' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^fa-[a-z0-9-]+$',
+                'maxLength' => 50,
+                'default' => 'fa-star',
+            ],
+        ],
+        'required' => [
+            'description',
+            'milestone_date',
+        ],
+        'additionalProperties' => false,
+    ],
+    'PlayerMilestonePatch' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'description' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 1,
+                'maxLength' => 500,
+            ],
+            'milestone_date' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date',
+            ],
+            'icon' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^fa-[a-z0-9-]+$',
+                'maxLength' => 50,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
     'PlayerMoveInput' => [
         'type' => 'object',
         'nullable' => false,
@@ -13602,6 +14172,257 @@ return [
             ],
         ],
         'required' => [],
+    ],
+    'PlayerProfileInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'persona' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 1,
+                'maxLength' => 100,
+            ],
+            'pronoun_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'pronoun_custom' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 255,
+            ],
+            'about_persona' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 20000,
+            ],
+            'about_story' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 20000,
+            ],
+            'color_primary' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^#[0-9a-fA-F]{6}$',
+            ],
+            'color_accent' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^#[0-9a-fA-F]{6}$',
+            ],
+            'color_secondary' => [
+                'type' => 'string',
+                'nullable' => true,
+                'pattern' => '^#[0-9a-fA-F]{6}$',
+            ],
+            'hero_gradient' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 32,
+            ],
+            'hero_overlay' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'low',
+                    'med',
+                    'high',
+                    'vignette',
+                ],
+            ],
+            'name_prefix' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 100,
+            ],
+            'name_suffix' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 100,
+            ],
+            'suffix_comma' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'name_font' => [
+                'type' => 'string',
+                'nullable' => true,
+                'enum' => [
+                    'cinzel',
+                    'cinzel_decorative',
+                    'im_fell_english',
+                    'unifraktur_maguntia',
+                    'metamorphous',
+                    'uncial_antiqua',
+                    'pirata_one',
+                    'almendra',
+                    'pinyon_script',
+                    'great_vibes',
+                    null,
+                ],
+            ],
+            'name_shadow' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'pronunciation_guide' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 200,
+            ],
+            'photo_focus_x' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 100,
+            ],
+            'photo_focus_y' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 100,
+            ],
+            'photo_focus_size' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 15,
+                'maximum' => 255,
+            ],
+            'show_beltline' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'show_feast_prefs' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'belt_display' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'white',
+                    'own',
+                    'none',
+                ],
+            ],
+            'show_mundane_first' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'show_mundane_last' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'show_email' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'milestone_config' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'first_signin' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'knight' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'master' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'paragon' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'title' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'officer' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'became_associate' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'took_associate' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'custom' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'basic_fonts' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'dyslexia_fonts' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'given_name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 50,
+            ],
+            'surname' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 50,
+            ],
+            'other_name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 50,
+            ],
+            'email' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'email',
+                'maxLength' => 165,
+            ],
+            'active' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'park_member_since' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date',
+            ],
+            'reeve_qualified' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'reeve_qualified_until' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date',
+            ],
+            'corpora_qualified' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'corpora_qualified_until' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date',
+            ],
+        ],
+        'additionalProperties' => false,
     ],
     'PlayerReconciledCredit' => [
         'type' => 'object',

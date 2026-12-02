@@ -277,6 +277,9 @@
     "Player/ClearNotes": [
         "deletePlayerNotes"
     ],
+    "Player/CreatePlayer": [
+        "createPlayer"
+    ],
     "Player/EditNote": [
         "updatePlayerNote"
     ],
@@ -356,6 +359,9 @@
     "Player/RevokeDues": [
         "setPlayerDuesRevocation"
     ],
+    "Player/SaveOwnEmail": [
+        "setMyEmail"
+    ],
     "Player/SetBan": [
         "setPlayerBan"
     ],
@@ -373,6 +379,9 @@
     ],
     "Player/UpdateAward": [
         "updatePlayerAward"
+    ],
+    "Player/UpdatePlayer": [
+        "updatePlayer"
     ],
     "Report/AttendanceForDate": [
         "listParkAttendance"

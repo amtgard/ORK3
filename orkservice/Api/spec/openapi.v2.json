@@ -7557,6 +7557,64 @@
                 "x-ork-cost": 1
             }
         },
+        "/v2/me/email": {
+            "put": {
+                "tags": [
+                    "Me"
+                ],
+                "summary": "Change my email address",
+                "description": "Sets the signed-in player's email address, which is also where a password reset is sent, so the change needs `current_password`. It is checked against the same per-username limit as sign-in (5 attempts per 15 minutes); a wrong password is 403 and counts as a failed sign-in. A key that acts as its owner cannot call this. An officer changes another player's email through PATCH /v2/players/{player_id}. Nothing is returned.\n\nAccess: scope `account`; policy any signed-in user; cost 5; body at most 4 KiB.",
+                "operationId": "setMyEmail",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/MyEmailInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "The email address was changed."
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "account",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 5,
+                "x-ork-max-body": 4096,
+                "x-ork-replaces": [
+                    "Player/SaveOwnEmail"
+                ]
+            }
+        },
         "/v2/me/notifications": {
             "get": {
                 "tags": [
@@ -10312,6 +10370,97 @@
                     "SearchService/ScopedPlayerSearch",
                     "Search/Player"
                 ]
+            },
+            "post": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "Create a player",
+                "description": "Creates a player homed at `park_id` (their kingdom is the park's) and returns them as GET /v2/players/{player_id} would, with the final username: a taken username gets a short suffix. The password must have at least 10 characters; it is never echoed. Heraldry, photo and waiver are uploaded through their own routes afterwards. Needs create authority over the park (a park or kingdom officer, or an ORK admin with a secret key holding `admin:write`). Send an `Idempotency-Key`: a retry with the same key returns the first answer and creates no second player. The creation is recorded in the ORK audit trail without the password.\n\nAccess: scope `players:write`; policy create authority over the park (id `body.park_id`); cost 1; `Idempotency-Key` required; body at most 8 KiB.",
+                "operationId": "createPlayer",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PlayerCreateInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The player was created.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the new player.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Idempotent-Replayed": {
+                                "description": "The string `true`, present only when this response is a replay of an earlier request with the same Idempotency-Key.",
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true"
+                                    ]
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerCreatedEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "players:write",
+                "x-ork-policy": {
+                    "name": "park",
+                    "id": "body.park_id",
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "required",
+                "x-ork-max-body": 8192,
+                "x-ork-replaces": [
+                    "Player/CreatePlayer"
+                ]
             }
         },
         "/v2/players/{player_id}": {
@@ -10369,6 +10518,75 @@
                 "x-ork-person-level": true,
                 "x-ork-replaces": [
                     "Player/GetPlayer"
+                ]
+            },
+            "patch": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "Change a player's profile",
+                "description": "Changes the profile properties sent and leaves the others as they are, then returns the profile as GET /v2/players/{player_id} shows it to the caller. Who may change what is declared per property (`x-ork-writable`): the player (or an ORK admin) changes persona, pronouns, about texts, profile design, name display, visibility opt-ins and fonts; an officer with edit authority over the player's home park or kingdom (or an admin) changes real names, email, active, park membership date and the Reeve and Corpora qualifications. Your own email changes only through PUT /v2/me/email (it asks for your password); another player's email needs authority covering every officer grant they hold, and a key that acts as its owner may not change it. Sending a property above your tier is 403 naming it, and nothing is changed. Only an ORK admin may change another ORK admin. An admin acting only through the admin grant needs a secret key with `admin:write`. Username and password are changed through PUT …/credentials. Free text is checked for offensive words (422 on the field).\n\nAccess: scope `players:write`; policy the player themself, an officer with edit authority over the player's home park or kingdom, or an ORK admin (player `path.player_id`); cost 1; body at most 64 KiB.",
+                "operationId": "updatePlayer",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PlayerProfileInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The changed profile.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "players:write",
+                "x-ork-policy": {
+                    "name": "self_or_officer",
+                    "player": "path.player_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-max-body": 65536,
+                "x-ork-replaces": [
+                    "Player/UpdatePlayer"
                 ]
             }
         },
@@ -11580,6 +11798,73 @@
                 ]
             }
         },
+        "/v2/players/{player_id}/credentials": {
+            "put": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "Change a player's username or password",
+                "description": "Sets a new username, a new password, or both. Changing your own needs `current_password`, which is checked against the same per-username limit as sign-in (5 attempts per 15 minutes; a wrong password is 403 and counts as a failed sign-in). An officer with edit authority over the player's home park or kingdom (or an ORK admin) may change another player's without it, but must send a new password with a new username, and needs authority covering every officer grant that player holds (a park officer cannot reset a kingdom officer). Only an ORK admin may change an ORK admin's. A key that acts as its owner cannot call this. A username already in use is 409. Afterwards your other sessions are signed out (this one stays); when an officer changes another player's credentials, all of that player's sessions end. A Legend's login cannot be changed. Nothing is returned, and the password is never echoed or logged.\n\nAccess: scope `players:write`; policy the player themself, an officer with edit authority over the player's home park or kingdom, or an ORK admin (player `path.player_id`); cost 5; body at most 4 KiB.",
+                "operationId": "setPlayerCredentials",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PlayerCredentialsInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "The credentials were changed."
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "players:write",
+                "x-ork-policy": {
+                    "name": "self_or_officer",
+                    "player": "path.player_id"
+                },
+                "x-ork-cost": 5,
+                "x-ork-max-body": 4096
+            }
+        },
         "/v2/players/{player_id}/dietary-preferences": {
             "get": {
                 "tags": [
@@ -11632,6 +11917,65 @@
                 "x-ork-replaces": [
                     "Player/GetDietaryPreferences"
                 ]
+            },
+            "put": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "Replace my dietary preferences",
+                "description": "Replaces the signed-in player's dietary flags and allergy severities for event feasts with the set sent, as the website's form does: a flag left out is false and an allergy left out is `none`. `is_anonymous` decides whether organisers see your name next to these needs. Only the player themself may call it. Read them back with GET …/dietary-preferences; nothing is returned here.\n\nAccess: scope `players:write`; policy the player themself (player `path.player_id`); cost 1; body at most 8 KiB.",
+                "operationId": "setPlayerDietaryPreferences",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PlayerDietaryPreferencesInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "The preferences were saved."
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "players:write",
+                "x-ork-policy": {
+                    "name": "self",
+                    "player": "path.player_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-max-body": 8192
             }
         },
         "/v2/players/{player_id}/dues": {
@@ -12170,6 +12514,225 @@
                 "x-ork-replaces": [
                     "Player/GetPlayerMilestones"
                 ]
+            },
+            "post": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "Add a custom milestone to my timeline",
+                "description": "Adds a custom milestone (a dated line of text with an icon) to the signed-in player's profile timeline and returns it as GET …/milestones lists it. Only the player themself may call it. The text is checked for offensive words (422). Send an optional `Idempotency-Key` so a retry creates no second milestone.\n\nAccess: scope `players:write`; policy the player themself (player `path.player_id`); cost 1; `Idempotency-Key` optional; body at most 4 KiB.",
+                "operationId": "createPlayerMilestone",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional client-chosen unique key (a UUID is ideal). A retry with the same key and body replays the stored response with `Idempotent-Replayed: true`; a different body under the same key is `422 idempotency_key_reuse`.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 128,
+                            "minLength": 8,
+                            "example": "6f1c2a5e-4b7d-4c1e-9a3f-2d8e7b6c5a41"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PlayerMilestoneInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The milestone was added.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the new milestone.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerMilestoneEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "players:write",
+                "x-ork-policy": {
+                    "name": "self",
+                    "player": "path.player_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "optional",
+                "x-ork-max-body": 4096
+            }
+        },
+        "/v2/players/{player_id}/milestones/{milestone_id}": {
+            "delete": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "Delete a custom milestone",
+                "description": "Deletes one of the signed-in player's custom milestones. Only the player themself may call it; a milestone id that belongs to another player is 404.\n\nAccess: scope `players:write`; policy the player themself (player milestone.player_id of `path.milestone_id`, which must match `path.player_id`); cost 1.",
+                "operationId": "deletePlayerMilestone",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/MilestoneId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The milestone was deleted."
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "players:write",
+                "x-ork-policy": {
+                    "name": "self",
+                    "player": {
+                        "fact": "milestone",
+                        "id": "path.milestone_id",
+                        "field": "player_id",
+                        "parent": "path.player_id"
+                    }
+                },
+                "x-ork-cost": 1
+            },
+            "patch": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "Change a custom milestone",
+                "description": "Changes the properties sent of one of the signed-in player's custom milestones and returns it. Only the player themself may call it; a milestone id that belongs to another player is 404. The text is checked for offensive words (422).\n\nAccess: scope `players:write`; policy the player themself (player milestone.player_id of `path.milestone_id`, which must match `path.player_id`); cost 1; body at most 4 KiB.",
+                "operationId": "updatePlayerMilestone",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/MilestoneId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PlayerMilestonePatch"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The changed milestone.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerMilestoneEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "players:write",
+                "x-ork-policy": {
+                    "name": "self",
+                    "player": {
+                        "fact": "milestone",
+                        "id": "path.milestone_id",
+                        "field": "player_id",
+                        "parent": "path.player_id"
+                    }
+                },
+                "x-ork-cost": 1,
+                "x-ork-max-body": 4096
             }
         },
         "/v2/players/{player_id}/moves": {
@@ -33452,6 +34015,33 @@
                     }
                 }
             },
+            "MyEmailInput": {
+                "description": "Your new email address, confirmed with your current password.",
+                "required": [
+                    "email",
+                    "current_password"
+                ],
+                "properties": {
+                    "email": {
+                        "description": "The new email address.",
+                        "type": "string",
+                        "format": "email",
+                        "maxLength": 165
+                    },
+                    "current_password": {
+                        "description": "Your current password. Wrong guesses count against the same limit as sign-in.",
+                        "type": "string",
+                        "maxLength": 128,
+                        "minLength": 1
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "email": "bob@example.org",
+                    "current_password": "the current passphrase"
+                },
+                "additionalProperties": false
+            },
             "Notification": {
                 "description": "An in-app notice for the signed-in player, such as a recommendation granted. Always the caller's own.",
                 "properties": {
@@ -37342,6 +37932,186 @@
                     }
                 }
             },
+            "PlayerCreateInput": {
+                "description": "A new player, homed at `park_id`.",
+                "required": [
+                    "park_id",
+                    "username",
+                    "persona",
+                    "password"
+                ],
+                "properties": {
+                    "park_id": {
+                        "description": "Home park of the new player; its kingdom becomes their home kingdom.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1
+                    },
+                    "username": {
+                        "description": "Login name, at least 4 characters, no surrounding spaces. If it is taken, a short suffix is added; the response carries the final name.",
+                        "type": "string",
+                        "maxLength": 190,
+                        "minLength": 4,
+                        "pattern": "^[^ \\t\\r\\n]([^\\t\\r\\n]*[^ \\t\\r\\n])?$"
+                    },
+                    "persona": {
+                        "description": "Persona (the name the player is known by in game).",
+                        "type": "string",
+                        "maxLength": 100,
+                        "minLength": 1
+                    },
+                    "password": {
+                        "description": "Initial password, at least 10 characters (surrounding spaces are not counted and are not stored). Never echoed or logged.",
+                        "type": "string",
+                        "maxLength": 128,
+                        "minLength": 10
+                    },
+                    "given_name": {
+                        "description": "Real given name.",
+                        "type": "string",
+                        "maxLength": 50
+                    },
+                    "surname": {
+                        "description": "Real surname.",
+                        "type": "string",
+                        "maxLength": 50
+                    },
+                    "other_name": {
+                        "description": "Other (alternate) name.",
+                        "type": "string",
+                        "maxLength": 50
+                    },
+                    "email": {
+                        "description": "Email address (also the password-reset address).",
+                        "type": "string",
+                        "format": "email",
+                        "maxLength": 165
+                    },
+                    "pronoun_id": {
+                        "description": "A pronoun set from GET /v2/reference/pronouns.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1
+                    },
+                    "pronoun_custom": {
+                        "description": "Custom pronouns, shown instead of the set.",
+                        "type": "string",
+                        "maxLength": 255
+                    },
+                    "waivered": {
+                        "description": "True when a signed waiver is on file (the waiver itself is uploaded through PUT /v2/players/{player_id}/waiver).",
+                        "type": "boolean",
+                        "default": false
+                    },
+                    "active": {
+                        "description": "False to create the player as retired (inactive).",
+                        "type": "boolean",
+                        "default": true
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "park_id": 7,
+                    "username": "bobthebold",
+                    "persona": "Bob the Bold",
+                    "password": "correct horse battery",
+                    "given_name": "Robert",
+                    "surname": "Smith",
+                    "email": "bob@example.org",
+                    "other_name": "",
+                    "pronoun_id": 3,
+                    "pronoun_custom": "",
+                    "waivered": true,
+                    "active": true
+                },
+                "additionalProperties": false
+            },
+            "PlayerCreated": {
+                "description": "The player just created, and the username they log in with.",
+                "required": [
+                    "player"
+                ],
+                "properties": {
+                    "player": {
+                        "$ref": "#/components/schemas/Player",
+                        "description": "The new player, as GET /v2/players/{player_id} shows them to the caller.",
+                        "x-ork-visibility": "public"
+                    },
+                    "username": {
+                        "description": "The final login name: the one sent, or that name with a short suffix when it was taken. Shown to an officer with edit authority over the new player's park (or its kingdom) and to admins.",
+                        "type": "string",
+                        "example": "bobthebold-3f9a1",
+                        "x-ork-visibility": "officer"
+                    }
+                },
+                "type": "object"
+            },
+            "PlayerCreatedEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `PlayerCreated`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/PlayerCreated"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "PlayerCredentialsInput": {
+                "description": "A new username, a new password, or both.",
+                "properties": {
+                    "username": {
+                        "description": "New login name, at least 4 characters, no surrounding spaces. A name already in use is 409.",
+                        "type": "string",
+                        "maxLength": 190,
+                        "minLength": 4,
+                        "pattern": "^[^ \\t\\r\\n]([^\\t\\r\\n]*[^ \\t\\r\\n])?$",
+                        "example": "bobthebold"
+                    },
+                    "password": {
+                        "description": "New password, at least 10 characters not counting surrounding spaces (which are not stored). Never echoed or logged.",
+                        "type": "string",
+                        "maxLength": 128,
+                        "minLength": 10,
+                        "example": "a much longer passphrase"
+                    },
+                    "current_password": {
+                        "description": "Your current password; required when you change your own credentials. Wrong guesses count against the same limit as sign-in.",
+                        "type": "string",
+                        "maxLength": 128,
+                        "minLength": 1,
+                        "example": "the old passphrase"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "password": "a much longer passphrase",
+                    "current_password": "the old passphrase"
+                },
+                "additionalProperties": false
+            },
             "PlayerDietaryPreferences": {
                 "description": "A player's own dietary preferences and allergies (GET /v2/players/{player_id}/dietary-preferences). Only the player can read them.",
                 "required": [],
@@ -37662,6 +38432,271 @@
                         }
                     }
                 }
+            },
+            "PlayerDietaryPreferencesInput": {
+                "description": "Your dietary preferences and allergies; the whole set is replaced.",
+                "required": [
+                    "is_anonymous"
+                ],
+                "properties": {
+                    "is_anonymous": {
+                        "description": "True to let organisers count these needs without your name.",
+                        "type": "boolean",
+                        "example": true
+                    },
+                    "no_restrictions": {
+                        "description": "True when you have no dietary restrictions. Absent is false.",
+                        "type": "boolean",
+                        "example": false
+                    },
+                    "diet_vegetarian": {
+                        "description": "Dietary flag: diet vegetarian. Absent is false.",
+                        "type": "boolean",
+                        "example": false
+                    },
+                    "diet_vegan": {
+                        "description": "Dietary flag: diet vegan. Absent is false.",
+                        "type": "boolean",
+                        "example": false
+                    },
+                    "diet_halal": {
+                        "description": "Dietary flag: diet halal. Absent is false.",
+                        "type": "boolean",
+                        "example": false
+                    },
+                    "diet_kosher": {
+                        "description": "Dietary flag: diet kosher. Absent is false.",
+                        "type": "boolean",
+                        "example": false
+                    },
+                    "diet_keto": {
+                        "description": "Dietary flag: diet keto. Absent is false.",
+                        "type": "boolean",
+                        "example": false
+                    },
+                    "diet_paleo": {
+                        "description": "Dietary flag: diet paleo. Absent is false.",
+                        "type": "boolean",
+                        "example": false
+                    },
+                    "restrict_dairy": {
+                        "description": "Dietary flag: restrict dairy. Absent is false.",
+                        "type": "boolean",
+                        "example": false
+                    },
+                    "restrict_eggs": {
+                        "description": "Dietary flag: restrict eggs. Absent is false.",
+                        "type": "boolean",
+                        "example": false
+                    },
+                    "restrict_fish": {
+                        "description": "Dietary flag: restrict fish. Absent is false.",
+                        "type": "boolean",
+                        "example": false
+                    },
+                    "restrict_honey": {
+                        "description": "Dietary flag: restrict honey. Absent is false.",
+                        "type": "boolean",
+                        "example": false
+                    },
+                    "restrict_poultry": {
+                        "description": "Dietary flag: restrict poultry. Absent is false.",
+                        "type": "boolean",
+                        "example": false
+                    },
+                    "restrict_beef": {
+                        "description": "Dietary flag: restrict beef. Absent is false.",
+                        "type": "boolean",
+                        "example": false
+                    },
+                    "restrict_pork": {
+                        "description": "Dietary flag: restrict pork. Absent is false.",
+                        "type": "boolean",
+                        "example": false
+                    },
+                    "restrict_shellfish": {
+                        "description": "Dietary flag: restrict shellfish. Absent is false.",
+                        "type": "boolean",
+                        "example": false
+                    },
+                    "allergen_milk": {
+                        "description": "Allergy to milk: none, mild or severe. Absent is none.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "mild",
+                            "severe"
+                        ],
+                        "example": "none"
+                    },
+                    "allergen_eggs": {
+                        "description": "Allergy to eggs: none, mild or severe. Absent is none.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "mild",
+                            "severe"
+                        ],
+                        "example": "none"
+                    },
+                    "allergen_fish": {
+                        "description": "Allergy to fish: none, mild or severe. Absent is none.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "mild",
+                            "severe"
+                        ],
+                        "example": "none"
+                    },
+                    "allergen_shellfish": {
+                        "description": "Allergy to shellfish: none, mild or severe. Absent is none.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "mild",
+                            "severe"
+                        ],
+                        "example": "none"
+                    },
+                    "allergen_treenuts": {
+                        "description": "Allergy to treenuts: none, mild or severe. Absent is none.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "mild",
+                            "severe"
+                        ],
+                        "example": "none"
+                    },
+                    "allergen_peanuts": {
+                        "description": "Allergy to peanuts: none, mild or severe. Absent is none.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "mild",
+                            "severe"
+                        ],
+                        "example": "none"
+                    },
+                    "allergen_wheat": {
+                        "description": "Allergy to wheat: none, mild or severe. Absent is none.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "mild",
+                            "severe"
+                        ],
+                        "example": "none"
+                    },
+                    "allergen_soy": {
+                        "description": "Allergy to soy: none, mild or severe. Absent is none.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "mild",
+                            "severe"
+                        ],
+                        "example": "none"
+                    },
+                    "allergen_sesame": {
+                        "description": "Allergy to sesame: none, mild or severe. Absent is none.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "mild",
+                            "severe"
+                        ],
+                        "example": "none"
+                    },
+                    "allergen_garlic": {
+                        "description": "Allergy to garlic: none, mild or severe. Absent is none.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "mild",
+                            "severe"
+                        ],
+                        "example": "none"
+                    },
+                    "allergen_gluten": {
+                        "description": "Allergy to gluten: none, mild or severe. Absent is none.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "mild",
+                            "severe"
+                        ],
+                        "example": "none"
+                    },
+                    "allergen_onion": {
+                        "description": "Allergy to onion: none, mild or severe. Absent is none.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "mild",
+                            "severe"
+                        ],
+                        "example": "none"
+                    },
+                    "allergen_mushroom": {
+                        "description": "Allergy to mushroom: none, mild or severe. Absent is none.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "mild",
+                            "severe"
+                        ],
+                        "example": "none"
+                    },
+                    "allergen_corn": {
+                        "description": "Allergy to corn: none, mild or severe. Absent is none.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "mild",
+                            "severe"
+                        ],
+                        "example": "none"
+                    },
+                    "allergen_coconut": {
+                        "description": "Allergy to coconut: none, mild or severe. Absent is none.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "mild",
+                            "severe"
+                        ],
+                        "example": "none"
+                    },
+                    "allergen_cocoa": {
+                        "description": "Allergy to cocoa: none, mild or severe. Absent is none.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "mild",
+                            "severe"
+                        ],
+                        "example": "none"
+                    },
+                    "allergen_nightshades": {
+                        "description": "Allergy to nightshades: none, mild or severe. Absent is none.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "mild",
+                            "severe"
+                        ],
+                        "example": "none"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "is_anonymous": true,
+                    "diet_vegetarian": true,
+                    "allergen_peanuts": "severe"
+                },
+                "additionalProperties": false
             },
             "PlayerDuesEntry": {
                 "description": "One dues payment record of a player (GET /v2/players/{player_id}/dues). Visible to the player and their officers; a Legend has none.",
@@ -38273,6 +39308,71 @@
                 },
                 "type": "object"
             },
+            "PlayerMilestoneEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `PlayerMilestone`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/PlayerMilestone"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "PlayerMilestoneInput": {
+                "description": "A new custom milestone on your profile timeline.",
+                "required": [
+                    "description",
+                    "milestone_date"
+                ],
+                "properties": {
+                    "description": {
+                        "description": "What happened (plain text, checked for offensive words).",
+                        "type": "string",
+                        "maxLength": 500,
+                        "minLength": 1
+                    },
+                    "milestone_date": {
+                        "description": "When it happened.",
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "icon": {
+                        "description": "A FontAwesome icon class (`fa-…`); `fa-star` when left out.",
+                        "type": "string",
+                        "default": "fa-star",
+                        "maxLength": 50,
+                        "pattern": "^fa-[a-z0-9-]+$"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "description": "Ran my first quest",
+                    "milestone_date": "2024-05-18",
+                    "icon": "fa-dragon"
+                },
+                "additionalProperties": false
+            },
             "PlayerMilestoneListEnvelope": {
                 "type": "object",
                 "description": "Envelope of a list of `PlayerMilestone`.",
@@ -38336,6 +39436,36 @@
                         }
                     }
                 }
+            },
+            "PlayerMilestonePatch": {
+                "description": "Changes to a custom milestone; absent properties are left unchanged.",
+                "properties": {
+                    "description": {
+                        "description": "What happened (plain text, checked for offensive words).",
+                        "type": "string",
+                        "maxLength": 500,
+                        "minLength": 1,
+                        "example": "Ran my first quest as a reeve"
+                    },
+                    "milestone_date": {
+                        "description": "When it happened.",
+                        "type": "string",
+                        "format": "date",
+                        "example": "2024-05-18"
+                    },
+                    "icon": {
+                        "description": "A FontAwesome icon class (`fa-…`).",
+                        "type": "string",
+                        "maxLength": 50,
+                        "pattern": "^fa-[a-z0-9-]+$",
+                        "example": "fa-dragon"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "description": "Ran my first quest as a reeve"
+                },
+                "additionalProperties": false
             },
             "PlayerMoveInput": {
                 "description": "The park the player moves to.",
@@ -38747,6 +39877,374 @@
                         }
                     }
                 }
+            },
+            "PlayerProfileInput": {
+                "description": "Changes to a player's profile; absent properties are left unchanged.",
+                "properties": {
+                    "persona": {
+                        "description": "Persona.",
+                        "type": "string",
+                        "maxLength": 100,
+                        "minLength": 1,
+                        "example": "Bob the Bold",
+                        "x-ork-writable": "self"
+                    },
+                    "pronoun_id": {
+                        "description": "A pronoun set from GET /v2/reference/pronouns.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 3,
+                        "x-ork-writable": "self"
+                    },
+                    "pronoun_custom": {
+                        "description": "Custom pronouns, shown instead of the set; an empty string clears them.",
+                        "type": "string",
+                        "maxLength": 255,
+                        "example": "xe/xem",
+                        "x-ork-writable": "self"
+                    },
+                    "about_persona": {
+                        "description": "\"About my persona\" text (Markdown); null clears it.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 20000,
+                        "example": "A wandering bard.",
+                        "x-ork-writable": "self"
+                    },
+                    "about_story": {
+                        "description": "\"My story\" text (Markdown); null clears it.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 20000,
+                        "example": "Born in the hills.",
+                        "x-ork-writable": "self"
+                    },
+                    "color_primary": {
+                        "description": "Profile primary colour, `#RRGGBB`.",
+                        "type": "string",
+                        "pattern": "^#[0-9a-fA-F]{6}$",
+                        "example": "#7a1f1f",
+                        "x-ork-writable": "self"
+                    },
+                    "color_accent": {
+                        "description": "Profile accent colour, `#RRGGBB`.",
+                        "type": "string",
+                        "pattern": "^#[0-9a-fA-F]{6}$",
+                        "example": "#d4af37",
+                        "x-ork-writable": "self"
+                    },
+                    "color_secondary": {
+                        "description": "Profile secondary colour, `#RRGGBB`; null clears it.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "pattern": "^#[0-9a-fA-F]{6}$",
+                        "example": "#222222",
+                        "x-ork-writable": "self"
+                    },
+                    "hero_gradient": {
+                        "description": "A pride flag key from GET /v2/reference/pride-flags for the profile banner; null clears it. An unknown key is 422.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 32,
+                        "example": "pride6",
+                        "x-ork-writable": "self"
+                    },
+                    "hero_overlay": {
+                        "description": "Banner overlay strength.",
+                        "type": "string",
+                        "enum": [
+                            "low",
+                            "med",
+                            "high",
+                            "vignette"
+                        ],
+                        "example": "med",
+                        "x-ork-writable": "self"
+                    },
+                    "name_prefix": {
+                        "description": "Text shown before the persona; null clears it.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 100,
+                        "example": "Sir",
+                        "x-ork-writable": "self"
+                    },
+                    "name_suffix": {
+                        "description": "Text shown after the persona; null clears it.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 100,
+                        "example": "the Elder",
+                        "x-ork-writable": "self"
+                    },
+                    "suffix_comma": {
+                        "description": "Separate the suffix with a comma.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-writable": "self"
+                    },
+                    "name_font": {
+                        "description": "Display font of the persona; null for the default.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "enum": [
+                            "cinzel",
+                            "cinzel_decorative",
+                            "im_fell_english",
+                            "unifraktur_maguntia",
+                            "metamorphous",
+                            "uncial_antiqua",
+                            "pirata_one",
+                            "almendra",
+                            "pinyon_script",
+                            "great_vibes",
+                            null
+                        ],
+                        "example": "cinzel",
+                        "x-ork-writable": "self"
+                    },
+                    "name_shadow": {
+                        "description": "Draw a shadow behind the persona.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-writable": "self"
+                    },
+                    "pronunciation_guide": {
+                        "description": "How to say the persona; null clears it.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 200,
+                        "example": "BOB the BOLD",
+                        "x-ork-writable": "self"
+                    },
+                    "photo_focus_x": {
+                        "description": "Horizontal focus point of the profile photo, percent.",
+                        "type": "integer",
+                        "maximum": 100,
+                        "minimum": 0,
+                        "example": 50,
+                        "x-ork-writable": "self"
+                    },
+                    "photo_focus_y": {
+                        "description": "Vertical focus point of the profile photo, percent.",
+                        "type": "integer",
+                        "maximum": 100,
+                        "minimum": 0,
+                        "example": 40,
+                        "x-ork-writable": "self"
+                    },
+                    "photo_focus_size": {
+                        "description": "Zoom of the profile photo crop, percent.",
+                        "type": "integer",
+                        "maximum": 255,
+                        "minimum": 15,
+                        "example": 100,
+                        "x-ork-writable": "self"
+                    },
+                    "show_beltline": {
+                        "description": "Show the beltline on the profile.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-writable": "self"
+                    },
+                    "show_feast_prefs": {
+                        "description": "Let event organisers see the dietary preferences by name.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-writable": "self"
+                    },
+                    "belt_display": {
+                        "description": "Which belt the profile shows.",
+                        "type": "string",
+                        "enum": [
+                            "white",
+                            "own",
+                            "none"
+                        ],
+                        "example": "white",
+                        "x-ork-writable": "self"
+                    },
+                    "show_mundane_first": {
+                        "description": "Show the real given name to signed-in players.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-writable": "self"
+                    },
+                    "show_mundane_last": {
+                        "description": "Show the real surname to signed-in players.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-writable": "self"
+                    },
+                    "show_email": {
+                        "description": "Show the email address to signed-in players.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-writable": "self"
+                    },
+                    "milestone_config": {
+                        "description": "Which milestone types the profile timeline shows (false hides the type from every viewer). Replaced whole.",
+                        "properties": {
+                            "first_signin": {
+                                "description": "First sign-in.",
+                                "type": "boolean",
+                                "example": true
+                            },
+                            "knight": {
+                                "description": "Knighthoods.",
+                                "type": "boolean",
+                                "example": true
+                            },
+                            "master": {
+                                "description": "Masterhoods.",
+                                "type": "boolean",
+                                "example": true
+                            },
+                            "paragon": {
+                                "description": "Paragons.",
+                                "type": "boolean",
+                                "example": true
+                            },
+                            "title": {
+                                "description": "Titles.",
+                                "type": "boolean",
+                                "example": true
+                            },
+                            "officer": {
+                                "description": "Offices held.",
+                                "type": "boolean",
+                                "example": true
+                            },
+                            "became_associate": {
+                                "description": "Becoming an associate.",
+                                "type": "boolean",
+                                "example": true
+                            },
+                            "took_associate": {
+                                "description": "Taking an associate.",
+                                "type": "boolean",
+                                "example": true
+                            },
+                            "custom": {
+                                "description": "Custom milestones.",
+                                "type": "boolean",
+                                "example": true
+                            }
+                        },
+                        "type": "object",
+                        "example": {
+                            "knight": true,
+                            "custom": false
+                        },
+                        "additionalProperties": false,
+                        "x-ork-writable": "self"
+                    },
+                    "basic_fonts": {
+                        "description": "Use plain fonts across the site.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-writable": "self"
+                    },
+                    "dyslexia_fonts": {
+                        "description": "Use a dyslexia-friendly font across the site.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-writable": "self"
+                    },
+                    "given_name": {
+                        "description": "Real given name; an empty string clears it.",
+                        "type": "string",
+                        "maxLength": 50,
+                        "example": "Robert",
+                        "x-ork-writable": "officer"
+                    },
+                    "surname": {
+                        "description": "Real surname; an empty string clears it.",
+                        "type": "string",
+                        "maxLength": 50,
+                        "example": "Smith",
+                        "x-ork-writable": "officer"
+                    },
+                    "other_name": {
+                        "description": "Other (alternate) name; an empty string clears it.",
+                        "type": "string",
+                        "maxLength": 50,
+                        "example": "",
+                        "x-ork-writable": "officer"
+                    },
+                    "email": {
+                        "description": "Email address (the password-reset address). The player changes their own through PUT /v2/me/email.",
+                        "type": "string",
+                        "format": "email",
+                        "maxLength": 165,
+                        "example": "bob@example.org",
+                        "x-ork-writable": "officer"
+                    },
+                    "active": {
+                        "description": "False retires the player.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-writable": "officer"
+                    },
+                    "park_member_since": {
+                        "description": "Date the player joined their home park.",
+                        "type": "string",
+                        "format": "date",
+                        "example": "2015-04-11",
+                        "x-ork-writable": "officer"
+                    },
+                    "reeve_qualified": {
+                        "description": "Holds a Reeve qualification.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-writable": "officer"
+                    },
+                    "reeve_qualified_until": {
+                        "description": "End of the Reeve qualification.",
+                        "type": "string",
+                        "format": "date",
+                        "example": "2027-06-30",
+                        "x-ork-writable": "officer"
+                    },
+                    "corpora_qualified": {
+                        "description": "Holds a Corpora qualification.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-writable": "officer"
+                    },
+                    "corpora_qualified_until": {
+                        "description": "End of the Corpora qualification.",
+                        "type": "string",
+                        "format": "date",
+                        "example": "2027-06-30",
+                        "x-ork-writable": "officer"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "persona": "Bob the Bold",
+                    "about_persona": "A wandering bard.",
+                    "show_mundane_first": true
+                },
+                "additionalProperties": false
             },
             "PlayerReconciledCredit": {
                 "description": "Credits an officer reconciled for one class.",

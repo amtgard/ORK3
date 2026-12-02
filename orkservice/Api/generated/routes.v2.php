@@ -6,8 +6,8 @@
 return [
     'api_version' => '2.0.0',
     'static' => [
-        'DELETE /v2/me/sessions' => 106,
-        'DELETE /v2/me/sessions/current' => 107,
+        'DELETE /v2/me/sessions' => 107,
+        'DELETE /v2/me/sessions/current' => 108,
         'GET /v2' => 0,
         'GET /v2/admin/api-audit' => 1,
         'GET /v2/admin/api-usage' => 2,
@@ -42,83 +42,85 @@ return [
         'GET /v2/me/attendance/last-class' => 98,
         'GET /v2/me/authorizations' => 101,
         'GET /v2/me/dues-notice' => 102,
-        'GET /v2/me/notifications' => 103,
-        'GET /v2/me/rsvps' => 104,
-        'GET /v2/me/sessions' => 105,
-        'GET /v2/me/surveys/available' => 109,
-        'GET /v2/occurrences/rsvp-counts' => 110,
-        'GET /v2/openapi.json' => 112,
-        'GET /v2/parks' => 113,
-        'GET /v2/parks/nearby' => 115,
-        'GET /v2/ping' => 142,
-        'GET /v2/players' => 143,
-        'GET /v2/recap/trends' => 189,
-        'GET /v2/recap/weeks' => 190,
-        'GET /v2/recommendations' => 194,
-        'GET /v2/recommendations/count' => 195,
-        'GET /v2/recommendations/deleted' => 196,
-        'GET /v2/recommendations/export.csv' => 197,
-        'GET /v2/recommendations/peers' => 198,
-        'GET /v2/reference/attendance-classes' => 201,
-        'GET /v2/reference/class-levels' => 202,
-        'GET /v2/reference/pride-flags' => 203,
-        'GET /v2/reference/pronouns' => 204,
-        'GET /v2/reference/schedule-categories' => 205,
-        'GET /v2/reference/survey-question-types' => 206,
-        'GET /v2/reference/voting-rules' => 207,
-        'GET /v2/reports/active-kingdoms' => 208,
-        'GET /v2/reports/active-players' => 209,
-        'GET /v2/reports/attendance-summary' => 210,
-        'GET /v2/reports/awards/registry' => 212,
-        'GET /v2/reports/beltline' => 213,
-        'GET /v2/reports/class-masters' => 214,
-        'GET /v2/reports/closest-parks' => 215,
-        'GET /v2/reports/corpora-qualified' => 216,
-        'GET /v2/reports/crown-qualified' => 217,
-        'GET /v2/reports/custom-awards' => 218,
-        'GET /v2/reports/distinct-player-stats' => 219,
-        'GET /v2/reports/event-attendance' => 220,
-        'GET /v2/reports/guilds' => 221,
-        'GET /v2/reports/heraldry' => 222,
-        'GET /v2/reports/ladder-grid' => 226,
-        'GET /v2/reports/monthly-chart' => 227,
-        'GET /v2/reports/new-player-attendance' => 228,
-        'GET /v2/reports/officer-directory' => 229,
-        'GET /v2/reports/park-attendance' => 230,
-        'GET /v2/reports/park-distance-matrix' => 231,
-        'GET /v2/reports/player-awards' => 232,
-        'GET /v2/reports/player-status-reconciliation' => 233,
-        'GET /v2/reports/population/registry' => 236,
-        'GET /v2/reports/reeve-qualified' => 237,
-        'GET /v2/reports/rosters/authorizations' => 238,
-        'GET /v2/reports/rosters/dues-paid' => 239,
-        'GET /v2/reports/state-of-amtgard/bootstrap' => 240,
-        'GET /v2/reports/top-parks' => 242,
-        'GET /v2/reports/tournaments' => 243,
-        'GET /v2/reports/unit-summary' => 244,
-        'GET /v2/reports/voting-eligible' => 245,
-        'GET /v2/search' => 246,
-        'GET /v2/search/locations' => 247,
-        'GET /v2/survey-scopes' => 249,
-        'GET /v2/surveys' => 250,
-        'GET /v2/units' => 262,
-        'GET /v2/units/activity' => 263,
-        'GET /v2/weather/archive' => 267,
-        'GET /v2/weather/freshness' => 268,
-        'GET /v2/weather/play' => 269,
-        'GET /v2/weather/severities' => 270,
-        'GET /v2/weather/summary' => 271,
-        'GET /v2/weather/upcoming-events' => 272,
+        'GET /v2/me/notifications' => 104,
+        'GET /v2/me/rsvps' => 105,
+        'GET /v2/me/sessions' => 106,
+        'GET /v2/me/surveys/available' => 110,
+        'GET /v2/occurrences/rsvp-counts' => 111,
+        'GET /v2/openapi.json' => 113,
+        'GET /v2/parks' => 114,
+        'GET /v2/parks/nearby' => 116,
+        'GET /v2/ping' => 143,
+        'GET /v2/players' => 144,
+        'GET /v2/recap/trends' => 197,
+        'GET /v2/recap/weeks' => 198,
+        'GET /v2/recommendations' => 202,
+        'GET /v2/recommendations/count' => 203,
+        'GET /v2/recommendations/deleted' => 204,
+        'GET /v2/recommendations/export.csv' => 205,
+        'GET /v2/recommendations/peers' => 206,
+        'GET /v2/reference/attendance-classes' => 209,
+        'GET /v2/reference/class-levels' => 210,
+        'GET /v2/reference/pride-flags' => 211,
+        'GET /v2/reference/pronouns' => 212,
+        'GET /v2/reference/schedule-categories' => 213,
+        'GET /v2/reference/survey-question-types' => 214,
+        'GET /v2/reference/voting-rules' => 215,
+        'GET /v2/reports/active-kingdoms' => 216,
+        'GET /v2/reports/active-players' => 217,
+        'GET /v2/reports/attendance-summary' => 218,
+        'GET /v2/reports/awards/registry' => 220,
+        'GET /v2/reports/beltline' => 221,
+        'GET /v2/reports/class-masters' => 222,
+        'GET /v2/reports/closest-parks' => 223,
+        'GET /v2/reports/corpora-qualified' => 224,
+        'GET /v2/reports/crown-qualified' => 225,
+        'GET /v2/reports/custom-awards' => 226,
+        'GET /v2/reports/distinct-player-stats' => 227,
+        'GET /v2/reports/event-attendance' => 228,
+        'GET /v2/reports/guilds' => 229,
+        'GET /v2/reports/heraldry' => 230,
+        'GET /v2/reports/ladder-grid' => 234,
+        'GET /v2/reports/monthly-chart' => 235,
+        'GET /v2/reports/new-player-attendance' => 236,
+        'GET /v2/reports/officer-directory' => 237,
+        'GET /v2/reports/park-attendance' => 238,
+        'GET /v2/reports/park-distance-matrix' => 239,
+        'GET /v2/reports/player-awards' => 240,
+        'GET /v2/reports/player-status-reconciliation' => 241,
+        'GET /v2/reports/population/registry' => 244,
+        'GET /v2/reports/reeve-qualified' => 245,
+        'GET /v2/reports/rosters/authorizations' => 246,
+        'GET /v2/reports/rosters/dues-paid' => 247,
+        'GET /v2/reports/state-of-amtgard/bootstrap' => 248,
+        'GET /v2/reports/top-parks' => 250,
+        'GET /v2/reports/tournaments' => 251,
+        'GET /v2/reports/unit-summary' => 252,
+        'GET /v2/reports/voting-eligible' => 253,
+        'GET /v2/search' => 254,
+        'GET /v2/search/locations' => 255,
+        'GET /v2/survey-scopes' => 257,
+        'GET /v2/surveys' => 258,
+        'GET /v2/units' => 270,
+        'GET /v2/units/activity' => 271,
+        'GET /v2/weather/archive' => 275,
+        'GET /v2/weather/freshness' => 276,
+        'GET /v2/weather/play' => 277,
+        'GET /v2/weather/severities' => 278,
+        'GET /v2/weather/summary' => 279,
+        'GET /v2/weather/upcoming-events' => 280,
         'POST /v2/attendance' => 14,
         'POST /v2/attendance-links' => 16,
         'POST /v2/kingdoms' => 57,
         'POST /v2/me/authorization-checks' => 100,
-        'POST /v2/me/sessions/current/rotate' => 108,
-        'POST /v2/parks' => 114,
-        'POST /v2/reports/awards/query' => 211,
-        'POST /v2/reports/population/exports' => 234,
-        'POST /v2/reports/population/query' => 235,
-        'POST /v2/sessions' => 248,
+        'POST /v2/me/sessions/current/rotate' => 109,
+        'POST /v2/parks' => 115,
+        'POST /v2/players' => 145,
+        'POST /v2/reports/awards/query' => 219,
+        'POST /v2/reports/population/exports' => 242,
+        'POST /v2/reports/population/query' => 243,
+        'POST /v2/sessions' => 256,
+        'PUT /v2/me/email' => 103,
     ],
     'dynamic' => [
         'DELETE' => [
@@ -141,7 +143,7 @@ return [
                 [
                     'player_id',
                 ],
-                175,
+                183,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/awards/(\\d+)$#D',
@@ -165,7 +167,7 @@ return [
                     'park_id',
                     'park_day_id',
                 ],
-                129,
+                130,
             ],
             [
                 '#^/v2/parks/(\\d+)/officers/([^/]+)$#D',
@@ -173,7 +175,7 @@ return [
                     'park_id',
                     'role',
                 ],
-                136,
+                137,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/(\\d+)$#D',
@@ -181,7 +183,15 @@ return [
                     'player_id',
                     'player_award_id',
                 ],
-                153,
+                156,
+            ],
+            [
+                '#^/v2/players/(\\d+)/milestones/(\\d+)$#D',
+                [
+                    'player_id',
+                    'milestone_id',
+                ],
+                178,
             ],
             [
                 '#^/v2/players/(\\d+)/notes/(\\d+)$#D',
@@ -189,7 +199,7 @@ return [
                     'player_id',
                     'note_id',
                 ],
-                176,
+                184,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/(\\d+)/revocation$#D',
@@ -197,7 +207,7 @@ return [
                     'player_id',
                     'player_award_id',
                 ],
-                157,
+                160,
             ],
         ],
         'GET' => [
@@ -227,35 +237,35 @@ return [
                 [
                     'section',
                 ],
-                241,
+                249,
             ],
             [
                 '#^/v2/reports/kingdoms/(\\d+)/extended\\-park\\-averages$#D',
                 [
                     'kingdom_id',
                 ],
-                223,
+                231,
             ],
             [
                 '#^/v2/reports/kingdoms/(\\d+)/park\\-averages$#D',
                 [
                     'kingdom_id',
                 ],
-                224,
+                232,
             ],
             [
                 '#^/v2/reports/kingdoms/(\\d+)/park\\-monthly\\-averages$#D',
                 [
                     'kingdom_id',
                 ],
-                225,
+                233,
             ],
             [
                 '#^/v2/surveys/by\\-slug/([^/]+)/preview$#D',
                 [
                     'slug',
                 ],
-                251,
+                259,
             ],
             [
                 '#^/v2/attendance\\-links/by\\-token/([^/]+)/sign\\-ins/me$#D',
@@ -304,63 +314,63 @@ return [
                 [
                     'occurrence_id',
                 ],
-                111,
+                112,
             ],
             [
                 '#^/v2/parks/(\\d+)$#D',
                 [
                     'park_id',
                 ],
-                116,
+                117,
             ],
             [
                 '#^/v2/players/(\\d+)$#D',
                 [
                     'player_id',
                 ],
-                144,
+                146,
             ],
             [
                 '#^/v2/qual\\-attempts/(\\d+)$#D',
                 [
                     'qual_attempt_id',
                 ],
-                185,
+                193,
             ],
             [
                 '#^/v2/qual\\-questions/(\\d+)$#D',
                 [
                     'qual_question_id',
                 ],
-                186,
+                194,
             ],
             [
                 '#^/v2/recap/([^/]+)$#D',
                 [
                     'week_start',
                 ],
-                191,
+                199,
             ],
             [
                 '#^/v2/recommendations/(\\d+)$#D',
                 [
                     'recommendation_id',
                 ],
-                199,
+                207,
             ],
             [
                 '#^/v2/surveys/(\\d+)$#D',
                 [
                     'survey_id',
                 ],
-                252,
+                260,
             ],
             [
                 '#^/v2/units/(\\d+)$#D',
                 [
                     'unit_id',
                 ],
-                264,
+                272,
             ],
             [
                 '#^/v2/bonus\\-credit\\-categories/(\\d+)/adoptions$#D',
@@ -542,343 +552,343 @@ return [
                 [
                     'park_id',
                 ],
-                119,
+                120,
             ],
             [
                 '#^/v2/parks/(\\d+)/calendar$#D',
                 [
                     'park_id',
                 ],
-                125,
+                126,
             ],
             [
                 '#^/v2/parks/(\\d+)/day\\-type$#D',
                 [
                     'park_id',
                 ],
-                126,
+                127,
             ],
             [
                 '#^/v2/parks/(\\d+)/days$#D',
                 [
                     'park_id',
                 ],
-                127,
+                128,
             ],
             [
                 '#^/v2/parks/(\\d+)/events$#D',
                 [
                     'park_id',
                 ],
-                131,
+                132,
             ],
             [
                 '#^/v2/parks/(\\d+)/heraldry$#D',
                 [
                     'park_id',
                 ],
-                132,
+                133,
             ],
             [
                 '#^/v2/parks/(\\d+)/officers$#D',
                 [
                     'park_id',
                 ],
-                134,
+                135,
             ],
             [
                 '#^/v2/parks/(\\d+)/players$#D',
                 [
                     'park_id',
                 ],
-                137,
+                138,
             ],
             [
                 '#^/v2/parks/(\\d+)/weather$#D',
                 [
                     'park_id',
                 ],
-                140,
+                141,
             ],
             [
                 '#^/v2/players/(\\d+)/attendance$#D',
                 [
                     'player_id',
                 ],
-                146,
+                149,
             ],
             [
                 '#^/v2/players/(\\d+)/authorizations$#D',
                 [
                     'player_id',
                 ],
-                147,
+                150,
             ],
             [
                 '#^/v2/players/(\\d+)/awards$#D',
                 [
                     'player_id',
                 ],
-                148,
+                151,
             ],
             [
                 '#^/v2/players/(\\d+)/beltline$#D',
                 [
                     'player_id',
                 ],
-                159,
+                162,
             ],
             [
                 '#^/v2/players/(\\d+)/bonus\\-credits$#D',
                 [
                     'player_id',
                 ],
-                160,
+                163,
             ],
             [
                 '#^/v2/players/(\\d+)/classes$#D',
                 [
                     'player_id',
                 ],
-                161,
+                164,
             ],
             [
                 '#^/v2/players/(\\d+)/dietary\\-preferences$#D',
                 [
                     'player_id',
                 ],
-                163,
+                167,
             ],
             [
                 '#^/v2/players/(\\d+)/dues$#D',
                 [
                     'player_id',
                 ],
-                164,
+                169,
             ],
             [
                 '#^/v2/players/(\\d+)/heraldry$#D',
                 [
                     'player_id',
                 ],
-                168,
+                173,
             ],
             [
                 '#^/v2/players/(\\d+)/ladder\\-progress$#D',
                 [
                     'player_id',
                 ],
-                169,
+                174,
             ],
             [
                 '#^/v2/players/(\\d+)/milestones$#D',
                 [
                     'player_id',
                 ],
-                171,
+                176,
             ],
             [
                 '#^/v2/players/(\\d+)/notes$#D',
                 [
                     'player_id',
                 ],
-                173,
+                181,
             ],
             [
                 '#^/v2/players/(\\d+)/officer\\-roles$#D',
                 [
                     'player_id',
                 ],
-                178,
+                186,
             ],
             [
                 '#^/v2/players/(\\d+)/qual\\-attempts$#D',
                 [
                     'player_id',
                 ],
-                179,
+                187,
             ],
             [
                 '#^/v2/players/(\\d+)/qual\\-results$#D',
                 [
                     'player_id',
                 ],
-                180,
+                188,
             ],
             [
                 '#^/v2/players/(\\d+)/voting\\-eligibility$#D',
                 [
                     'player_id',
                 ],
-                183,
+                191,
             ],
             [
                 '#^/v2/qual\\-questions/(\\d+)/reports$#D',
                 [
                     'qual_question_id',
                 ],
-                187,
+                195,
             ],
             [
                 '#^/v2/qual\\-sets/(\\d+)/export\\.txt$#D',
                 [
                     'qual_set_id',
                 ],
-                188,
+                196,
             ],
             [
                 '#^/v2/recap/([^/]+)/kingdoms$#D',
                 [
                     'week_start',
                 ],
-                192,
+                200,
             ],
             [
                 '#^/v2/recommendations/(\\d+)/seconds$#D',
                 [
                     'recommendation_id',
                 ],
-                200,
+                208,
             ],
             [
                 '#^/v2/surveys/(\\d+)/activity$#D',
                 [
                     'survey_id',
                 ],
-                253,
+                261,
             ],
             [
                 '#^/v2/surveys/(\\d+)/credit$#D',
                 [
                     'survey_id',
                 ],
-                254,
+                262,
             ],
             [
                 '#^/v2/surveys/(\\d+)/definition$#D',
                 [
                     'survey_id',
                 ],
-                255,
+                263,
             ],
             [
                 '#^/v2/surveys/(\\d+)/eligibility$#D',
                 [
                     'survey_id',
                 ],
-                256,
+                264,
             ],
             [
                 '#^/v2/surveys/(\\d+)/event\\-options$#D',
                 [
                     'survey_id',
                 ],
-                257,
+                265,
             ],
             [
                 '#^/v2/surveys/(\\d+)/export\\.csv$#D',
                 [
                     'survey_id',
                 ],
-                258,
+                266,
             ],
             [
                 '#^/v2/surveys/(\\d+)/responses$#D',
                 [
                     'survey_id',
                 ],
-                259,
+                267,
             ],
             [
                 '#^/v2/surveys/(\\d+)/results$#D',
                 [
                     'survey_id',
                 ],
-                260,
+                268,
             ],
             [
                 '#^/v2/units/(\\d+)/heraldry$#D',
                 [
                     'unit_id',
                 ],
-                265,
+                273,
             ],
             [
                 '#^/v2/units/(\\d+)/members$#D',
                 [
                     'unit_id',
                 ],
-                266,
+                274,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/adjacent\\-dates$#D',
                 [
                     'park_id',
                 ],
-                120,
+                121,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/averages$#D',
                 [
                     'park_id',
                 ],
-                121,
+                122,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/dates$#D',
                 [
                     'park_id',
                 ],
-                122,
+                123,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/field\\-count$#D',
                 [
                     'park_id',
                 ],
-                123,
+                124,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/recent\\-attendees$#D',
                 [
                     'park_id',
                 ],
-                124,
+                125,
             ],
             [
                 '#^/v2/parks/(\\d+)/weather/archive$#D',
                 [
                     'park_id',
                 ],
-                141,
+                142,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/reconciliation$#D',
                 [
                     'player_id',
                 ],
-                150,
+                153,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/revoked$#D',
                 [
                     'player_id',
                 ],
-                152,
+                155,
             ],
             [
                 '#^/v2/players/(\\d+)/dues/standing$#D',
                 [
                     'player_id',
                 ],
-                166,
+                171,
             ],
             [
                 '#^/v2/surveys/(\\d+)/results/kingdoms$#D',
                 [
                     'survey_id',
                 ],
-                261,
+                269,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)$#D',
@@ -894,7 +904,7 @@ return [
                     'week_start',
                     'kingdom_id',
                 ],
-                193,
+                201,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)/attendance$#D',
@@ -1028,7 +1038,14 @@ return [
                 [
                     'park_id',
                 ],
-                117,
+                118,
+            ],
+            [
+                '#^/v2/players/(\\d+)$#D',
+                [
+                    'player_id',
+                ],
+                147,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/configuration$#D',
@@ -1051,7 +1068,7 @@ return [
                     'park_id',
                     'park_day_id',
                 ],
-                130,
+                131,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/(\\d+)$#D',
@@ -1059,7 +1076,15 @@ return [
                     'player_id',
                     'player_award_id',
                 ],
-                154,
+                157,
+            ],
+            [
+                '#^/v2/players/(\\d+)/milestones/(\\d+)$#D',
+                [
+                    'player_id',
+                    'milestone_id',
+                ],
+                179,
             ],
             [
                 '#^/v2/players/(\\d+)/notes/(\\d+)$#D',
@@ -1067,7 +1092,7 @@ return [
                     'player_id',
                     'note_id',
                 ],
-                177,
+                185,
             ],
         ],
         'POST' => [
@@ -1097,70 +1122,77 @@ return [
                 [
                     'park_id',
                 ],
-                128,
+                129,
             ],
             [
                 '#^/v2/parks/(\\d+)/merges$#D',
                 [
                     'park_id',
                 ],
-                133,
+                134,
             ],
             [
                 '#^/v2/parks/(\\d+)/transfers$#D',
                 [
                     'park_id',
                 ],
-                138,
+                139,
             ],
             [
                 '#^/v2/parks/(\\d+)/waiver\\-resets$#D',
                 [
                     'park_id',
                 ],
-                139,
+                140,
             ],
             [
                 '#^/v2/players/(\\d+)/awards$#D',
                 [
                     'player_id',
                 ],
-                149,
+                152,
             ],
             [
                 '#^/v2/players/(\\d+)/dues$#D',
                 [
                     'player_id',
                 ],
-                165,
+                170,
             ],
             [
                 '#^/v2/players/(\\d+)/merges$#D',
                 [
                     'player_id',
                 ],
-                170,
+                175,
+            ],
+            [
+                '#^/v2/players/(\\d+)/milestones$#D',
+                [
+                    'player_id',
+                ],
+                177,
             ],
             [
                 '#^/v2/players/(\\d+)/moves$#D',
                 [
                     'player_id',
                 ],
-                172,
+                180,
             ],
             [
                 '#^/v2/players/(\\d+)/notes$#D',
                 [
                     'player_id',
                 ],
-                174,
+                182,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/revocations$#D',
                 [
                     'player_id',
                 ],
-                151,
+                154,
             ],
         ],
         'PUT' => [
@@ -1197,49 +1229,63 @@ return [
                 [
                     'park_id',
                 ],
-                118,
+                119,
             ],
             [
                 '#^/v2/players/(\\d+)/active$#D',
                 [
                     'player_id',
                 ],
-                145,
+                148,
             ],
             [
                 '#^/v2/players/(\\d+)/ban$#D',
                 [
                     'player_id',
                 ],
-                158,
+                161,
+            ],
+            [
+                '#^/v2/players/(\\d+)/credentials$#D',
+                [
+                    'player_id',
+                ],
+                166,
+            ],
+            [
+                '#^/v2/players/(\\d+)/dietary\\-preferences$#D',
+                [
+                    'player_id',
+                ],
+                168,
             ],
             [
                 '#^/v2/players/(\\d+)/restriction$#D',
                 [
                     'player_id',
                 ],
-                181,
+                189,
             ],
             [
                 '#^/v2/players/(\\d+)/suspension$#D',
                 [
                     'player_id',
                 ],
-                182,
+                190,
             ],
             [
                 '#^/v2/players/(\\d+)/waiver$#D',
                 [
                     'player_id',
                 ],
-                184,
+                192,
             ],
             [
                 '#^/v2/players/(\\d+)/classes/reconciled\\-credits$#D',
                 [
                     'player_id',
                 ],
-                162,
+                165,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/officers/([^/]+)$#D',
@@ -1255,7 +1301,7 @@ return [
                     'park_id',
                     'role',
                 ],
-                135,
+                136,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/(\\d+)/reconciliation$#D',
@@ -1263,7 +1309,7 @@ return [
                     'player_id',
                     'player_award_id',
                 ],
-                155,
+                158,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/(\\d+)/revocation$#D',
@@ -1271,7 +1317,7 @@ return [
                     'player_id',
                     'player_award_id',
                 ],
-                156,
+                159,
             ],
             [
                 '#^/v2/players/(\\d+)/dues/(\\d+)/revocation$#D',
@@ -1279,7 +1325,7 @@ return [
                     'player_id',
                     'dues_id',
                 ],
-                167,
+                172,
             ],
         ],
     ],
@@ -7539,6 +7585,67 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'setMyEmail',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\PlayerAccountWriteResource',
+                'setMyEmail',
+            ],
+            'scope' => 'account',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 5,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 4096,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'email' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'email',
+                        'maxLength' => 165,
+                    ],
+                    'current_password' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'minLength' => 1,
+                        'maxLength' => 128,
+                    ],
+                ],
+                'required' => [
+                    'email',
+                    'current_password',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/SaveOwnEmail',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'listMyNotifications',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\MeExtrasResource',
@@ -10150,6 +10257,128 @@ return [
             'person_level' => true,
         ],
         [
+            'id' => 'createPlayer',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\PlayerWriteResource',
+                'create',
+            ],
+            'scope' => 'players:write',
+            'policy' => [
+                'name' => 'park',
+                'id' => 'body.park_id',
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'required',
+            'if_match' => false,
+            'max_body' => 8192,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'username' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '^[^ \\t\\r\\n]([^\\t\\r\\n]*[^ \\t\\r\\n])?$',
+                        'minLength' => 4,
+                        'maxLength' => 190,
+                    ],
+                    'persona' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'minLength' => 1,
+                        'maxLength' => 100,
+                    ],
+                    'password' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'minLength' => 10,
+                        'maxLength' => 128,
+                    ],
+                    'given_name' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 50,
+                    ],
+                    'surname' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 50,
+                    ],
+                    'other_name' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 50,
+                    ],
+                    'email' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'email',
+                        'maxLength' => 165,
+                    ],
+                    'pronoun_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'pronoun_custom' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 255,
+                    ],
+                    'waivered' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'default' => false,
+                    ],
+                    'active' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'default' => true,
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                    'username',
+                    'persona',
+                    'password',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'PlayerCreated',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/CreatePlayer',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'getPlayer',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\PlayersResource',
@@ -10198,6 +10427,307 @@ return [
             'deprecated' => false,
             'sunset' => null,
             'person_level' => true,
+        ],
+        [
+            'id' => 'updatePlayer',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\PlayerWriteResource',
+                'update',
+            ],
+            'scope' => 'players:write',
+            'policy' => [
+                'name' => 'self_or_officer',
+                'player' => 'path.player_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'persona' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'minLength' => 1,
+                        'maxLength' => 100,
+                    ],
+                    'pronoun_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'pronoun_custom' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 255,
+                    ],
+                    'about_persona' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 20000,
+                    ],
+                    'about_story' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 20000,
+                    ],
+                    'color_primary' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '^#[0-9a-fA-F]{6}$',
+                    ],
+                    'color_accent' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '^#[0-9a-fA-F]{6}$',
+                    ],
+                    'color_secondary' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'pattern' => '^#[0-9a-fA-F]{6}$',
+                    ],
+                    'hero_gradient' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 32,
+                    ],
+                    'hero_overlay' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'low',
+                            'med',
+                            'high',
+                            'vignette',
+                        ],
+                    ],
+                    'name_prefix' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 100,
+                    ],
+                    'name_suffix' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 100,
+                    ],
+                    'suffix_comma' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'name_font' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'enum' => [
+                            'cinzel',
+                            'cinzel_decorative',
+                            'im_fell_english',
+                            'unifraktur_maguntia',
+                            'metamorphous',
+                            'uncial_antiqua',
+                            'pirata_one',
+                            'almendra',
+                            'pinyon_script',
+                            'great_vibes',
+                            null,
+                        ],
+                    ],
+                    'name_shadow' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'pronunciation_guide' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 200,
+                    ],
+                    'photo_focus_x' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 100,
+                    ],
+                    'photo_focus_y' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 100,
+                    ],
+                    'photo_focus_size' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 15,
+                        'maximum' => 255,
+                    ],
+                    'show_beltline' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'show_feast_prefs' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'belt_display' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'white',
+                            'own',
+                            'none',
+                        ],
+                    ],
+                    'show_mundane_first' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'show_mundane_last' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'show_email' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'milestone_config' => [
+                        'type' => 'object',
+                        'nullable' => false,
+                        'properties' => [
+                            'first_signin' => [
+                                'type' => 'boolean',
+                                'nullable' => false,
+                            ],
+                            'knight' => [
+                                'type' => 'boolean',
+                                'nullable' => false,
+                            ],
+                            'master' => [
+                                'type' => 'boolean',
+                                'nullable' => false,
+                            ],
+                            'paragon' => [
+                                'type' => 'boolean',
+                                'nullable' => false,
+                            ],
+                            'title' => [
+                                'type' => 'boolean',
+                                'nullable' => false,
+                            ],
+                            'officer' => [
+                                'type' => 'boolean',
+                                'nullable' => false,
+                            ],
+                            'became_associate' => [
+                                'type' => 'boolean',
+                                'nullable' => false,
+                            ],
+                            'took_associate' => [
+                                'type' => 'boolean',
+                                'nullable' => false,
+                            ],
+                            'custom' => [
+                                'type' => 'boolean',
+                                'nullable' => false,
+                            ],
+                        ],
+                        'additionalProperties' => false,
+                    ],
+                    'basic_fonts' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'dyslexia_fonts' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'given_name' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 50,
+                    ],
+                    'surname' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 50,
+                    ],
+                    'other_name' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 50,
+                    ],
+                    'email' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'email',
+                        'maxLength' => 165,
+                    ],
+                    'active' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'park_member_since' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                    ],
+                    'reeve_qualified' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'reeve_qualified_until' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                    ],
+                    'corpora_qualified' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'corpora_qualified_until' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Player',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/UpdatePlayer',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
         ],
         [
             'id' => 'setPlayerActive',
@@ -11490,6 +12020,80 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'setPlayerCredentials',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\PlayerAccountWriteResource',
+                'setCredentials',
+            ],
+            'scope' => 'players:write',
+            'policy' => [
+                'name' => 'self_or_officer',
+                'player' => 'path.player_id',
+            ],
+            'cost' => 5,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 4096,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'username' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '^[^ \\t\\r\\n]([^\\t\\r\\n]*[^ \\t\\r\\n])?$',
+                        'minLength' => 4,
+                        'maxLength' => 190,
+                    ],
+                    'password' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'minLength' => 10,
+                        'maxLength' => 128,
+                    ],
+                    'current_password' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'minLength' => 1,
+                        'maxLength' => 128,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'getPlayerDietaryPreferences',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\PlayerPrivateResource',
@@ -11535,6 +12139,281 @@ return [
             'replaces' => [
                 'Player/GetDietaryPreferences',
             ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setPlayerDietaryPreferences',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\PlayerAccountWriteResource',
+                'setDietaryPreferences',
+            ],
+            'scope' => 'players:write',
+            'policy' => [
+                'name' => 'self',
+                'player' => 'path.player_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 8192,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'is_anonymous' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'no_restrictions' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'diet_vegetarian' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'diet_vegan' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'diet_halal' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'diet_kosher' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'diet_keto' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'diet_paleo' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'restrict_dairy' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'restrict_eggs' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'restrict_fish' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'restrict_honey' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'restrict_poultry' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'restrict_beef' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'restrict_pork' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'restrict_shellfish' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'allergen_milk' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'none',
+                            'mild',
+                            'severe',
+                        ],
+                    ],
+                    'allergen_eggs' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'none',
+                            'mild',
+                            'severe',
+                        ],
+                    ],
+                    'allergen_fish' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'none',
+                            'mild',
+                            'severe',
+                        ],
+                    ],
+                    'allergen_shellfish' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'none',
+                            'mild',
+                            'severe',
+                        ],
+                    ],
+                    'allergen_treenuts' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'none',
+                            'mild',
+                            'severe',
+                        ],
+                    ],
+                    'allergen_peanuts' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'none',
+                            'mild',
+                            'severe',
+                        ],
+                    ],
+                    'allergen_wheat' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'none',
+                            'mild',
+                            'severe',
+                        ],
+                    ],
+                    'allergen_soy' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'none',
+                            'mild',
+                            'severe',
+                        ],
+                    ],
+                    'allergen_sesame' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'none',
+                            'mild',
+                            'severe',
+                        ],
+                    ],
+                    'allergen_garlic' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'none',
+                            'mild',
+                            'severe',
+                        ],
+                    ],
+                    'allergen_gluten' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'none',
+                            'mild',
+                            'severe',
+                        ],
+                    ],
+                    'allergen_onion' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'none',
+                            'mild',
+                            'severe',
+                        ],
+                    ],
+                    'allergen_mushroom' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'none',
+                            'mild',
+                            'severe',
+                        ],
+                    ],
+                    'allergen_corn' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'none',
+                            'mild',
+                            'severe',
+                        ],
+                    ],
+                    'allergen_coconut' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'none',
+                            'mild',
+                            'severe',
+                        ],
+                    ],
+                    'allergen_cocoa' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'none',
+                            'mild',
+                            'severe',
+                        ],
+                    ],
+                    'allergen_nightshades' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'none',
+                            'mild',
+                            'severe',
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'is_anonymous',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [],
             'deprecated' => false,
             'sunset' => null,
         ],
@@ -12012,6 +12891,228 @@ return [
             'deprecated' => false,
             'sunset' => null,
             'person_level' => true,
+        ],
+        [
+            'id' => 'createPlayerMilestone',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\PlayerMilestonesWriteResource',
+                'create',
+            ],
+            'scope' => 'players:write',
+            'policy' => [
+                'name' => 'self',
+                'player' => 'path.player_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'optional',
+            'if_match' => false,
+            'max_body' => 4096,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'description' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'minLength' => 1,
+                        'maxLength' => 500,
+                    ],
+                    'milestone_date' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                    ],
+                    'icon' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '^fa-[a-z0-9-]+$',
+                        'maxLength' => 50,
+                        'default' => 'fa-star',
+                    ],
+                ],
+                'required' => [
+                    'description',
+                    'milestone_date',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'PlayerMilestone',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deletePlayerMilestone',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\PlayerMilestonesWriteResource',
+                'delete',
+            ],
+            'scope' => 'players:write',
+            'policy' => [
+                'name' => 'self',
+                'player' => [
+                    'fact' => 'milestone',
+                    'id' => 'path.milestone_id',
+                    'field' => 'player_id',
+                    'parent' => 'path.player_id',
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'milestone_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                    'milestone_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'updatePlayerMilestone',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\PlayerMilestonesWriteResource',
+                'update',
+            ],
+            'scope' => 'players:write',
+            'policy' => [
+                'name' => 'self',
+                'player' => [
+                    'fact' => 'milestone',
+                    'id' => 'path.milestone_id',
+                    'field' => 'player_id',
+                    'parent' => 'path.player_id',
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 4096,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'milestone_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                    'milestone_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'description' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'minLength' => 1,
+                        'maxLength' => 500,
+                    ],
+                    'milestone_date' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                    ],
+                    'icon' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '^fa-[a-z0-9-]+$',
+                        'maxLength' => 50,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'PlayerMilestone',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
         ],
         [
             'id' => 'movePlayer',
