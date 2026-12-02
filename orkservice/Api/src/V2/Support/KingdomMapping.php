@@ -82,6 +82,23 @@ final class KingdomMapping
         ];
     }
 
+    /**
+     * The rows of `ApiDataKingdoms::full_configuration` as `KingdomConfiguration` items (the officer view).
+     *
+     * @param list<array{key:string,var_type:string,value:string,user_setting:int,allowed_values:string}> $rows
+     * @return list<array<string,mixed>>
+     */
+    public static function configurationRows(array $rows): array
+    {
+        return array_map(static fn (array $r): array => [
+            'key' => $r['key'],
+            'value_type' => $r['var_type'],
+            'value' => $r['value'],
+            'user_setting' => $r['user_setting'] === 1,
+            'allowed_values' => $r['allowed_values'],
+        ], $rows);
+    }
+
     /** One row of `ApiDataKingdoms::kingdom_list` as a `KingdomSummary`. */
     public static function summary(array $r): array
     {

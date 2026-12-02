@@ -246,6 +246,7 @@ class ApiDataKingdoms extends Ork3
                 }
             } else {
                 $common->add_config($actor, CFG_KINGDOM, 'fixed', $kingdom_id, $key, $value);
+                $this->set_variable_type($kingdom_id, $key);
             }
         }
         $this->bust_kingdom_caches($kingdom_id);
@@ -276,6 +277,23 @@ class ApiDataKingdoms extends Ork3
         }
         // DuesAmount, KingdomDuesTake
         return ((is_int($value) || is_float($value)) && $value >= 0 && $value <= 1000000) ? (string)$value : false;
+    }
+
+    /**
+     * `Common::add_config` stores its `$type` argument (`Kingdom`) in `var_type`, an enum that has no such member, so the
+     * column is left blank. A row this API adds gets the kind the setting really has.
+     */
+    private function set_variable_type(int $kingdom_id, string $key): void
+    {
+        $id = $this->configuration_id($kingdom_id, $key);
+        if ($id <= 0) {
+            return;
+        }
+        $kind = in_array($key, self::NULLABLE_NUMBER_KEYS, true) || in_array($key, ['DuesAmount', 'KingdomDuesTake'], true) ? 'number' : ($key === 'AtlasColor' ? 'color' : 'fixed');
+        $this->db->Clear();
+        $this->db->vt = $kind;
+        $this->db->cid = $id;
+        $this->db->Execute('UPDATE ' . DB_PREFIX . 'configuration SET var_type = :vt WHERE configuration_id = :cid');
     }
 
     /** The configuration row of one kingdom and key, 0 when there is none. */

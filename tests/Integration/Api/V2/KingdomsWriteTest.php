@@ -311,6 +311,219 @@ final class KingdomsWriteTest extends ApiTestCase
         $this->assertProblem($this->put($this->w->kingdom, 'active', ['active' => 'no']), 422, 'validation_failed');
     }
 
+    // ---- W-06.2: configuration, park titles, recommendation visibility -----------------------------------------
+
+    private function cfgRow(int $kingdom, string $key, string $value, string $type = 'string'): int
+    {
+        return $this->w->fx->insert('configuration', ['type' => 'Kingdom', 'id' => $kingdom, 'key' => $key, 'value' => $value, 'var_type' => $type, 'user_setting' => 1, 'allowed_values' => 'null']);
+    }
+
+    private function patchConfig(array $body, array $opts = [], ?int $kingdom = null): \Ork\Api\Kernel\Response
+    {
+        $kingdom ??= $this->w->kingdom;
+        return $this->call('PATCH', "/v2/kingdoms/$kingdom/configuration", ['body' => $body] + $opts + ['key' => self::ORG_KEY, 'actor' => $this->w->edit]);
+    }
+
+    public function testConfigurationBoundary(): void
+    {
+        $this->assertBoundary('updateKingdomConfiguration', ['kingdom_id' => $this->w->kingdom], ['DuesAmount' => 5]);
+        $this->assertBoundary('replaceKingdomParkTitles', ['kingdom_id' => $this->w->kingdom], ['park_titles' => []]);
+        $this->assertBoundary('setKingdomRecommendationVisibility', ['kingdom_id' => $this->w->kingdom], ['public' => true]);
+    }
+
+    public function testConfigurationUpdatesRowsByKeyAndStoresTheWebsiteForm(): void
+    {
+        $avg = $this->cfgRow($this->w->kingdom, 'AveragePeriod', '{"Type":"week","Period":"26"}');
+        $dues = $this->cfgRow($this->w->kingdom, 'DuesAmount', '"10"');
+        $min = $this->cfgRow($this->w->kingdom, 'AttendanceWeeklyMinimum', '"4"');
+        $other = $this->cfgRow($this->w->other, 'DuesAmount', '"99"');
+        $r = $this->patchConfig([
+            'AveragePeriod' => ['type' => 'month', 'period' => 6], 'DuesAmount' => 12.5, 'AttendanceWeeklyMinimum' => null,
+            'AtlasColor' => 'ab12cd', 'AwardRecsPublic' => 0, 'IncludePrincipalityInStatistics' => 1, 'MonthlyCreditMaximum' => 8,
+        ]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'KingdomConfiguration');
+        $cfg = $this->w->configuration($this->w->kingdom);
+        $this->assertSame('{"Type":"month","Period":"6"}', $cfg['AveragePeriod']);
+        $this->assertSame('"12.5"', $cfg['DuesAmount']);
+        $this->assertSame('null', $cfg['AttendanceWeeklyMinimum']);
+        $this->assertSame('"AB12CD"', $cfg['AtlasColor']);
+        $this->assertSame('"0"', $cfg['AwardRecsPublic']);
+        $this->assertSame('"1"', $cfg['IncludePrincipalityInStatistics'], 'a key the kingdom had no row for is added');
+        $this->assertSame('"8"', $cfg['MonthlyCreditMaximum']);
+        // addressed by kingdom and key: the existing rows were updated in place, no duplicate row, nothing else touched
+        $this->assertSame([$avg, $dues, $min], array_map(fn (string $k) => (int) $this->w->row('SELECT configuration_id FROM ' . DB_PREFIX . "configuration WHERE type = 'Kingdom' AND id = ? AND `key` = ?", [$this->w->kingdom, $k])['configuration_id'], ['AveragePeriod', 'DuesAmount', 'AttendanceWeeklyMinimum']));
+        $this->assertSame(1, $this->w->count('configuration', "type = 'Kingdom' AND id = ? AND `key` = 'DuesAmount'", [$this->w->kingdom]));
+        $this->assertSame('"99"', $this->w->configuration($this->w->other)['DuesAmount']);
+        // the response is the full configuration, the same rows GET returns
+        $get = $this->json($this->call('GET', "/v2/kingdoms/{$this->w->kingdom}/configuration", ['key' => self::ORG_KEY, 'actor' => $this->w->edit]))['data'];
+        $this->assertSame($get, $this->json($r)['data']);
+        // every key written has an audit row naming the actor
+        $this->assertSame(7, $this->w->count('danger_audit', "entity = 'Kingdom' AND entity_id = ? AND method_call LIKE 'Common::%_config' AND by_whom_id = ?", [$this->w->kingdom, $this->w->edit]));
+        $this->assertGreaterThan(0, $other);
+    }
+
+    public function testConfigurationBustsOnlyThisKingdomsKeysAndNeverFlushes(): void
+    {
+        $this->cfgRow($this->w->kingdom, 'DuesAmount', '"10"');
+        $this->assertSame(200, $this->patchConfig(['DuesAmount' => 11])->status);
+        $this->assertSame(0, $this->spy->flushes, 'a non-admin route must never flush memcached (P3-09)');
+        $this->assertNotSame([], $this->spy->deleted, 'this kingdom\'s own keys are busted');
+        foreach ($this->spy->deleted as $key) {
+            $this->assertStringContainsString((string) $this->w->kingdom, $key);
+            $this->assertStringNotContainsString((string) $this->w->other . '.', $key . '.');
+        }
+        $this->assertTrue((bool) array_filter($this->spy->deleted, fn ($k) => str_contains($k, 'KingdomProfile.GetKingdomPlayersRoster')));
+    }
+
+    public function testConfigurationRefusesKeysOutsideTheList(): void
+    {
+        $this->cfgRow($this->w->kingdom, 'DuesAmount', '"10"');
+        $pointers = $this->cfgRow($this->w->kingdom, 'AccountPointers', '{"Cash":1}');
+        foreach (['AccountPointers' => ['Cash' => 2], 'OrgUnitTerm' => 'Realm', 'Nonsense' => 1, 'dues_amount' => 3] as $key => $value) {
+            $r = $this->patchConfig(['DuesAmount' => 50, $key => $value]);
+            $this->assertProblem($r, 422, 'validation_failed');
+            $this->assertContains("body.$key", array_column($this->json($r)['errors'], 'field'));
+        }
+        $cfg = $this->w->configuration($this->w->kingdom);
+        $this->assertSame('"10"', $cfg['DuesAmount'], 'nothing is written when any key is refused');
+        $this->assertSame('{"Cash":1}', $cfg['AccountPointers']);
+        $this->assertGreaterThan(0, $pointers);
+    }
+
+    public function testConfigurationRejectsBadValuesBeforeWritingAnything(): void
+    {
+        $this->cfgRow($this->w->kingdom, 'DuesAmount', '"10"');
+        $bad = [
+            ['AtlasColor' => 'red'], ['AtlasColor' => 'FE75691'], ['AwardRecsPublic' => 2], ['AwardRecsPublic' => true], ['CountOnlineAttendance' => '1'],
+            ['AveragePeriod' => ['type' => 'day', 'period' => 6]], ['AveragePeriod' => ['type' => 'week', 'period' => 0]], ['AveragePeriod' => ['type' => 'week']],
+            ['AveragePeriod' => 6], ['DuesPeriod' => ['type' => 'week', 'period' => 53]], ['DuesAmount' => -1], ['DuesAmount' => 'ten'], ['KingdomDuesTake' => null],
+            ['AttendanceWeeklyMinimum' => -1], ['MonthlyCreditMaximum' => 'x'],
+        ];
+        foreach ($bad as $body) {
+            $r = $this->patchConfig($body + ['DuesAmount' => 77]);
+            $this->assertSame(422, $r->status, 'accepted: ' . json_encode($body));
+        }
+        $this->assertProblem($this->patchConfig([]), 422, 'validation_failed');
+        $this->assertSame('"10"', $this->w->configuration($this->w->kingdom)['DuesAmount']);
+    }
+
+    public function testConfigurationAuthority(): void
+    {
+        $this->cfgRow($this->w->kingdom, 'DuesAmount', '"10"');
+        foreach ([$this->w->far, $this->w->stranger, $this->w->member] as $actor) {
+            $this->assertProblem($this->patchConfig(['DuesAmount' => 1], ['actor' => $actor]), 403, 'forbidden');
+        }
+        $this->assertSame('"10"', $this->w->configuration($this->w->kingdom)['DuesAmount']);
+        $this->assertProblem($this->patchConfig(['DuesAmount' => 1], [], 2147000000), 404, 'not_found');
+        $this->assertProblem($this->patchConfig(['DuesAmount' => 1], ['actor' => $this->w->admin]), 403, 'insufficient_scope');
+        $this->assertSame(200, $this->patchConfig(['DuesAmount' => 2], ['actor' => $this->w->admin, 'key' => self::ADMIN_KEY])->status);
+        $this->assertSame(200, $this->patchConfig(['DuesAmount' => 3], ['actor' => $this->w->create])->status);
+        $this->assertSame('"3"', $this->w->configuration($this->w->kingdom)['DuesAmount']);
+        $this->assertSame(0, $this->spy->flushes);
+    }
+
+    // park titles
+
+    private function title(int $kingdom, string $name, int $class): int
+    {
+        return $this->w->fx->insert('parktitle', ['kingdom_id' => $kingdom, 'title' => $name, 'class' => $class, 'minimumattendance' => 5, 'minimumcutoff' => 1, 'period' => 'month', 'period_length' => 6]);
+    }
+
+    private function putTitles(array $titles, array $opts = [], ?int $kingdom = null): \Ork\Api\Kernel\Response
+    {
+        $kingdom ??= $this->w->kingdom;
+        return $this->call('PUT', "/v2/kingdoms/$kingdom/park-titles", ['body' => ['park_titles' => $titles]] + $opts + ['key' => self::ORG_KEY, 'actor' => $this->w->edit]);
+    }
+
+    private function item(?int $id, string $title, int $class, int $att = 5, int $cut = 1, string $period = 'month', int $len = 6): array
+    {
+        return ['park_title_id' => $id, 'title' => $title, 'class' => $class, 'minimum_attendance' => $att, 'minimum_cutoff' => $cut, 'period' => $period, 'period_length' => $len];
+    }
+
+    public function testParkTitlesAreReplacedByTheList(): void
+    {
+        $shire = $this->title($this->w->kingdom, 'Shire', 10);
+        $barony = $this->title($this->w->kingdom, 'Barony', 20);
+        $ducal = $this->title($this->w->kingdom, 'Duchy', 30);
+        $foreign = $this->title($this->w->other, 'Elsewhere', 99);
+        $r = $this->putTitles([$this->item($shire, 'Hamlet', 0, 0, 0, 'week', 4), $this->item($ducal, 'Duchy', 30), $this->item(null, 'Kingdom Seat', 40, 50, 9)]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'KingdomParkTitle');
+        $d = $this->json($r)['data'];
+        $this->assertSame(['Kingdom Seat', 'Duchy', 'Hamlet'], array_column($d, 'title'), 'highest class first');
+        $byTitle = array_column($d, null, 'title');
+        $this->assertSame([0, 0, 0, 'week', 4], [$byTitle['Hamlet']['class'], $byTitle['Hamlet']['minimum_attendance'], $byTitle['Hamlet']['minimum_cutoff'], $byTitle['Hamlet']['period'], $byTitle['Hamlet']['period_length']], 'zeros are written');
+        $this->assertSame($shire, $byTitle['Hamlet']['park_title_id'], 'edited in place');
+        $this->assertSame(0, $this->w->count('parktitle', 'parktitle_id = ?', [$barony]), 'the omitted title is removed');
+        $this->assertSame(1, $this->w->count('parktitle', 'parktitle_id = ?', [$foreign]), 'another kingdom\'s title is untouched');
+        $get = $this->json($this->call('GET', "/v2/kingdoms/{$this->w->kingdom}/park-titles"))['data'];
+        $this->assertSame($get, $d);
+    }
+
+    public function testParkTitleRefusals(): void
+    {
+        $shire = $this->title($this->w->kingdom, 'Shire', 10);
+        $barony = $this->title($this->w->kingdom, 'Barony', 20);
+        $foreign = $this->title($this->w->other, 'Elsewhere', 99);
+        $this->w->fx->insert('park', ['kingdom_id' => $this->w->kingdom, 'name' => "{$this->w->tag} Titled", 'abbreviation' => 'KWT', 'active' => 'Active', 'parktitle_id' => $barony]);
+        $snapshot = fn () => $this->w->row('SELECT COUNT(*) AS n, SUM(parktitle_id) AS s FROM ' . DB_PREFIX . 'parktitle WHERE kingdom_id = ?', [$this->w->kingdom]);
+        $before = $snapshot();
+
+        // a title a park holds cannot be removed
+        $this->assertProblem($this->putTitles([$this->item($shire, 'Shire', 10)]), 409, 'conflict');
+        // another kingdom's id, and the same id twice
+        $this->assertProblem($this->putTitles([$this->item($shire, 'Shire', 10), $this->item($barony, 'Barony', 20), $this->item($foreign, 'Stolen', 1)]), 422, 'validation_failed');
+        $this->assertProblem($this->putTitles([$this->item($shire, 'A', 10), $this->item($shire, 'B', 11), $this->item($barony, 'Barony', 20)]), 422, 'validation_failed');
+        foreach ([$this->item(null, '', 1), $this->item(null, '   ', 1), $this->item(null, 'X', -1), $this->item(null, 'X', 1, 5, 1, 'day'), $this->item(null, 'X', 1, 5, 1, 'week', 0)] as $bad) {
+            $this->assertProblem($this->putTitles([$this->item($shire, 'Shire', 10), $this->item($barony, 'Barony', 20), $bad]), 422, 'validation_failed');
+        }
+        $this->assertSame($before, $snapshot());
+        $this->assertSame('Elsewhere', $this->w->row('SELECT title FROM ' . DB_PREFIX . 'parktitle WHERE parktitle_id = ?', [$foreign])['title']);
+        // authority
+        foreach ([$this->w->far, $this->w->stranger] as $actor) {
+            $this->assertProblem($this->putTitles([$this->item($shire, 'Shire', 10), $this->item($barony, 'Barony', 20)], ['actor' => $actor]), 403, 'forbidden');
+        }
+        $this->assertProblem($this->putTitles([], [], 2147000000), 404, 'not_found');
+        $this->assertSame($before, $snapshot());
+    }
+
+    public function testAnEmptyListRemovesEveryUnusedTitle(): void
+    {
+        $this->title($this->w->kingdom, 'Shire', 10);
+        $r = $this->putTitles([]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame([], $this->json($r)['data']);
+        $this->assertSame(0, $this->w->count('parktitle', 'kingdom_id = ?', [$this->w->kingdom]));
+        $this->assertSame(0, $this->spy->flushes);
+    }
+
+    // recommendation visibility
+
+    public function testRecommendationVisibility(): void
+    {
+        $put = fn (bool $public, array $opts = [], ?int $k = null) => $this->call('PUT', '/v2/kingdoms/' . ($k ?? $this->w->kingdom) . '/recommendation-visibility', ['body' => ['public' => $public]] + $opts + ['key' => self::ORG_KEY, 'actor' => $this->w->edit]);
+        // no row yet: the domain adds it; then it updates the same row
+        $r = $put(false);
+        $this->assertSame(204, $r->status, (string) $r->body);
+        $this->assertSame('"0"', $this->w->configuration($this->w->kingdom)['AwardRecsPublic']);
+        $this->assertSame(204, $put(true)->status);
+        $this->assertSame('"1"', $this->w->configuration($this->w->kingdom)['AwardRecsPublic']);
+        $this->assertSame(1, $this->w->count('configuration', "type = 'Kingdom' AND id = ? AND `key` = 'AwardRecsPublic'", [$this->w->kingdom]));
+        $this->assertSame(204, $put(true)->status, 'setting the value it already has succeeds');
+        $this->assertSame(0, $this->spy->flushes);
+        $this->assertNotSame([], $this->spy->deleted);
+
+        foreach ([$this->w->far, $this->w->stranger, $this->w->member] as $actor) {
+            $this->assertProblem($put(false, ['actor' => $actor]), 403, 'forbidden');
+        }
+        $this->assertSame('"1"', $this->w->configuration($this->w->kingdom)['AwardRecsPublic']);
+        $this->assertSame([], $this->w->configuration($this->w->other), 'another kingdom is untouched');
+        $this->assertProblem($put(false, [], 2147000000), 404, 'not_found');
+        $bad = $this->call('PUT', "/v2/kingdoms/{$this->w->kingdom}/recommendation-visibility", ['body' => ['public' => 'no'], 'key' => self::ORG_KEY, 'actor' => $this->w->edit]);
+        $this->assertProblem($bad, 422, 'validation_failed');
+    }
+
     /** Replaces the Memcached client behind Ghettocache with one that counts flushes and remembers busted keys. */
     private function spyMemcache(): object
     {

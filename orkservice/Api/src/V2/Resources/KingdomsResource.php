@@ -118,13 +118,7 @@ final class KingdomsResource
     public function listConfiguration(Request $request, Context $ctx): Result
     {
         $rows = $ctx->domain(\ApiDataKingdoms::class)->full_configuration($request->params['kingdom_id']);
-        $items = array_map(static fn (array $r): array => [
-            'key' => $r['key'],
-            'value_type' => $r['var_type'],
-            'value' => $r['value'],
-            'user_setting' => $r['user_setting'] === 1,
-            'allowed_values' => $r['allowed_values'],
-        ], $rows);
+        $items = KingdomMapping::configurationRows($rows);
 
         return Result::collection($items, 'KingdomConfiguration', null, null, ['count' => count($items)]);
     }
