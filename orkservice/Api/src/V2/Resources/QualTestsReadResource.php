@@ -60,20 +60,7 @@ final class QualTestsReadResource
     public function getConfig(Request $request, Context $ctx): Result
     {
         $c = $ctx->domain(\QualTest::class)->getConfig((int) $request->params['kingdom_id'], (string) $request->params['type']);
-        return Result::ok([
-            'configured' => !empty($c['Configured']),
-            'kingdom_id' => (int) $c['KingdomId'],
-            'test_type' => (string) $c['TestType'],
-            'question_count' => (int) $c['QuestionCount'],
-            'pass_percent' => (int) $c['PassPercent'],
-            'valid_days' => (int) $c['ValidDays'],
-            'valid_until' => Values::date($c['ValidUntil'] ?? null),
-            'max_retakes' => (int) $c['MaxRetakes'],
-            'share_questions' => !empty($c['ShareQuestions']),
-            'instructions' => Values::text($c['Instructions'] ?? null),
-            'rules_version' => (string) ($c['RulesVersion'] ?? ''),
-            'show_correct_on_incorrect' => !empty($c['ShowCorrectOnIncorrect']),
-        ], 'QualTestConfiguration');
+        return Result::ok(QualTestMapping::configuration($c), 'QualTestConfiguration');
     }
 
     #[OA\Get(
@@ -102,13 +89,7 @@ final class QualTestsReadResource
     public function listManagers(Request $request, Context $ctx): Result
     {
         $rows = $ctx->domain(\QualTest::class)->getManagers((int) $request->params['kingdom_id']);
-        $items = array_map(static fn (array $m): array => [
-            'qual_manager_id' => (int) $m['QualManagerId'],
-            'player_id' => (int) $m['MundaneId'],
-            'persona' => Values::text($m['Name'] ?? null),
-            'park_name' => Values::text($m['Park'] ?? null),
-            'added_at' => QualTestMapping::dateTime($m['AddedAt'] ?? null),
-        ], $rows);
+        $items = array_map(static fn (array $m): array => QualTestMapping::manager($m), $rows);
         return Result::collection($items, 'QualManager', null, static fn (array $i): Subject => Subject::player($i['player_id']), ['count' => count($items)]);
     }
 

@@ -743,9 +743,12 @@ final class QualTestsTest extends ApiTestCase
             }
         }
         ksort($found);
+        // W-20 adds the manager write routes whose body is the question as the manager reads it back, key included.
         $this->assertSame([
+            'createKingdomQualTestQuestion' => 'qualtest.manage',
             'getKingdomQualTestPreview' => 'qualtest.manage',
             'getQualQuestion' => 'qualtest.manage',
+            'updateQualQuestion' => 'qualtest.manage',
         ], $found);
     }
 }

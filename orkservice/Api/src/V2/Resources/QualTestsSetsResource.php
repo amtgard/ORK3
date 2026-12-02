@@ -57,16 +57,7 @@ final class QualTestsSetsResource
     public function listSets(Request $request, Context $ctx): Result
     {
         $rows = $ctx->domain(\QualTest::class)->getSets((int) $request->params['kingdom_id'], (string) $request->params['type']);
-        $items = array_map(static fn (array $s): array => [
-            'qual_set_id' => (int) $s['SetId'],
-            'name' => (string) $s['Name'],
-            'rules_version' => (string) ($s['RulesVersion'] ?? ''),
-            'status' => (string) $s['Status'],
-            'member_count' => (int) $s['MemberCount'],
-            'total_count' => (int) $s['TotalCount'],
-            'created_at' => QualTestMapping::dateTime($s['CreatedAt'] ?? null),
-            'published_at' => QualTestMapping::dateTime($s['PublishedAt'] ?? null),
-        ], $rows);
+        $items = array_map(static fn (array $s): array => QualTestMapping::set($s), $rows);
         return Result::collection($items, 'QualSet', null, null, ['count' => count($items)]);
     }
 
