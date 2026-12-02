@@ -12,7 +12,9 @@ declare(strict_types=1);
  *   events: $occ (an occurrence of a kingdom event), $farOcc (of a far-kingdom event)
  *   courts: $court (published, kingdom, with $line1 rv 4 planned, $line2 rv 7 announced, $note1, $artisan1 on $line1),
  *           $draft (draft, kingdom), $done (complete, with $doneLine given, $doneNote, $doneArtisan),
- *           $far (far kingdom, with $farLine, $farNote, $farArtisan)
+ *           $parkCourt (published, a court of $park), $far (far kingdom, with $farLine, $farNote, $farArtisan)
+ *   recommendations: $rec (public, about $recipient, reason "Served well"), $hiddenRec (kingdom-level Monarchy Only, about $recipient, reason
+ *           "SECRET<tag>"), $otherRec (about $stranger)
  *
  * Rows the routes create are removed by cleanup() by fixture scope ids, never by a whole-table count.
  */
@@ -39,6 +41,10 @@ final class W16CourtsWriteFixture
     public int $draft;
     public int $done;
     public int $far;
+    public int $parkCourt;
+    public int $rec;
+    public int $hiddenRec;
+    public int $otherRec;
     public int $line1;
     public int $line2;
     public int $doneLine;
@@ -88,6 +94,15 @@ final class W16CourtsWriteFixture
         $this->draft = $this->makeCourt($this->kingdom, ['name' => "{$t} Draft", 'status' => 'draft']);
         $this->done = $this->makeCourt($this->kingdom, ['name' => "{$t} Done", 'court_date' => '2030-01-01', 'status' => 'complete']);
         $this->far = $this->makeCourt($this->farKingdom, ['name' => "{$t} Far Court", 'status' => 'published']);
+        $this->parkCourt = $this->makeCourt($this->kingdom, ['name' => "{$t} Park Court", 'status' => 'published'], $this->park);
+
+        $rec = fn (int $who, string $reason, int $hidden) => $fx->insert('recommendations', [
+            'mundane_id' => $who, 'kingdomaward_id' => $this->ka, 'reason' => $reason, 'monarchy_only' => $hidden,
+            'recommended_by_id' => $this->maker, 'mask_giver' => 0,
+        ]);
+        $this->rec = $rec($this->recipient, 'Served well', 0);
+        $this->hiddenRec = $rec($this->recipient, "SECRET{$t}", 2); // 2 = kingdom-level Monarchy Only
+        $this->otherRec = $rec($this->stranger, 'Other player', 0);
 
         $this->line1 = $this->makeLine($this->court, $this->ka, 10, ['row_version' => 4, 'rank' => 2, 'public_comment' => 'For service.']);
         $this->line2 = $this->makeLine($this->court, $this->ka, 20, ['row_version' => 7, 'status' => 'announced']);

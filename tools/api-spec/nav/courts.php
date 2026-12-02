@@ -8,7 +8,7 @@ declare(strict_types=1);
 return [
     'name' => 'Courts',
     'description' => 'Planning and running court. [List the courts](op:listCourts) of a kingdom or park and [get a court with its agenda](op:getCourt); while court runs, [its live state](op:getCourtState) keeps several managers in step. '
-        . '[The lines](op:listCourtLines) are the awards and honours on the agenda, and [the notes](op:listCourtNotes) hold the court\'s reminders.',
+        . 'The awards and honours on the agenda are its lines, in the Court lines section; [the notes](op:listCourtNotes) hold the court\'s reminders.',
     'operations' => [
         'listCourts',
         'createCourt',
@@ -17,8 +17,8 @@ return [
         'setCourtStatus',
         'setCourtMode',
         'markCourtPrinted',
+        'touchCourtPresence',
         'getCourtState',
-        'listCourtLines',
         'listCourtNotes',
     ],
 ];

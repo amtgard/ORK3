@@ -255,6 +255,38 @@ final class CourtsWriteResource
         return Result::ok(CourtReadBack::court($ctx, $courtId), 'Court', Subject::none());
     }
 
+    #[OA\Put(
+        path: '/v2/courts/{court_id}/presence',
+        operationId: 'touchCourtPresence',
+        summary: 'Announce that you are viewing a court',
+        description: 'Records the caller on the court\'s roster of managers who are looking at it right now and returns the whole roster. Call it about '
+            . 'every 15 seconds while a court is open: a manager who has not called for 45 seconds drops off. It shares the roster the website\'s '
+            . 'court planner keeps, so API clients and website users see each other. The roster is best-effort and is held in a cache: it is empty '
+            . 'but for the caller when the cache is unavailable, and two managers calling in the same instant can miss one another for one beat. '
+            . 'Sends no body. Allowed for whoever manages courts there, including on a complete court; anyone else gets 403 and an unknown court 404.',
+        security: [['orkKey' => [], 'bearer' => []]],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/CourtId')],
+        responses: [
+            new OA\Response(response: 200, description: 'Everyone currently viewing the court, the caller included.', content: new OA\JsonContent(ref: '#/components/schemas/CourtPresenceListEnvelope')),
+            new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
+            new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
+            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
+            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+        ],
+        x: ['ork-scope' => 'courts:write', 'ork-policy' => self::MANAGE_POLICY, 'ork-cost' => 1]
+    )]
+    public function touchCourtPresence(Request $request, Context $ctx): Result
+    {
+        $roster = $ctx->domain(\ApiDataCourts::class)->touch_presence($request->params['court_id'], $ctx->actorId());
+        $items = array_map(static fn (array $e): array => [
+            'player_id' => (int) $e['uid'],
+            'persona' => (string) $e['name'],
+            'last_seen_at' => gmdate('Y-m-d\TH:i:s\Z', (int) $e['last_seen']),
+        ], $roster);
+
+        return Result::collection($items, 'CourtPresence', null, null, ['count' => count($items)]);
+    }
+
     /**
      * The occurrence must be one the caller may see (the draft rule, P3-04) of an event of the court's kingdom (P3-39b); anything
      * else is the same 422, so the answer never reveals that a hidden draft exists.

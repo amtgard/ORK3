@@ -1,0 +1,426 @@
+<?php
+
+declare(strict_types=1);
+
+require_once dirname(__DIR__, 3) . '/Support/W16CourtsWriteFixture.php';
+
+/**
+ * W-16.2 and W-16.3 (court presence, lines, line status, order, tracking and artisans). Run `php tools/api-spec/build.php` first:
+ * assertBoundary reads the built spec.
+ *
+ * World: W16CourtsWriteFixture. Every count and snapshot is scoped to the fixture's own kingdoms.
+ */
+final class CourtLinesWriteTest extends ApiTestCase
+{
+    private const KEY = ['key_type' => 'secret', 'scopes' => ['courts:write']];
+
+    private ApiFactsFixture $fx;
+    private W16CourtsWriteFixture $w;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->fx = new ApiFactsFixture($this->pdo);
+        $this->w = new W16CourtsWriteFixture($this->fx, $this->pdo);
+    }
+
+    protected function tearDown(): void
+    {
+        if (isset($this->w)) {
+            $this->w->cleanup();
+            unset($this->w, $this->fx);
+        }
+        parent::tearDown();
+    }
+
+    private function send(string $method, string $path, ?int $actor, ?array $body = null, array $opts = []): \Ork\Api\Kernel\Response
+    {
+        return $this->call($method, $path, ['key' => $opts['key'] ?? self::KEY]
+            + ($body !== null ? ['body' => $body] : []) + ($actor !== null ? ['actor' => $actor] : []) + ($opts['headers'] ?? []));
+    }
+
+    /** A request with an If-Match header ($etag) on a line route. */
+    private function guarded(string $method, string $path, ?int $actor, ?string $etag, ?array $body = null, array $opts = []): \Ork\Api\Kernel\Response
+    {
+        $headers = ($opts['headers']['headers'] ?? []) + ($etag !== null ? ['If-Match' => $etag] : []);
+        return $this->send($method, $path, $actor, $body, ['headers' => ['headers' => $headers]] + $opts);
+    }
+
+    private function lineBody(array $over = []): array
+    {
+        return $over + ['recipient_id' => $this->w->recipient, 'kingdom_award_id' => $this->w->ka, 'rank' => 1];
+    }
+
+    private function linePath(int $court, int $line, string $tail = ''): string
+    {
+        return "/v2/courts/$court/lines/$line$tail";
+    }
+
+    // ---- boundary ---------------------------------------------------------------------------------------------------
+
+    public function testBoundaryCases(): void
+    {
+        $w = $this->w;
+        $this->assertBoundary('touchCourtPresence', ['court_id' => $w->court]);
+        $this->assertBoundary('createCourtLine', ['court_id' => $w->court], $this->lineBody());
+        $if = ['If-Match' => '"rv-4"']; // the handler answers 428 before the policy's actor check would otherwise be reached
+        $this->assertBoundary('updateCourtLine', ['court_id' => $w->court, 'line_id' => $w->line1], ['notes' => 'x'], null, $if);
+        $this->assertBoundary('deleteCourtLine', ['court_id' => $w->court, 'line_id' => $w->line1], null, null, $if);
+        $this->assertBoundary('setCourtLineStatus', ['court_id' => $w->court, 'line_id' => $w->line1], ['status' => 'announced'], null, $if);
+    }
+
+    // ---- presence ---------------------------------------------------------------------------------------------------
+
+    public function testPresenceRosterSharesTheWebsiteKeyAndDropsStaleManagers(): void
+    {
+        $w = $this->w;
+        // The host-side Memcached is a stub that stores nothing: give the cache a real in-memory store for this test.
+        $cache = Ork3::$Lib->ghettocache;
+        $original = $cache->memcache;
+        $cache->memcache = new class {
+            /** @var array<string,mixed> */
+            public array $store = [];
+
+            public function addServer(): bool
+            {
+                return true;
+            }
+
+            public function get(string $key): mixed
+            {
+                return $this->store[$key] ?? false;
+            }
+
+            public function set(string $key, mixed $value, int $expiration = 0): bool
+            {
+                $this->store[$key] = $value;
+                return true;
+            }
+
+            public function delete(string $key): bool
+            {
+                unset($this->store[$key]);
+                return true;
+            }
+        };
+        try {
+            $this->presenceRoundTrip();
+        } finally {
+            $cache->memcache = $original;
+        }
+    }
+
+    private function presenceRoundTrip(): void
+    {
+        $w = $this->w;
+        $r = $this->send('PUT', "/v2/courts/{$w->court}/presence", $w->officer);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'CourtPresence');
+        $this->assertSame([$w->officer], array_column($this->json($r)['data'], 'player_id'));
+        $second = $this->json($this->send('PUT', "/v2/courts/{$w->court}/presence", $w->recorder))['data'];
+        $this->assertEqualsCanonicalizing([$w->officer, $w->recorder], array_column($second, 'player_id'));
+        $this->assertContains("{$w->tag} Scribe", array_column($second, 'persona'));
+        // The roster is the website's GhettoCache entry: an entry written there is read here, and an aged one is pruned.
+        $cache = Ork3::$Lib->ghettocache;
+        $cache->get('CourtAjax.presence', (string) $w->court, 45);
+        $cache->cache('CourtAjax.presence', (string) $w->court, [
+            $w->parkOfficer => ['uid' => $w->parkOfficer, 'name' => 'Web Manager', 'last_seen' => time() - 5],
+            $w->maker => ['uid' => $w->maker, 'name' => 'Gone', 'last_seen' => time() - 600],
+        ]);
+        $third = $this->json($this->send('PUT', "/v2/courts/{$w->court}/presence", $w->officer))['data'];
+        $this->assertEqualsCanonicalizing([$w->parkOfficer, $w->officer], array_column($third, 'player_id'));
+    }
+
+    public function testPresenceRefusesUnauthorizedAndUnknown(): void
+    {
+        $w = $this->w;
+        $this->assertProblem($this->send('PUT', "/v2/courts/{$w->court}/presence", $w->stranger), 403, 'forbidden');
+        $this->assertProblem($this->send('PUT', "/v2/courts/{$w->far}/presence", $w->officer), 403, 'forbidden');
+        $this->assertProblem($this->send('PUT', '/v2/courts/2147000000/presence', $w->officer), 404, 'not_found');
+        // A complete court's roster is still shared.
+        $this->assertSame(200, $this->send('PUT', "/v2/courts/{$w->done}/presence", $w->officer)->status);
+    }
+
+    // ---- POST /lines ------------------------------------------------------------------------------------------------
+
+    public function testAWalkOnIsAppendedWithItsEtagAndAttributedToTheCourt(): void
+    {
+        $w = $this->w;
+        $r = $this->send('POST', "/v2/courts/{$w->court}/lines", $w->officer, $this->lineBody(['notes' => ' Bring it ', 'public_comment' => 'For service.', 'pass_to_local' => true]));
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'CourtLine');
+        $d = $this->json($r)['data'];
+        $this->assertSame("/api/v2/courts/{$w->court}/lines/{$d['line_id']}", $this->header($r, 'Location'));
+        $this->assertSame($d['etag'], $this->header($r, 'ETag'));
+        $this->assertSame($w->recipient, $d['recipient_id']);
+        $this->assertSame($w->ka, $d['kingdom_award_id']);
+        $this->assertSame(1, $d['rank']);
+        $this->assertTrue($d['is_walk_on']);
+        $this->assertTrue($d['pass_to_local']);
+        $this->assertSame('planned', $d['status']);
+        $this->assertSame('Bring it', $d['notes']);
+        $this->assertSame(30, $d['sort_order'], 'the end of the running order, notes included');
+        $row = $w->lineRow($d['line_id']);
+        $this->assertSame((string) $w->court, (string) $row['court_id']);
+        $this->assertSame('planned', $row['status']);
+        // The body is the line GET /lines shows.
+        $list = $this->json($this->call('GET', "/v2/courts/{$w->court}/lines", ['key' => ['key_type' => 'secret', 'scopes' => ['courts:read']], 'actor' => $w->officer]))['data'];
+        $this->assertContains($d, $list);
+    }
+
+    public function testARecommendationBackedLineIsAddedOnceAndAReaddReturnsTheSameLine(): void
+    {
+        $w = $this->w;
+        $r = $this->send('POST', "/v2/courts/{$w->court}/lines", $w->officer, $this->lineBody(['recommendation_id' => $w->rec]));
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $d = $this->json($r)['data'];
+        $this->assertSame($w->rec, $d['recommendation_id']);
+        $this->assertFalse($d['is_walk_on']);
+        $again = $this->send('POST', "/v2/courts/{$w->court}/lines", $w->officer, $this->lineBody(['recommendation_id' => $w->rec, 'notes' => 'ignored']));
+        $this->assertSame(200, $again->status, (string) $again->body);
+        $this->assertSame($d['line_id'], $this->json($again)['data']['line_id']);
+        $this->assertSame($d['etag'], $this->header($again, 'ETag'));
+        $count = $this->pdo->prepare('SELECT COUNT(*) FROM ' . DB_PREFIX . 'court_award WHERE court_id = ? AND recommendations_id = ?');
+        $count->execute([$w->court, $w->rec]);
+        $this->assertSame(1, (int) $count->fetchColumn());
+    }
+
+    public function testTheAwardMustBelongToTheCourtsKingdomAndTheRecommendationMustBeUsable(): void
+    {
+        $w = $this->w;
+        $before = $w->snapshot();
+        $r = $this->send('POST', "/v2/courts/{$w->court}/lines", $w->officer, $this->lineBody(['kingdom_award_id' => $w->farKa]));
+        $this->assertProblem($r, 422, 'validation_failed');
+        $this->assertProblem($this->send('POST', "/v2/courts/{$w->court}/lines", $w->officer, $this->lineBody(['kingdom_award_id' => 2147000000])), 422, 'validation_failed');
+        $this->assertProblem($this->send('POST', "/v2/courts/{$w->court}/lines", $w->officer, $this->lineBody(['recipient_id' => 2147000000])), 422, 'validation_failed');
+        // A recommendation about someone else, and an unknown one.
+        $this->assertProblem($this->send('POST', "/v2/courts/{$w->court}/lines", $w->officer, $this->lineBody(['recommendation_id' => $w->otherRec])), 422, 'validation_failed');
+        $this->assertProblem($this->send('POST', "/v2/courts/{$w->court}/lines", $w->officer, $this->lineBody(['recommendation_id' => 2147000000])), 422, 'validation_failed');
+        $this->assertSame($before, $w->snapshot());
+    }
+
+    public function testAHiddenRecommendationIsRefusedToACallerWhoCannotSeeItAndItsTextIsNeverACitation(): void
+    {
+        $w = $this->w;
+        $before = $w->snapshot();
+        // The park officer manages the park court but cannot see a kingdom-level Monarchy Only recommendation.
+        $this->assertProblem($this->send('POST', "/v2/courts/{$w->parkCourt}/lines", $w->parkOfficer, $this->lineBody(['recommendation_id' => $w->hiddenRec])), 422, 'validation_failed');
+        // The kingdom officer can see it, but its reason is never a citation.
+        $r = $this->send('POST', "/v2/courts/{$w->court}/lines", $w->officer, $this->lineBody(['recommendation_id' => $w->hiddenRec, 'public_comment' => "SECRET{$w->tag}"]));
+        $this->assertProblem($r, 422, 'validation_failed');
+        $this->assertStringContainsString('Monarchy Only', $this->json($r)['detail']);
+        $this->assertSame($before, $w->snapshot());
+        $ok = $this->send('POST', "/v2/courts/{$w->court}/lines", $w->officer, $this->lineBody(['recommendation_id' => $w->hiddenRec, 'public_comment' => 'My own words.']));
+        $this->assertSame(201, $ok->status, (string) $ok->body);
+        $d = $this->json($ok)['data'];
+        $this->assertSame('My own words.', $d['public_comment']);
+        $this->assertTrue($d['rec_monarchy_only'] || $d['rec_reason'] !== null);
+    }
+
+    public function testAddingToACompleteCourtIsRefusedAndCrossTenantChangesNothing(): void
+    {
+        $w = $this->w;
+        $before = $w->snapshot();
+        $this->assertProblem($this->send('POST', "/v2/courts/{$w->done}/lines", $w->officer, $this->lineBody()), 409, 'conflict');
+        $this->assertProblem($this->send('POST', "/v2/courts/{$w->court}/lines", $w->stranger, $this->lineBody()), 403, 'forbidden');
+        $this->assertProblem($this->send('POST', "/v2/courts/{$w->court}/lines", $w->farOfficer, $this->lineBody()), 403, 'forbidden');
+        $this->assertProblem($this->send('POST', "/v2/courts/{$w->far}/lines", $w->officer, $this->lineBody(['kingdom_award_id' => $w->farKa])), 403, 'forbidden');
+        $this->assertProblem($this->send('POST', "/v2/courts/{$w->court}/lines", $w->parkOfficer, $this->lineBody()), 403, 'forbidden');
+        $this->assertProblem($this->send('POST', '/v2/courts/2147000000/lines', $w->officer, $this->lineBody()), 404, 'not_found');
+        $this->assertSame($before, $w->snapshot());
+    }
+
+    public function testLineValidationAndStatusNeverComesFromTheBody(): void
+    {
+        $w = $this->w;
+        $before = $w->snapshot();
+        foreach ([['rank' => -1], ['rank' => 11], ['recipient_id' => 0], ['notes' => 5], ['pass_to_local' => 1], ['status' => 'given'], ['given_by_id' => $w->officer], ['row_version' => 9], ['recommendation_id' => 0]] as $over) {
+            $this->assertProblem($this->send('POST', "/v2/courts/{$w->court}/lines", $w->officer, $this->lineBody($over)), 422, 'validation_failed');
+        }
+        $this->assertProblem($this->send('POST', "/v2/courts/{$w->court}/lines", $w->officer, ['recipient_id' => $w->recipient]), 422, 'validation_failed');
+        $this->assertSame($before, $w->snapshot());
+    }
+
+    public function testIdempotencyIsOptionalAndAReplayAddsOneLine(): void
+    {
+        $w = $this->w;
+        $idem = 'w16-line-' . bin2hex(random_bytes(8));
+        $opts = ['headers' => ['headers' => ['Idempotency-Key' => $idem]]];
+        try {
+            $first = $this->send('POST', "/v2/courts/{$w->court}/lines", $w->officer, $this->lineBody(['notes' => 'replay']), $opts);
+            $second = $this->send('POST', "/v2/courts/{$w->court}/lines", $w->officer, $this->lineBody(['notes' => 'replay']), $opts);
+            $this->assertSame(201, $first->status, (string) $first->body);
+            $this->assertSame(201, $second->status);
+            $this->assertSame('true', $this->header($second, 'Idempotent-Replayed'));
+            $this->assertSame($this->json($first)['data']['line_id'], $this->json($second)['data']['line_id']);
+            $this->assertCount(3, $w->lines($w->court));
+            $this->assertProblem($this->send('POST', "/v2/courts/{$w->court}/lines", $w->officer, $this->lineBody(['notes' => 'other']), $opts), 422, 'idempotency_key_reuse');
+        } finally {
+            $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'api_idempotency WHERE idem_key_hash = ?')->execute([hash('sha256', $idem)]);
+        }
+    }
+
+    // ---- PATCH /lines/{id} ------------------------------------------------------------------------------------------
+
+    public function testPatchChangesOnlyTheSentKeysAndReturnsTheNewEtag(): void
+    {
+        $w = $this->w;
+        $r = $this->guarded('PATCH', $this->linePath($w->court, $w->line1), $w->officer, '"rv-4"', ['notes' => 'New note', 'scroll_maker_id' => $w->maker, 'pass_to_local' => true]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'CourtLine');
+        $d = $this->json($r)['data'];
+        $this->assertSame('"rv-5"', $d['etag']);
+        $this->assertSame('"rv-5"', $this->header($r, 'ETag'));
+        $this->assertSame('New note', $d['notes']);
+        $this->assertSame($w->maker, $d['scroll_maker_id']);
+        $this->assertTrue($d['pass_to_local']);
+        $this->assertSame('For service.', $d['public_comment'], 'an unsent key is left alone');
+        $this->assertSame('planned', $d['status']);
+        $this->assertSame(2, $d['rank']);
+        // The new etag is the next If-Match; null clears a maker; the old etag is now stale.
+        $r = $this->guarded('PATCH', $this->linePath($w->court, $w->line1), $w->officer, '"rv-5"', ['scroll_maker_id' => null, 'public_comment' => '', 'public_comment_cleared' => true]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $d = $this->json($r)['data'];
+        $this->assertSame('"rv-6"', $d['etag']);
+        $this->assertNull($d['scroll_maker_id']);
+        $this->assertNull($d['public_comment']);
+        $this->assertTrue($d['public_comment_cleared']);
+        $this->assertProblem($this->guarded('PATCH', $this->linePath($w->court, $w->line1), $w->officer, '"rv-4"', ['notes' => 'late']), 412, 'stale_resource');
+    }
+
+    public function testPatchStaleMissingAndMalformedIfMatchChangeNothing(): void
+    {
+        $w = $this->w;
+        $before = $w->snapshot();
+        $this->assertProblem($this->guarded('PATCH', $this->linePath($w->court, $w->line1), $w->officer, '"rv-3"', ['notes' => 'x']), 412, 'stale_resource');
+        $this->assertProblem($this->guarded('PATCH', $this->linePath($w->court, $w->line1), $w->officer, 'W/"rv-4"', ['notes' => 'x']), 412, 'stale_resource');
+        $this->assertProblem($this->guarded('PATCH', $this->linePath($w->court, $w->line1), $w->officer, 'nonsense', ['notes' => 'x']), 412, 'stale_resource');
+        $this->assertProblem($this->guarded('PATCH', $this->linePath($w->court, $w->line1), $w->officer, null, ['notes' => 'x']), 428, 'precondition_required');
+        $this->assertSame($before, $w->snapshot());
+    }
+
+    public function testPatchRefusesAnEmptyBodyBadMakersAHiddenCitationAndLinesThatCannotChange(): void
+    {
+        $w = $this->w;
+        $path = $this->linePath($w->court, $w->line1);
+        $before = $w->snapshot();
+        $this->assertProblem($this->guarded('PATCH', $path, $w->officer, '"rv-4"', []), 422, 'validation_failed');
+        $this->assertProblem($this->guarded('PATCH', $path, $w->officer, '"rv-4"', ['scroll_maker_id' => 2147000000]), 422, 'validation_failed');
+        // A line cannot reach status, giver, rank or recipient through the PATCH.
+        foreach (['status' => 'given', 'given_by_id' => $w->officer, 'rank' => 5, 'recipient_id' => $w->maker, 'sort_order' => 1, 'etag' => '"rv-9"'] as $k => $v) {
+            $this->assertProblem($this->guarded('PATCH', $path, $w->officer, '"rv-4"', [$k => $v]), 422, 'validation_failed');
+        }
+        // A citation that is a hidden recommendation's text.
+        $backed = $w->makeLine($w->court, $w->ka, 40, ['recommendations_id' => $w->hiddenRec, 'row_version' => 1]);
+        $r = $this->guarded('PATCH', $this->linePath($w->court, $backed), $w->officer, '"rv-1"', ['public_comment' => "SECRET{$w->tag}"]);
+        $this->assertProblem($r, 422, 'validation_failed');
+        $this->assertStringContainsString('Monarchy Only', $this->json($r)['detail']);
+        $this->assertSame('', (string) $w->lineRow($backed)['public_comment']);
+        // A given line and a complete court's lines are never edited.
+        $this->assertProblem($this->guarded('PATCH', $this->linePath($w->done, $w->doneLine), $w->officer, '"rv-2"', ['notes' => 'rewrite history']), 409, 'conflict');
+        $given = $w->makeLine($w->court, $w->ka, 50, ['status' => 'given', 'row_version' => 1]);
+        $this->assertProblem($this->guarded('PATCH', $this->linePath($w->court, $given), $w->officer, '"rv-1"', ['notes' => 'rewrite']), 409, 'conflict');
+        $after = $w->snapshot();
+        $this->assertSame($before[0], $after[0]);
+        $this->assertSame('', (string) $w->lineRow($given)['notes']);
+        $this->assertSame((string) $before[1][0]['notes'], (string) $w->lineRow($w->line1)['notes']);
+    }
+
+    public function testALineUnderTheWrongCourtIs404AndCrossTenantChangesNothing(): void
+    {
+        $w = $this->w;
+        $before = $w->snapshot();
+        // A real line of another court, under a court the caller manages: 404 on every line route, nothing changed.
+        foreach ([['PATCH', '', ['notes' => 'x']], ['DELETE', '', null], ['PUT', '/status', ['status' => 'announced']]] as [$method, $tail, $body]) {
+            $this->assertProblem($this->guarded($method, $this->linePath($w->court, $w->farLine, $tail), $w->officer, '"rv-1"', $body), 404, 'not_found');
+            $this->assertProblem($this->guarded($method, $this->linePath($w->done, $w->line1, $tail), $w->officer, '"rv-4"', $body), 404, 'not_found');
+            $this->assertProblem($this->guarded($method, $this->linePath($w->court, 2147000000, $tail), $w->officer, '"rv-1"', $body), 404, 'not_found');
+            $this->assertProblem($this->guarded($method, $this->linePath($w->court, $w->line1, $tail), $w->stranger, '"rv-4"', $body), 403, 'forbidden');
+            $this->assertProblem($this->guarded($method, $this->linePath($w->court, $w->line1, $tail), $w->farOfficer, '"rv-4"', $body), 403, 'forbidden');
+            $this->assertProblem($this->guarded($method, $this->linePath($w->far, $w->farLine, $tail), $w->officer, '"rv-1"', $body), 403, 'forbidden');
+        }
+        $this->assertSame($before, $w->snapshot());
+    }
+
+    // ---- DELETE /lines/{id} -----------------------------------------------------------------------------------------
+
+    public function testDeleteRemovesTheLineAndItsArtisansOnAMatchingVersion(): void
+    {
+        $w = $this->w;
+        $path = $this->linePath($w->court, $w->line1);
+        $this->assertProblem($this->guarded('DELETE', $path, $w->officer, null), 428, 'precondition_required');
+        $this->assertProblem($this->guarded('DELETE', $path, $w->officer, '"rv-3"'), 412, 'stale_resource');
+        $this->assertNotNull($w->lineRow($w->line1));
+        $r = $this->guarded('DELETE', $path, $w->officer, '"rv-4"');
+        $this->assertSame(204, $r->status, (string) $r->body);
+        $this->assertNull($w->lineRow($w->line1));
+        $this->assertNull($w->artisanRow($w->artisan1), 'the line\'s artisans go with it');
+        $this->assertNotNull($w->lineRow($w->line2));
+        $this->assertProblem($this->guarded('DELETE', $path, $w->officer, '"rv-4"'), 404, 'not_found');
+    }
+
+    public function testDeleteRefusesAGivenLineAndACompleteCourt(): void
+    {
+        $w = $this->w;
+        $given = $w->makeLine($w->court, $w->ka, 50, ['status' => 'given', 'row_version' => 1]);
+        $this->assertProblem($this->guarded('DELETE', $this->linePath($w->court, $given), $w->officer, '"rv-1"'), 409, 'conflict');
+        $this->assertProblem($this->guarded('DELETE', $this->linePath($w->done, $w->doneLine), $w->officer, '"rv-2"'), 409, 'conflict');
+        $this->assertNotNull($w->lineRow($given));
+        $this->assertNotNull($w->lineRow($w->doneLine));
+        $this->assertNotNull($w->artisanRow($w->doneArtisan));
+    }
+
+    // ---- PUT /lines/{id}/status -------------------------------------------------------------------------------------
+
+    public function testStatusMovesBetweenPlanningStatesAndBumpsTheVersion(): void
+    {
+        $w = $this->w;
+        $path = $this->linePath($w->court, $w->line1, '/status');
+        $r = $this->guarded('PUT', $path, $w->officer, '"rv-4"', ['status' => 'announced']);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'CourtLine');
+        $d = $this->json($r)['data'];
+        $this->assertSame('announced', $d['status']);
+        $this->assertSame('"rv-5"', $d['etag']);
+        $this->assertSame('"rv-5"', $this->header($r, 'ETag'));
+        $this->assertSame('cancelled', $this->json($this->guarded('PUT', $path, $w->officer, '"rv-5"', ['status' => 'cancelled']))['data']['status']);
+        $this->assertSame('planned', $this->json($this->guarded('PUT', $path, $w->officer, '"rv-6"', ['status' => 'planned']))['data']['status']);
+    }
+
+    public function testStatusRefusesStagedGivenStaleMissingAndAGivenLine(): void
+    {
+        $w = $this->w;
+        $path = $this->linePath($w->court, $w->line1, '/status');
+        $before = $w->snapshot();
+        foreach (['staged', 'given', 'bogus'] as $status) {
+            $this->assertProblem($this->guarded('PUT', $path, $w->officer, '"rv-4"', ['status' => $status]), 422, 'validation_failed');
+        }
+        $this->assertProblem($this->guarded('PUT', $path, $w->officer, '"rv-3"', ['status' => 'announced']), 412, 'stale_resource');
+        $this->assertProblem($this->guarded('PUT', $path, $w->officer, null, ['status' => 'announced']), 428, 'precondition_required');
+        $given = $w->makeLine($w->court, $w->ka, 50, ['status' => 'given', 'row_version' => 1]);
+        $this->assertProblem($this->guarded('PUT', $this->linePath($w->court, $given, '/status'), $w->officer, '"rv-1"', ['status' => 'planned']), 409, 'conflict');
+        $this->assertProblem($this->guarded('PUT', $this->linePath($w->done, $w->doneLine, '/status'), $w->officer, '"rv-2"', ['status' => 'planned']), 409, 'conflict');
+        $this->assertSame('given', $w->lineRow($given)['status']);
+        $this->assertSame($before[1], array_slice($w->snapshot()[1], 0, count($before[1])));
+    }
+
+    // ---- keys -------------------------------------------------------------------------------------------------------
+
+    public function testAnActingKeyWritesAsItsOwner(): void
+    {
+        $w = $this->w;
+        $key = ['key_type' => 'secret', 'scopes' => ['courts:write'], 'acts_as_owner' => 1, 'owner_mundane_id' => $w->officer];
+        $r = $this->send('POST', "/v2/courts/{$w->court}/lines", null, $this->lineBody(['recommendation_id' => $w->rec]), ['key' => $key]);
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $audit = array_values(array_filter($this->auditRows((string) $this->lastRequest->requestId), static fn (array $a): bool => $a['event'] === 'request.write'));
+        $this->assertCount(1, $audit);
+        $this->assertSame((string) $w->officer, (string) $audit[0]['actor_mundane_id']);
+        $this->assertSame('createCourtLine', $audit[0]['operation']);
+        $id = $this->json($r)['data']['line_id'];
+        $etag = $this->json($r)['data']['etag'];
+        // The same key edits as the owner (the rec-backed line is visible to the owner); a far owner is refused.
+        $this->assertSame(200, $this->guarded('PATCH', $this->linePath($w->court, $id), null, $etag, ['notes' => 'acting'], ['key' => $key])->status);
+        $far = ['key_type' => 'secret', 'scopes' => ['courts:write'], 'acts_as_owner' => 1, 'owner_mundane_id' => $w->farOfficer];
+        $this->assertProblem($this->guarded('DELETE', $this->linePath($w->court, $id), null, '"rv-1"', null, ['key' => $far]), 403, 'forbidden');
+    }
+}
