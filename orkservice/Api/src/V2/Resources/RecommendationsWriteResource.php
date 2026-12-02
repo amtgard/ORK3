@@ -6,11 +6,8 @@ namespace Ork\Api\V2\Resources;
 
 use OpenApi\Attributes as OA;
 use Ork\Api\Kernel\Context;
-use Ork\Api\Kernel\ErrorCodes;
-use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
-use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\RecommendationWriteSupport;
 
 /**
@@ -84,7 +81,7 @@ final class RecommendationsWriteResource extends RecommendationMapping
             'monarchy_only' => !empty($in['monarchy_only']),
         ]));
         $id = (int) $r['RecommendationId'];
-        [$data, $subject] = $this->readBack($ctx, $id);
+        [$data, $subject] = self::readBack($ctx, $id);
         return Result::created($data, 'Recommendation', "/api/v2/recommendations/$id", $subject);
     }
 
@@ -117,7 +114,7 @@ final class RecommendationsWriteResource extends RecommendationMapping
         if (array_key_exists('reason', $in)) {
             RecommendationWriteSupport::unwrap($ctx->domain(\ApiDataRecommendations::class)->edit_reason($ctx->actorId(), $ctx->token(), $recId, trim((string) $in['reason'])));
         }
-        [$data, $subject] = $this->readBack($ctx, $recId);
+        [$data, $subject] = self::readBack($ctx, $recId);
         return Result::ok($data, 'Recommendation', $subject);
     }
 
@@ -173,17 +170,7 @@ final class RecommendationsWriteResource extends RecommendationMapping
         $recId = (int) $request->params['recommendation_id'];
         $rec = self::requireVisible($ctx, $recId, 'path.recommendation_id', true);
         RecommendationWriteSupport::unwrap($ctx->domain(\ApiDataRecommendations::class)->restore($ctx->token(), $recId, (bool) $rec['Deleted']));
-        [$data, $subject] = $this->readBack($ctx, $recId);
+        [$data, $subject] = self::readBack($ctx, $recId);
         return Result::ok($data, 'Recommendation', $subject);
-    }
-
-    /** The recommendation as GET /recommendations/{id} returns it to the actor, and its Subject. */
-    private function readBack(Context $ctx, int $recId): array
-    {
-        $row = self::recommendationRow($ctx, $recId);
-        if ($row === null) {
-            throw new Problem(500, ErrorCodes::INTERNAL_ERROR, 'recommendation missing after the write');
-        }
-        return [self::recommendation($row, self::viewerIsAdmin($ctx)), Subject::player((int) $row['MundaneId'])];
     }
 }

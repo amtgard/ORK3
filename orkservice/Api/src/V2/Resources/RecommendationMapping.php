@@ -260,6 +260,16 @@ abstract class RecommendationMapping
         return null;
     }
 
+    /** A write's read-back (P3-14): the recommendation as GET /recommendations/{id} returns it to the actor, and its Subject. */
+    protected static function readBack(Context $ctx, int $recId): array
+    {
+        $row = self::recommendationRow($ctx, $recId);
+        if ($row === null) {
+            throw new Problem(500, ErrorCodes::INTERNAL_ERROR, 'recommendation missing after the write');
+        }
+        return [self::recommendation($row, self::viewerIsAdmin($ctx)), Subject::player((int) $row['MundaneId'])];
+    }
+
     protected static function recNotFound(): Problem
     {
         return new Problem(404, ErrorCodes::NOT_FOUND, 'Recommendation not found');
