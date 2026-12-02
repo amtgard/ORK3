@@ -704,6 +704,297 @@ class ApiDataSurveys extends Ork3
         return $this->std($this->survey_domain($actor)->imageDelete($image_id));
     }
 
+    // ==================================================================================================================
+    // Respondent side (W-19.1, Phase 3): start, draft, submit and the respondent's own response.
+    //
+    // $actor is always the Principal's actor (P3-10): no request value names the respondent. SurveyResponse decides
+    // eligibility, consent and anonymity (scrubForConsent is the only gate on identity storage); these wrappers only
+    // order the calls and translate SurveyResponse's vocabulary (1 = bad request, with a `Reason` for an ineligible
+    // caller; 3 = not authorized) into the standard flat one (P3-06). Nothing here selects the edit-link columns: the
+    // respondent's own answers are read through SurveyResponse::editableResponse, keyed by the actor's HMAC edit key.
+    // ==================================================================================================================
+
+    /** Eligibility reasons that describe the survey's state (409); every other reason means "not for you" (403). */
+    public const RESPOND_STATE_REASONS = ['closed', 'not_open_yet', 'completed'];
+
+    /** SurveyResponse texts (without a `Reason`) by standard status: the classification `respond_code` applies. */
+    public const RESPOND_TEXTS = [
+        'This survey is closed.' => 3,
+        'This survey is not open yet.' => 3,
+        'You have already completed this survey.' => 3,
+        'This survey is not open to retired accounts.' => 5,
+        'This survey is open to players who attended the event.' => 5,
+        'This survey is open to players who have attended recently.' => 5,
+        'This survey is open to players who have been playing longer.' => 5,
+        'This survey is not available to you.' => 5,
+        'You may not submit a test response to this survey.' => 5,
+        'You do not have permission to preview this survey.' => 5,
+        'Survey not found.' => -1,
+        'Bad request.' => 4,
+        'Answers are too large to save.' => 4,
+        'Some answers need attention.' => 4,
+        'Answers could not be saved.' => 1,
+        'Your response could not be saved.' => 1,
+        'Your answers could not be saved.' => 1,
+    ];
+
+    /** The edit path's refusal when the actor has no response they may still change (409). */
+    public const NOT_EDITABLE = 'You have no response to this survey that can still be changed.';
+
+    /** How long a respondent write waits for the same respondent's other write on the same survey (seconds). */
+    private const RESPOND_LOCK_WAIT = 5;
+
+    /** A fresh respondent domain object. A seam: tests override it to make a domain call fail. */
+    protected function response_domain(): SurveyResponse
+    {
+        return new SurveyResponse();
+    }
+
+    /**
+     * The standard status for a SurveyResponse refusal: a `Reason` (an ineligible caller) decides first, then the text.
+     * An unknown text is a 500, logged: every text the domain writes is classified (the drift test pins the table).
+     */
+    public static function respond_code(string $error, ?string $reason): int
+    {
+        if ($reason !== null && $reason !== '') {
+            return in_array($reason, self::RESPOND_STATE_REASONS, true) ? 3 : 5;
+        }
+        return self::RESPOND_TEXTS[$error] ?? 1;
+    }
+
+    /** @param array<string,mixed> $r @return array<string,mixed> */
+    private function respond_std(array $r): array
+    {
+        if (!isset($r['Status']) || is_array($r['Status'])) {
+            return ['Status' => 1, 'Error' => ''];
+        }
+        $status = (int)$r['Status'];
+        $error = (string)($r['Error'] ?? '');
+        if ($status === 0) {
+            unset($r['Status'], $r['Error']);
+            return ['Status' => 0, 'Error' => ''] + $r;
+        }
+        if ($status === 3) {
+            return ['Status' => 5, 'Error' => $error, 'Detail' => $error];
+        }
+        $code = $status === 1 ? self::respond_code($error, isset($r['Reason']) ? (string)$r['Reason'] : null) : 1;
+        if ($code === 1) {
+            error_log('ApiDataSurveys: the SurveyResponse domain failed: ' . substr($error, 0, 200));
+            return ['Status' => 1, 'Error' => $error];
+        }
+        $out = ['Status' => $code, 'Error' => $error, 'Detail' => $error];
+        if ($code === 4 && isset($r['Errors']) && is_array($r['Errors'])) {
+            $out['Errors'] = $r['Errors'];
+        }
+        if ($error === 'Answers are too large to save.') {
+            $out['Field'] = 'body.answers_json';
+        }
+        return $out;
+    }
+
+    /** An ineligible caller's refusal, in the standard vocabulary. @return array<string,mixed> */
+    private function ineligible(string $reason): array
+    {
+        $text = [
+            'closed' => 'This survey is closed.',
+            'not_open_yet' => 'This survey is not open yet.',
+            'completed' => 'You have already completed this survey.',
+        ][$reason] ?? 'This survey is not available to you.';
+        return ['Status' => self::respond_code($text, $reason), 'Error' => $text, 'Detail' => $text, 'Reason' => $reason];
+    }
+
+    /**
+     * The survey row a respondent route acts on, or null: unknown, or a draft the actor does not manage (a draft is 404 to
+     * everyone else on every respondent route, as the Phase 2 respondent reads answer).
+     *
+     * @return array<string,mixed>|null
+     */
+    private function respondent_row(int $actor, int $survey_id): ?array
+    {
+        $row = $this->survey_row($survey_id);
+        if ($row === null || ((string)$row['status'] === 'draft' && !(new Survey())->canManage($actor, $row))) {
+            return null;
+        }
+        return $row;
+    }
+
+    /**
+     * Answers keyed by this survey's question ids only: a key that is not a positive integer, or names no question of this
+     * survey, is a 422 on `body.answers_json` (the domain would ignore it, or keep it in a draft).
+     *
+     * @param array<int|string,mixed> $answers
+     * @return array<string,mixed>|null a refusal, or null when every key is the survey's
+     */
+    private function foreign_answer(int $survey_id, array $answers): ?array
+    {
+        if ($answers === []) {
+            return null;
+        }
+        $own = [];
+        foreach ($this->survey_questions($survey_id) as $q) {
+            $own[(int)$q['question_id']] = true;
+        }
+        foreach (array_keys($answers) as $key) {
+            if (!ctype_digit((string)$key) || (int)$key < 1 || !isset($own[(int)$key])) {
+                return $this->refuse_field('body.answers_json', 'Answer keys must be this survey\'s question ids; ' . substr((string)$key, 0, 20) . ' is not one.');
+            }
+        }
+        return null;
+    }
+
+    /** INSERT IGNORE of the start marker (survey, player): the completion-rate denominator, no timestamp (P3-42a). */
+    public function record_start(int $survey_id, int $player_id): void
+    {
+        $this->db->Clear();
+        $this->db->sid = $survey_id;
+        $this->db->pid = $player_id;
+        if (!$this->db->ExecuteChecked('INSERT IGNORE INTO ' . DB_PREFIX . 'survey_start (survey_id, mundane_id) VALUES (:sid, :pid)')) {
+            throw new \RuntimeException('ApiDataSurveys::record_start failed');
+        }
+    }
+
+    /**
+     * Records that the actor opened the survey to answer it (what SurveyResponse::definitionForRespondent does on the
+     * website): SurveyResponse::eligibility, then the start marker. Success carries `Eligibility` (eligible, reason, editing).
+     *
+     * @return array<string,mixed>
+     */
+    public function start_response(int $actor, int $survey_id): array
+    {
+        $row = $this->respondent_row($actor, $survey_id);
+        if ($row === null) {
+            return ['Status' => -1, 'Error' => 'Survey not found.'];
+        }
+        $e = $this->response_domain()->eligibility($row, $actor);
+        if (empty($e['eligible'])) {
+            return $this->ineligible((string)$e['reason']);
+        }
+        $this->record_start($survey_id, $actor);
+        return ['Status' => 0, 'Error' => '', 'Eligibility' => ['eligible' => true, 'reason' => (string)$e['reason'], 'editing' => !empty($e['editing'])]];
+    }
+
+    /**
+     * SurveyResponse::draftSave, then the stored draft read back. A survey without resume is a no-op success
+     * (`Saved` false), and so is a first attempt's autosave after the actor already submitted (`$editing` false while they
+     * are editing): the domain's rules. Success carries `Saved` and `Draft` (or null).
+     *
+     * @param array<int|string,mixed> $answers
+     * @return array<string,mixed>
+     */
+    public function save_draft(int $actor, int $survey_id, array $answers, int $page_index, bool $editing): array
+    {
+        if ($this->respondent_row($actor, $survey_id) === null) {
+            return ['Status' => -1, 'Error' => 'Survey not found.'];
+        }
+        $refused = $this->foreign_answer($survey_id, $answers);
+        if ($refused !== null) {
+            return $refused;
+        }
+        $r = $this->respond_std($this->response_domain()->draftSave($survey_id, $actor, $answers, $page_index, $editing));
+        if ($r['Status'] !== 0) {
+            return $r;
+        }
+        return ['Status' => 0, 'Error' => '', 'Saved' => !empty($r['Saved']), 'Draft' => $this->survey_draft($survey_id, $actor)];
+    }
+
+    /**
+     * A FIRST submission (POST …/responses): SurveyResponse::submit with the actor as the respondent and `is_test` false.
+     * A caller who already answered is a 409, even where the survey allows editing (that is `edit_response`): the
+     * domain would turn this call into an edit. The eligibility check and the submit run under a named lock per
+     * (survey, respondent), so two API submissions of one respondent cannot interleave; the domain's unique
+     * participation insert is the final duplicate guard (409). Success carries `Consent` (as stored), `ThanksHtml`,
+     * `Credit`, `Edited`, `Editable`; never the response id.
+     *
+     * @param array<int|string,mixed> $answers
+     * @return array<string,mixed>
+     */
+    public function submit_response(int $actor, int $survey_id, array $answers, string $consent, int $duration, bool $credit_notice): array
+    {
+        return $this->respond_locked($actor, $survey_id, $answers, false, function (array $row, array $e) use ($actor, $survey_id, $answers, $consent, $duration, $credit_notice): array {
+            if (!empty($e['editing'])) {
+                return $this->ineligible('completed');
+            }
+            return $this->respond_std($this->response_domain()->submit($survey_id, $actor, $answers, $consent, $duration, false, $credit_notice));
+        });
+    }
+
+    /**
+     * Replaces the actor's own sent answers (PUT …/responses/mine): SurveyResponse::submit on its edit path (submitEdit),
+     * which keeps the consent, identity columns and submission time first stored and grants no credit. Only while the
+     * actor may still change the response (allow_edit on, survey open by status and date, an edit link on their
+     * response); otherwise 409. The consent and duration passed are never stored on the edit path; should the response
+     * stop being editable between the check and the call, they are the least identifying values.
+     *
+     * @param array<int|string,mixed> $answers
+     * @return array<string,mixed>
+     */
+    public function edit_response(int $actor, int $survey_id, array $answers): array
+    {
+        return $this->respond_locked($actor, $survey_id, $answers, true, function (array $row, array $e) use ($actor, $survey_id, $answers): array {
+            if (empty($e['editing'])) {
+                if (in_array((string)$e['reason'], ['closed', 'not_open_yet'], true)) {
+                    return $this->ineligible((string)$e['reason']);
+                }
+                return ['Status' => 3, 'Error' => self::NOT_EDITABLE, 'Detail' => self::NOT_EDITABLE];
+            }
+            return $this->respond_std($this->response_domain()->submit($survey_id, $actor, $answers, 'anonymous', 0, false, false));
+        });
+    }
+
+    /**
+     * The shared order of a submission: the row (404 for a hidden draft), the answer keys, the named lock, eligibility,
+     * then $call. An ineligible caller is refused here, except on the edit path where every refusal is "not editable".
+     *
+     * @param array<int|string,mixed> $answers
+     * @param callable(array<string,mixed>, array<string,mixed>): array<string,mixed> $call
+     * @return array<string,mixed>
+     */
+    private function respond_locked(int $actor, int $survey_id, array $answers, bool $edit, callable $call): array
+    {
+        if ($this->respondent_row($actor, $survey_id) === null) {
+            return ['Status' => -1, 'Error' => 'Survey not found.'];
+        }
+        $refused = $this->foreign_answer($survey_id, $answers);
+        if ($refused !== null) {
+            return $refused;
+        }
+        $locks = new ApiNamedLock();
+        $name = ApiNamedLock::lock_name('survey-respond:' . $survey_id . ':' . $actor);
+        if (!$locks->acquire_lock($name, self::RESPOND_LOCK_WAIT)) {
+            return ['Status' => 3, 'Error' => 'Another submission of yours to this survey is in progress.', 'Detail' => 'Another submission of yours to this survey is in progress.'];
+        }
+        try {
+            $row = $this->survey_row($survey_id); // re-read under the lock
+            if ($row === null) {
+                return ['Status' => -1, 'Error' => 'Survey not found.'];
+            }
+            $e = $this->response_domain()->eligibility($row, $actor);
+            if (!$edit && empty($e['eligible'])) {
+                return $this->ineligible((string)$e['reason']);
+            }
+            return $call($row, $e);
+        } finally {
+            $locks->release_all([$name]);
+        }
+    }
+
+    /**
+     * The actor's own sent answers while they may still change them (SurveyResponse::editableResponse, looked up by the
+     * actor's edit key, never by a client value), or -1. Its sweep of a closed survey's edit links is accepted (P2-25).
+     * Success carries `Consent` and `Answers` (question id => the value as submitted).
+     *
+     * @return array<string,mixed>
+     */
+    public function my_response(int $actor, int $survey_id): array
+    {
+        $row = $this->respondent_row($actor, $survey_id);
+        $mine = $row !== null ? $this->response_domain()->editableResponse($row, $actor) : null;
+        if ($mine === null) {
+            return ['Status' => -1, 'Error' => 'No response you can change.'];
+        }
+        return ['Status' => 0, 'Error' => '', 'Consent' => (string)$mine['consent'], 'Answers' => (array)$mine['answers']];
+    }
+
     /** @return list<array<string,mixed>> */
     private function rows(string $sql, int $survey_id, string $method): array
     {

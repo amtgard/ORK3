@@ -10,10 +10,10 @@ return [
     'description' => 'After the responses come in. [Get the results](op:getSurveyResults), filtered by [kingdom](op:listSurveyResultsKingdoms) and other lenses; [the responses](op:listSurveyResponses) and [the CSV export](op:getSurveyExportCsv) give the rows, naming respondents only where they consented; [deleting the responses](op:deleteSurveyResponses) clears them all and needs `?confirm=true`. '
         . '[The credit panel](op:getSurveyCredit) shows the bonus credit a survey grants.',
     'operations' => [
-        'getSurveyResults',
-        'listSurveyResultsKingdoms',
         'listSurveyResponses',
         'deleteSurveyResponses',
+        'getSurveyResults',
+        'listSurveyResultsKingdoms',
         'getSurveyExportCsv',
         'getSurveyCredit',
     ],
