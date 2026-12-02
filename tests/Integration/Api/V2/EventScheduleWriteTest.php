@@ -400,8 +400,485 @@ final class EventScheduleWriteTest extends ApiTestCase
         $this->assertSame($before, $this->itemCount());
     }
 
-    public function testTheBatchCapMatchesTheDomain(): void
+    // ---- W-11.2: POST .../schedule/batches ----------------------------------------------------------------------------
+
+    private function batchUrl(?int $occ = null): string
     {
-        $this->assertSame(EventPlanning::ScheduleBatchMaxOps(), 200);
+        return $this->scheduleUrl($occ) . '/batches';
+    }
+
+    private function batch(?int $actor, array $ops, ?array $key = null, ?array $headers = null, ?int $occ = null): \Ork\Api\Kernel\Response
+    {
+        return $this->send('POST', $this->batchUrl($occ), $actor, ['ops' => $ops], $key, $headers ?? $this->idem());
+    }
+
+    private function addOp(string $title, array $over = [], string $ref = ''): array
+    {
+        return ['op' => 'add', 'client_ref' => $ref ?: $title, 'item' => $this->itemBody(['title' => $title] + $over)];
+    }
+
+    public function testBatchBoundaryCases(): void
+    {
+        $before = $this->itemCount();
+        $this->assertBoundary('createEventOccurrenceScheduleBatch', ['event_id' => $this->e, 'occurrence_id' => $this->occ], ['ops' => [$this->addOp("{$this->s->w->tag} bb")]], null, $this->idem());
+        $this->assertSame($before, $this->itemCount());
+    }
+
+    public function testABatchAddsUpdatesAndRemovesInOrder(): void
+    {
+        $upd = $this->s->item("{$this->s->w->tag} bupd", 'Court');
+        $del = $this->s->item("{$this->s->w->tag} bdel");
+        $r = $this->batch($this->s->sched, [
+            $this->addOp('batch-new', ['location' => 'Gate'], 'n1'),
+            ['op' => 'update', 'client_ref' => 'u1', 'schedule_item_id' => $upd, 'etag' => $this->etagOf($upd), 'changes' => ['location' => 'Hall C', 'description' => null]],
+            ['op' => 'remove', 'client_ref' => 'r1', 'schedule_item_id' => $del],
+        ]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'ScheduleBatchResult');
+        $res = $this->json($r)['data']['results'];
+        $this->assertSame(['add', 'update', 'remove'], array_column($res, 'op'));
+        $this->assertSame(['n1', 'u1', 'r1'], array_column($res, 'client_ref'));
+        $this->assertSame(['applied', 'applied', 'applied'], array_column($res, 'status'));
+        $this->assertSame('Gate', $res[0]['item']['location']);
+        $this->assertSame('Hall C', $res[1]['item']['location']);
+        $this->assertNull($res[1]['item']['description']);
+        $this->assertSame("{$this->s->w->tag} bupd", $res[1]['item']['title'], 'an update touches only what it sends');
+        $this->assertNull($res[2]['item']);
+        $this->assertSame($del, $res[2]['schedule_item_id']);
+        $this->assertNull($this->row($del));
+        $list = $this->json($this->call('GET', $this->scheduleUrl(), ['key' => ['key_type' => 'secret', 'scopes' => ['players:read']]]))['data'];
+        $this->assertContains($res[0]['item'], $list, 'a result item equals the list entry');
+        $this->assertContains($res[1]['item'], $list);
+    }
+
+    public function testABatchIsAllOrNone(): void
+    {
+        $item = $this->s->item("{$this->s->w->tag} aon");
+        $before = $this->itemCount();
+        $r = $this->batch($this->s->creator, [
+            $this->addOp('first'),
+            ['op' => 'update', 'schedule_item_id' => $item, 'changes' => ['location' => 'Changed']],
+            $this->addOp('outside', ['start' => '2026-12-30T10:00:00', 'end' => '2026-12-30T11:00:00']),
+        ]);
+        $this->assertProblem($r, 422, 'validation_failed');
+        $this->assertContains('body.ops[2]', array_column($this->json($r)['errors'] ?? [], 'field'), (string) $r->body);
+        $this->assertSame($before, $this->itemCount(), 'nothing was added');
+        $this->assertSame('Field', $this->row($item)['location'], 'nothing was changed');
+    }
+
+    public function testABatchUpdateWithAStaleEtagIsAConflictAndTheRestApplies(): void
+    {
+        $item = $this->s->item("{$this->s->w->tag} conf");
+        $old = $this->etagOf($item);
+        $this->assertSame(200, $this->send('PATCH', $this->scheduleUrl() . "/$item", $this->s->creator, ['location' => 'Other editor'], null, ['If-Match' => $old])->status);
+        $r = $this->batch($this->s->creator, [
+            ['op' => 'update', 'client_ref' => 'stale', 'schedule_item_id' => $item, 'etag' => $old, 'changes' => ['location' => 'Mine']],
+            $this->addOp('still-added'),
+        ]);
+        $res = $this->json($r)['data']['results'];
+        $this->assertSame(['conflict', 'applied'], array_column($res, 'status'));
+        $this->assertSame('Other editor', $res[0]['item']['location'], 'the conflict shows the current version');
+        $this->assertSame('Other editor', $this->row($item)['location']);
+        // without an etag the update is applied unchecked
+        $r = $this->batch($this->s->creator, [['op' => 'update', 'schedule_item_id' => $item, 'changes' => ['location' => 'Unchecked']]]);
+        $this->assertSame('applied', $this->json($r)['data']['results'][0]['status']);
+        $this->assertSame('Unchecked', $this->row($item)['location']);
+        // a version that is not an etag is refused
+        $this->assertProblem($this->batch($this->s->creator, [['op' => 'update', 'schedule_item_id' => $item, 'etag' => 'nonsense', 'changes' => ['location' => 'x']]]), 422, 'validation_failed');
+    }
+
+    public function testABatchUpdateOrRemoveOfAnItemThatIsGoneIsNotAnError(): void
+    {
+        $item = $this->s->item("{$this->s->w->tag} gone");
+        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'event_schedule WHERE event_schedule_id = ' . $item);
+        $r = $this->batch($this->s->creator, [
+            ['op' => 'update', 'schedule_item_id' => $item, 'changes' => ['location' => 'x']],
+            ['op' => 'remove', 'schedule_item_id' => $item],
+        ]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame(['gone', 'gone'], array_column($this->json($r)['data']['results'], 'status'));
+    }
+
+    public function testABatchRefusesAMalformedChange(): void
+    {
+        $before = $this->itemCount();
+        foreach ([
+            [['op' => 'add'], 'body.ops[0].item'],
+            [['op' => 'remove'], 'body.ops[0].schedule_item_id'],
+            [['op' => 'update', 'schedule_item_id' => 1], 'body.ops[0].changes'],
+            [['op' => 'remove', 'schedule_item_id' => 1, 'item' => $this->itemBody()], 'body.ops[0].item'],
+            [['op' => 'add', 'item' => $this->itemBody(), 'schedule_item_id' => 1], 'body.ops[0].schedule_item_id'],
+            [['op' => 'add', 'item' => $this->itemBody(['category' => 'Nope'])], 'body.ops[0].item.category'],
+            [['op' => 'add', 'item' => $this->itemBody(['end' => '2026-12-12T09:00:00'])], 'body.ops[0].item.end'],
+        ] as [$op, $field]) {
+            $r = $this->batch($this->s->creator, [$op]);
+            $this->assertProblem($r, 422, 'validation_failed');
+            $this->assertContains($field, array_column($this->json($r)['errors'] ?? [], 'field'), (string) $r->body);
+        }
+        $this->assertProblem($this->batch($this->s->creator, []), 422, 'validation_failed');
+        $this->assertSame($before, $this->itemCount());
+    }
+
+    /** The cap is the domain's ScheduleBatchMaxOps() as the schema's maxItems: 201 changes are refused before anything runs. */
+    public function testTheBatchCapIsTheDomainsAndIsEnforced(): void
+    {
+        $this->assertSame(200, EventPlanning::ScheduleBatchMaxOps());
+        $spec = json_decode((string) file_get_contents(dirname(__DIR__, 4) . '/orkservice/Api/spec/openapi.v2.json'), true);
+        $this->assertSame(EventPlanning::ScheduleBatchMaxOps(), $spec['components']['schemas']['ScheduleBatchInput']['properties']['ops']['maxItems']);
+        $before = $this->itemCount();
+        $ops = array_fill(0, EventPlanning::ScheduleBatchMaxOps() + 1, $this->addOp('over'));
+        $r = $this->batch($this->s->creator, $ops);
+        $this->assertProblem($r, 422, 'validation_failed');
+        $this->assertSame($before, $this->itemCount());
+    }
+
+    public function testABatchReplaysWithTheSameIdempotencyKeyAndTheDomainTokenIsDerived(): void
+    {
+        $h = $this->idem();
+        $before = $this->itemCount();
+        $first = $this->batch($this->s->creator, [$this->addOp('replay')], null, $h);
+        $this->assertSame(200, $first->status, (string) $first->body);
+        $again = $this->batch($this->s->creator, [$this->addOp('replay')], null, $h);
+        $this->assertSame('true', $this->header($again, 'Idempotent-Replayed'));
+        $this->assertSame($this->json($first)['data'], $this->json($again)['data']);
+        $this->assertSame($before + 1, $this->itemCount());
+        // the domain's own token: derived (64 hex characters), never the raw header
+        $tokens = $this->pdo->query('SELECT token FROM ' . DB_PREFIX . 'event_schedule_batch WHERE event_calendardetail_id = ' . $this->occ)->fetchAll(PDO::FETCH_COLUMN);
+        $this->assertCount(1, $tokens);
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $tokens[0]);
+        $this->assertNotSame($h['Idempotency-Key'], $tokens[0]);
+        // the same token again (as after the kernel's stored response expired): the domain answers with its stored result and adds nothing
+        $token = $this->sessions->seedSession($this->s->creator);
+        $data = new ApiDataEventSchedule();
+        $ops = [['op' => 'add', 'client_ref' => 'x', 'item' => ['title' => 'replay', 'start' => '2026-12-12 12:00:00', 'end' => '2026-12-12 13:00:00']]];
+        $again = $data->apply_ops($token, $this->e, $this->occ, $ops, $tokens[0]);
+        $this->assertSame(0, $again['Status'], json_encode($again));
+        $this->assertSame($before + 1, $this->itemCount());
+        // a different key is a different batch
+        $this->assertSame(200, $this->batch($this->s->creator, [$this->addOp('replay')])->status);
+        $this->assertSame($before + 2, $this->itemCount());
+    }
+
+    public function testBatchRefusesCallersWithoutTheScheduleCapabilityAndChangesNothing(): void
+    {
+        $item = $this->s->item("{$this->s->w->tag} bref");
+        $before = $this->itemCount();
+        foreach ([$this->s->w->stranger, $this->s->w->farOfficer, $this->s->attend, $this->s->feast, $this->s->target] as $actor) {
+            $this->assertProblem($this->batch($actor, [$this->addOp('nope'), ['op' => 'remove', 'schedule_item_id' => $item]]), 403, 'forbidden');
+        }
+        $this->assertSame($before, $this->itemCount());
+        $this->assertNotNull($this->row($item));
+        $this->assertProblem($this->send('POST', $this->batchUrl($this->s->w->farOcc), $this->s->creator, ['ops' => [$this->addOp('x')]], null, $this->idem()), 404, 'not_found');
+        // a hidden draft is 404 for a refused caller
+        $this->assertProblem($this->send('POST', $this->scheduleUrl($this->s->w->draftOcc, $this->s->w->draft) . '/batches', $this->s->w->stranger, ['ops' => [$this->addOp('x')]], null, $this->idem()), 404, 'not_found');
+    }
+
+    public function testBatchMealFieldsAreDroppedForScheduleOnlyStaff(): void
+    {
+        $r = $this->batch($this->s->sched, [$this->addOp('meal', ['menu' => 'Boar', 'cost' => 9, 'category' => 'Feast and Food'])]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $item = $this->json($r)['data']['results'][0]['item'];
+        $this->assertNull($item['menu']);
+        $this->assertNull($item['cost']);
+        $r = $this->batch($this->s->manager, [$this->addOp('meal2', ['menu' => 'Boar', 'cost' => 9, 'category' => 'Feast and Food'])]);
+        $this->assertSame('Boar', $this->json($r)['data']['results'][0]['item']['menu']);
+    }
+
+    public function testAnActingKeyBatchesAsItsOwner(): void
+    {
+        $acting = ['key_type' => 'secret', 'scopes' => ['events:write'], 'acts_as_owner' => 1, 'owner_mundane_id' => $this->s->sched];
+        $r = $this->batch(null, [$this->addOp('acting-batch')], $acting);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $write = array_values(array_filter($this->auditRows($this->lastRequest->requestId), fn (array $a): bool => $a['event'] === 'request.write'));
+        $this->assertSame($this->s->sched, (int) ($write[0]['actor_mundane_id'] ?? 0));
+        $actingNo = ['key_type' => 'secret', 'scopes' => ['events:write'], 'acts_as_owner' => 1, 'owner_mundane_id' => $this->s->w->stranger];
+        $before = $this->itemCount();
+        $this->assertProblem($this->batch(null, [$this->addOp('acting-no')], $actingNo), 403, 'forbidden');
+        $this->assertSame($before, $this->itemCount());
+    }
+
+    // ---- W-11.2: POST .../schedule/copies -----------------------------------------------------------------------------
+
+    /** @return array{0:int,1:int} [a source occurrence of the published event with a plain and a feast item, an empty target occurrence] */
+    private function copyWorld(): array
+    {
+        $source = $this->s->w->occurrence($this->e, '2026-11-28 10:00:00', '2026-11-28 18:00:00');
+        $target = $this->s->w->occurrence($this->e, '2026-12-05 10:00:00', '2026-12-05 18:00:00');
+        $a = $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . 'event_schedule (event_calendardetail_id, title, start_time, end_time, location, description, category, secondary_category) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+        $a->execute([$source, 'Court copy', '2026-11-28 10:00:00', '2026-11-28 11:00:00', 'Field', '', 'Court', '']);
+        $a->execute([$source, 'Supper copy', '2026-11-28 17:00:00', '2026-11-28 18:00:00', 'Hall', '', 'Feast and Food', '']);
+        $this->s->w->staff($target, $this->s->sched, 'Herald', ['can_schedule' => 1]);
+        $this->s->w->staff($target, $this->s->feast, 'Feastmaster', ['can_feast' => 1]);
+        return [$source, $target];
+    }
+
+    private function copyUrl(int $occ): string
+    {
+        return $this->scheduleUrl($occ) . '/copies';
+    }
+
+    public function testCopyBoundaryCases(): void
+    {
+        [$source, $target] = $this->copyWorld();
+        $this->assertBoundary('createEventOccurrenceScheduleCopy', ['event_id' => $this->e, 'occurrence_id' => $target], ['source_occurrence_id' => $source], null, $this->idem());
+        $this->assertSame(0, $this->itemCount($target));
+    }
+
+    public function testACopyShiftsTheItemsAndReplaysOnce(): void
+    {
+        [$source, $target] = $this->copyWorld();
+        $h = $this->idem();
+        $r = $this->send('POST', $this->copyUrl($target), $this->s->creator, ['source_occurrence_id' => $source], null, $h);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'ScheduleCopyResult');
+        $d = $this->json($r)['data'];
+        $this->assertSame(0, $d['skipped_feast']);
+        $this->assertSame(['Court copy', 'Supper copy'], array_column($d['items'], 'title'));
+        $this->assertSame('2026-12-05T10:00:00', $d['items'][0]['start'], 'moved by the 7 days between the occurrences');
+        $this->assertSame(2, $this->itemCount($target));
+        $again = $this->send('POST', $this->copyUrl($target), $this->s->creator, ['source_occurrence_id' => $source], null, $h);
+        $this->assertSame('true', $this->header($again, 'Idempotent-Replayed'));
+        $this->assertSame(2, $this->itemCount($target), 'a replay copies nothing');
+        $tokens = $this->pdo->query('SELECT token FROM ' . DB_PREFIX . 'event_schedule_batch WHERE event_calendardetail_id = ' . $target)->fetchAll(PDO::FETCH_COLUMN);
+        $this->assertCount(1, $tokens);
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $tokens[0]);
+    }
+
+    public function testACopyBySchedulerSkipsFeastItemsAndCountsThem(): void
+    {
+        [$source, $target] = $this->copyWorld();
+        $r = $this->send('POST', $this->copyUrl($target), $this->s->sched, ['source_occurrence_id' => $source], null, $this->idem());
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $d = $this->json($r)['data'];
+        $this->assertSame(1, $d['skipped_feast']);
+        $this->assertSame(['Court copy'], array_column($d['items'], 'title'));
+        $this->assertSame(1, $this->itemCount($target));
+    }
+
+    public function testACopyRefusesAnOutsideSourceAndForeignCallersAndChangesNothing(): void
+    {
+        [$source, $target] = $this->copyWorld();
+        // not one of the copy sources: the far event's occurrence
+        $this->assertProblem($this->send('POST', $this->copyUrl($target), $this->s->creator, ['source_occurrence_id' => $this->s->w->farOcc], null, $this->idem()), 403, 'forbidden');
+        foreach ([$this->s->w->stranger, $this->s->w->farOfficer, $this->s->attend, $this->s->feast] as $actor) {
+            $this->assertProblem($this->send('POST', $this->copyUrl($target), $actor, ['source_occurrence_id' => $source], null, $this->idem()), 403, 'forbidden');
+        }
+        $this->assertSame(0, $this->itemCount($target));
+        $this->assertProblem($this->send('POST', $this->copyUrl($target), $this->s->w->stranger, ['source_occurrence_id' => $source, 'zz' => 1], null, $this->idem()), 422, 'validation_failed');
+        // an occurrence of another event is 404 on the path
+        $this->assertProblem($this->send('POST', '/v2/events/' . $this->e . '/occurrences/' . $this->s->w->farOcc . '/schedule/copies', $this->s->creator, ['source_occurrence_id' => $source], null, $this->idem()), 404, 'not_found');
+    }
+
+    public function testAnActingKeyCopiesAsItsOwner(): void
+    {
+        [$source, $target] = $this->copyWorld();
+        $acting = ['key_type' => 'secret', 'scopes' => ['events:write'], 'acts_as_owner' => 1, 'owner_mundane_id' => $this->s->creator];
+        $r = $this->send('POST', $this->copyUrl($target), null, ['source_occurrence_id' => $source], $acting, $this->idem());
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $write = array_values(array_filter($this->auditRows($this->lastRequest->requestId), fn (array $a): bool => $a['event'] === 'request.write'));
+        $this->assertSame($this->s->creator, (int) ($write[0]['actor_mundane_id'] ?? 0));
+        $actingNo = ['key_type' => 'secret', 'scopes' => ['events:write'], 'acts_as_owner' => 1, 'owner_mundane_id' => $this->s->w->stranger];
+        $this->assertProblem($this->send('POST', $this->copyUrl($target), null, ['source_occurrence_id' => $source], $actingNo, $this->idem()), 403, 'forbidden');
+        $this->assertSame(2, $this->itemCount($target));
+    }
+
+    // ---- W-11.2: staff --------------------------------------------------------------------------------------------
+
+    private function staffUrl(?int $occ = null, ?int $event = null): string
+    {
+        return '/v2/events/' . ($event ?? $this->e) . '/occurrences/' . ($occ ?? $this->occ) . '/staff';
+    }
+
+    /** @return list<array<string,mixed>> the staff rows of a player on an occurrence */
+    private function staffRows(int $player, ?int $occ = null): array
+    {
+        $st = $this->pdo->prepare('SELECT * FROM ' . DB_PREFIX . 'event_staff WHERE event_calendardetail_id = ? AND mundane_id = ? ORDER BY event_staff_id');
+        $st->execute([$occ ?? $this->occ, $player]);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** @return list<array<string,mixed>> the danger-audit rows of one call on the published event, newest first */
+    private function dangerRows(string $call, ?int $event = null): array
+    {
+        $st = $this->pdo->prepare('SELECT * FROM ' . DB_PREFIX . "danger_audit WHERE entity = 'Event' AND entity_id = ? AND method_call = ? ORDER BY danger_audit_id DESC");
+        $st->execute([$event ?? $this->e, $call]);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    private function addStaff(?int $actor, array $body = [], ?int $occ = null, ?int $event = null, ?array $key = null): \Ork\Api\Kernel\Response
+    {
+        return $this->send('POST', $this->staffUrl($occ, $event), $actor, $body + ['player_id' => $this->s->target, 'role' => 'Gate Marshal'], $key);
+    }
+
+    public function testStaffBoundaryCases(): void
+    {
+        $this->assertBoundary('createEventOccurrenceStaff', ['event_id' => $this->e, 'occurrence_id' => $this->occ], ['player_id' => $this->s->target, 'role' => 'Boundary']);
+        $this->assertSame([], $this->staffRows($this->s->target));
+        $this->assertBoundary('deleteEventOccurrenceStaff', ['event_id' => $this->e, 'occurrence_id' => $this->occ, 'staff_id' => $this->s->schedStaff]);
+        $this->assertCount(1, $this->staffRows($this->s->sched));
+    }
+
+    public function testAnOfficerAddsStaffWhoReadBackAndTheAddIsAudited(): void
+    {
+        $r = $this->addStaff($this->s->creator, ['can_schedule' => true, 'can_feast' => true, 'lead_categories' => ['Feast and Food']]);
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'EventStaffMember');
+        $d = $this->json($r)['data'];
+        $this->assertSame($this->s->target, $d['player_id']);
+        $this->assertSame('Gate Marshal', $d['role']);
+        $this->assertSame(['Feast and Food'], $d['lead_categories']);
+        $this->assertSame([false, false, true, true], [$d['can_manage'], $d['can_attendance'], $d['can_schedule'], $d['can_feast']]);
+        $this->assertSame("/api/v2/events/{$this->e}/occurrences/{$this->occ}/staff/{$d['staff_id']}", $this->header($r, 'Location'));
+        $list = $this->json($this->call('GET', $this->staffUrl(), ['key' => self::KEY, 'actor' => $this->s->creator]))['data'];
+        $this->assertContains($d, $list, 'the add body equals the list entry');
+        // the website's audit shape (P3-18), the actor named by the token
+        $rows = $this->dangerRows('EventStaff::Add');
+        $this->assertCount(1, $rows);
+        $this->assertSame($this->s->creator, (int) $rows[0]['by_whom_id']);
+        $params = json_decode((string) $rows[0]['parameters'], true);
+        $this->assertSame(['EventId' => $this->e, 'DetailId' => $this->occ, 'MundaneId' => $this->s->target, 'RoleName' => 'Gate Marshal', 'CanManage' => 0, 'CanAttendance' => 0, 'CanSchedule' => 1, 'CanFeast' => 1], $params);
+        $this->assertSame('null', $rows[0]['prior_state']);
+        $post = json_decode((string) $rows[0]['post_state'], true);
+        $this->assertSame($d['staff_id'], $post['event_staff_id']);
+        $this->assertSame(['Feast and Food'], $post['lead_categories']);
+    }
+
+    public function testAddingAnExistingStaffMemberReplacesTheEntryAndAuditsAnUpdate(): void
+    {
+        $first = $this->json($this->addStaff($this->s->creator, ['can_attendance' => true]))['data'];
+        $r = $this->addStaff($this->s->creator, ['role' => 'Head Gate', 'can_schedule' => true]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $d = $this->json($r)['data'];
+        $this->assertSame($first['staff_id'], $d['staff_id'], 'the same entry, not a second one');
+        $this->assertSame('Head Gate', $d['role']);
+        $this->assertSame([false, true], [$d['can_attendance'], $d['can_schedule']]);
+        $this->assertCount(1, $this->staffRows($this->s->target));
+        $rows = $this->dangerRows('EventStaff::Update');
+        $this->assertCount(1, $rows);
+        $prior = json_decode((string) $rows[0]['prior_state'], true);
+        $this->assertSame([$first['staff_id'], 'Gate Marshal', 1], [$prior['event_staff_id'], $prior['role_name'], $prior['can_attendance']]);
+        // lead categories are kept when the body does not send them, replaced when it does
+        $this->addStaff($this->s->creator, ['lead_categories' => ['Court']]);
+        $kept = $this->json($this->addStaff($this->s->creator, ['role' => 'Third']))['data'];
+        $this->assertSame(['Court'], $kept['lead_categories']);
+        $cleared = $this->json($this->addStaff($this->s->creator, ['lead_categories' => []]))['data'];
+        $this->assertSame([], $cleared['lead_categories']);
+    }
+
+    public function testAManageStaffMemberMayGrantManageButOtherStaffMayNot(): void
+    {
+        $r = $this->addStaff($this->s->manager, ['can_manage' => true, 'role' => 'Deputy']);
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $row = $this->staffRows($this->s->target)[0];
+        $this->assertSame(1, (int) $row['can_manage'], 'website parity: a manage staff member grants manage');
+        $this->assertCount(1, $this->dangerRows('EventStaff::Add'));
+        $this->assertSame($this->s->manager, (int) $this->dangerRows('EventStaff::Add')[0]['by_whom_id']);
+        // schedule, feast and attendance staff may not add staff
+        $other = $this->s->w->stranger;
+        foreach ([$this->s->sched, $this->s->feast, $this->s->attend, $other, $this->s->w->farOfficer] as $actor) {
+            $this->assertProblem($this->addStaff($actor, ['player_id' => $other, 'role' => 'Sneak', 'can_manage' => true]), 403, 'forbidden');
+        }
+        $this->assertSame([], $this->staffRows($other));
+        // the fixture's event officer is itself a manage staff member of the occurrence, so it may too
+        $this->assertSame(201, $this->addStaff($this->s->w->eventOfficer, ['player_id' => $other, 'role' => 'Deputy'])->status);
+    }
+
+    public function testAddStaffValidatesAndWritesNothing(): void
+    {
+        foreach ([
+            [['player_id' => 2147480000], 'body.player_id'],
+            [['lead_categories' => ['Nope']], 'body.lead_categories[0]'],
+            [['role' => '   '], 'body.role'],
+        ] as [$over, $field]) {
+            $r = $this->addStaff($this->s->creator, $over);
+            $this->assertProblem($r, 422, 'validation_failed');
+            $this->assertContains($field, array_column($this->json($r)['errors'] ?? [], 'field'), (string) $r->body);
+        }
+        $this->assertSame([], $this->staffRows($this->s->target));
+        $this->assertSame([], $this->dangerRows('EventStaff::Add'));
+    }
+
+    public function testStaffWritesOnAHiddenDraftAre404ForARefusedCaller(): void
+    {
+        $e = $this->s->w->draft;
+        $o = $this->s->w->draftOcc;
+        foreach ([$this->s->w->stranger, $this->s->w->farOfficer] as $actor) {
+            $this->assertProblem($this->addStaff($actor, [], $o, $e), 404, 'not_found');
+            $this->assertProblem($this->send('DELETE', $this->staffUrl($o, $e) . '/' . $this->s->w->draftStaff, $actor), 404, 'not_found');
+        }
+        $this->assertSame([], $this->staffRows($this->s->target, $o));
+        $this->assertCount(1, $this->staffRows($this->s->w->scheduleStaff, $o));
+        // the draft's schedule staff can see it but may not add staff
+        $this->assertProblem($this->addStaff($this->s->w->scheduleStaff, [], $o, $e), 403, 'forbidden');
+        // its event officer may
+        $this->assertSame(403, $this->addStaff($this->s->w->eventOfficer, [], $o, $e)->status, 'an edit grant is not create authority; the officer is staff of the other occurrence only');
+    }
+
+    public function testDeleteStaffRemovesAndAuditsOnceAndAnUnknownOrForeignIdIs404(): void
+    {
+        $added = $this->json($this->addStaff($this->s->creator, ['can_schedule' => true]))['data'];
+        $id = $added['staff_id'];
+        foreach ([$this->s->w->stranger, $this->s->w->farOfficer, $this->s->attend, $this->s->sched, $this->s->feast] as $actor) {
+            $this->assertProblem($this->send('DELETE', $this->staffUrl() . "/$id", $actor), 403, 'forbidden');
+        }
+        $this->assertCount(1, $this->staffRows($this->s->target), 'a refused caller removes nothing');
+        // a staff id of another occurrence (the draft's) or an unknown one is 404, even for the officer, and removes nothing
+        $this->assertProblem($this->send('DELETE', $this->staffUrl() . '/' . $this->s->w->draftStaff, $this->s->creator), 404, 'not_found');
+        $this->assertProblem($this->send('DELETE', $this->staffUrl() . '/4294967290', $this->s->creator), 404, 'not_found');
+        $this->assertCount(1, $this->staffRows($this->s->w->scheduleStaff, $this->s->w->draftOcc));
+        $this->assertSame([], $this->dangerRows('EventStaff::Remove'));
+        $r = $this->send('DELETE', $this->staffUrl() . "/$id", $this->s->creator);
+        $this->assertSame(204, $r->status, (string) $r->body);
+        $this->assertSame([], $this->staffRows($this->s->target));
+        $rows = $this->dangerRows('EventStaff::Remove');
+        $this->assertCount(1, $rows);
+        $this->assertSame($this->s->creator, (int) $rows[0]['by_whom_id']);
+        $this->assertSame(['EventId' => $this->e, 'DetailId' => $this->occ, 'StaffId' => $id], json_decode((string) $rows[0]['parameters'], true));
+        $this->assertSame($id, json_decode((string) $rows[0]['prior_state'], true)['event_staff_id']);
+        $this->assertSame('null', $rows[0]['post_state']);
+        // a second delete is 404 and writes no second audit row
+        $this->assertProblem($this->send('DELETE', $this->staffUrl() . "/$id", $this->s->creator), 404, 'not_found');
+        $this->assertCount(1, $this->dangerRows('EventStaff::Remove'));
+    }
+
+    public function testRemovingAStaffMemberDropsTheirAutomaticLeads(): void
+    {
+        $added = $this->json($this->addStaff($this->s->creator, ['lead_categories' => ['Court']]))['data'];
+        $item = $this->s->item("{$this->s->w->tag} ledcourt", 'Court');
+        $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . 'event_schedule_lead (event_schedule_id, mundane_id, is_auto) VALUES (?, ?, 1)')->execute([$item, $this->s->target]);
+        $this->assertSame(204, $this->send('DELETE', $this->staffUrl() . '/' . $added['staff_id'], $this->s->creator)->status);
+        $this->assertSame(0, (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'event_schedule_lead WHERE event_schedule_id = ' . $item)->fetchColumn());
+    }
+
+    public function testAnActingKeyManagesStaffAsItsOwner(): void
+    {
+        $acting = ['key_type' => 'secret', 'scopes' => ['events:write'], 'acts_as_owner' => 1, 'owner_mundane_id' => $this->s->creator];
+        $r = $this->addStaff(null, [], null, null, $acting);
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $write = array_values(array_filter($this->auditRows($this->lastRequest->requestId), fn (array $a): bool => $a['event'] === 'request.write'));
+        $this->assertSame($this->s->creator, (int) ($write[0]['actor_mundane_id'] ?? 0));
+        $this->assertSame($this->s->creator, (int) $this->dangerRows('EventStaff::Add')[0]['by_whom_id'], 'the danger audit names the key owner');
+        $d = $this->send('DELETE', $this->staffUrl() . '/' . $this->json($r)['data']['staff_id'], null, null, $acting);
+        $this->assertSame(204, $d->status);
+        $this->assertSame($this->s->creator, (int) $this->dangerRows('EventStaff::Remove')[0]['by_whom_id']);
+        $actingNo = ['key_type' => 'secret', 'scopes' => ['events:write'], 'acts_as_owner' => 1, 'owner_mundane_id' => $this->s->w->stranger];
+        $this->assertProblem($this->addStaff(null, [], null, null, $actingNo), 403, 'forbidden');
+        $this->assertSame([], $this->staffRows($this->s->target));
+    }
+
+    /**
+     * W-11 concern: staff grants confer event power, and ApiDataPlayerModeration::authority_covered counts event-related GRANTS (the
+     * `event_id` of an ork_authorization row, and events a player owns) in strict mode. A staff row is neither, so adding a player as
+     * staff, even with can_manage, adds nothing a moderator's officers must cover: it cannot shield them.
+     */
+    public function testAddingStaffDoesNotChangeWhoCoversThePlayer(): void
+    {
+        $mod = new ApiDataPlayerModeration();
+        $actor = $this->s->w->stranger; // no authority at all
+        $this->assertTrue($mod->authority_covered($actor, $this->s->target, true));
+        $this->assertTrue($mod->authority_covered($actor, $this->s->target, false));
+        $this->assertSame(201, $this->addStaff($this->s->creator, ['can_manage' => true, 'can_schedule' => true, 'can_feast' => true, 'can_attendance' => true])->status);
+        $this->assertTrue($mod->authority_covered($actor, $this->s->target, true), 'a manage staff row does not shield the player');
+        $this->assertTrue($mod->authority_covered($actor, $this->s->target, false));
     }
 }

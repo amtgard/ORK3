@@ -113,6 +113,141 @@ class ApiDataEventSchedule extends Ork3
         ]));
     }
 
+    /**
+     * EventPlanning::ApplyScheduleOps over the validated API changes (all or none, in one transaction). Keys sent (P3-12): Token, EventId,
+     * EventCalendarDetailId, BatchToken, Ops: `add` {op, cid, item: the item keys of add_item}, `update` {op, cid, id, seen (only when the
+     * change carries an `etag`), fields: only the keys the change sent}, `remove` {op, cid, id}. Answers the flat standard status with
+     * `Results` (the domain's, including a stored replay) and, for a refused change, `FailedIndex`.
+     *
+     * @param list<array<string,mixed>> $ops each {op, client_ref, item | schedule_item_id [, changes, seen]}, times as 'Y-m-d H:i:s'
+     */
+    public function apply_ops(string $token, int $event_id, int $occurrence_id, array $ops, string $batch_token): array
+    {
+        $domain = [];
+        foreach ($ops as $op) {
+            $one = ['op' => (string)$op['op'], 'cid' => (string)($op['client_ref'] ?? '')];
+            if ($one['op'] === 'add') {
+                $one['item'] = $this->item_keys((array)$op['item'] + ['category' => 'Other']);
+            } else {
+                $one['id'] = (int)$op['schedule_item_id'];
+            }
+            if ($one['op'] === 'update') {
+                $one['fields'] = $this->change_keys((array)$op['changes']);
+                if (isset($op['seen'])) {
+                    $one['seen'] = (string)$op['seen'];
+                }
+            }
+            $domain[] = $one;
+        }
+
+        return self::flat_standard((new EventPlanning())->ApplyScheduleOps([
+            'Token' => $token, 'EventId' => $event_id, 'EventCalendarDetailId' => $occurrence_id, 'BatchToken' => $batch_token, 'Ops' => $domain,
+        ]));
+    }
+
+    /**
+     * EventPlanning::CopyScheduleInto. Keys sent: Token, EventId, EventCalendarDetailId, SourceDetailId, RequestToken. Answers the flat standard
+     * status with `Schedule` (the copied items as they are now, ScheduleList row shape) and `SkippedFeast`.
+     */
+    public function copy_into(string $token, int $event_id, int $occurrence_id, int $source_occurrence_id, string $request_token): array
+    {
+        return self::flat_standard((new EventPlanning())->CopyScheduleInto([
+            'Token' => $token, 'EventId' => $event_id, 'EventCalendarDetailId' => $occurrence_id,
+            'SourceDetailId' => $source_occurrence_id, 'RequestToken' => $request_token,
+        ]));
+    }
+
+    /**
+     * The staff entry of a player on an occurrence (the newest when there are several), or 0. Served by the event_calendardetail_id index.
+     */
+    public function staff_id_for(int $occurrence_id, int $player_id): int
+    {
+        $this->db->Clear();
+        $this->db->oid = $occurrence_id;
+        $this->db->pid = $player_id;
+        $rs = $this->db->DataSet(
+            'SELECT event_staff_id FROM ' . DB_PREFIX . 'event_staff WHERE event_calendardetail_id = :oid AND mundane_id = :pid'
+            . ' ORDER BY event_staff_id DESC LIMIT 1'
+        );
+        $rows = $this->rows($rs, 'staff_id_for');
+
+        return (int)($rows[0]['event_staff_id'] ?? 0);
+    }
+
+    /**
+     * EventPlanning::AddEventStaff, then the DangerAudit row the website writes (P3-18), on success only. A player who already has an entry on the
+     * occurrence is updated through that entry's id (the table has no unique key on the pair, so a plain add would duplicate them). Keys sent:
+     * Token, EventId, EventCalendarDetailId, StaffId, MundaneId, RoleName, CanManage, CanAttendance, CanSchedule, CanFeast, LeadCategories (only
+     * when `lead_categories` is given). Answers the flat standard status with `Staff`, `PriorState` (null for a new entry), `LeadsAdded`, `LeadsRemoved`.
+     * The audit takes its actor from `$_SESSION['is_authorized_mundane_id']`, which the domain's IsAuthorized() has just set for the token.
+     *
+     * @param array<string,mixed> $in the validated body
+     */
+    public function add_staff(string $token, int $event_id, int $occurrence_id, array $in): array
+    {
+        $player = (int)$in['player_id'];
+        $role = trim((string)$in['role']);
+        $flags = [
+            'CanManage' => !empty($in['can_manage']) ? 1 : 0, 'CanAttendance' => !empty($in['can_attendance']) ? 1 : 0,
+            'CanSchedule' => !empty($in['can_schedule']) ? 1 : 0, 'CanFeast' => !empty($in['can_feast']) ? 1 : 0,
+        ];
+        $req = [
+            'Token' => $token, 'EventId' => $event_id, 'EventCalendarDetailId' => $occurrence_id,
+            'StaffId' => $this->staff_id_for($occurrence_id, $player), 'MundaneId' => $player, 'RoleName' => $role,
+        ] + $flags;
+        if (array_key_exists('lead_categories', $in)) {
+            $req['LeadCategories'] = array_values(array_map('strval', (array)$in['lead_categories']));
+        }
+        $r = self::flat_standard((new EventPlanning())->AddEventStaff($req));
+        if ($r['Status'] !== 0) {
+            return $r;
+        }
+        $prior = $r['PriorState'] ?? null;
+        $staff = (array)($r['Staff'] ?? []);
+        (new Dangeraudit())->audit(
+            $prior ? 'EventStaff::Update' : 'EventStaff::Add',
+            [
+                'EventId' => $event_id, 'DetailId' => $occurrence_id, 'MundaneId' => $player, 'RoleName' => $role,
+                'CanManage' => $flags['CanManage'], 'CanAttendance' => $flags['CanAttendance'],
+                'CanSchedule' => $flags['CanSchedule'], 'CanFeast' => $flags['CanFeast'],
+            ],
+            'Event',
+            $event_id,
+            $prior,
+            [
+                'event_staff_id' => (int)($staff['EventStaffId'] ?? 0), 'role_name' => $role,
+                'can_manage' => $flags['CanManage'], 'can_attendance' => $flags['CanAttendance'],
+                'can_schedule' => $flags['CanSchedule'], 'can_feast' => $flags['CanFeast'],
+                'lead_categories' => $staff['LeadCategories'] ?? [],
+            ]
+        );
+
+        return $r;
+    }
+
+    /**
+     * EventPlanning::RemoveEventStaff, then the website's `EventStaff::Remove` DangerAudit row, only when the entry existed (PriorState non-null;
+     * never twice). Keys sent: Token, EventId, EventCalendarDetailId, StaffId.
+     */
+    public function remove_staff(string $token, int $event_id, int $occurrence_id, int $staff_id): array
+    {
+        $r = self::flat_standard((new EventPlanning())->RemoveEventStaff([
+            'Token' => $token, 'EventId' => $event_id, 'EventCalendarDetailId' => $occurrence_id, 'StaffId' => $staff_id,
+        ]));
+        if ($r['Status'] === 0 && !empty($r['PriorState'])) {
+            (new Dangeraudit())->audit(
+                'EventStaff::Remove',
+                ['EventId' => $event_id, 'DetailId' => $occurrence_id, 'StaffId' => $staff_id],
+                'Event',
+                $event_id,
+                $r['PriorState'],
+                null
+            );
+        }
+
+        return $r;
+    }
+
     // ---- helpers ------------------------------------------------------------------------------------------------
 
     /**
@@ -134,6 +269,36 @@ class ApiDataEventSchedule extends Ork3
                 static fn (array $l): array => ['MundaneId' => (int)$l['player_id'], 'Auto' => !empty($l['auto'])],
                 array_values((array)$in['leads'])
             );
+        }
+
+        return $out;
+    }
+
+    /**
+     * The domain keys of the properties a change SENT (a batch `update`'s `fields`), nothing else: null is the empty string, a null cost is empty.
+     *
+     * @param array<string,mixed> $changes
+     * @return array<string,mixed>
+     */
+    private function change_keys(array $changes): array
+    {
+        $out = [];
+        if (array_key_exists('start', $changes)) {
+            $out['StartTime'] = (string)$changes['start'];
+        }
+        if (array_key_exists('end', $changes)) {
+            $out['EndTime'] = (string)$changes['end'];
+        }
+        foreach (self::TEXT_FIELDS as $field => $key) {
+            if (array_key_exists($field, $changes)) {
+                $out[$key] = (string)($changes[$field] ?? '');
+            }
+        }
+        if (array_key_exists('cost', $changes)) {
+            $out['Cost'] = is_numeric($changes['cost']) ? (string)$changes['cost'] : '';
+        }
+        if (array_key_exists('leads', $changes)) {
+            $out['Leads'] = $this->item_keys(['leads' => $changes['leads']])['Leads'];
         }
 
         return $out;
