@@ -995,6 +995,135 @@ class ApiDataSurveys extends Ork3
         return ['Status' => 0, 'Error' => '', 'Consent' => (string)$mine['consent'], 'Answers' => (array)$mine['answers']];
     }
 
+    // ==================================================================================================================
+    // Credit side (W-19.2, Phase 3): one org's bonus-credit switch on a survey, and reconciliations.
+    //
+    // SurveyCredit is the authority (P3-10, catalog section 16 "domain"): it checks that the survey reaches the grantor and
+    // that the actor holds create over it (Survey::canCreate, which the admin-write mask covers), writes the switch with the
+    // actor as `enabled_by`/`disabled_by`, logs the activity row with `setActor` itself, makes the survey's own category in
+    // the owning kingdom (never a client value), and posts every grant through BonusCredit::grantFromSource, whose category
+    // rules (archived, adoption, outside credits, one credit per player) decide each grant. Only `reconcileAs` is called,
+    // never the unbounded `reconcile()` (P3-42d).
+    // ==================================================================================================================
+
+    /** SurveyCredit refusal texts by standard status; any other text (BonusCredit's category set-up, "Could not ...") is a 500. */
+    public const CREDIT_TEXTS = [
+        'Survey not found.' => -1,
+        'Credits are not on for this organization.' => -1,
+        'That organization cannot give credits for this survey.' => 4,
+        'Turn on the data gate (Privacy) so respondents can choose Any ORK Data; credits are only given to them.' => 3,
+        'Credits cannot be turned on for an archived survey.' => 3,
+        'Credits can be turned on once this survey is open.' => 3,
+        'Your Kingdom has not turned on this survey\'s credit yet. A Kingdom officer can, from the Kingdom\'s survey list; then your park can too.' => 3,
+        'Credits are already on for this organization.' => 3,
+        'This survey\'s park is not active, so its credit has no Kingdom to belong to.' => 3,
+    ];
+
+    /** A fresh credit domain object. A seam: tests override it to make a domain call fail. */
+    protected function credit_domain(): SurveyCredit
+    {
+        return new SurveyCredit();
+    }
+
+    /** The standard status for a SurveyCredit refusal (1 = bad request, 3 = not authorized in the domain's vocabulary). */
+    public static function credit_code(int $status, string $error): int
+    {
+        if ($status === 3) {
+            return 5;
+        }
+        return $status === 1 ? (self::CREDIT_TEXTS[$error] ?? 1) : 1;
+    }
+
+    /** @param array<string,mixed> $r @return array<string,mixed> */
+    private function credit_std(array $r, string $grantor_field): array
+    {
+        if (!isset($r['Status']) || is_array($r['Status'])) {
+            return ['Status' => 1, 'Error' => ''];
+        }
+        $status = (int)$r['Status'];
+        $error = (string)($r['Error'] ?? '');
+        if ($status === 0) {
+            unset($r['Status'], $r['Error']);
+            return ['Status' => 0, 'Error' => ''] + $r;
+        }
+        $code = self::credit_code($status, $error);
+        if ($code === 1) {
+            error_log('ApiDataSurveys: the SurveyCredit domain failed: ' . substr($error, 0, 200));
+            return ['Status' => 1, 'Error' => $error];
+        }
+        $out = ['Status' => $code, 'Error' => $error, 'Detail' => $error];
+        if ($code === 4) {
+            $out['Field'] = $grantor_field;
+        }
+        return $out;
+    }
+
+    /**
+     * The switch writes' gate before the domain (the credit panel's rule, SurveyCredit::mayView): a caller who does not
+     * manage the survey acts only on an open or closed one, so a draft or archived survey is 403 to them, never a state
+     * message that would describe it.
+     *
+     * @param array<string,mixed> $row
+     */
+    private function credit_visible(int $actor, array $row): bool
+    {
+        return in_array((string)$row['status'], ['open', 'closed'], true) || (new Survey())->canManage($actor, $row);
+    }
+
+    /**
+     * SurveyCredit::enable for one grantor: the switch on (made, or a switched-off one cleared), the survey's category made
+     * on first use, then a bounded backfill of owed credits. Success carries `CreditId`, `Already`, `Granted`, `Skipped`,
+     * `Pending`, `Remaining` (counts for the switches the caller's panel shows) and `CategoryId`.
+     *
+     * @return array<string,mixed>
+     */
+    public function enable_credit(int $actor, int $survey_id, string $grantor_type, int $grantor_id): array
+    {
+        $row = $this->survey_row($survey_id);
+        if ($row === null) {
+            return ['Status' => -1, 'Error' => 'Survey not found.'];
+        }
+        if (!$this->credit_visible($actor, $row)) {
+            return ['Status' => 5, 'Error' => 'You cannot manage bonus credits for this survey.'];
+        }
+        $r = $this->credit_std($this->credit_domain()->enable($actor, $survey_id, ['type' => $grantor_type, 'id' => $grantor_id]), 'body.grantor_id');
+        if ($r['Status'] === 0) {
+            $r['CategoryId'] = (int)($this->survey_row($survey_id)['bonus_category_id'] ?? 0);
+        }
+        return $r;
+    }
+
+    /**
+     * SurveyCredit::disable for one grantor: later responses earn nothing from it; credits already given stay. A switch
+     * already off is a success; one that was never on is -1.
+     *
+     * @return array<string,mixed>
+     */
+    public function disable_credit(int $actor, int $survey_id, string $grantor_type, int $grantor_id): array
+    {
+        $row = $this->survey_row($survey_id);
+        if ($row === null) {
+            return ['Status' => -1, 'Error' => 'Survey not found.'];
+        }
+        if (!$this->credit_visible($actor, $row)) {
+            return ['Status' => 5, 'Error' => 'You cannot manage bonus credits for this survey.'];
+        }
+        return $this->credit_std($this->credit_domain()->disable($actor, $survey_id, ['type' => $grantor_type, 'id' => $grantor_id]), 'query.grantor_id');
+    }
+
+    /**
+     * SurveyCredit::reconcileAs: posts what is owed (bounded; the rest is `Remaining`) for a manager, or for an officer acting
+     * for $grantor (['type' => ..., 'id' => ...]) while the survey is open or closed. Success carries `Granted`, `Skipped`,
+     * `Pending`, `Remaining`.
+     *
+     * @param array{type:string,id:int}|null $grantor
+     * @return array<string,mixed>
+     */
+    public function reconcile_credit(int $actor, int $survey_id, ?array $grantor): array
+    {
+        return $this->credit_std($this->credit_domain()->reconcileAs($actor, $survey_id, $grantor), 'body.grantor_id');
+    }
+
     /** @return list<array<string,mixed>> */
     private function rows(string $sql, int $survey_id, string $method): array
     {
