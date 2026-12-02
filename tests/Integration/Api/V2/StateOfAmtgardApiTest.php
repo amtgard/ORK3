@@ -6,7 +6,7 @@ declare(strict_types=1);
  * R-20.2: State of Amtgard bootstrap and sections (catalog section 13). Sections are limited to the test's own kingdom
  * through `kingdom_ids`, so counts are the fixture's.
  */
-final class StateOfAmtgardTest extends ApiTestCase
+final class StateOfAmtgardApiTest extends ApiTestCase
 {
     private const KEY = ['key_type' => 'secret', 'scopes' => ['reports:read']];
     private const SECTIONS = ['kingdoms', 'classes', 'parks', 'players', 'cohorts', 'longevity', 'retention', 'awards'];

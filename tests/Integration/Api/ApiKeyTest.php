@@ -351,8 +351,9 @@ final class ApiKeyTest extends TestCase
 
     public function testListKeysFiltersAndPages(): void
     {
-        $a = $this->issue(['name' => 'LK one']);
-        $b = $this->issue(['name' => 'LK two', 'key_type' => 'publishable']);
+        $tag = bin2hex(random_bytes(4)); // unique: the `q` search below is global, and aborted runs can leave rows behind
+        $a = $this->issue(['name' => "LK one $tag"]);
+        $b = $this->issue(['name' => "LK two $tag", 'key_type' => 'publishable']);
         $all = $this->api->list_keys(['owner_id' => $this->owner], 10, 0);
         $this->assertSame([$a['record']['api_key_id'], $b['record']['api_key_id']], array_column($all, 'api_key_id'));
         $this->assertSame('active', $all[0]['state']);
@@ -361,7 +362,7 @@ final class ApiKeyTest extends TestCase
         $this->assertSame([$b['record']['api_key_id']], array_column($page, 'api_key_id'));
         $pub = $this->api->list_keys(['owner_id' => $this->owner, 'key_type' => 'publishable'], 10, 0);
         $this->assertSame([$b['record']['api_key_id']], array_column($pub, 'api_key_id'));
-        $this->assertCount(1, $this->api->list_keys(['q' => 'LK two'], 10, 0));
+        $this->assertCount(1, $this->api->list_keys(['q' => "LK two $tag"], 10, 0));
     }
 
     // ---- acting keys ------------------------------------------------------
