@@ -57,4 +57,70 @@ final class PlayerWriteGuard
             [['field' => 'body.' . $bodyName[$field], 'code' => $conflict ? 'conflict' : 'invalid', 'message' => $message]]
         );
     }
+
+    /**
+     * M-1 (W-01 fix round): credentials and email are never changed by automation. A key that acts as its owner
+     * (`actorVia` service_key) is refused with 403 on $field, whoever the target is.
+     *
+     * @throws Problem 403
+     */
+    public static function refuseActingKey(Context $ctx, string $field): void
+    {
+        if ($ctx->principal->actorVia === 'service_key') {
+            self::forbidden($field, 'A key that acts as its owner cannot change login credentials or an email address; sign in and use a session.');
+        }
+    }
+
+    /**
+     * I-2 (W-01 fix round; stricter than the website): changing ANOTHER player's username, password or email needs
+     * authority covering every grant and officer seat that player holds (ApiDataPlayers::authority_covered: HasAuthority
+     * at each grant's scope with its role, each seat's scope with the seat's role; an ORK admin for this write, i.e. with
+     * admin:write, covers all). A park officer therefore cannot take over a kingdom officer homed in their park.
+     *
+     * @throws Problem 403 naming $field
+     */
+    public static function refuseUncoveredGrants(Context $ctx, int $playerId, string $field): void
+    {
+        if (!$ctx->domain(\ApiDataPlayers::class)->authority_covered($ctx->actorId(), $playerId)) {
+            self::forbidden($field, 'This player holds officer authority you do not hold or cover, so only someone who does (or an ORK admin) may change their login or email.');
+        }
+    }
+
+    /**
+     * M-5: a domain NoAuthorization (5) that carries a reason (a Legend's record, for example) becomes 403 with that
+     * reason as `detail` (sanitised); any other result is left to orThrow().
+     *
+     * @throws Problem 403
+     */
+    public static function throwForbiddenWithReason(mixed $r): void
+    {
+        if (is_array($r) && !is_array($r['Status'] ?? null) && (int) ($r['Status'] ?? 0) === 5 && is_string($r['Detail'] ?? null) && trim($r['Detail']) !== '') {
+            throw new Problem(403, ErrorCodes::FORBIDDEN, 'Forbidden', DomainResult::sanitise($r['Detail']));
+        }
+    }
+
+    /** @throws Problem 403 naming $field */
+    public static function forbidden(string $field, string $message): never
+    {
+        throw new Problem(403, ErrorCodes::FORBIDDEN, 'Forbidden', $message, [['field' => 'body.' . $field, 'code' => 'forbidden', 'message' => $message]]);
+    }
+
+    /**
+     * M-7: a login name must have comparable characters under the login collation (the sign-in bucket helper,
+     * ApiDataAccount::username_weight): invisible-only names are 422; an uncomputable weight is 503 (fail closed).
+     *
+     * @throws Problem 422|503
+     */
+    public static function requireVisibleUsername(Context $ctx, string $username): void
+    {
+        $weight = $ctx->domain(\ApiDataAccount::class)->username_weight($username);
+        if ($weight === null) {
+            throw new Problem(503, ErrorCodes::UNAVAILABLE, 'username check unavailable', 'The service is temporarily unavailable.', [], ['Retry-After' => '5']);
+        }
+        if ($weight === '') {
+            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Validation failed', null, [
+                ['field' => 'body.username', 'code' => 'invalid', 'message' => 'The username needs visible characters.'],
+            ]);
+        }
+    }
 }

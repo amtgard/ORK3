@@ -125,6 +125,10 @@ final class PlayerWriteResource
     public function create(Request $request, Context $ctx): Result
     {
         $in = $request->input['body'];
+        PlayerWriteGuard::requireVisibleUsername($ctx, (string) $in['username']);
+        if (isset($in['pronoun_id']) && !$ctx->domain(\ApiDataPlayers::class)->pronoun_exists((int) $in['pronoun_id'])) {
+            throw self::invalid('pronoun_id', 'invalid', 'Unknown pronoun set.');
+        }
         $password = trim((string) $in['password']);
         if (strlen($password) < 10) {
             throw self::invalid('password', 'too_short', 'The password needs at least 10 characters, not counting surrounding spaces.');
@@ -168,7 +172,9 @@ final class PlayerWriteResource
         description: 'Changes the profile properties sent and leaves the others as they are, then returns the profile as GET /v2/players/{player_id} '
             . 'shows it to the caller. Who may change what is declared per property (`x-ork-writable`): the player (or an ORK admin) changes persona, '
             . 'pronouns, about texts, profile design, name display, visibility opt-ins and fonts; an officer with edit authority over the player\'s home '
-            . 'park or kingdom (or an admin) changes real names, email, active, park membership date and the Reeve and Corpora qualifications. Sending '
+            . 'park or kingdom (or an admin) changes real names, email, active, park membership date and the Reeve and Corpora qualifications. Your own '
+            . 'email changes only through PUT /v2/me/email (it asks for your password); another player\'s email needs authority covering every '
+            . 'officer grant they hold, and a key that acts as its owner may not change it. Sending '
             . 'a property above your tier is 403 naming it, and nothing is changed. Only an ORK admin may change another ORK admin. An admin acting only '
             . 'through the admin grant needs a secret key with `admin:write`. Username and password are changed through PUT …/credentials. '
             . 'Free text is checked for offensive words (422 on the field).',
@@ -197,9 +203,21 @@ final class PlayerWriteResource
     {
         $playerId = $request->params['player_id'];
         $in = (array) $request->input['body'];
+        if (array_key_exists('email', $in)) {
+            // C-1: the email is the password-reset address. Your own changes only through PUT /v2/me/email, which asks for
+            // your current password (U-P3-3), whatever your tier. Another player's needs cover for their grants (I-2),
+            // and never comes from automation (M-1).
+            if ($ctx->actorId() === $playerId) {
+                PlayerWriteGuard::forbidden('email', 'Change your own email through PUT /v2/me/email, which asks for your current password.');
+            }
+            PlayerWriteGuard::refuseActingKey($ctx, 'email');
+        }
         $tiers = $ctx->tierFor(Subject::player($playerId));
         WriteSupport::fieldTiers($in, array_map(static fn (array $f): string => $f[0], self::PROFILE), static fn (string $t): bool => in_array($t, $tiers, true));
         PlayerWriteGuard::refuseAdminTarget($ctx, $playerId);
+        if (array_key_exists('email', $in)) {
+            PlayerWriteGuard::refuseUncoveredGrants($ctx, $playerId, 'email');
+        }
 
         $fields = [];
         foreach ($in as $prop => $value) {
@@ -208,6 +226,7 @@ final class PlayerWriteResource
         if ($fields !== []) {
             $r = $ctx->domain(\ApiDataPlayers::class)->update_profile($ctx->token(), $ctx->actorId(), $playerId, $fields);
             PlayerWriteGuard::throwFieldError($r, array_combine(array_column(self::PROFILE, 1), array_keys(self::PROFILE)));
+            PlayerWriteGuard::throwForbiddenWithReason($r);
             DomainResult::flat($r)->orThrow();
         }
         return Result::ok($this->profile($ctx, $playerId), 'Player', Subject::player($playerId));

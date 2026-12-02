@@ -28,6 +28,8 @@ final class W01WriteFixture
     private array $players = [];
     /** @var list<string> */
     private array $idempotency = [];
+    /** @var list<string> ork_credential keys this test caused (the table has no owner column, so each is tracked by value) */
+    private array $credentials = [];
 
     public function __construct(private readonly PDO $pdo)
     {
@@ -130,6 +132,15 @@ final class W01WriteFixture
                 $hits[] = 'danger_audit:' . $id;
             }
         }
+        foreach ($this->idempotency as $key) {
+            // I-1 canary: neither the stored request hash nor the stored response may hold the plaintext.
+            $st = $this->pdo->prepare('SELECT api_idempotency_id FROM ' . DB_PREFIX . 'api_idempotency WHERE idem_key_hash = ? AND (request_hash LIKE ? OR response_body LIKE ? OR response_headers LIKE ?)');
+            $like = '%' . $secret . '%';
+            $st->execute([hash('sha256', $key), $like, $like, $like]);
+            foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $id) {
+                $hits[] = 'api_idempotency:' . $id;
+            }
+        }
         $st = $this->pdo->prepare('SELECT api_audit_id FROM ' . DB_PREFIX . 'api_audit WHERE created_at >= UTC_TIMESTAMP() - INTERVAL 1 HOUR AND detail LIKE ?');
         $st->execute(['%' . $secret . '%']);
         foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $id) {
@@ -153,7 +164,19 @@ final class W01WriteFixture
         $salt = bin2hex(random_bytes(8));
         $this->set($player, ['password_salt' => $salt]);
         Authorization::SaltPassword($salt, strtoupper($user) . $password, date('Y-m-d H:i:s', time() + 86400));
+        $this->trackCredential($player, $password);
         return $user;
+    }
+
+    /**
+     * Records the ork_credential row of $player's current salt and username with $password, so cleanup() removes it. Call
+     * it after every successful API write that stores a password (create, credentials change, a rename that re-salts).
+     */
+    public function trackCredential(int $player, string $password): void
+    {
+        $salt = (string) $this->column($player, 'password_salt');
+        $user = (string) $this->column($player, 'username');
+        $this->credentials[] = Authorization::CryptStrip512(trim($salt) . trim(strtoupper(trim($user)) . trim($password)), $salt);
     }
 
     /** The dietary row of a player, or null. */
@@ -163,6 +186,23 @@ final class W01WriteFixture
         $st->execute([$player]);
         $row = $st->fetch(PDO::FETCH_ASSOC);
         return $row === false ? null : $row;
+    }
+
+    /** @return list<string> the ork_credential keys tracked so far (M-8 self-check) */
+    public function credentialKeys(): array
+    {
+        return $this->credentials;
+    }
+
+    /** A player homed in the fixture park holding a grant (kingdom/park scope) — e.g. a Monarch homed in the park. */
+    public function officerHomedInPark(array $scope, string $role = 'edit', array $extra = []): int
+    {
+        $id = $this->player($extra + ['kingdom_id' => $this->kingdom, 'park_id' => $this->park, 'has_heraldry' => 0, 'has_image' => 0, 'is_legend' => 0,
+            'legend_year' => 0, 'waivered' => 0, 'suspended_at' => null, 'suspension' => '', 'email' => 'officer@example.org', 'given_name' => 'Given']);
+        if ($scope !== []) {
+            $this->grant($id, $scope, $role);
+        }
+        return $id;
     }
 
     /** Sessions of a player (credentials tests). */
@@ -178,6 +218,9 @@ final class W01WriteFixture
         foreach ($this->idempotency as $key) {
             $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'api_idempotency WHERE idem_key_hash = ?')->execute([hash('sha256', $key)]);
         }
+        foreach (array_unique($this->credentials) as $key) {
+            $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'credential WHERE `key` = ?')->execute([$key]);
+        }
         foreach (array_unique($this->players) as $id) {
             foreach (['mundane_design', 'player_milestones', 'mundane_dietary', 'session'] as $table) {
                 $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . $table . ' WHERE mundane_id = ?')->execute([$id]);
@@ -190,5 +233,6 @@ final class W01WriteFixture
         }
         $this->players = [];
         $this->idempotency = [];
+        $this->credentials = [];
     }
 }

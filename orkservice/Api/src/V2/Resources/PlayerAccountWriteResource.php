@@ -11,6 +11,7 @@ use Ork\Api\Kernel\ErrorCodes;
 use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
+use Ork\Api\RateLimit\Limits;
 use Ork\Api\V2\Support\PlayerWriteGuard;
 
 /**
@@ -20,7 +21,12 @@ use Ork\Api\V2\Support\PlayerWriteGuard;
  * Authorize, which would mint a session and can evict the player's devices) behind the per-username login bucket of the
  * player's username (5 per 15 minutes, shared with POST /v2/sessions; a spent bucket refuses even the right password).
  * A wrong password counts as a failed login (per-key and site-wide counters, `auth.login_failed` audit) and is 403 on
- * `body.current_password`. Passwords are never echoed, logged or stored in an audit row.
+ * `body.current_password`. Passwords are never echoed, logged or stored in an audit row. The bucket is cleared only when
+ * the whole change succeeds (fix round 1, M-4).
+ *
+ * Fix round 1 (W-01 review): a key that acts as its owner never changes credentials or an email (M-1); another
+ * player's credentials need authority covering each of their grants (I-2, PlayerWriteGuard::refuseUncoveredGrants);
+ * a Legend refusal carries its reason (M-5); invisible-only usernames are 422 (M-7); a failed session purge is 500 (M-3).
  *
  * Domain calls (P3-06): UpdatePlayer through ApiDataPlayers::update_credentials (flat standard; 3 with `Field` for a
  * taken username -> 409); SaveOwnEmail through ApiDataPlayers::save_own_email (flat standard); SaveDietaryPreferences
@@ -54,7 +60,8 @@ final class PlayerAccountWriteResource
         description: 'Sets a new username, a new password, or both. Changing your own needs `current_password`, which is checked against the same '
             . 'per-username limit as sign-in (5 attempts per 15 minutes; a wrong password is 403 and counts as a failed sign-in). An officer with edit '
             . 'authority over the player\'s home park or kingdom (or an ORK admin) may change another player\'s without it, but must send a new password '
-            . 'with a new username. Only an ORK admin may change an ORK admin\'s. A username already in use is 409. Afterwards your other sessions '
+            . 'with a new username, and needs authority covering every officer grant that player holds (a park officer cannot reset a kingdom '
+            . 'officer). Only an ORK admin may change an ORK admin\'s. A key that acts as its owner cannot call this. A username already in use is 409. Afterwards your other sessions '
             . 'are signed out (this one stays); when an officer changes another player\'s credentials, all of that player\'s sessions end. A Legend\'s '
             . 'login cannot be changed. Nothing is returned, and the password is never echoed or logged.',
         tags: ['Players'],
@@ -83,6 +90,7 @@ final class PlayerAccountWriteResource
     {
         $playerId = $request->params['player_id'];
         $in = (array) $request->input['body'];
+        PlayerWriteGuard::refuseActingKey($ctx, isset($in['username']) ? 'username' : 'password');
         $username = isset($in['username']) ? (string) $in['username'] : null;
         $password = isset($in['password']) ? trim((string) $in['password']) : null;
         if ($username === null && $password === null) {
@@ -91,14 +99,21 @@ final class PlayerAccountWriteResource
         if ($password !== null && strlen($password) < 10) {
             throw self::invalid('password', 'too_short', 'The password needs at least 10 characters, not counting surrounding spaces.');
         }
+        if ($username !== null) {
+            PlayerWriteGuard::requireVisibleUsername($ctx, $username);
+        }
         PlayerWriteGuard::refuseAdminTarget($ctx, $playerId);
         $self = $ctx->actorId() === $playerId;
+        $bucket = null;
+        if (!$self) {
+            PlayerWriteGuard::refuseUncoveredGrants($ctx, $playerId, $username !== null ? 'username' : 'password');
+        }
         if ($self) {
             $current = (string) ($in['current_password'] ?? '');
             if ($current === '') {
                 throw self::invalid('current_password', 'required', 'Changing your own credentials needs your current password.');
             }
-            $this->stepUp($ctx, $request, $playerId, $current, 'setPlayerCredentials');
+            $bucket = $this->stepUp($ctx, $request, $playerId, $current, 'setPlayerCredentials');
             // A rename alone re-salts with the verified current password, so the account never locks out (P3-23c).
             $password ??= trim($current);
         } elseif ($password === null) {
@@ -107,12 +122,20 @@ final class PlayerAccountWriteResource
 
         $r = $ctx->domain(\ApiDataPlayers::class)->update_credentials($ctx->token(), $ctx->actorId(), $playerId, $username, $password);
         PlayerWriteGuard::throwFieldError($r, ['UserName' => 'username']);
+        PlayerWriteGuard::throwForbiddenWithReason($r);
         DomainResult::flat($r)->orThrow();
 
+        // M-3: the session purge is part of the change; if it fails the caller must not read success.
         if ($self) {
-            $ctx->domain(\Authorization::class)->DestroySessionsForUser(['Token' => $ctx->token(), 'KeepCurrent' => true]);
+            $ended = DomainResult::flat($ctx->domain(\Authorization::class)->DestroySessionsForUser(['Token' => $ctx->token(), 'KeepCurrent' => true]))->isOk();
         } else {
-            $ctx->domain(\ApiDataPlayers::class)->end_all_sessions($playerId);
+            $ended = $ctx->domain(\ApiDataPlayers::class)->end_all_sessions($playerId) !== null;
+        }
+        if (!$ended) {
+            throw new Problem(500, ErrorCodes::INTERNAL_ERROR, 'sessions not ended', 'The credentials were changed but the other sessions could not be ended; sign out everywhere and try again.');
+        }
+        if ($bucket !== null) {
+            $ctx->limiter()->loginSucceeded($bucket); // M-4: only once the whole change succeeded
         }
         return Result::noContent();
     }
@@ -123,7 +146,8 @@ final class PlayerAccountWriteResource
         summary: 'Change my email address',
         description: 'Sets the signed-in player\'s email address, which is also where a password reset is sent, so the change needs '
             . '`current_password`. It is checked against the same per-username limit as sign-in (5 attempts per 15 minutes); a wrong password is 403 '
-            . 'and counts as a failed sign-in. An officer changes another player\'s email through PATCH /v2/players/{player_id}. Nothing is returned.',
+            . 'and counts as a failed sign-in. A key that acts as its owner cannot call this. An officer changes another player\'s email through '
+            . 'PATCH /v2/players/{player_id}. Nothing is returned.',
         tags: ['Me'],
         security: [['orkKey' => [], 'bearer' => []]],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/MyEmailInput')),
@@ -147,9 +171,13 @@ final class PlayerAccountWriteResource
     public function setMyEmail(Request $request, Context $ctx): Result
     {
         $in = (array) $request->input['body'];
+        PlayerWriteGuard::refuseActingKey($ctx, 'email');
         $actor = $ctx->actorId();
-        $this->stepUp($ctx, $request, $actor, (string) $in['current_password'], 'setMyEmail');
-        DomainResult::flat($ctx->domain(\ApiDataPlayers::class)->save_own_email($ctx->token(), $actor, (string) $in['email']))->orThrow();
+        $bucket = $this->stepUp($ctx, $request, $actor, (string) $in['current_password'], 'setMyEmail');
+        $r = $ctx->domain(\ApiDataPlayers::class)->save_own_email($ctx->token(), $actor, (string) $in['email']);
+        PlayerWriteGuard::throwForbiddenWithReason($r);
+        DomainResult::flat($r)->orThrow();
+        $ctx->limiter()->loginSucceeded($bucket);
         return Result::noContent();
     }
 
@@ -201,7 +229,7 @@ final class PlayerAccountWriteResource
      *
      * @throws Problem 403 wrong password, 429 bucket spent, 503 bucket unavailable
      */
-    private function stepUp(Context $ctx, Request $request, int $playerId, string $current, string $operation): void
+    private function stepUp(Context $ctx, Request $request, int $playerId, string $current, string $operation): string
     {
         $username = $ctx->domain(\ApiDataPlayers::class)->username_of($playerId);
         if ($username === null) {
@@ -222,16 +250,26 @@ final class PlayerAccountWriteResource
             throw $p;
         }
         if (!$ctx->domain(\ApiDataAccount::class)->verify_password($playerId, $current)) {
-            $limiter->loginFailed($bucket, $ctx->principal->keyId());
+            $keyId = $ctx->principal->keyId();
+            $crossed = $limiter->loginFailed($bucket, $keyId);
             $this->audit($ctx, $request, 'auth.login_failed', $bucket, $operation, 403);
+            // M-2: the hourly per-key and site-wide lines, exactly as POST /v2/sessions records them.
+            if ($crossed['key_threshold']) {
+                $this->audit($ctx, $request, 'auth.login_failed', 'key:' . $keyId, $operation, 403, ['threshold' => 'key', 'limit' => Limits::LOGIN_KEY_FAILURES_PER_HOUR]);
+            }
+            if ($crossed['site_threshold']) {
+                $this->audit($ctx, $request, 'auth.login_failed', 'site', $operation, 403, ['threshold' => 'site', 'limit' => Limits::LOGIN_SITE_FAILURES_PER_HOUR]);
+            }
             $msg = 'The current password is not correct.';
             throw new Problem(403, ErrorCodes::FORBIDDEN, 'Forbidden', $msg, [['field' => 'body.current_password', 'code' => 'invalid', 'message' => $msg]]);
         }
-        $limiter->loginSucceeded($bucket);
+        // M-4: the bucket is cleared by the caller only once the whole change has succeeded, so a correct password that
+        // ends in a refusal (a taken username) still counts as an attempt.
+        return $bucket;
     }
 
     /** Security signal, as POST /v2/sessions writes it: the bucket id, never the username or a password. */
-    private function audit(Context $ctx, Request $request, string $event, string $bucket, string $operation, int $status): void
+    private function audit(Context $ctx, Request $request, string $event, string $bucket, string $operation, int $status, array $detail = []): void
     {
         $ctx->domain(\ApiAudit::class)->write_event($event, [
             'api_key_id' => $ctx->principal->keyId(),
@@ -241,7 +279,7 @@ final class PlayerAccountWriteResource
             'ip' => $request->clientIp,
             'status' => $status,
             'bucket' => $bucket,
-            'detail' => ['bucket' => $bucket, 'step_up' => true],
+            'detail' => ['bucket' => $bucket, 'step_up' => true] + $detail,
         ]);
     }
 

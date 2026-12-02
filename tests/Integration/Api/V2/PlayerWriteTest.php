@@ -48,7 +48,9 @@ final class PlayerWriteTest extends ApiTestCase
         $this->w->trackIdempotency($opts['headers']['Idempotency-Key']);
         $r = $this->call('POST', '/v2/players', $opts + ['body' => $body]);
         if ($r->status === 201) {
-            $this->w->trackPlayer((int) $this->json($r)['data']['player']['player_id']);
+            $id = (int) $this->json($r)['data']['player']['player_id'];
+            $this->w->trackPlayer($id);
+            $this->w->trackCredential($id, (string) ($body['password'] ?? ''));
         }
         return $r;
     }
@@ -98,7 +100,7 @@ final class PlayerWriteTest extends ApiTestCase
         // Leak canary: the password is in no response, no audit row and no DangerAudit row.
         $this->assertStringNotContainsString(self::PASSWORD, (string) $r->body);
         $this->assertStringNotContainsString('password', strtolower((string) $r->body));
-        $this->assertSame([], $this->w->canaryRows(self::PASSWORD));
+        $this->assertSame([], $this->w->canaryRows(self::PASSWORD), 'not in audit, DangerAudit, nor the idempotency row (request hash, response)');
         $this->assertTrue((new ApiDataAccount())->verify_password($id, self::PASSWORD), 'the password was stored');
         $this->assertSame(0, (int) $this->w->column($id, 'restricted'));
         $this->assertSame(0, (int) $this->w->column($id, 'has_image'));
@@ -267,5 +269,79 @@ final class PlayerWriteTest extends ApiTestCase
         $this->assertSame(['request.write'], array_column($audit, 'event'));
         $this->assertSame((string) $this->w->target, (string) $audit[0]['actor_mundane_id'], 'the owner is the actor');
         $this->assertSame([$this->w->target], $this->w->dangerAuditActors($this->w->target, 'Player::UpdatePlayer'), 'the domain audit names the owner');
+    }
+
+    // ---- fix round 1 ------------------------------------------------------------------------------------------------
+
+    public function testCreateRefusesAnUnknownPronounSetAndAnInvisibleUsername(): void
+    {
+        $name = 'w01x' . bin2hex(random_bytes(4));
+        $r = $this->create(['pronoun_id' => 2147000000] + $this->createBody($name), ['key' => self::KEY, 'actor' => $this->w->creator]);
+        $this->assertProblem($r, 422, 'validation_failed');
+        $this->assertSame(['body.pronoun_id'], array_column($this->json($r)['errors'], 'field'));
+        // zero-width spaces only: no comparable characters under the login collation (the sign-in bucket helper)
+        $r = $this->create(['username' => "\u{200B}\u{200B}\u{200B}\u{200B}"] + $this->createBody($name), ['key' => self::KEY, 'actor' => $this->w->creator]);
+        $this->assertProblem($r, 422, 'validation_failed');
+        $this->assertSame(['body.username'], array_column($this->json($r)['errors'], 'field'));
+        $this->assertSame(0, $this->w->countUsernamesLike($name));
+    }
+
+    /** C-1: your own email changes only through PUT /v2/me/email (password step-up), whatever your tier. */
+    public function testYourOwnEmailIsNeverChangedThroughPatch(): void
+    {
+        $adminKey = ['key_type' => 'secret', 'scopes' => ['players:read', 'players:write', 'admin:read', 'admin:write'], 'owner_mundane_id' => $this->w->adminWithPark];
+        foreach ([[$this->w->officer, self::KEY], [$this->w->adminWithPark, $adminKey]] as [$actor, $key]) {
+            $r = $this->patch($actor, ['email' => 'self-takeover@example.org'], ['key' => $key, 'actor' => $actor]);
+            $this->assertProblem($r, 403, 'forbidden');
+            $this->assertSame(['body.email'], array_column($this->json($r)['errors'], 'field'));
+            $this->assertStringContainsString('/v2/me/email', (string) $this->json($r)['detail']);
+            $this->assertSame('w01@example.org', $this->w->column($actor, 'email'));
+        }
+    }
+
+    /** I-2: another player's email needs authority covering every grant they hold. */
+    public function testAnotherPlayersEmailNeedsCoverForTheirGrants(): void
+    {
+        $monarch = $this->w->officerHomedInPark(['kingdom_id' => $this->w->kingdom]);
+        $kingdomOfficer = $this->w->officerHomedInPark(['kingdom_id' => $this->w->kingdom]);
+        $r = $this->patch($monarch, ['email' => 'takeover@example.org'], ['key' => self::KEY, 'actor' => $this->w->officer]);
+        $this->assertProblem($r, 403, 'forbidden');
+        $this->assertSame(['body.email'], array_column($this->json($r)['errors'], 'field'));
+        $this->assertSame('officer@example.org', $this->w->column($monarch, 'email'));
+        // the park officer still edits the kingdom officer's other officer fields (no credential in them)
+        $this->assertSame(200, $this->patch($monarch, ['given_name' => 'Still'], ['key' => self::KEY, 'actor' => $this->w->officer])->status);
+        // a kingdom officer covers a kingdom edit grant
+        $r = $this->patch($monarch, ['email' => 'new-monarch@example.org'], ['key' => self::KEY, 'actor' => $kingdomOfficer]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame('new-monarch@example.org', $this->w->column($monarch, 'email'));
+    }
+
+    /** M-1: automation (an acts_as_owner key) never changes an email. */
+    public function testAnActingKeyCannotChangeAnEmail(): void
+    {
+        $acting = ['key_type' => 'secret', 'acts_as_owner' => 1, 'owner_mundane_id' => $this->w->officer, 'scopes' => ['players:read', 'players:write'],
+            'owner_confirmed_at' => gmdate('Y-m-d H:i:s')];
+        $r = $this->patch($this->w->target, ['email' => 'bot@example.org'], ['key' => $acting]);
+        $this->assertProblem($r, 403, 'forbidden');
+        $this->assertSame(['body.email'], array_column($this->json($r)['errors'], 'field'));
+        $this->assertSame('w01@example.org', $this->w->column($this->w->target, 'email'));
+        $this->assertSame(200, $this->patch($this->w->target, ['given_name' => 'Bot Set'], ['key' => $acting])->status, 'other officer fields are fine');
+    }
+
+    /** M-5: Legend targets. A park officer is refused with a reason; a kingdom officer may edit the profile, never the email. */
+    public function testLegendTargets(): void
+    {
+        $legend = $this->w->officerHomedInPark([], 'edit', ['is_legend' => 1, 'legend_year' => 2020, 'email' => 'legend@example.org']);
+        $kingdomOfficer = $this->w->officerHomedInPark(['kingdom_id' => $this->w->kingdom]);
+        $r = $this->patch($legend, ['given_name' => 'Changed'], ['key' => self::KEY, 'actor' => $this->w->officer]);
+        $this->assertProblem($r, 403, 'forbidden');
+        $this->assertStringContainsString('Legend', (string) ($this->json($r)['detail'] ?? ''));
+        $r = $this->patch($legend, ['email' => 'evil@example.org'], ['key' => self::KEY, 'actor' => $kingdomOfficer]);
+        $this->assertProblem($r, 403, 'forbidden');
+        $this->assertStringContainsString('Legend', (string) ($this->json($r)['detail'] ?? ''));
+        $r = $this->patch($legend, ['given_name' => 'Remembered'], ['key' => self::KEY, 'actor' => $kingdomOfficer]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame('legend@example.org', $this->w->column($legend, 'email'));
+        $this->assertSame('Remembered', $this->w->column($legend, 'given_name'));
     }
 }

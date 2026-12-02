@@ -148,9 +148,10 @@ class ApiDataPlayers extends Ork3
     /**
      * Ends every session of a player (an officer changed their login, P3-23c). Authorization::DestroySessionsForUser
      * works only on the caller's own token, so this is its "all sessions" branch for another player: the session rows
-     * and the vestigial ork_mundane.token pointer. Returns the number of sessions ended.
+     * and the vestigial ork_mundane.token pointer. Returns the number of sessions ended, or null when a statement failed
+     * (the caller must not report success, fix round 1 M-3).
      */
-    public function end_all_sessions(int $player_id): int
+    public function end_all_sessions(int $player_id): ?int
     {
         if ($player_id <= 0) {
             return 0;
@@ -162,10 +163,14 @@ class ApiDataPlayers extends Ork3
         $n = $rs && $rs->Next() ? (int)$rs->n : 0;
         $this->db->Clear();
         $this->db->id = $player_id;
-        $this->db->Execute('DELETE FROM ' . DB_PREFIX . 'session WHERE mundane_id = :id');
+        if (!$this->db->ExecuteChecked('DELETE FROM ' . DB_PREFIX . 'session WHERE mundane_id = :id')) {
+            return null;
+        }
         $this->db->Clear();
         $this->db->id = $player_id;
-        $this->db->Execute("UPDATE " . DB_PREFIX . "mundane SET token = '' WHERE mundane_id = :id");
+        if (!$this->db->ExecuteChecked("UPDATE " . DB_PREFIX . "mundane SET token = '' WHERE mundane_id = :id")) {
+            return null;
+        }
         return $n;
     }
 
@@ -249,6 +254,83 @@ class ApiDataPlayers extends Ork3
             'description' => (string)$rs->description,
             'milestone_date' => (string)$rs->milestone_date,
         ];
+    }
+
+    /**
+     * Whether $actor_id holds or covers every authority $target_id holds (W-01 fix round, I-2; the same contract as
+     * ApiDataPlayerModeration::authority_covered in W-02, to be consolidated in the wave cleanup). Stricter than the
+     * website: used before anyone changes another player's login or email.
+     *
+     *   - every ork_authorization row of the target: the actor must pass HasAuthority at that row's scope (park,
+     *     kingdom, event or unit) with that row's role; a global row (no scope, the ORK admin grant) is covered only by
+     *     an ORK admin;
+     *   - every ork_officer seat of the target (seats confer authority even where the backing grant is gone): the actor
+     *     must pass HasAuthority at the seat's park (or, for a kingdom seat, its kingdom) with `create` for Monarch,
+     *     Regent and Prime Minister (the seats that carry the create grant) and `edit` for Champion and GMR;
+     *   - an ORK admin covers everything. HasAuthority is asked through Ork3::$Lib->authorization, which under the
+     *     admin-write mask (U-P3-2) judges a masked admin by their real grants only.
+     *
+     * Yourself: always covered. Fails closed: a query error is "not covered".
+     */
+    public function authority_covered(int $actor_id, int $target_id): bool
+    {
+        if ($actor_id <= 0 || $target_id <= 0) {
+            return false;
+        }
+        if ($actor_id === $target_id) {
+            return true;
+        }
+        $auth = Ork3::$Lib->authorization;
+        if ($auth->HasAuthority($actor_id, AUTH_ADMIN, 0, AUTH_EDIT)) {
+            return true;
+        }
+        $this->db->Clear();
+        $this->db->id = $target_id;
+        $rs = $this->db->DataSet('SELECT park_id, kingdom_id, event_id, unit_id, role FROM ' . DB_PREFIX . 'authorization WHERE mundane_id = :id');
+        if (!$this->query_ok($rs)) {
+            return false;
+        }
+        $needs = [];
+        while ($rs && $rs->Next()) {
+            $role = in_array((string)$rs->role, [AUTH_EDIT, AUTH_CREATE, AUTH_ADMIN], true) ? (string)$rs->role : AUTH_ADMIN;
+            if ((int)$rs->unit_id > 0) {
+                $needs[] = [AUTH_UNIT, (int)$rs->unit_id, $role];
+            } elseif ((int)$rs->event_id > 0) {
+                $needs[] = [AUTH_EVENT, (int)$rs->event_id, $role];
+            } elseif ((int)$rs->park_id > 0) {
+                $needs[] = [AUTH_PARK, (int)$rs->park_id, $role];
+            } elseif ((int)$rs->kingdom_id > 0) {
+                $needs[] = [AUTH_KINGDOM, (int)$rs->kingdom_id, $role];
+            } else {
+                return false; // the global grant: only an ORK admin covers it
+            }
+        }
+        $this->db->Clear();
+        $this->db->id = $target_id;
+        $rs = $this->db->DataSet('SELECT park_id, kingdom_id, role FROM ' . DB_PREFIX . 'officer WHERE mundane_id = :id');
+        if (!$this->query_ok($rs)) {
+            return false;
+        }
+        while ($rs && $rs->Next()) {
+            $role = in_array((string)$rs->role, ['Monarch', 'Regent', 'Prime Minister'], true) ? AUTH_CREATE : AUTH_EDIT;
+            if ((int)$rs->park_id > 0) {
+                $needs[] = [AUTH_PARK, (int)$rs->park_id, $role];
+            } elseif ((int)$rs->kingdom_id > 0) {
+                $needs[] = [AUTH_KINGDOM, (int)$rs->kingdom_id, $role];
+            }
+        }
+        foreach ($needs as [$type, $id, $role]) {
+            if (!$auth->HasAuthority($actor_id, $type, $id, $role)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private function query_ok($rs): bool
+    {
+        $err = is_object($rs) && isset($rs->__ERROR[0]) ? $rs->__ERROR[0] : null;
+        return !(is_array($err) && ($err[1] ?? '00000') !== '00000');
     }
 
     /** The current username of a player, or null (the credentials route keys the login throttle on it). */

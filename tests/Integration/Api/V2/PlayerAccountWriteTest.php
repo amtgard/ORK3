@@ -72,6 +72,7 @@ final class PlayerAccountWriteTest extends ApiTestCase
         $r = $this->credentials($this->w->target, ['password' => '  ' . self::NEW . '  ', 'current_password' => self::OLD], ['key' => self::KEY, 'actor' => $this->w->target]);
         $this->assertSame(204, $r->status, (string) $r->body);
         $this->assertSame('', (string) $r->body);
+        $this->w->trackCredential($this->w->target, self::NEW);
         $this->assertTrue($this->verify($this->w->target, self::NEW), 'surrounding spaces are not stored');
         $this->assertFalse($this->verify($this->w->target, self::OLD));
         $this->assertSame(1, $this->w->sessionCount($this->w->target), 'every other session ended; the current one stays');
@@ -88,6 +89,7 @@ final class PlayerAccountWriteTest extends ApiTestCase
         $r = $this->credentials($this->w->target, ['username' => $new, 'current_password' => self::OLD], ['key' => self::KEY, 'actor' => $this->w->target]);
         $this->assertSame(204, $r->status, (string) $r->body);
         $this->assertSame($new, $this->w->column($this->w->target, 'username'));
+        $this->w->trackCredential($this->w->target, self::OLD);
         $this->assertTrue($this->verify($this->w->target, self::OLD), 'the password still works under the new username (no lockout)');
     }
 
@@ -120,6 +122,7 @@ final class PlayerAccountWriteTest extends ApiTestCase
         $r = $this->credentials($this->w->target, ['username' => $new, 'password' => self::NEW], ['key' => self::KEY, 'actor' => $this->w->officer]);
         $this->assertSame(204, $r->status, (string) $r->body);
         $this->assertSame($new, $this->w->column($this->w->target, 'username'));
+        $this->w->trackCredential($this->w->target, self::NEW);
         $this->assertTrue($this->verify($this->w->target, self::NEW));
         $this->assertSame(0, $this->w->sessionCount($this->w->target), 'all of the player\'s sessions ended');
         $this->assertSame([], $this->w->canaryRows(self::NEW));
@@ -213,5 +216,165 @@ final class PlayerAccountWriteTest extends ApiTestCase
     private function adminWriteKey(): array
     {
         return ['key_type' => 'secret', 'scopes' => ['players:read', 'players:write', 'admin:write'], 'owner_mundane_id' => $this->w->admin];
+    }
+
+    // ---- fix round 1 ------------------------------------------------------------------------------------------------
+
+    /** I-2: a park officer cannot take over a kingdom officer homed in their park; a kingdom officer can reset them. */
+    public function testCredentialsOfAPlayerWithGrantsNeedCoverForEachGrant(): void
+    {
+        $monarch = $this->w->officerHomedInPark(['kingdom_id' => $this->w->kingdom]);
+        $this->w->setPassword($monarch, self::OLD);
+        $kingdomOfficer = $this->w->officerHomedInPark(['kingdom_id' => $this->w->kingdom]);
+        $this->sessions->seedSession($monarch);
+        $r = $this->credentials($monarch, ['password' => self::NEW], ['key' => self::KEY, 'actor' => $this->w->officer]);
+        $this->assertProblem($r, 403, 'forbidden');
+        $this->assertNotSame('', (string) ($this->json($r)['detail'] ?? ''));
+        $this->assertTrue($this->verify($monarch, self::OLD));
+        $this->assertSame(1, $this->w->sessionCount($monarch), 'nothing ended on the refusal');
+        // a park grant holder homed in the park is covered by the park officer
+        $parkClerk = $this->w->officerHomedInPark(['park_id' => $this->w->park]);
+        $this->assertSame(204, $this->credentials($parkClerk, ['password' => self::NEW], ['key' => self::KEY, 'actor' => $this->w->officer])->status);
+        $this->w->trackCredential($parkClerk, self::NEW);
+        // a park `create` grant is not covered by an `edit` officer
+        $parkMonarch = $this->w->officerHomedInPark(['park_id' => $this->w->park], 'create');
+        $this->assertProblem($this->credentials($parkMonarch, ['password' => self::NEW], ['key' => self::KEY, 'actor' => $this->w->officer]), 403, 'forbidden');
+
+        $r = $this->credentials($monarch, ['password' => self::NEW], ['key' => self::KEY, 'actor' => $kingdomOfficer]);
+        $this->assertSame(204, $r->status, (string) $r->body);
+        $this->w->trackCredential($monarch, self::NEW);
+        $this->assertTrue($this->verify($monarch, self::NEW));
+        $this->assertSame(0, $this->w->sessionCount($monarch));
+    }
+
+    /** M-1: an acts_as_owner key never changes credentials or the email, not even its owner's own with the password. */
+    public function testAnActingKeyCannotChangeCredentialsOrEmail(): void
+    {
+        $acting = ['key_type' => 'secret', 'acts_as_owner' => 1, 'owner_mundane_id' => $this->w->target, 'scopes' => ['players:write', 'account'],
+            'owner_confirmed_at' => gmdate('Y-m-d H:i:s')];
+        $r = $this->credentials($this->w->target, ['password' => self::NEW, 'current_password' => self::OLD], ['key' => $acting]);
+        $this->assertProblem($r, 403, 'forbidden');
+        $r = $this->call('PUT', '/v2/me/email', ['key' => $acting, 'body' => ['email' => 'bot@example.org', 'current_password' => self::OLD]]);
+        $this->assertProblem($r, 403, 'forbidden');
+        $officerActing = ['owner_mundane_id' => $this->w->officer] + $acting;
+        $this->assertProblem($this->credentials($this->w->target, ['password' => self::NEW], ['key' => $officerActing]), 403, 'forbidden');
+        $this->assertTrue($this->verify($this->w->target, self::OLD));
+        $this->assertSame('w01@example.org', $this->w->column($this->w->target, 'email'));
+    }
+
+    /** M-4: a correct current password that ends in a refusal (taken username) does not reset the attempt bucket. */
+    public function testTheBucketClearsOnlyWhenTheWholeChangeSucceeds(): void
+    {
+        $taken = (string) $this->w->column($this->w->stranger, 'username');
+        for ($i = 0; $i < 4; $i++) {
+            $this->assertProblem($this->credentials($this->w->target, ['username' => $taken, 'current_password' => self::OLD], ['key' => self::KEY, 'actor' => $this->w->target]), 409, 'conflict');
+        }
+        $this->assertProblem($this->credentials($this->w->target, ['password' => self::NEW, 'current_password' => 'wrong'], ['key' => self::KEY, 'actor' => $this->w->target]), 403, 'forbidden');
+        $this->assertProblem($this->credentials($this->w->target, ['password' => self::NEW, 'current_password' => self::OLD], ['key' => self::KEY, 'actor' => $this->w->target]), 429, 'rate_limited');
+        $this->assertTrue($this->verify($this->w->target, self::OLD));
+    }
+
+    /** M-7: a username with no comparable characters (invisible only) is refused. */
+    public function testAnInvisibleUsernameIs422(): void
+    {
+        $r = $this->credentials($this->w->target, ['username' => "\u{200B}\u{200B}\u{200B}\u{200B}", 'password' => self::NEW], ['key' => self::KEY, 'actor' => $this->w->officer]);
+        $this->assertProblem($r, 422, 'validation_failed');
+        $this->assertSame(['body.username'], array_column($this->json($r)['errors'], 'field'));
+        $this->assertSame($this->username, $this->w->column($this->w->target, 'username'));
+    }
+
+    /** M-2: a step-up failure that crosses the per-key or site-wide hourly line writes the threshold rows, as sign-in does. */
+    public function testStepUpFailuresWriteTheThresholdRows(): void
+    {
+        $key = $this->seedKey(self::KEY);
+        $keyId = (int) $key['row']['api_key_id'];
+        $hour = gmdate('YmdH');
+        $this->store->set('rl:login_key:' . $keyId . ':' . $hour, \Ork\Api\RateLimit\Limits::LOGIN_KEY_FAILURES_PER_HOUR - 1, 7200);
+        $this->store->set('rl:login_site:' . $hour, \Ork\Api\RateLimit\Limits::LOGIN_SITE_FAILURES_PER_HOUR - 1, 7200);
+        // auth.login_failed is a burst event that ApiAudit aggregates in memcached; the host test stub forgets every set(),
+        // so a small recording store stands in for this one request.
+        $cache = Ork3::$Lib->ghettocache;
+        $real = $cache->memcache;
+        $cache->memcache = $recorder = new class () {
+            public array $data = [];
+            public function get(string $k): mixed
+            {
+                return $this->data[$k] ?? false;
+            }
+            public function set(string $k, mixed $v, int $ttl = 0): bool
+            {
+                $this->data[$k] = $v;
+                return true;
+            }
+            public function add(string $k, mixed $v, int $ttl = 0): bool
+            {
+                if (isset($this->data[$k])) {
+                    return false;
+                } $this->data[$k] = $v;
+                return true;
+            }
+            public function increment(string $k, int $by = 1): int|false
+            {
+                if (!isset($this->data[$k])) {
+                    return false;
+                } return $this->data[$k] = (int) $this->data[$k] + $by;
+            }
+            public function delete(string $k): bool
+            {
+                unset($this->data[$k]);
+                return true;
+            }
+        };
+        try {
+            $r = $this->credentials($this->w->target, ['password' => self::NEW, 'current_password' => 'wrong'], ['key' => $key['key'], 'actor' => $this->w->target]);
+        } finally {
+            $cache->memcache = $real;
+        }
+        $this->assertProblem($r, 403, 'forbidden');
+        $thresholds = [];
+        foreach ($recorder->data as $k => $v) {
+            $meta = is_string($v) && str_contains((string) $k, '.apiaudit.meta.') ? json_decode($v, true) : null;
+            $row = is_array($meta['row'] ?? null) ? $meta['row'] : null;
+            if ($row !== null && $row['event'] === 'auth.login_failed' && (int) $row['api_key_id'] === $keyId && isset($row['detail']['threshold'])) {
+                $thresholds[] = $row['detail']['threshold'];
+            }
+        }
+        $this->assertEqualsCanonicalizing(['key', 'site'], $thresholds);
+    }
+
+    /** M-5: a Legend's login never changes; the refusal says why and no session ends. */
+    public function testALegendsLoginCannotBeChanged(): void
+    {
+        $legend = $this->w->officerHomedInPark([], 'edit', ['is_legend' => 1, 'legend_year' => 2020]);
+        $this->w->setPassword($legend, self::OLD);
+        $kingdomOfficer = $this->w->officerHomedInPark(['kingdom_id' => $this->w->kingdom]);
+        $user = $this->w->column($legend, 'username');
+        $this->sessions->seedSession($legend);
+        foreach ([$this->w->officer, $kingdomOfficer] as $actor) {
+            foreach ([['password' => self::NEW], ['username' => 'legend' . bin2hex(random_bytes(3)), 'password' => self::NEW]] as $body) {
+                $r = $this->credentials($legend, $body, ['key' => self::KEY, 'actor' => $actor]);
+                $this->assertProblem($r, 403, 'forbidden');
+                $this->assertStringContainsString('Legend', (string) ($this->json($r)['detail'] ?? ''));
+            }
+        }
+        $this->assertTrue($this->verify($legend, self::OLD));
+        $this->assertSame($user, $this->w->column($legend, 'username'));
+        $this->assertSame(1, $this->w->sessionCount($legend));
+    }
+
+    /** M-8: the credential rows a test causes are removed. */
+    public function testCredentialRowsAreCleanedUp(): void
+    {
+        $keys = $this->w->credentialKeys();
+        $count = function () use ($keys): int {
+            $st = $this->pdo->prepare('SELECT COUNT(*) FROM ' . DB_PREFIX . 'credential WHERE `key` IN (' . implode(',', array_fill(0, count($keys), '?')) . ')');
+            $st->execute($keys);
+            return (int) $st->fetchColumn();
+        };
+        $this->assertCount(1, $keys);
+        $this->assertSame(1, $count(), 'setUp stored one row and the fixture computed its key');
+        $this->w->cleanup();
+        $this->assertSame(0, $count());
+        $this->w = new W01WriteFixture($this->pdo);
     }
 }
