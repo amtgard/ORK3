@@ -130,15 +130,15 @@
         },
         {
             "name": "Qualification test setup",
-            "description": "For a kingdom's Reeve and Corpora test managers. Check [the test settings](#qualification-test-setup--get-kingdom-qual-test-config) and [who manages the test](#qualification-test-setup--list-kingdom-qual-test-managers). The question bank holds [the kingdom's questions](#qualification-test-setup--list-kingdom-qual-test-questions), [each with its answer key](#qualification-test-setup--get-qual-question), and draws on [the Global Question Library](#qualification-test-setup--list-kingdom-qual-test-library); [reports on a question](#qualification-test-setup--list-qual-question-reports) flag the ones players found wrong.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+            "description": "For a kingdom's Reeve and Corpora test managers. Check [the test settings](#qualification-test-setup--get-kingdom-qual-test-config) and [save them](#qualification-test-setup--set-kingdom-qual-test-config), and see [who manages the test](#qualification-test-setup--list-kingdom-qual-test-managers); [name a manager](#qualification-test-setup--set-kingdom-qual-test-manager) or [remove one](#qualification-test-setup--delete-kingdom-qual-test-manager). The question bank holds [the kingdom's questions](#qualification-test-setup--list-kingdom-qual-test-questions): [write a new one](#qualification-test-setup--create-kingdom-qual-test-question), [import many](#qualification-test-setup--create-kingdom-qual-test-question-import), [archive or restore several](#qualification-test-setup--update-kingdom-qual-test-question-statuses), [read one with its answer key](#qualification-test-setup--get-qual-question), [edit it](#qualification-test-setup--update-qual-question), [duplicate it](#qualification-test-setup--create-qual-question-duplicate) or [reset its success rate](#qualification-test-setup--create-qual-question-stats-reset). The bank also draws on [the Global Question Library](#qualification-test-setup--list-kingdom-qual-test-library), from which you can [copy a question](#qualification-test-setup--create-kingdom-qual-test-library-copy); [reports on a question](#qualification-test-setup--list-qual-question-reports) flag the ones players found wrong, and you can [clear them](#qualification-test-setup--delete-qual-question-reports) once it is fixed.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         },
         {
             "name": "Qualification test versions",
-            "description": "A version (set) is the fixed list of questions a test draws from. [List a test's versions](#qualification-test-versions--list-kingdom-qual-test-sets), [preview a test draw](#qualification-test-versions--get-kingdom-qual-test-preview) and [export a version as text](#qualification-test-versions--get-qual-set-export-txt) for review.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+            "description": "A version (set) is the fixed list of questions a test draws from. [List a test's versions](#qualification-test-versions--list-kingdom-qual-test-sets) and [start the next one](#qualification-test-versions--create-kingdom-qual-test-set), which begins as a copy of the live version's questions. [Preview a test draw](#qualification-test-versions--get-kingdom-qual-test-preview) to see what players would get. Build the draft: [put a question in](#qualification-test-versions--set-qual-set-question) or [take one out](#qualification-test-versions--delete-qual-set-question), [rename it or set its rules edition](#qualification-test-versions--update-qual-set), and [export it as text](#qualification-test-versions--get-qual-set-export-txt) for review. When it is ready, [publish it](#qualification-test-versions--publish-qual-set), which retires the live version, or [discard the draft](#qualification-test-versions--delete-qual-set).\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         },
         {
             "name": "Qualification test attempts",
-            "description": "Taking a test, and the results. A player sees [their qualification standing](#qualification-test-attempts--list-player-qual-results) and [their attempts](#qualification-test-attempts--list-player-qual-attempts) in a kingdom, and [one attempt with its answers](#qualification-test-attempts--get-qual-attempt). Managers read [the kingdom's results report](#qualification-test-attempts--list-kingdom-qual-test-results).\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+            "description": "Taking a test, and the results. A player sees [their qualification standing](#qualification-test-attempts--list-player-qual-results) and [their attempts](#qualification-test-attempts--list-player-qual-attempts) in a kingdom, and [one attempt with its answers](#qualification-test-attempts--get-qual-attempt). Managers read [the kingdom's results report](#qualification-test-attempts--list-kingdom-qual-test-results), and can [reset every player's retakes](#qualification-test-attempts--delete-kingdom-qual-test-retakes) or [one player's](#qualification-test-attempts--delete-kingdom-qual-test-retake).\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         },
         {
             "name": "Heraldry",
@@ -18512,6 +18512,74 @@
                 "tags": [
                     "Qualification test setup"
                 ]
+            },
+            "put": {
+                "summary": "Save a kingdom's qualification test settings",
+                "description": "Replaces the settings of the kingdom's Reeve or Corpora test and returns them: how many questions a test draws, the pass mark, how long a pass stays valid (a number of days, or a fixed date), retakes, library sharing (Reeve only; `true` on the Corpora test is 422), the instructions, and whether players may see the right answers to questions they missed. Optional properties you leave out take their defaults, as the website's settings form does. The rules edition belongs to the test version and is not set here: publishing a version writes it down. Turning a test on for players is a separate switch, `QualTestReeveEnabled` or `QualTestCorporaEnabled` in the kingdom configuration. Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, players named as test managers, and ORK admins.\n\nAccess: scope `qualtests:manage`; policy a qualification test manager of the kingdom (kingdom `path.kingdom_id`); cost 1.",
+                "operationId": "setKingdomQualTestConfig",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Type"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/QualTestConfigurationInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The settings as saved.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/QualTestConfigurationEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "qualtests:manage",
+                "x-ork-policy": {
+                    "name": "qualtest.manage",
+                    "kingdom": "path.kingdom_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "QualTest/saveConfig"
+                ],
+                "tags": [
+                    "Qualification test setup"
+                ]
             }
         },
         "/v2/kingdoms/{kingdom_id}/qual-tests/{type}/managers": {
@@ -18566,6 +18634,120 @@
                     "kingdom": "path.kingdom_id"
                 },
                 "x-ork-cost": 1,
+                "tags": [
+                    "Qualification test setup"
+                ]
+            }
+        },
+        "/v2/kingdoms/{kingdom_id}/qual-tests/{type}/managers/{player_id}": {
+            "put": {
+                "summary": "Name a player as a test manager",
+                "description": "Names the player a manager of the kingdom's qualification tests and returns the manager row. Managers are kingdom-wide: the test type in the path does not change who is named, and naming a player who already manages is a no-op that returns the same row. The player may belong to any kingdom. An unknown player is 404, and a Legend cannot be named (422). A manager may manage the questions, versions, settings, reports and retakes of this kingdom's tests, and read their answer keys, so name only people you trust with them. Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, players named as test managers, and ORK admins.\n\nAccess: scope `qualtests:manage`; policy a qualification test manager of the kingdom (kingdom `path.kingdom_id`); cost 1.",
+                "operationId": "setKingdomQualTestManager",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Type"
+                    },
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The manager.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/QualManagerEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "qualtests:manage",
+                "x-ork-policy": {
+                    "name": "qualtest.manage",
+                    "kingdom": "path.kingdom_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "QualTest/addManager"
+                ],
+                "tags": [
+                    "Qualification test setup"
+                ]
+            },
+            "delete": {
+                "summary": "Remove a test manager",
+                "description": "Takes the player off the kingdom's list of qualification test managers. Managers are kingdom-wide: the test type in the path does not change the list. Officers and kingdom editors who manage tests by their office are not on the list and keep that authority. A player who is not on the list, or was already removed, is 404. Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, players named as test managers, and ORK admins.\n\nAccess: scope `qualtests:manage`; policy a qualification test manager of the kingdom (kingdom `path.kingdom_id`); cost 1.",
+                "operationId": "deleteKingdomQualTestManager",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Type"
+                    },
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The manager was removed."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "qualtests:manage",
+                "x-ork-policy": {
+                    "name": "qualtest.manage",
+                    "kingdom": "path.kingdom_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "QualTest/removeManager"
+                ],
                 "tags": [
                     "Qualification test setup"
                 ]
@@ -18654,6 +18836,251 @@
                 "tags": [
                     "Qualification test setup"
                 ]
+            },
+            "post": {
+                "summary": "Write a new test question",
+                "description": "Adds a question to the kingdom's question bank for the test and returns it with its answer key. The question starts active, is credited to the caller, and joins the version being built: the draft, else the live version (a kingdom with no version yet gets a first draft). Pass `qual_set_id` to put it in a particular version of this kingdom's test instead; a version that is not this test's, or does not exist, is 422, and a retired one 409. Give at least two answers, all with different text, at least one correct (exactly one for `single`). An Idempotency-Key is optional: without one, a retried request writes the question twice. The Location header names the question. Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, players named as test managers, and ORK admins.\n\nAccess: scope `qualtests:manage`; policy a qualification test manager of the kingdom (kingdom `path.kingdom_id`); cost 1; `Idempotency-Key` optional.",
+                "operationId": "createKingdomQualTestQuestion",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Type"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/QualQuestionCreateInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The question was created.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the new question.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Idempotent-Replayed": {
+                                "description": "The string `true`, present only when this response replays an earlier request with the same Idempotency-Key.",
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true"
+                                    ]
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/QualQuestionWithKeyEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "qualtests:manage",
+                "x-ork-policy": {
+                    "name": "qualtest.manage",
+                    "kingdom": "path.kingdom_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "optional",
+                "x-ork-replaces": [
+                    "QualTest/saveQuestion"
+                ],
+                "tags": [
+                    "Qualification test setup"
+                ]
+            }
+        },
+        "/v2/kingdoms/{kingdom_id}/qual-tests/{type}/questions/status": {
+            "patch": {
+                "summary": "Archive or restore test questions",
+                "description": "Sets the status of up to 200 of the kingdom's questions at once: `archived` takes them out of every draw, in every version, and `active` puts them back. Archiving does not remove a question from a version, so a version can end up with fewer active questions than the test draws. Every question must belong to this kingdom's question bank for this test: if any does not (or does not exist), nothing changes and the answer is 422. Setting a question to the status it already has is fine. Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, players named as test managers, and ORK admins.\n\nAccess: scope `qualtests:manage`; policy a qualification test manager of the kingdom (kingdom `path.kingdom_id`); cost 1.",
+                "operationId": "updateKingdomQualTestQuestionStatuses",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Type"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/QualQuestionStatusInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The questions were set.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/QualQuestionStatusChangeEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "qualtests:manage",
+                "x-ork-policy": {
+                    "name": "qualtest.manage",
+                    "kingdom": "path.kingdom_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "QualTest/setQuestionStatusBatch"
+                ],
+                "tags": [
+                    "Qualification test setup"
+                ]
+            }
+        },
+        "/v2/kingdoms/{kingdom_id}/qual-tests/{type}/questions/imports": {
+            "post": {
+                "summary": "Import test questions in bulk",
+                "description": "Writes up to 200 questions into the kingdom's question bank in one call, each checked exactly as a single new question is (at least two distinct answers, a correct one, exactly one for `single`). A question that fails is rejected by its position and the others still import, so read `rejected`: a call can answer 200 with `imported` 0. The questions join the version being built (the draft, else the live one), or the version named by `qual_set_id`, and are credited to the caller. An Idempotency-Key is required, and a replay with the same key returns the first outcome without writing again. Importing is additive: nothing already in the bank changes. Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, players named as test managers, and ORK admins.\n\nAccess: scope `qualtests:manage`; policy a qualification test manager of the kingdom (kingdom `path.kingdom_id`); cost 5; `Idempotency-Key` required.",
+                "operationId": "createKingdomQualTestQuestionImport",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Type"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/QualQuestionImportInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The import ran.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/QualQuestionImportResultEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "qualtests:manage",
+                "x-ork-policy": {
+                    "name": "qualtest.manage",
+                    "kingdom": "path.kingdom_id"
+                },
+                "x-ork-cost": 5,
+                "x-ork-idempotent": "required",
+                "x-ork-replaces": [
+                    "QualTest/saveQuestionBatch"
+                ],
+                "tags": [
+                    "Qualification test setup"
+                ]
             }
         },
         "/v2/qual-questions/{qual_question_id}": {
@@ -18706,6 +19133,208 @@
                     }
                 },
                 "x-ork-cost": 1,
+                "tags": [
+                    "Qualification test setup"
+                ]
+            },
+            "patch": {
+                "summary": "Edit a test question",
+                "description": "Changes a question and returns it with its answer key; only the properties you send change. Sending `answers` replaces the whole option list, and the result must still be a valid question (at least two distinct answers, a correct one, exactly one for `single`). Sending only the text or the mode keeps the existing options. An edit applies wherever the question already lives, including the live test. The question's kingdom, test and version membership never change here, and neither does its status (use the bulk status route). Only managers of the kingdom that owns the question may call it; anyone else, and an unknown id, gets 404. There is no If-Match: two simultaneous edits of one question can overwrite one another. Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, players named as test managers, and ORK admins.\n\nAccess: scope `qualtests:manage`; policy a qualification test manager of the kingdom (kingdom qual_question.kingdom_id of `path.qual_question_id`); cost 1.",
+                "operationId": "updateQualQuestion",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/QualQuestionId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/QualQuestionPatchInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The question as it now stands.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/QualQuestionWithKeyEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "qualtests:manage",
+                "x-ork-policy": {
+                    "name": "qualtest.manage",
+                    "kingdom": {
+                        "fact": "qual_question",
+                        "id": "path.qual_question_id",
+                        "field": "kingdom_id"
+                    }
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "QualTest/saveQuestion"
+                ],
+                "tags": [
+                    "Qualification test setup"
+                ]
+            }
+        },
+        "/v2/qual-questions/{qual_question_id}/duplicate": {
+            "post": {
+                "summary": "Duplicate a test question",
+                "description": "Copies a question and its options inside the same kingdom and returns the copy with its answer key. The copy's text starts \"Copy of \", it keeps the answer mode, is active even when the original is archived, is credited to the caller, and is in no version: add it to one from the version routes, or edit it first. Only managers of the kingdom that owns the question may call it; anyone else, and an unknown id, gets 404. Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, players named as test managers, and ORK admins.\n\nAccess: scope `qualtests:manage`; policy a qualification test manager of the kingdom (kingdom qual_question.kingdom_id of `path.qual_question_id`); cost 1.",
+                "operationId": "createQualQuestionDuplicate",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/QualQuestionId"
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "The copy was created.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the new question.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/QualQuestionWithKeyEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "qualtests:manage",
+                "x-ork-policy": {
+                    "name": "qualtest.manage",
+                    "kingdom": {
+                        "fact": "qual_question",
+                        "id": "path.qual_question_id",
+                        "field": "kingdom_id"
+                    }
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "QualTest/duplicateQuestion"
+                ],
+                "tags": [
+                    "Qualification test setup"
+                ]
+            }
+        },
+        "/v2/qual-questions/{qual_question_id}/stats-resets": {
+            "post": {
+                "summary": "Reset a question's success rate",
+                "description": "Clears how many times the question has been asked and answered correctly, so its success rate starts again (after a rewrite, for example). The attempts players already took keep their own record. Because the old figures cannot be recovered, `?confirm=true` is required (422 without it). Only managers of the kingdom that owns the question may call it; anyone else, and an unknown id, gets 404. Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, players named as test managers, and ORK admins.\n\nAccess: scope `qualtests:manage`; policy a qualification test manager of the kingdom (kingdom qual_question.kingdom_id of `path.qual_question_id`); cost 1.",
+                "operationId": "createQualQuestionStatsReset",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/QualQuestionId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Confirm"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The counters were cleared.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/QualQuestionStatsResetEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "qualtests:manage",
+                "x-ork-policy": {
+                    "name": "qualtest.manage",
+                    "kingdom": {
+                        "fact": "qual_question",
+                        "id": "path.qual_question_id",
+                        "field": "kingdom_id"
+                    }
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "QualTest/resetQuestionStats"
+                ],
                 "tags": [
                     "Qualification test setup"
                 ]
@@ -18836,6 +19465,90 @@
                 ]
             }
         },
+        "/v2/kingdoms/{kingdom_id}/qual-tests/{type}/library/{qual_question_id}/copies": {
+            "post": {
+                "summary": "Copy a library question into a kingdom",
+                "description": "Copies a question from the Global Question Library into this kingdom's question bank and returns the copy with its answer key; the copy remembers where it came from, keeps its answer mode, is credited to the caller, and joins the version being built (the draft, else the live one) or the version named by `qual_set_id`. The library exists for the `reeve` test only (`corpora` is 404), and only for a kingdom that has itself opted in to sharing (otherwise 403). Only a question the library offers can be copied: a live, active Reeve question of another kingdom that shares, in that kingdom's published version. Any other id, a draft-only or archived question, and an unknown id all answer the same 404. A question this kingdom already holds (copied before, or the same text) is 409. The Location header names the copy. Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, players named as test managers, and ORK admins.\n\nAccess: scope `qualtests:manage`; policy a qualification test manager of the kingdom (kingdom `path.kingdom_id`); cost 1.",
+                "operationId": "createKingdomQualTestLibraryCopy",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Type"
+                    },
+                    {
+                        "$ref": "#/components/parameters/QualQuestionId"
+                    }
+                ],
+                "requestBody": {
+                    "required": false,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/QualLibraryCopyInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The question was copied.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the copy.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/QualQuestionWithKeyEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "qualtests:manage",
+                "x-ork-policy": {
+                    "name": "qualtest.manage",
+                    "kingdom": "path.kingdom_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "QualTest/copyQuestionToKingdom"
+                ],
+                "tags": [
+                    "Qualification test setup"
+                ]
+            }
+        },
         "/v2/qual-questions/{qual_question_id}/reports": {
             "get": {
                 "summary": "List the reports on a question",
@@ -18886,6 +19599,61 @@
                     }
                 },
                 "x-ork-cost": 1,
+                "tags": [
+                    "Qualification test setup"
+                ]
+            },
+            "delete": {
+                "summary": "Clear the reports on a question",
+                "description": "Deletes every player report filed against the question (after you have fixed or archived it). The reports cannot be recovered, so `?confirm=true` is required (422 without it). Clearing a question with no reports is fine. Only managers of the kingdom that owns the question may call it; anyone else, and an unknown id, gets 404. Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, players named as test managers, and ORK admins.\n\nAccess: scope `qualtests:manage`; policy a qualification test manager of the kingdom (kingdom qual_question.kingdom_id of `path.qual_question_id`); cost 1.",
+                "operationId": "deleteQualQuestionReports",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/QualQuestionId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Confirm"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The reports were cleared."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "qualtests:manage",
+                "x-ork-policy": {
+                    "name": "qualtest.manage",
+                    "kingdom": {
+                        "fact": "qual_question",
+                        "id": "path.qual_question_id",
+                        "field": "kingdom_id"
+                    }
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "QualTest/clearReports"
+                ],
                 "tags": [
                     "Qualification test setup"
                 ]
@@ -18943,6 +19711,101 @@
                     "kingdom": "path.kingdom_id"
                 },
                 "x-ork-cost": 1,
+                "tags": [
+                    "Qualification test versions"
+                ]
+            },
+            "post": {
+                "summary": "Start the next test version",
+                "description": "Creates the draft version of the kingdom's test and returns it. The draft starts with the live version's questions, so unchanged questions carry over without being copied; changes to the draft do not touch the live test until you publish it. A test has at most one draft (a second is 409) and a draft needs a live version to follow (a test with none is 409: its first question creates the first version). The name defaults to the next number; the rules edition may be left blank until you publish. An Idempotency-Key is optional: without one, a retried request fails with 409 once the draft exists. The Location header names the version. Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, players named as test managers, and ORK admins.\n\nAccess: scope `qualtests:manage`; policy a qualification test manager of the kingdom (kingdom `path.kingdom_id`); cost 1; `Idempotency-Key` optional.",
+                "operationId": "createKingdomQualTestSet",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Type"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/QualSetInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The draft was created.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the new version.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Idempotent-Replayed": {
+                                "description": "The string `true`, present only when this response replays an earlier request with the same Idempotency-Key.",
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true"
+                                    ]
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/QualSetEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "qualtests:manage",
+                "x-ork-policy": {
+                    "name": "qualtest.manage",
+                    "kingdom": "path.kingdom_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "optional",
+                "x-ork-replaces": [
+                    "QualTest/createDraft"
+                ],
                 "tags": [
                     "Qualification test versions"
                 ]
@@ -19016,6 +19879,308 @@
                     "kingdom": "path.kingdom_id"
                 },
                 "x-ork-cost": 5,
+                "tags": [
+                    "Qualification test versions"
+                ]
+            }
+        },
+        "/v2/qual-sets/{qual_set_id}": {
+            "delete": {
+                "summary": "Discard a draft test version",
+                "description": "Throws away the draft version. The questions in it stay in the bank and in any other version they belong to; a question that was in no other version simply becomes unused. Only a draft can be discarded: the live version and retired versions answer 409 (publish a replacement to retire the live one). Only managers of the kingdom that owns the version may call it; anyone else, and an unknown or already discarded id, gets 404. Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, players named as test managers, and ORK admins.\n\nAccess: scope `qualtests:manage`; policy a qualification test manager of the kingdom (kingdom qual_set.kingdom_id of `path.qual_set_id`); cost 1.",
+                "operationId": "deleteQualSet",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/QualSetId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The draft was discarded."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "qualtests:manage",
+                "x-ork-policy": {
+                    "name": "qualtest.manage",
+                    "kingdom": {
+                        "fact": "qual_set",
+                        "id": "path.qual_set_id",
+                        "field": "kingdom_id"
+                    }
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "QualTest/discardDraft"
+                ],
+                "tags": [
+                    "Qualification test versions"
+                ]
+            },
+            "patch": {
+                "summary": "Rename a test version or set its rules edition",
+                "description": "Changes a version's name or rules edition and returns it; only the properties you send change. Allowed on the draft and on the live version; a retired version is history and answers 409. The live version's rules edition cannot be blanked (422), because publishing requires one. Its status never changes here: publish or discard it. Only managers of the kingdom that owns the version may call it; anyone else, and an unknown id, gets 404. There is no If-Match: two simultaneous edits of one version can overwrite one another. Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, players named as test managers, and ORK admins.\n\nAccess: scope `qualtests:manage`; policy a qualification test manager of the kingdom (kingdom qual_set.kingdom_id of `path.qual_set_id`); cost 1.",
+                "operationId": "updateQualSet",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/QualSetId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/QualSetPatchInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The version as it now stands.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/QualSetEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "qualtests:manage",
+                "x-ork-policy": {
+                    "name": "qualtest.manage",
+                    "kingdom": {
+                        "fact": "qual_set",
+                        "id": "path.qual_set_id",
+                        "field": "kingdom_id"
+                    }
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "QualTest/updateSet"
+                ],
+                "tags": [
+                    "Qualification test versions"
+                ]
+            }
+        },
+        "/v2/qual-sets/{qual_set_id}/questions/{qual_question_id}": {
+            "put": {
+                "summary": "Put a question in a test version",
+                "description": "Makes the question a member of the version; putting in a question that is already a member is fine. The question must belong to the same kingdom and the same test (Reeve or Corpora) as the version, or the answer is 404, exactly as for an unknown question. A retired version cannot be edited (409). Adding to the live version changes the live test at once. Only managers of the kingdom that owns the version may call it; anyone else, and an unknown version, gets 404. Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, players named as test managers, and ORK admins.\n\nAccess: scope `qualtests:manage`; policy a qualification test manager of the kingdom (kingdom qual_set.kingdom_id of `path.qual_set_id`); cost 1.",
+                "operationId": "setQualSetQuestion",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/QualSetId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/QualQuestionId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The question is in the version."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "qualtests:manage",
+                "x-ork-policy": {
+                    "name": "qualtest.manage",
+                    "kingdom": {
+                        "fact": "qual_set",
+                        "id": "path.qual_set_id",
+                        "field": "kingdom_id"
+                    }
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "QualTest/addQuestionToSet"
+                ],
+                "tags": [
+                    "Qualification test versions"
+                ]
+            },
+            "delete": {
+                "summary": "Take a question out of a test version",
+                "description": "Removes the question from the version. The question is not archived or deleted: it stays in the bank and in every other version, including the live one. A question that is not in the version, or does not belong to its kingdom and test, is 404. A retired version cannot be edited (409). Removing from the live version changes the live test at once. Only managers of the kingdom that owns the version may call it; anyone else, and an unknown version, gets 404. Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, players named as test managers, and ORK admins.\n\nAccess: scope `qualtests:manage`; policy a qualification test manager of the kingdom (kingdom qual_set.kingdom_id of `path.qual_set_id`); cost 1.",
+                "operationId": "deleteQualSetQuestion",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/QualSetId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/QualQuestionId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The question is out of the version."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "qualtests:manage",
+                "x-ork-policy": {
+                    "name": "qualtest.manage",
+                    "kingdom": {
+                        "fact": "qual_set",
+                        "id": "path.qual_set_id",
+                        "field": "kingdom_id"
+                    }
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "QualTest/removeQuestionFromSet"
+                ],
+                "tags": [
+                    "Qualification test versions"
+                ]
+            }
+        },
+        "/v2/qual-sets/{qual_set_id}/publish": {
+            "post": {
+                "summary": "Publish a draft test version",
+                "description": "Makes the draft the live version of the test and retires the one it replaces, in one step, then returns it. From that moment players are drawn questions from it. It refuses (409, with the reason) when the version is not a draft, when it has fewer active questions than the test draws, or when an active question in it lacks answers or a correct answer, and with 422 when its rules edition is blank. Publishing also copies the rules edition to the test settings. Only managers of the kingdom that owns the version may call it; anyone else, and an unknown id, gets 404. Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, players named as test managers, and ORK admins.\n\nAccess: scope `qualtests:manage`; policy a qualification test manager of the kingdom (kingdom qual_set.kingdom_id of `path.qual_set_id`); cost 1.",
+                "operationId": "publishQualSet",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/QualSetId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The version, now published.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/QualSetEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "qualtests:manage",
+                "x-ork-policy": {
+                    "name": "qualtest.manage",
+                    "kingdom": {
+                        "fact": "qual_set",
+                        "id": "path.qual_set_id",
+                        "field": "kingdom_id"
+                    }
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "QualTest/publishSet"
+                ],
                 "tags": [
                     "Qualification test versions"
                 ]
@@ -19460,6 +20625,121 @@
                         "example": false
                     }
                 },
+                "tags": [
+                    "Qualification test attempts"
+                ]
+            }
+        },
+        "/v2/kingdoms/{kingdom_id}/qual-tests/{type}/retakes": {
+            "delete": {
+                "summary": "Reset every player's retakes",
+                "description": "Zeroes the retake counter of every player for this kingdom's test, so everyone may retake up to the limit again. The counters cannot be recovered, so `?confirm=true` is required (422 without it). It touches only this kingdom's counters for this test type, and never a player's attempts or results. Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, players named as test managers, and ORK admins.\n\nAccess: scope `qualtests:manage`; policy a qualification test manager of the kingdom (kingdom `path.kingdom_id`); cost 1.",
+                "operationId": "deleteKingdomQualTestRetakes",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Type"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Confirm"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The counters were reset."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "qualtests:manage",
+                "x-ork-policy": {
+                    "name": "qualtest.manage",
+                    "kingdom": "path.kingdom_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "QualTest/resetAllRetakes"
+                ],
+                "tags": [
+                    "Qualification test attempts"
+                ]
+            }
+        },
+        "/v2/kingdoms/{kingdom_id}/qual-tests/{type}/retakes/{player_id}": {
+            "delete": {
+                "summary": "Reset one player's retakes",
+                "description": "Zeroes one player's retake counter for this kingdom's test. The player's home kingdom must be this kingdom or share its family (its parent kingdom, or a principality of the same kingdom); a player of an unrelated kingdom, and an unknown player, are both 404. A player with no counter is fine. The counter cannot be recovered, so `?confirm=true` is required (422 without it). Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, players named as test managers, and ORK admins.\n\nAccess: scope `qualtests:manage`; policy a qualification test manager of the kingdom (kingdom `path.kingdom_id`); cost 1.",
+                "operationId": "deleteKingdomQualTestRetake",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Type"
+                    },
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Confirm"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The counter was reset."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "qualtests:manage",
+                "x-ork-policy": {
+                    "name": "qualtest.manage",
+                    "kingdom": "path.kingdom_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "QualTest/resetPlayerRetakes"
+                ],
                 "tags": [
                     "Qualification test attempts"
                 ]
@@ -48903,6 +50183,34 @@
                 },
                 "type": "object"
             },
+            "QualAnswerInput": {
+                "description": "One answer option of a question and whether it is correct.",
+                "required": [
+                    "answer_text",
+                    "is_correct"
+                ],
+                "properties": {
+                    "answer_text": {
+                        "description": "The option as shown to a player (not only spaces).",
+                        "type": "string",
+                        "maxLength": 500,
+                        "minLength": 1,
+                        "pattern": "[^ \\t\\r\\n]",
+                        "example": "A Reeve may not."
+                    },
+                    "is_correct": {
+                        "description": "True when this option is a correct answer.",
+                        "type": "boolean",
+                        "example": true
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "answer_text": "A Reeve may not.",
+                    "is_correct": true
+                },
+                "additionalProperties": false
+            },
             "QualAnswerKey": {
                 "description": "One answer option of a question, with whether it is correct.",
                 "properties": {
@@ -49419,6 +50727,24 @@
                     }
                 }
             },
+            "QualLibraryCopyInput": {
+                "description": "Where a question copied from the Global Question Library goes.",
+                "properties": {
+                    "qual_set_id": {
+                        "description": "The version of this kingdom's test the copy joins. Omit it for the version being built (the draft, else the live one). A version that is not this test's is 422; a retired version is 409.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 41
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "qual_set_id": 41
+                },
+                "additionalProperties": false
+            },
             "QualManager": {
                 "description": "A player the kingdom has named as a qualification test manager.",
                 "properties": {
@@ -49466,6 +50792,37 @@
                     }
                 },
                 "type": "object"
+            },
+            "QualManagerEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `QualManager`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/QualManager"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
             },
             "QualManagerListEnvelope": {
                 "type": "object",
@@ -49765,6 +51122,253 @@
                     }
                 }
             },
+            "QualQuestionCreateInput": {
+                "description": "A new question for a kingdom's test: its text, whether one or several answers are right, its answer options, and optionally the version it joins.",
+                "required": [
+                    "question_text",
+                    "answers"
+                ],
+                "properties": {
+                    "question_text": {
+                        "description": "The question as asked (not only spaces).",
+                        "type": "string",
+                        "maxLength": 2000,
+                        "minLength": 1,
+                        "pattern": "[^ \\t\\r\\n]",
+                        "example": "Who may measure a weapon first?"
+                    },
+                    "answer_mode": {
+                        "description": "`single`: exactly one option is correct. `multi`: several are, and a player must pick them all.",
+                        "type": "string",
+                        "default": "single",
+                        "enum": [
+                            "single",
+                            "multi"
+                        ],
+                        "example": "single"
+                    },
+                    "answers": {
+                        "description": "The options, in the order given. At least two, at least one correct (exactly one for `single`), and no two with the same text.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/QualAnswerInput"
+                        },
+                        "maxItems": 10,
+                        "minItems": 2,
+                        "example": [
+                            {
+                                "answer_text": "A Reeve",
+                                "is_correct": true
+                            },
+                            {
+                                "answer_text": "A bystander",
+                                "is_correct": false
+                            }
+                        ]
+                    },
+                    "qual_set_id": {
+                        "description": "The version of this kingdom's test the question joins. Omit it for the version being built (the draft, else the live one). A version that is not this test's is 422; a retired version is 409.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 41
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "question_text": "Who may measure a weapon first?",
+                    "answer_mode": "single",
+                    "answers": [
+                        {
+                            "answer_text": "A Reeve",
+                            "is_correct": true
+                        },
+                        {
+                            "answer_text": "A bystander",
+                            "is_correct": false
+                        }
+                    ]
+                },
+                "additionalProperties": false
+            },
+            "QualQuestionImportInput": {
+                "description": "Up to 200 new questions for a kingdom's test, and optionally the version they join.",
+                "required": [
+                    "questions"
+                ],
+                "properties": {
+                    "questions": {
+                        "description": "The questions, in order. An invalid one is rejected by its position and the others still import.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/QualQuestionInput"
+                        },
+                        "maxItems": 200,
+                        "minItems": 1
+                    },
+                    "qual_set_id": {
+                        "description": "The version of this kingdom's test the questions join. Omit it for the version being built (the draft, else the live one). A version that is not this test's is 422; a retired version is 409.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 41
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "questions": [
+                        {
+                            "question_text": "Who may measure a weapon first?",
+                            "answers": [
+                                {
+                                    "answer_text": "A Reeve",
+                                    "is_correct": true
+                                },
+                                {
+                                    "answer_text": "A bystander",
+                                    "is_correct": false
+                                }
+                            ]
+                        }
+                    ]
+                },
+                "additionalProperties": false
+            },
+            "QualQuestionImportRejection": {
+                "description": "A question an import did not write, and why.",
+                "properties": {
+                    "index": {
+                        "description": "Position of the question in the request, from 0.",
+                        "type": "integer",
+                        "example": 3,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "message": {
+                        "description": "Why it was rejected.",
+                        "type": "string",
+                        "example": "Mark at least one answer correct.",
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "QualQuestionImportResult": {
+                "description": "How many questions an import wrote, and which it rejected.",
+                "properties": {
+                    "imported": {
+                        "description": "Questions written.",
+                        "type": "integer",
+                        "example": 12,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "rejected": {
+                        "description": "Questions that were not written, by their position (from 0) in the request.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/QualQuestionImportRejection"
+                        },
+                        "maxItems": 200,
+                        "example": [],
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "QualQuestionImportResultEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `QualQuestionImportResult`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/QualQuestionImportResult"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "QualQuestionInput": {
+                "description": "A new question for a kingdom's test: its text, whether one or several answers are right, and its answer options.",
+                "required": [
+                    "question_text",
+                    "answers"
+                ],
+                "properties": {
+                    "question_text": {
+                        "description": "The question as asked (not only spaces).",
+                        "type": "string",
+                        "maxLength": 2000,
+                        "minLength": 1,
+                        "pattern": "[^ \\t\\r\\n]",
+                        "example": "Who may measure a weapon first?"
+                    },
+                    "answer_mode": {
+                        "description": "`single`: exactly one option is correct. `multi`: several are, and a player must pick them all.",
+                        "type": "string",
+                        "default": "single",
+                        "enum": [
+                            "single",
+                            "multi"
+                        ],
+                        "example": "single"
+                    },
+                    "answers": {
+                        "description": "The options, in the order given. At least two, at least one correct (exactly one for `single`), and no two with the same text.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/QualAnswerInput"
+                        },
+                        "maxItems": 10,
+                        "minItems": 2,
+                        "example": [
+                            {
+                                "answer_text": "A Reeve",
+                                "is_correct": true
+                            },
+                            {
+                                "answer_text": "A bystander",
+                                "is_correct": false
+                            }
+                        ]
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "question_text": "Who may measure a weapon first?",
+                    "answer_mode": "single",
+                    "answers": [
+                        {
+                            "answer_text": "A Reeve",
+                            "is_correct": true
+                        },
+                        {
+                            "answer_text": "A bystander",
+                            "is_correct": false
+                        }
+                    ]
+                },
+                "additionalProperties": false
+            },
             "QualQuestionListEnvelope": {
                 "type": "object",
                 "description": "Envelope of a list of `QualQuestion`.",
@@ -49828,6 +51432,52 @@
                         }
                     }
                 }
+            },
+            "QualQuestionPatchInput": {
+                "description": "Changes to a question. Only the properties you send change. Sending `answers` replaces the whole option list.",
+                "properties": {
+                    "question_text": {
+                        "description": "The question as asked (not only spaces).",
+                        "type": "string",
+                        "maxLength": 2000,
+                        "minLength": 1,
+                        "pattern": "[^ \\t\\r\\n]",
+                        "example": "Who may measure a weapon first?"
+                    },
+                    "answer_mode": {
+                        "description": "`single` or `multi`. The merged question must still fit the mode: `single` has exactly one correct option.",
+                        "type": "string",
+                        "enum": [
+                            "single",
+                            "multi"
+                        ],
+                        "example": "single"
+                    },
+                    "answers": {
+                        "description": "The complete new option list; the old options are replaced. At least two, at least one correct (exactly one for `single`), and no two with the same text.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/QualAnswerInput"
+                        },
+                        "maxItems": 10,
+                        "minItems": 2,
+                        "example": [
+                            {
+                                "answer_text": "A Reeve",
+                                "is_correct": true
+                            },
+                            {
+                                "answer_text": "A bystander",
+                                "is_correct": false
+                            }
+                        ]
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "question_text": "Who may measure a weapon first at a park day?"
+                },
+                "additionalProperties": false
             },
             "QualQuestionReporter": {
                 "description": "One player's report on a question.",
@@ -49940,6 +51590,173 @@
                         }
                     }
                 }
+            },
+            "QualQuestionStatsReset": {
+                "description": "A question's success-rate counters after a reset.",
+                "properties": {
+                    "qual_question_id": {
+                        "description": "The question.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "times_answered": {
+                        "description": "Times the question was asked since the reset.",
+                        "type": "integer",
+                        "example": 0,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "times_correct": {
+                        "description": "Times it was answered correctly since the reset.",
+                        "type": "integer",
+                        "example": 0,
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "QualQuestionStatsResetEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `QualQuestionStatsReset`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/QualQuestionStatsReset"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "QualQuestionStatusChange": {
+                "description": "The outcome of a bulk status change.",
+                "properties": {
+                    "status": {
+                        "description": "The status the questions now have.",
+                        "type": "string",
+                        "enum": [
+                            "active",
+                            "archived"
+                        ],
+                        "example": "archived",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "updated": {
+                        "description": "How many questions were set to that status.",
+                        "type": "integer",
+                        "example": 2,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "qual_question_ids": {
+                        "description": "The questions that were set.",
+                        "type": "array",
+                        "items": {
+                            "type": "integer",
+                            "format": "int64"
+                        },
+                        "maxItems": 200,
+                        "example": [
+                            12,
+                            13
+                        ],
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "QualQuestionStatusChangeEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `QualQuestionStatusChange`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/QualQuestionStatusChange"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "QualQuestionStatusInput": {
+                "description": "A status to give to a set of the kingdom's questions.",
+                "required": [
+                    "qual_question_ids",
+                    "status"
+                ],
+                "properties": {
+                    "qual_question_ids": {
+                        "description": "The questions to change, each from this kingdom's question bank for this test. If any is not, nothing changes (422).",
+                        "type": "array",
+                        "items": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1
+                        },
+                        "maxItems": 200,
+                        "minItems": 1,
+                        "uniqueItems": true,
+                        "example": [
+                            12,
+                            13
+                        ]
+                    },
+                    "status": {
+                        "description": "Active questions can be drawn; archived ones cannot, in any version.",
+                        "type": "string",
+                        "enum": [
+                            "active",
+                            "archived"
+                        ],
+                        "example": "archived"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "qual_question_ids": [
+                        12,
+                        13
+                    ],
+                    "status": "archived"
+                },
+                "additionalProperties": false
             },
             "QualQuestionWithKey": {
                 "description": "A question with its answer key. Only routes that require qualification test management return it.",
@@ -50270,6 +52087,60 @@
                 },
                 "type": "object"
             },
+            "QualSetEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `QualSet`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/QualSet"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "QualSetInput": {
+                "description": "A new draft version of a test. Both properties are optional.",
+                "properties": {
+                    "name": {
+                        "description": "The version's name. Blank or omitted: the next number (\"Version 3\").",
+                        "type": "string",
+                        "maxLength": 100,
+                        "example": "Version 4"
+                    },
+                    "rules_version": {
+                        "description": "Edition of the rules the version is built on. Required before the version can be published; blank by default.",
+                        "type": "string",
+                        "maxLength": 100,
+                        "example": "Rules of Play 7.1"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "name": "Version 4",
+                    "rules_version": "Rules of Play 7.1"
+                },
+                "additionalProperties": false
+            },
             "QualSetListEnvelope": {
                 "type": "object",
                 "description": "Envelope of a list of `QualSet`.",
@@ -50333,6 +52204,31 @@
                         }
                     }
                 }
+            },
+            "QualSetPatchInput": {
+                "description": "Changes to a test version. Only the properties you send change; the version's status changes only by publishing or discarding it.",
+                "properties": {
+                    "name": {
+                        "description": "The version's name (not only spaces).",
+                        "type": "string",
+                        "maxLength": 100,
+                        "minLength": 1,
+                        "pattern": "[^ \\t\\r\\n]",
+                        "example": "Spring 2027"
+                    },
+                    "rules_version": {
+                        "description": "Edition of the rules the version is built on. A draft may be left blank until it is published; the live version may not.",
+                        "type": "string",
+                        "maxLength": 100,
+                        "example": "Rules of Play 7.1"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "name": "Spring 2027",
+                    "rules_version": "Rules of Play 7.1"
+                },
+                "additionalProperties": false
             },
             "QualTestConfiguration": {
                 "description": "The settings of one kingdom's Reeve or Corpora qualification test.",
@@ -50454,6 +52350,86 @@
                         }
                     }
                 }
+            },
+            "QualTestConfigurationInput": {
+                "description": "The complete settings of a kingdom's Reeve or Corpora test. The call replaces the saved settings: an optional property you leave out takes its default.",
+                "required": [
+                    "question_count",
+                    "pass_percent",
+                    "valid_days"
+                ],
+                "properties": {
+                    "question_count": {
+                        "description": "How many questions one attempt draws.",
+                        "type": "integer",
+                        "maximum": 200,
+                        "minimum": 1,
+                        "example": 10
+                    },
+                    "pass_percent": {
+                        "description": "Score needed to pass, as a percentage.",
+                        "type": "integer",
+                        "maximum": 100,
+                        "minimum": 1,
+                        "example": 80
+                    },
+                    "valid_days": {
+                        "description": "Days a passing result stays valid. Ignored while `valid_until` is set (the saved value then reads 365).",
+                        "type": "integer",
+                        "maximum": 3650,
+                        "minimum": 1,
+                        "example": 365
+                    },
+                    "valid_until": {
+                        "description": "A fixed date every passing result expires on; null (the default) means results expire after `valid_days`.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2027-06-30"
+                    },
+                    "max_retakes": {
+                        "description": "Retakes each player may use; 0 (the default) means unlimited.",
+                        "type": "integer",
+                        "default": 0,
+                        "maximum": 1000,
+                        "minimum": 0,
+                        "example": 3
+                    },
+                    "share_questions": {
+                        "description": "Share the kingdom's live questions with the Global Question Library. Reeve only: true on the `corpora` test is 422.",
+                        "type": "boolean",
+                        "default": false,
+                        "example": false
+                    },
+                    "instructions": {
+                        "description": "Text shown to a player before the test; null or blank (the default) means none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 5000,
+                        "example": "Open book. Take your time."
+                    },
+                    "show_correct_on_incorrect": {
+                        "description": "Let a player reviewing an attempt, and checking answers during one, see the correct answers to questions they missed.",
+                        "type": "boolean",
+                        "default": false,
+                        "example": false
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "question_count": 10,
+                    "pass_percent": 80,
+                    "valid_days": 365,
+                    "max_retakes": 3,
+                    "share_questions": false,
+                    "instructions": "Open book. Take your time.",
+                    "show_correct_on_incorrect": false
+                },
+                "additionalProperties": false
             },
             "QualTestPreview": {
                 "description": "A trial draw of a test version, as a manager previews it: random questions with their answer key.",

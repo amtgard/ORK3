@@ -16132,6 +16132,28 @@ return [
             ],
         ],
     ],
+    'QualAnswerInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'answer_text' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 500,
+            ],
+            'is_correct' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+        ],
+        'required' => [
+            'answer_text',
+            'is_correct',
+        ],
+        'additionalProperties' => false,
+    ],
     'QualAnswerKey' => [
         'type' => 'object',
         'nullable' => false,
@@ -16499,6 +16521,20 @@ return [
             ],
         ],
     ],
+    'QualLibraryCopyInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'qual_set_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
     'QualManager' => [
         'type' => 'object',
         'nullable' => false,
@@ -16680,6 +16716,300 @@ return [
             ],
         ],
     ],
+    'QualQuestionCreateInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'question_text' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 2000,
+            ],
+            'answer_mode' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'single',
+                    'multi',
+                ],
+                'default' => 'single',
+            ],
+            'answers' => [
+                'type' => 'array',
+                'nullable' => false,
+                'minItems' => 2,
+                'maxItems' => 10,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'answer_text' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'pattern' => '[^ \\t\\r\\n]',
+                            'minLength' => 1,
+                            'maxLength' => 500,
+                        ],
+                        'is_correct' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                        ],
+                    ],
+                    'required' => [
+                        'answer_text',
+                        'is_correct',
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+            'qual_set_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'question_text',
+            'answers',
+        ],
+        'additionalProperties' => false,
+    ],
+    'QualQuestionImportInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'questions' => [
+                'type' => 'array',
+                'nullable' => false,
+                'minItems' => 1,
+                'maxItems' => 200,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'question_text' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'pattern' => '[^ \\t\\r\\n]',
+                            'minLength' => 1,
+                            'maxLength' => 2000,
+                        ],
+                        'answer_mode' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'single',
+                                'multi',
+                            ],
+                            'default' => 'single',
+                        ],
+                        'answers' => [
+                            'type' => 'array',
+                            'nullable' => false,
+                            'minItems' => 2,
+                            'maxItems' => 10,
+                            'items' => [
+                                'type' => 'object',
+                                'nullable' => false,
+                                'properties' => [
+                                    'answer_text' => [
+                                        'type' => 'string',
+                                        'nullable' => false,
+                                        'pattern' => '[^ \\t\\r\\n]',
+                                        'minLength' => 1,
+                                        'maxLength' => 500,
+                                    ],
+                                    'is_correct' => [
+                                        'type' => 'boolean',
+                                        'nullable' => false,
+                                    ],
+                                ],
+                                'required' => [
+                                    'answer_text',
+                                    'is_correct',
+                                ],
+                                'additionalProperties' => false,
+                            ],
+                        ],
+                    ],
+                    'required' => [
+                        'question_text',
+                        'answers',
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+            'qual_set_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'questions',
+        ],
+        'additionalProperties' => false,
+    ],
+    'QualQuestionImportRejection' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'index' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'message' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'QualQuestionImportResult' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'imported' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'rejected' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 200,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'index' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'message' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'QualQuestionInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'question_text' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 2000,
+            ],
+            'answer_mode' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'single',
+                    'multi',
+                ],
+                'default' => 'single',
+            ],
+            'answers' => [
+                'type' => 'array',
+                'nullable' => false,
+                'minItems' => 2,
+                'maxItems' => 10,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'answer_text' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'pattern' => '[^ \\t\\r\\n]',
+                            'minLength' => 1,
+                            'maxLength' => 500,
+                        ],
+                        'is_correct' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                        ],
+                    ],
+                    'required' => [
+                        'answer_text',
+                        'is_correct',
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+        ],
+        'required' => [
+            'question_text',
+            'answers',
+        ],
+        'additionalProperties' => false,
+    ],
+    'QualQuestionPatchInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'question_text' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 2000,
+            ],
+            'answer_mode' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'single',
+                    'multi',
+                ],
+            ],
+            'answers' => [
+                'type' => 'array',
+                'nullable' => false,
+                'minItems' => 2,
+                'maxItems' => 10,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'answer_text' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'pattern' => '[^ \\t\\r\\n]',
+                            'minLength' => 1,
+                            'maxLength' => 500,
+                        ],
+                        'is_correct' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                        ],
+                    ],
+                    'required' => [
+                        'answer_text',
+                        'is_correct',
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
     'QualQuestionReporter' => [
         'type' => 'object',
         'nullable' => false,
@@ -16813,6 +17143,92 @@ return [
                 'visibility' => 'authenticated',
             ],
         ],
+    ],
+    'QualQuestionStatsReset' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'qual_question_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'times_answered' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'times_correct' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'QualQuestionStatusChange' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'status' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'active',
+                    'archived',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'updated' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'qual_question_ids' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 200,
+                'items' => [
+                    'type' => 'integer',
+                    'nullable' => false,
+                    'format' => 'int64',
+                ],
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'QualQuestionStatusInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'qual_question_ids' => [
+                'type' => 'array',
+                'nullable' => false,
+                'minItems' => 1,
+                'maxItems' => 200,
+                'uniqueItems' => true,
+                'items' => [
+                    'type' => 'integer',
+                    'nullable' => false,
+                    'format' => 'int64',
+                    'minimum' => 1,
+                    'maximum' => 4294967295,
+                ],
+            ],
+            'status' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'active',
+                    'archived',
+                ],
+            ],
+        ],
+        'required' => [
+            'qual_question_ids',
+            'status',
+        ],
+        'additionalProperties' => false,
     ],
     'QualQuestionWithKey' => [
         'type' => 'object',
@@ -17025,6 +17441,42 @@ return [
             ],
         ],
     ],
+    'QualSetInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 100,
+            ],
+            'rules_version' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 100,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
+    'QualSetPatchInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 100,
+            ],
+            'rules_version' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 100,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
     'QualTestConfiguration' => [
         'type' => 'object',
         'nullable' => false,
@@ -17096,6 +17548,63 @@ return [
                 'visibility' => 'authenticated',
             ],
         ],
+    ],
+    'QualTestConfigurationInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'question_count' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 1,
+                'maximum' => 200,
+            ],
+            'pass_percent' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 1,
+                'maximum' => 100,
+            ],
+            'valid_days' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 1,
+                'maximum' => 3650,
+            ],
+            'valid_until' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+            ],
+            'max_retakes' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 1000,
+                'default' => 0,
+            ],
+            'share_questions' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+            'instructions' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 5000,
+            ],
+            'show_correct_on_incorrect' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+        ],
+        'required' => [
+            'question_count',
+            'pass_percent',
+            'valid_days',
+        ],
+        'additionalProperties' => false,
     ],
     'QualTestPreview' => [
         'type' => 'object',

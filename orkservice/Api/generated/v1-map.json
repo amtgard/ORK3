@@ -548,6 +548,61 @@
     "Player/UpdatePlayer": [
         "updatePlayer"
     ],
+    "QualTest/addManager": [
+        "setKingdomQualTestManager"
+    ],
+    "QualTest/addQuestionToSet": [
+        "setQualSetQuestion"
+    ],
+    "QualTest/clearReports": [
+        "deleteQualQuestionReports"
+    ],
+    "QualTest/copyQuestionToKingdom": [
+        "createKingdomQualTestLibraryCopy"
+    ],
+    "QualTest/createDraft": [
+        "createKingdomQualTestSet"
+    ],
+    "QualTest/discardDraft": [
+        "deleteQualSet"
+    ],
+    "QualTest/duplicateQuestion": [
+        "createQualQuestionDuplicate"
+    ],
+    "QualTest/publishSet": [
+        "publishQualSet"
+    ],
+    "QualTest/removeManager": [
+        "deleteKingdomQualTestManager"
+    ],
+    "QualTest/removeQuestionFromSet": [
+        "deleteQualSetQuestion"
+    ],
+    "QualTest/resetAllRetakes": [
+        "deleteKingdomQualTestRetakes"
+    ],
+    "QualTest/resetPlayerRetakes": [
+        "deleteKingdomQualTestRetake"
+    ],
+    "QualTest/resetQuestionStats": [
+        "createQualQuestionStatsReset"
+    ],
+    "QualTest/saveConfig": [
+        "setKingdomQualTestConfig"
+    ],
+    "QualTest/saveQuestion": [
+        "createKingdomQualTestQuestion",
+        "updateQualQuestion"
+    ],
+    "QualTest/saveQuestionBatch": [
+        "createKingdomQualTestQuestionImport"
+    ],
+    "QualTest/setQuestionStatusBatch": [
+        "updateKingdomQualTestQuestionStatuses"
+    ],
+    "QualTest/updateSet": [
+        "updateQualSet"
+    ],
     "Report/AttendanceForDate": [
         "listParkAttendance"
     ],
