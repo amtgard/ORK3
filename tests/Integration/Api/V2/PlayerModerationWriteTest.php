@@ -225,10 +225,13 @@ final class PlayerModerationWriteTest extends ApiTestCase
         $gmr = $this->w->player($this->w->kA, $this->w->parkA);
         $this->w->fx->insert('officer', ['kingdom_id' => $this->w->kA, 'park_id' => 0, 'mundane_id' => $gmr, 'role' => 'GMR', 'system' => 0, 'authorization_id' => 0]);
         $this->assertSame(200, $this->put('suspension', $gmr, ['suspended' => true], $this->w->kingdomEdit)->status);
-        // a GMR seat of ANOTHER kingdom is covered only by someone who covers that kingdom
+        // a GMR seat of ANOTHER kingdom: for moderation, the player's home Monarch (kingdom A create) covers it
+        // (wave 3B fix, W-08 review I-1); a kingdom A edit officer does not; the strict set keeps ruling 7
         $foreignGmr = $this->w->player($this->w->kA, $this->w->parkA);
         $this->w->fx->insert('officer', ['kingdom_id' => $this->w->kB, 'park_id' => 0, 'mundane_id' => $foreignGmr, 'role' => 'GMR', 'system' => 0, 'authorization_id' => 0]);
-        $this->assertProblem($this->put('suspension', $foreignGmr, ['suspended' => true], $kc), 403, 'forbidden');
+        $this->assertProblem($this->put('suspension', $foreignGmr, ['suspended' => true], $this->w->kingdomEdit), 403, 'forbidden');
+        $this->assertFalse((new ApiDataPlayerModeration())->authority_covered($kc, $foreignGmr, true), 'strict: kingdom B power is not handed over');
+        $this->assertSame(200, $this->put('suspension', $foreignGmr, ['suspended' => true], $kc)->status);
     }
 
     private function kingdomCreate(): int
@@ -267,16 +270,20 @@ final class PlayerModerationWriteTest extends ApiTestCase
 
     public function testEveryScopeOfAMultiScopeRowMustBeCovered(): void
     {
-        // a legacy row naming park A AND kingdom B: covering park A (kingdom A create) is not enough (ruling 4)
+        // a legacy row naming park A AND kingdom B: covering park A (park A create) is not enough (ruling 4); the
+        // kingdom B scope is outside the target's home family, so for moderation the home Monarch (kingdom A create)
+        // covers it (W-08 review I-1), while the strict set still needs kingdom B
         $t = $this->w->player($this->w->kA, $this->w->parkA);
         $this->w->fx->insert('authorization', ['mundane_id' => $t, 'park_id' => $this->w->parkA, 'kingdom_id' => $this->w->kB, 'event_id' => 0, 'unit_id' => 0, 'role' => 'create']);
-        $this->assertProblem($this->put('suspension', $t, ['suspended' => true], $this->kingdomCreate()), 403, 'forbidden');
         $this->assertProblem($this->put('restriction', $t, ['restricted' => true], $this->w->parkCreate), 403, 'forbidden');
-        $this->assertSame(0, (int) $this->w->column($t, 'suspended'));
         $this->assertSame(0, (int) $this->w->column($t, 'restricted'));
+        $kc = $this->kingdomCreate();
+        $m = new ApiDataPlayerModeration();
+        $this->assertFalse($m->authority_covered($kc, $t, true), 'strict: every scope, kingdom B included');
         $both = $this->kingdomCreate();
         $this->w->grant($both, ['kingdom_id' => $this->w->kB], 'create');
-        $this->assertSame(200, $this->put('suspension', $t, ['suspended' => true], $both)->status);
+        $this->assertTrue($m->authority_covered($both, $t, true));
+        $this->assertSame(200, $this->put('suspension', $t, ['suspended' => true], $kc)->status);
     }
 
     public function testAnOfficerMayChangeTheirOwnRecord(): void
