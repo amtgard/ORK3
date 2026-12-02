@@ -5250,6 +5250,29 @@ return [
             ],
         ],
     ],
+    'CourtArtisanInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'contribution' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 255,
+                'default' => '',
+            ],
+        ],
+        'required' => [
+            'player_id',
+        ],
+        'additionalProperties' => false,
+    ],
     'CourtAttention' => [
         'type' => 'object',
         'nullable' => false,
@@ -5304,6 +5327,58 @@ return [
                 'visibility' => 'authenticated',
             ],
         ],
+    ],
+    'CourtInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 100,
+            ],
+            'court_date' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date',
+            ],
+            'occurrence_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'mode' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'run',
+                    'plan',
+                ],
+                'default' => 'run',
+            ],
+        ],
+        'required' => [
+            'name',
+        ],
+        'additionalProperties' => false,
     ],
     'CourtLine' => [
         'type' => 'object',
@@ -5525,6 +5600,197 @@ return [
             ],
         ],
     ],
+    'CourtLineInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'recipient_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'kingdom_award_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'rank' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 10,
+                'default' => 0,
+            ],
+            'recommendation_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'pass_to_local' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+            'notes' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 5000,
+            ],
+            'public_comment' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 2000,
+            ],
+        ],
+        'required' => [
+            'recipient_id',
+            'kingdom_award_id',
+        ],
+        'additionalProperties' => false,
+    ],
+    'CourtLineOrderInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'order' => [
+                'type' => 'array',
+                'nullable' => false,
+                'minItems' => 1,
+                'maxItems' => 1000,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'type' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'line',
+                                'note',
+                            ],
+                        ],
+                        'id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'minimum' => 1,
+                            'maximum' => 4294967295,
+                        ],
+                    ],
+                    'required' => [
+                        'type',
+                        'id',
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+        ],
+        'required' => [
+            'order',
+        ],
+        'additionalProperties' => false,
+    ],
+    'CourtLinePatchInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'notes' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 5000,
+            ],
+            'public_comment' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 2000,
+            ],
+            'public_comment_cleared' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'pass_to_local' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'scroll_maker_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'regalia_maker_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
+    'CourtLineStatusInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'status' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'planned',
+                    'announced',
+                    'cancelled',
+                ],
+            ],
+        ],
+        'required' => [
+            'status',
+        ],
+        'additionalProperties' => false,
+    ],
+    'CourtLineTrackingInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'status' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'enum' => [
+                    0,
+                    1,
+                    2,
+                ],
+            ],
+        ],
+        'required' => [
+            'status',
+        ],
+        'additionalProperties' => false,
+    ],
+    'CourtModeInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'mode' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'run',
+                    'plan',
+                ],
+            ],
+        ],
+        'required' => [
+            'mode',
+        ],
+        'additionalProperties' => false,
+    ],
     'CourtNote' => [
         'type' => 'object',
         'nullable' => false,
@@ -5548,6 +5814,113 @@ return [
             'sort_order' => [
                 'type' => 'integer',
                 'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'CourtNoteInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'title' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 150,
+            ],
+            'details' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 20000,
+                'default' => '',
+            ],
+            'position' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'top',
+                    'bottom',
+                ],
+                'default' => 'bottom',
+            ],
+        ],
+        'required' => [
+            'title',
+        ],
+        'additionalProperties' => false,
+    ],
+    'CourtNotePatchInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'title' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 150,
+            ],
+            'details' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 20000,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
+    'CourtPatchInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 100,
+            ],
+            'court_date' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+            ],
+            'occurrence_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'recorder_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
+    'CourtPresence' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'persona' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'last_seen_at' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date-time',
                 'visibility' => 'authenticated',
             ],
         ],
@@ -5984,6 +6357,32 @@ return [
                 'visibility' => 'authenticated',
             ],
         ],
+    ],
+    'CourtStatusInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'status' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'draft',
+                    'published',
+                ],
+            ],
+            'mode' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'run',
+                    'plan',
+                ],
+            ],
+        ],
+        'required' => [
+            'status',
+        ],
+        'additionalProperties' => false,
     ],
     'CourtSummary' => [
         'type' => 'object',

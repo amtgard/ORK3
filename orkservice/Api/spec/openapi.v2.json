@@ -102,7 +102,11 @@
         },
         {
             "name": "Courts",
-            "description": "Planning and running court. [List the courts](#courts--list-courts) of a kingdom or park and [get a court with its agenda](#courts--get-court); while court runs, [its live state](#courts--get-court-state) keeps several managers in step. [The lines](#courts--list-court-lines) are the awards and honours on the agenda, and [the notes](#courts--list-court-notes) hold the court's reminders.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+            "description": "Planning and running court. [List the courts](#courts--list-courts) of a kingdom or park, [create one](#courts--create-court) and [get it with its agenda](#courts--get-court); [change its details](#courts--update-court), then [publish it](#courts--set-court-status) when it is ready and [set its mode](#courts--set-court-mode) to plan ahead or run it live. While court runs, [announce that you are viewing it](#courts--touch-court-presence) so several managers see each other, and poll [its live state](#courts--get-court-state). [Mark it printed](#courts--mark-court-printed) when the packet goes to paper. The awards and honours on the agenda are its lines, in the Court lines section; [the notes](#courts--list-court-notes) hold the court's reminders and share its running order. A court is completed only by finalizing it, and a complete court is never changed again.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+        },
+        {
+            "name": "Court lines",
+            "description": "The agenda of a court, line by line. [List the lines](#court-lines--list-court-lines) of a court and [add one](#court-lines--create-court-line) for a recipient and an award, with or without a recommendation behind it, then [set the running order](#court-lines--reorder-court-lines). Every line carries its version as `etag`: send it as `If-Match` when you [change the line](#court-lines--update-court-line), [set its status](#court-lines--set-court-line-status) or [remove it](#court-lines--delete-court-line), and a 412 means someone else changed it first. Alongside the court itself, [track the scroll and regalia](#court-lines--set-court-line-tracking) as they are made and [credit the artisans](#court-lines--create-court-line-artisan) who made them; none of those need an `If-Match`.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         },
         {
             "name": "Court records",
@@ -224,6 +228,7 @@
                 "Award catalogue",
                 "Recommendations",
                 "Courts",
+                "Court lines",
                 "Court records",
                 "Player awards",
                 "Bonus credits"
@@ -15388,6 +15393,93 @@
                 "tags": [
                     "Courts"
                 ]
+            },
+            "post": {
+                "summary": "Create a court",
+                "description": "Creates a draft court for a kingdom or park and returns it with its (empty) agenda. Name exactly one of `park_id` and `kingdom_id` (both is 422); a park court carries its park's kingdom. `occurrence_id`, when given, must be an occurrence of an event of that kingdom that the caller may see (422 otherwise). The court is created by the caller. Allowed for whoever manages courts there: a kingdom editor, the park's editor for a park court, or a Monarch, Regent or Prime Minister of the kingdom or park; anyone else gets 403. ORK admins need a secret key with `admin:write` when their authority rests only on the global grant. An Idempotency-Key is optional: without one, a retried request creates a second court. The Location header names the new court.\n\nAccess: scope `courts:write`; policy a court manager for the kingdom or park (kingdom `body.kingdom_id`, park `body.park_id`); cost 1; `Idempotency-Key` optional.",
+                "operationId": "createCourt",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CourtInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The court was created.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the new court.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Idempotent-Replayed": {
+                                "description": "The string `true`, present only when this response replays an earlier request with the same Idempotency-Key.",
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true"
+                                    ]
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CourtEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "courts:write",
+                "x-ork-policy": {
+                    "name": "court.scope",
+                    "kingdom": "body.kingdom_id",
+                    "park": "body.park_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "optional",
+                "x-ork-replaces": [
+                    "Court/CreateCourt"
+                ],
+                "tags": [
+                    "Courts"
+                ]
             }
         },
         "/v2/courts/{court_id}": {
@@ -15441,6 +15533,322 @@
                     "Court/GetCourtAwards",
                     "Court/GetCourtNotes"
                 ],
+                "tags": [
+                    "Courts"
+                ]
+            },
+            "patch": {
+                "summary": "Update a court",
+                "description": "Changes a court's name, date, event occurrence or recorder and returns it; only the properties you send change (`null` clears the date, the occurrence or the recorder). Status, mode and the print stamp have their own routes and are not accepted here, and the court's kingdom and park never change. A new `recorder_id` must be a player who can manage courts of this kingdom or park and is not a Legend (422). A complete court cannot be changed (409). Allowed for whoever manages courts there; anyone else gets 403 and an unknown court 404. There is no If-Match: two simultaneous changes of one court, each changing other properties, can overwrite one another.\n\nAccess: scope `courts:write`; policy a manager of the court (court `path.court_id`); cost 1.",
+                "operationId": "updateCourt",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CourtId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CourtPatchInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The court as it now stands.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CourtEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "courts:write",
+                "x-ork-policy": {
+                    "name": "court.manage",
+                    "court": "path.court_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Court/UpdateCourt"
+                ],
+                "tags": [
+                    "Courts"
+                ]
+            }
+        },
+        "/v2/courts/{court_id}/status": {
+            "put": {
+                "summary": "Set the status of a court",
+                "description": "Moves a court between `draft` and `published` and returns it. Publishing also sets the mode when `mode` is sent, fills an empty recorder with the kingdom or park's Prime Minister (else the caller) and freezes the Crown that will confer the honors, so a later reign change cannot change who is credited. `complete` is never accepted here: a court is completed only by finalizing it. A complete court cannot be moved back (409). Allowed for whoever manages courts there; anyone else gets 403 and an unknown court 404.\n\nAccess: scope `courts:write`; policy a manager of the court (court `path.court_id`); cost 1.",
+                "operationId": "setCourtStatus",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CourtId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CourtStatusInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The court as it now stands.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CourtEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "courts:write",
+                "x-ork-policy": {
+                    "name": "court.manage",
+                    "court": "path.court_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Court/UpdateCourtStatus"
+                ],
+                "tags": [
+                    "Courts"
+                ]
+            }
+        },
+        "/v2/courts/{court_id}/mode": {
+            "put": {
+                "summary": "Set the mode of a court",
+                "description": "Sets whether the court is being planned (`plan`) or run (`run`) and returns it. A complete court cannot be changed (409). Allowed for whoever manages courts there; anyone else gets 403 and an unknown court 404.\n\nAccess: scope `courts:write`; policy a manager of the court (court `path.court_id`); cost 1.",
+                "operationId": "setCourtMode",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CourtId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CourtModeInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The court as it now stands.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CourtEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "courts:write",
+                "x-ork-policy": {
+                    "name": "court.manage",
+                    "court": "path.court_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Court/SetCourtMode"
+                ],
+                "tags": [
+                    "Courts"
+                ]
+            }
+        },
+        "/v2/courts/{court_id}/printed": {
+            "post": {
+                "summary": "Record that the court packet was printed",
+                "description": "Stamps the court with the time of printing and the number of lines on the printed agenda, and freezes the Crown roster that will confer the honors, then returns the court. The planner compares the stamped count with the live one to warn that a line was added or removed after printing. Sends no body. A complete court cannot be changed (409). Allowed for whoever manages courts there; anyone else gets 403 and an unknown court 404.\n\nAccess: scope `courts:write`; policy a manager of the court (court `path.court_id`); cost 1.",
+                "operationId": "markCourtPrinted",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CourtId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The court with its print stamp.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CourtEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "courts:write",
+                "x-ork-policy": {
+                    "name": "court.manage",
+                    "court": "path.court_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Court/MarkCourtPrinted"
+                ],
+                "tags": [
+                    "Courts"
+                ]
+            }
+        },
+        "/v2/courts/{court_id}/presence": {
+            "put": {
+                "summary": "Announce that you are viewing a court",
+                "description": "Records the caller on the court's roster of managers who are looking at it right now and returns the whole roster. Call it about every 15 seconds while a court is open: a manager who has not called for 45 seconds drops off. It shares the roster the website's court planner keeps, so API clients and website users see each other. The roster is best-effort and is held in a cache: it is empty but for the caller when the cache is unavailable, and two managers calling in the same instant can miss one another for one beat. Sends no body. Allowed for whoever manages courts there, including on a complete court; anyone else gets 403 and an unknown court 404.\n\nAccess: scope `courts:write`; policy a manager of the court (court `path.court_id`); cost 1.",
+                "operationId": "touchCourtPresence",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CourtId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Everyone currently viewing the court, the caller included.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CourtPresenceListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "courts:write",
+                "x-ork-policy": {
+                    "name": "court.manage",
+                    "court": "path.court_id"
+                },
+                "x-ork-cost": 1,
                 "tags": [
                     "Courts"
                 ]
@@ -15503,60 +15911,6 @@
                 ]
             }
         },
-        "/v2/courts/{court_id}/lines": {
-            "get": {
-                "summary": "List the lines of a court",
-                "description": "Returns every agenda line of the court in running order (at most 1000), each with its version in the body as `etag` (`\"rv-<n>\"`, the exact value a client sends in `If-Match` when changing the line). The caller is the viewer: a line backed by a Monarchy Only recommendation they may not see comes back without the reason and recommender, and a manager who is the line's recipient does not learn a hidden recommendation backs it. Only a manager of the court's kingdom or park and ORK admins may call it.\n\nAccess: scope `courts:read`; policy a manager of the court (court `path.court_id`); cost 1.",
-                "operationId": "listCourtLines",
-                "parameters": [
-                    {
-                        "$ref": "#/components/parameters/CourtId"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "The lines.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/CourtLineListEnvelope"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/Problem401"
-                    },
-                    "403": {
-                        "$ref": "#/components/responses/Problem403"
-                    },
-                    "404": {
-                        "$ref": "#/components/responses/Problem404"
-                    },
-                    "429": {
-                        "$ref": "#/components/responses/Problem429"
-                    }
-                },
-                "security": [
-                    {
-                        "orkKey": [],
-                        "bearer": []
-                    }
-                ],
-                "x-ork-scope": "courts:read",
-                "x-ork-policy": {
-                    "name": "court.manage",
-                    "court": "path.court_id"
-                },
-                "x-ork-cost": 1,
-                "x-ork-replaces": [
-                    "Court/GetCourtAwards"
-                ],
-                "tags": [
-                    "Courts"
-                ]
-            }
-        },
         "/v2/courts/{court_id}/notes": {
             "get": {
                 "summary": "List the notes of a court",
@@ -15608,6 +15962,966 @@
                 ],
                 "tags": [
                     "Courts"
+                ]
+            },
+            "post": {
+                "summary": "Add a note to a court",
+                "description": "Adds a note (an announcement or reminder, never an award) to the top or bottom of the court's running order and returns it. The title is required, at most 150 characters (422). The note is attributed to the caller. A complete court takes no new notes (409). Allowed for whoever manages courts there; anyone else gets 403 and an unknown court 404. An Idempotency-Key is optional: without one, a retried request adds a second note. The Location header names the new note.\n\nAccess: scope `courts:write`; policy a manager of the court (court `path.court_id`); cost 1; `Idempotency-Key` optional.",
+                "operationId": "createCourtNote",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CourtId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CourtNoteInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The note was added.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the new note.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Idempotent-Replayed": {
+                                "description": "The string `true`, present only when this response replays an earlier request with the same Idempotency-Key.",
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true"
+                                    ]
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CourtNoteEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "courts:write",
+                "x-ork-policy": {
+                    "name": "court.manage",
+                    "court": "path.court_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "optional",
+                "x-ork-replaces": [
+                    "Court/AddNote"
+                ],
+                "tags": [
+                    "Courts"
+                ]
+            }
+        },
+        "/v2/courts/{court_id}/notes/{court_note_id}": {
+            "delete": {
+                "summary": "Remove a note from a court",
+                "description": "Removes a note from the court's agenda. A complete court cannot be changed (409). Allowed for whoever manages courts there; anyone else gets 403, and an unknown court, or a note that is not on this court (or already removed), 404.\n\nAccess: scope `courts:write`; policy a manager of the court (court court_note.court_id of `path.court_note_id`, which must match `path.court_id`); cost 1.",
+                "operationId": "deleteCourtNote",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CourtId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/CourtNoteId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The note was removed."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "courts:write",
+                "x-ork-policy": {
+                    "name": "court.manage",
+                    "court": {
+                        "fact": "court_note",
+                        "id": "path.court_note_id",
+                        "field": "court_id",
+                        "parent": "path.court_id"
+                    }
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Court/RemoveNote"
+                ],
+                "tags": [
+                    "Courts"
+                ]
+            },
+            "patch": {
+                "summary": "Update a court note",
+                "description": "Changes a note's title or details and returns it; only the properties you send change. The title cannot be emptied (422). A note's place in the running order changes through the reorder route. There is no If-Match: two simultaneous changes of one note, each changing other properties, can overwrite one another. A complete court cannot be changed (409). Allowed for whoever manages courts there; anyone else gets 403, and an unknown court, or a note that is not on this court, 404.\n\nAccess: scope `courts:write`; policy a manager of the court (court court_note.court_id of `path.court_note_id`, which must match `path.court_id`); cost 1.",
+                "operationId": "updateCourtNote",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CourtId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/CourtNoteId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CourtNotePatchInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The note as it now stands.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CourtNoteEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "courts:write",
+                "x-ork-policy": {
+                    "name": "court.manage",
+                    "court": {
+                        "fact": "court_note",
+                        "id": "path.court_note_id",
+                        "field": "court_id",
+                        "parent": "path.court_id"
+                    }
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Court/UpdateNote"
+                ],
+                "tags": [
+                    "Courts"
+                ]
+            }
+        },
+        "/v2/courts/{court_id}/lines": {
+            "get": {
+                "summary": "List the lines of a court",
+                "description": "Returns every agenda line of the court in running order (at most 1000), each with its version in the body as `etag` (`\"rv-<n>\"`, the exact value a client sends in `If-Match` when changing the line). The caller is the viewer: a line backed by a Monarchy Only recommendation they may not see comes back without the reason and recommender, and a manager who is the line's recipient does not learn a hidden recommendation backs it. Only a manager of the court's kingdom or park and ORK admins may call it.\n\nAccess: scope `courts:read`; policy a manager of the court (court `path.court_id`); cost 1.",
+                "operationId": "listCourtLines",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CourtId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The lines.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CourtLineListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "courts:read",
+                "x-ork-policy": {
+                    "name": "court.manage",
+                    "court": "path.court_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Court/GetCourtAwards"
+                ],
+                "tags": [
+                    "Court lines"
+                ]
+            },
+            "post": {
+                "summary": "Add a line to a court",
+                "description": "Adds one award for one recipient to the end of the court's running order and returns it with its `etag`. Give a `recommendation_id` for a recommended award, or leave it out for a walk-on. The award must belong to the court's kingdom, the recommendation must be about the recipient and one the caller may see (one 422 answer for both, so a hidden recommendation never shows), and a citation may not be the text of a Monarchy Only recommendation. A recommendation that is already on the court, or the same recipient, award and rank, is not added twice: that live line comes back unchanged with 200, and that 200 ignores the request's notes, public comment, pass-to-local and rank. A deleted recommendation is refused like a hidden one. A complete court takes no new lines (409). Allowed for whoever manages courts there; anyone else gets 403 and an unknown court 404. An Idempotency-Key is optional: without one, a retried walk-on adds a second line.\n\nAccess: scope `courts:write`; policy a manager of the court (court `path.court_id`); cost 1; `Idempotency-Key` optional.",
+                "operationId": "createCourtLine",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CourtId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CourtLineInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The line was added.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the new line.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "ETag": {
+                                "description": "The line's version, the `If-Match` value for changing or deleting it.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Idempotent-Replayed": {
+                                "description": "The string `true`, present only when this response replays an earlier request with the same Idempotency-Key.",
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true"
+                                    ]
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CourtLineEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "200": {
+                        "description": "The recommendation (or the same honor) was already on the court: the existing line, unchanged.",
+                        "headers": {
+                            "ETag": {
+                                "description": "The line's version.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CourtLineEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "courts:write",
+                "x-ork-policy": {
+                    "name": "court.manage",
+                    "court": "path.court_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "optional",
+                "x-ork-replaces": [
+                    "Court/AddAward"
+                ],
+                "tags": [
+                    "Court lines"
+                ]
+            }
+        },
+        "/v2/courts/{court_id}/lines/order": {
+            "put": {
+                "summary": "Reorder the agenda of a court",
+                "description": "Sets the running order of the court, lines and notes together, and returns the court. List the entries top to bottom; they take the positions 10, 20, 30 and so on in that order, and an entry you leave out keeps its place, so list every line and note you want ordered. Every entry must be a line or note of this court and none may repeat (422, and nothing moves). A line that was already given never moves. There is no If-Match: the last order sent wins. A complete court cannot be reordered (409). Allowed for whoever manages courts there; anyone else gets 403 and an unknown court 404.\n\nAccess: scope `courts:write`; policy a manager of the court (court `path.court_id`); cost 1.",
+                "operationId": "reorderCourtLines",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CourtId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CourtLineOrderInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The court with its agenda in the new order.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CourtEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "courts:write",
+                "x-ork-policy": {
+                    "name": "court.manage",
+                    "court": "path.court_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Court/ReorderAwards"
+                ],
+                "tags": [
+                    "Court lines"
+                ]
+            }
+        },
+        "/v2/courts/{court_id}/lines/{line_id}": {
+            "delete": {
+                "summary": "Remove a line from a court",
+                "description": "Removes a line and the artisans credited on it. `If-Match` is required and carries the line's `etag`: when someone else changed the line since, nothing is removed and the answer is 412. The version is read just before the removal, which the domain does not check itself, so a change made in that instant can still be lost. A complete court, or a line that was already given, cannot be changed (409). Allowed for whoever manages courts there; anyone else gets 403, and an unknown court, or a line that is not on this court, 404.\n\nAccess: scope `courts:write`; policy a manager of the court (court court_line.court_id of `path.line_id`, which must match `path.court_id`); cost 1; `If-Match` required.",
+                "operationId": "deleteCourtLine",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CourtId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/LineId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IfMatch"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The line was removed."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "412": {
+                        "$ref": "#/components/responses/Problem412"
+                    },
+                    "428": {
+                        "$ref": "#/components/responses/Problem428"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "courts:write",
+                "x-ork-policy": {
+                    "name": "court.manage",
+                    "court": {
+                        "fact": "court_line",
+                        "id": "path.line_id",
+                        "field": "court_id",
+                        "parent": "path.court_id"
+                    }
+                },
+                "x-ork-cost": 1,
+                "x-ork-if-match": true,
+                "x-ork-replaces": [
+                    "Court/RemoveAward"
+                ],
+                "tags": [
+                    "Court lines"
+                ]
+            },
+            "patch": {
+                "summary": "Update a court line",
+                "description": "Changes a line's notes, citation, pass-to-local flag or scroll and regalia makers and returns it with its new `etag`; only the properties you send change (`null` clears a maker). `If-Match` is required and carries the line's `etag` from its body or an earlier write: when someone else changed the line since, nothing is changed and the answer is 412. The line's status and giver are not reachable here (see the status and staging routes). A citation may not be the text of a Monarchy Only recommendation (422), a maker must be a real player (422), and a complete court or a line that was already given cannot be changed (409). Allowed for whoever manages courts there; anyone else gets 403, and an unknown court, or a line that is not on this court, 404.\n\nAccess: scope `courts:write`; policy a manager of the court (court court_line.court_id of `path.line_id`, which must match `path.court_id`); cost 1; `If-Match` required.",
+                "operationId": "updateCourtLine",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CourtId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/LineId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IfMatch"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CourtLinePatchInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The line as it now stands.",
+                        "headers": {
+                            "ETag": {
+                                "description": "The line's new version.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CourtLineEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "412": {
+                        "$ref": "#/components/responses/Problem412"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "428": {
+                        "$ref": "#/components/responses/Problem428"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "courts:write",
+                "x-ork-policy": {
+                    "name": "court.manage",
+                    "court": {
+                        "fact": "court_line",
+                        "id": "path.line_id",
+                        "field": "court_id",
+                        "parent": "path.court_id"
+                    }
+                },
+                "x-ork-cost": 1,
+                "x-ork-if-match": true,
+                "x-ork-replaces": [
+                    "Court/UpdateAward"
+                ],
+                "tags": [
+                    "Court lines"
+                ]
+            }
+        },
+        "/v2/courts/{court_id}/lines/{line_id}/status": {
+            "put": {
+                "summary": "Set the status of a court line",
+                "description": "Sets a line to `planned`, `announced` or `cancelled` and returns it with its new `etag`. `staged` is reached only through staging (which captures the giver, rank and citation) and `given` only by finalizing the court, so neither is accepted. `If-Match` is required and carries the line's `etag`: when someone else changed the line since, nothing is changed and the answer is 412. A complete court or a line that was already given cannot be changed (409). Allowed for whoever manages courts there; anyone else gets 403, and an unknown court, or a line that is not on this court, 404.\n\nAccess: scope `courts:write`; policy a manager of the court (court court_line.court_id of `path.line_id`, which must match `path.court_id`); cost 1; `If-Match` required.",
+                "operationId": "setCourtLineStatus",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CourtId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/LineId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IfMatch"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CourtLineStatusInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The line as it now stands.",
+                        "headers": {
+                            "ETag": {
+                                "description": "The line's new version.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CourtLineEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "412": {
+                        "$ref": "#/components/responses/Problem412"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "428": {
+                        "$ref": "#/components/responses/Problem428"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "courts:write",
+                "x-ork-policy": {
+                    "name": "court.manage",
+                    "court": {
+                        "fact": "court_line",
+                        "id": "path.line_id",
+                        "field": "court_id",
+                        "parent": "path.court_id"
+                    }
+                },
+                "x-ork-cost": 1,
+                "x-ork-if-match": true,
+                "x-ork-replaces": [
+                    "Court/SetAwardStatus"
+                ],
+                "tags": [
+                    "Court lines"
+                ]
+            }
+        },
+        "/v2/courts/{court_id}/lines/{line_id}/tracking/{kind}": {
+            "put": {
+                "summary": "Set the scroll or regalia tracking of a line",
+                "description": "Sets how far the scroll (`kind` = `scroll`) or the regalia (`kind` = `regalia`) for a line has got: 0 not started, 1 in progress, 2 done. The value is set exactly as sent, which replaces the website's cycling button: a retry cannot move it on a second step. It does not change the line's version. A complete court cannot be changed (409). Allowed for whoever manages courts there; anyone else gets 403, and an unknown court, or a line that is not on this court, 404.\n\nAccess: scope `courts:write`; policy a manager of the court (court court_line.court_id of `path.line_id`, which must match `path.court_id`); cost 1.",
+                "operationId": "setCourtLineTracking",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CourtId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/LineId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Kind"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CourtLineTrackingInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The line as it now stands.",
+                        "headers": {
+                            "ETag": {
+                                "description": "The line's version (unchanged by tracking).",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CourtLineEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "courts:write",
+                "x-ork-policy": {
+                    "name": "court.manage",
+                    "court": {
+                        "fact": "court_line",
+                        "id": "path.line_id",
+                        "field": "court_id",
+                        "parent": "path.court_id"
+                    }
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Court/UpdateAwardTrackingStatus"
+                ],
+                "tags": [
+                    "Court lines"
+                ]
+            }
+        },
+        "/v2/courts/{court_id}/lines/{line_id}/artisans": {
+            "post": {
+                "summary": "Credit an artisan on a court line",
+                "description": "Credits a player on the line, with what they contributed, and returns the artisan. The player must exist (422), a line credits at most 50 artisans and a complete court cannot be changed (409). The same player may be credited more than once. Crediting an artisan does not change the line's version, and there is no If-Match. Allowed for whoever manages courts there; anyone else gets 403, and an unknown court, or a line that is not on this court, 404.\n\nAccess: scope `courts:write`; policy a manager of the court (court court_line.court_id of `path.line_id`, which must match `path.court_id`); cost 1.",
+                "operationId": "createCourtLineArtisan",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CourtId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/LineId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CourtArtisanInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The artisan was credited.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the new artisan.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CourtArtisanEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "courts:write",
+                "x-ork-policy": {
+                    "name": "court.manage",
+                    "court": {
+                        "fact": "court_line",
+                        "id": "path.line_id",
+                        "field": "court_id",
+                        "parent": "path.court_id"
+                    }
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Court/AddArtisan"
+                ],
+                "tags": [
+                    "Court lines"
+                ]
+            }
+        },
+        "/v2/courts/{court_id}/lines/{line_id}/artisans/{artisan_id}": {
+            "delete": {
+                "summary": "Remove an artisan credit from a court line",
+                "description": "Removes one artisan credit from the line. A complete court cannot be changed (409). Allowed for whoever manages courts there; anyone else gets 403, and an unknown court, a line that is not on this court, or an artisan credited on another line, 404.\n\nAccess: scope `courts:write`; policy a manager of the court (court court_artisan.court_id of `path.artisan_id`, which must match `path.court_id`); cost 1.",
+                "operationId": "deleteCourtLineArtisan",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CourtId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/LineId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/ArtisanId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The artisan credit was removed."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "courts:write",
+                "x-ork-policy": {
+                    "name": "court.manage",
+                    "court": {
+                        "fact": "court_artisan",
+                        "id": "path.artisan_id",
+                        "field": "court_id",
+                        "parent": "path.court_id"
+                    }
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Court/RemoveArtisan"
+                ],
+                "tags": [
+                    "Court lines"
                 ]
             }
         },
@@ -34542,6 +35856,66 @@
                 },
                 "type": "object"
             },
+            "CourtArtisanEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `CourtArtisan`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/CourtArtisan"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "CourtArtisanInput": {
+                "description": "An artisan to credit on a court line.",
+                "required": [
+                    "player_id"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "The artisan.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 7004
+                    },
+                    "contribution": {
+                        "description": "What the artisan made or did.",
+                        "type": "string",
+                        "default": "",
+                        "maxLength": 255,
+                        "example": "Calligraphy"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "player_id": 7004,
+                    "contribution": "Calligraphy"
+                },
+                "additionalProperties": false
+            },
             "CourtAttention": {
                 "description": "A court that needs recording: nothing recorded yet, or grants marked but never finalized.",
                 "properties": {
@@ -34708,6 +36082,70 @@
                         }
                     }
                 }
+            },
+            "CourtInput": {
+                "description": "A new court. Name exactly one of `park_id` and `kingdom_id`.",
+                "required": [
+                    "name"
+                ],
+                "properties": {
+                    "park_id": {
+                        "description": "Park that holds the court; its kingdom is filled in from the park. Give exactly one of `park_id` and `kingdom_id`.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 210
+                    },
+                    "kingdom_id": {
+                        "description": "Kingdom that holds the court, with no park. Give exactly one of `park_id` and `kingdom_id`.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 14
+                    },
+                    "name": {
+                        "description": "Court name (not only spaces).",
+                        "type": "string",
+                        "maxLength": 100,
+                        "minLength": 1,
+                        "pattern": "[^ \\t\\r\\n]",
+                        "example": "Midwinter Coronation Court"
+                    },
+                    "court_date": {
+                        "description": "Date the court is held. Leave it out for an undated court. The date is copied onto every award the court records, so it must be a real calendar date.",
+                        "type": "string",
+                        "format": "date",
+                        "example": "2026-12-20"
+                    },
+                    "occurrence_id": {
+                        "description": "The event occurrence the court belongs to. It must be an occurrence of an event of the court's kingdom that the caller may see.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 3301
+                    },
+                    "mode": {
+                        "description": "Planning mode: `plan` to prepare the agenda ahead, `run` to record it as it happens.",
+                        "type": "string",
+                        "default": "run",
+                        "enum": [
+                            "run",
+                            "plan"
+                        ],
+                        "example": "plan"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "kingdom_id": 14,
+                    "name": "Midwinter Coronation Court",
+                    "court_date": "2026-12-20",
+                    "mode": "plan"
+                },
+                "additionalProperties": false
             },
             "CourtLine": {
                 "description": "One planned or recorded award on a court agenda. Hidden recommendation text is withheld for a manager who may not see it.",
@@ -34986,6 +36424,105 @@
                 },
                 "type": "object"
             },
+            "CourtLineEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `CourtLine`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/CourtLine"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "CourtLineInput": {
+                "description": "A new line on a court agenda: one award for one recipient, with or without a recommendation behind it (a walk-on).",
+                "required": [
+                    "recipient_id",
+                    "kingdom_award_id"
+                ],
+                "properties": {
+                    "recipient_id": {
+                        "description": "The player who receives the award.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 7002
+                    },
+                    "kingdom_award_id": {
+                        "description": "The award to give. It must belong to the court's own kingdom (422 otherwise).",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 412
+                    },
+                    "rank": {
+                        "description": "Rank to give; 0 for an award that has no ranks.",
+                        "type": "integer",
+                        "default": 0,
+                        "maximum": 10,
+                        "minimum": 0,
+                        "example": 3
+                    },
+                    "recommendation_id": {
+                        "description": "The recommendation behind the line; leave it out for a walk-on. It must be about the recipient and one the caller may see (422 otherwise, with one answer for both so a hidden recommendation never shows). A recommendation already on the court (or the same honor already on it) is not added twice: that line is returned unchanged.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 6001
+                    },
+                    "pass_to_local": {
+                        "description": "Mark the line to be passed to the recipient's local park.",
+                        "type": "boolean",
+                        "default": false,
+                        "example": false
+                    },
+                    "notes": {
+                        "description": "Private planning notes.",
+                        "type": "string",
+                        "maxLength": 5000,
+                        "example": "Bring the green scroll."
+                    },
+                    "public_comment": {
+                        "description": "The citation to publish. It may not be the text of a Monarchy Only recommendation (422).",
+                        "type": "string",
+                        "maxLength": 2000,
+                        "example": "For service to the realm."
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "recipient_id": 7002,
+                    "kingdom_award_id": 412,
+                    "rank": 3,
+                    "recommendation_id": 6001,
+                    "public_comment": "For service to the realm."
+                },
+                "additionalProperties": false
+            },
             "CourtLineListEnvelope": {
                 "type": "object",
                 "description": "Envelope of a list of `CourtLine`.",
@@ -35050,6 +36587,198 @@
                     }
                 }
             },
+            "CourtLineOrderInput": {
+                "description": "The running order of a court, lines and notes together, top to bottom.",
+                "required": [
+                    "order"
+                ],
+                "properties": {
+                    "order": {
+                        "description": "Entries top to bottom. The listed entries take the positions 10, 20, 30 and so on in this order; a line or note you leave out keeps its place, so list every one you want ordered. A line that was already given never moves.",
+                        "type": "array",
+                        "items": {
+                            "required": [
+                                "type",
+                                "id"
+                            ],
+                            "properties": {
+                                "type": {
+                                    "description": "Whether `id` is a court line or a court note.",
+                                    "type": "string",
+                                    "enum": [
+                                        "line",
+                                        "note"
+                                    ],
+                                    "example": "line"
+                                },
+                                "id": {
+                                    "description": "The `line_id` or `court_note_id` of an entry on this court.",
+                                    "type": "integer",
+                                    "format": "int64",
+                                    "maximum": 4294967295,
+                                    "minimum": 1,
+                                    "example": 9101
+                                }
+                            },
+                            "type": "object",
+                            "additionalProperties": false
+                        },
+                        "maxItems": 1000,
+                        "minItems": 1,
+                        "example": [
+                            {
+                                "type": "note",
+                                "id": 301
+                            },
+                            {
+                                "type": "line",
+                                "id": 9102
+                            }
+                        ]
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "order": [
+                        {
+                            "type": "note",
+                            "id": 301
+                        },
+                        {
+                            "type": "line",
+                            "id": 9102
+                        },
+                        {
+                            "type": "line",
+                            "id": 9101
+                        }
+                    ]
+                },
+                "additionalProperties": false
+            },
+            "CourtLinePatchInput": {
+                "description": "Changes to a court line. Only the properties you send change; `null` clears a maker.",
+                "properties": {
+                    "notes": {
+                        "description": "Private planning notes; an empty string clears them.",
+                        "type": "string",
+                        "maxLength": 5000,
+                        "example": "Bring the green scroll."
+                    },
+                    "public_comment": {
+                        "description": "The citation to publish; an empty string clears it. It may not be the text of a Monarchy Only recommendation (422).",
+                        "type": "string",
+                        "maxLength": 2000,
+                        "example": "For service to the realm."
+                    },
+                    "public_comment_cleared": {
+                        "description": "True to record that the citation was deliberately cleared, so the line does not inherit its recommendation's reason when it is recorded; false to let it inherit again.",
+                        "type": "boolean",
+                        "example": false
+                    },
+                    "pass_to_local": {
+                        "description": "Mark the line to be passed to the recipient's local park.",
+                        "type": "boolean",
+                        "example": false
+                    },
+                    "scroll_maker_id": {
+                        "description": "The player making the scroll; null clears it.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 7004
+                    },
+                    "regalia_maker_id": {
+                        "description": "The player making the regalia; null clears it.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 7005
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "public_comment": "For tireless service to the realm.",
+                    "scroll_maker_id": 7004
+                },
+                "additionalProperties": false
+            },
+            "CourtLineStatusInput": {
+                "description": "A court line's status. A line is staged through the stage route and becomes given only when the court is finalized.",
+                "required": [
+                    "status"
+                ],
+                "properties": {
+                    "status": {
+                        "description": "`planned` and `announced` are the two planning states; `cancelled` takes the line off the agenda without deleting it.",
+                        "type": "string",
+                        "enum": [
+                            "planned",
+                            "announced",
+                            "cancelled"
+                        ],
+                        "example": "announced"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "status": "announced"
+                },
+                "additionalProperties": false
+            },
+            "CourtLineTrackingInput": {
+                "description": "How far the scroll or the regalia for a line has got.",
+                "required": [
+                    "status"
+                ],
+                "properties": {
+                    "status": {
+                        "description": "0 not started, 1 in progress, 2 done. The value is set exactly as given, so a retry is safe.",
+                        "type": "integer",
+                        "enum": [
+                            0,
+                            1,
+                            2
+                        ],
+                        "example": 2
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "status": 2
+                },
+                "additionalProperties": false
+            },
+            "CourtModeInput": {
+                "description": "The court's planning mode.",
+                "required": [
+                    "mode"
+                ],
+                "properties": {
+                    "mode": {
+                        "description": "`plan` to prepare the agenda ahead, `run` to record it as it happens.",
+                        "type": "string",
+                        "enum": [
+                            "run",
+                            "plan"
+                        ],
+                        "example": "run"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "mode": "run"
+                },
+                "additionalProperties": false
+            },
             "CourtNote": {
                 "description": "A free-text note on a court agenda, ordered with the lines by sort order.",
                 "properties": {
@@ -35084,6 +36813,77 @@
                 },
                 "type": "object"
             },
+            "CourtNoteEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `CourtNote`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/CourtNote"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "CourtNoteInput": {
+                "description": "A new note on a court agenda: an announcement or reminder that shares the running order with the lines but is never an award.",
+                "required": [
+                    "title"
+                ],
+                "properties": {
+                    "title": {
+                        "description": "Note title (not only spaces).",
+                        "type": "string",
+                        "maxLength": 150,
+                        "minLength": 1,
+                        "pattern": "[^ \\t\\r\\n]",
+                        "example": "Officer changeover"
+                    },
+                    "details": {
+                        "description": "Longer text under the title.",
+                        "type": "string",
+                        "default": "",
+                        "maxLength": 20000,
+                        "example": "Seat the incoming Regent."
+                    },
+                    "position": {
+                        "description": "Put the note before every other entry or after them all.",
+                        "type": "string",
+                        "default": "bottom",
+                        "enum": [
+                            "top",
+                            "bottom"
+                        ],
+                        "example": "bottom"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "title": "Officer changeover",
+                    "details": "Seat the incoming Regent.",
+                    "position": "bottom"
+                },
+                "additionalProperties": false
+            },
             "CourtNoteListEnvelope": {
                 "type": "object",
                 "description": "Envelope of a list of `CourtNote`.",
@@ -35098,6 +36898,170 @@
                         "description": "The `CourtNote` items of this page.",
                         "items": {
                             "$ref": "#/components/schemas/CourtNote"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "CourtNotePatchInput": {
+                "description": "Changes to a court note. Only the properties you send change.",
+                "properties": {
+                    "title": {
+                        "description": "Note title (not only spaces).",
+                        "type": "string",
+                        "maxLength": 150,
+                        "minLength": 1,
+                        "pattern": "[^ \\t\\r\\n]",
+                        "example": "Officer changeover"
+                    },
+                    "details": {
+                        "description": "Longer text under the title; an empty string clears it.",
+                        "type": "string",
+                        "maxLength": 20000,
+                        "example": "Seat the incoming Regent."
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "details": "Seat the incoming Regent and Prime Minister."
+                },
+                "additionalProperties": false
+            },
+            "CourtPatchInput": {
+                "description": "Changes to a court. Only the properties you send change; `null` clears `court_date`, `occurrence_id` and `recorder_id`.",
+                "properties": {
+                    "name": {
+                        "description": "Court name (not only spaces).",
+                        "type": "string",
+                        "maxLength": 100,
+                        "minLength": 1,
+                        "pattern": "[^ \\t\\r\\n]",
+                        "example": "Midwinter Coronation Court"
+                    },
+                    "court_date": {
+                        "description": "Date the court is held; null makes it undated. Must be a real calendar date.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-12-20"
+                    },
+                    "occurrence_id": {
+                        "description": "The event occurrence the court belongs to, of an event of the court's kingdom that the caller may see; null detaches it.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 3301
+                    },
+                    "recorder_id": {
+                        "description": "The player who records the court. They must be able to manage courts of this kingdom or park (an officer such as the Prime Minister, Monarch or Regent) and must not be a Legend; null clears it, and publishing the court fills it in again.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 7006
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "name": "Midwinter Coronation Court (moved)",
+                    "court_date": "2026-12-21"
+                },
+                "additionalProperties": false
+            },
+            "CourtPresence": {
+                "description": "A manager who is currently looking at a court.",
+                "properties": {
+                    "player_id": {
+                        "description": "The manager's player id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 7006,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "persona": {
+                        "description": "The manager's persona.",
+                        "type": "string",
+                        "example": "Sir Alaric",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "last_seen_at": {
+                        "description": "When the manager's last heartbeat arrived, in UTC.",
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-02T18:30:05Z",
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "CourtPresenceListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `CourtPresence`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `CourtPresence` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/CourtPresence"
                         }
                     },
                     "meta": {
@@ -35661,6 +37625,38 @@
                     }
                 },
                 "type": "object"
+            },
+            "CourtStatusInput": {
+                "description": "The court's workflow status. A court is completed only by finalizing it.",
+                "required": [
+                    "status"
+                ],
+                "properties": {
+                    "status": {
+                        "description": "`published` makes the court live for the managers who run it; `draft` returns it to planning.",
+                        "type": "string",
+                        "enum": [
+                            "draft",
+                            "published"
+                        ],
+                        "example": "published"
+                    },
+                    "mode": {
+                        "description": "Planning mode to set when publishing; without it the court keeps its current mode. Ignored when returning a court to draft.",
+                        "type": "string",
+                        "enum": [
+                            "run",
+                            "plan"
+                        ],
+                        "example": "plan"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "status": "published",
+                    "mode": "plan"
+                },
+                "additionalProperties": false
             },
             "CourtSummary": {
                 "description": "A court in a list: header and counts.",

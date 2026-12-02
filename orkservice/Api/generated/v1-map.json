@@ -125,6 +125,18 @@
     "CalendarItem/UpdateCalendarItem": [
         "updateCalendarItem"
     ],
+    "Court/AddArtisan": [
+        "createCourtLineArtisan"
+    ],
+    "Court/AddAward": [
+        "createCourtLine"
+    ],
+    "Court/AddNote": [
+        "createCourtNote"
+    ],
+    "Court/CreateCourt": [
+        "createCourt"
+    ],
     "Court/GetCourtAwards": [
         "getCourt",
         "listCourtLines"
@@ -153,6 +165,42 @@
     ],
     "Court/GetUnrecordedCourts": [
         "listUnrecordedCourts"
+    ],
+    "Court/MarkCourtPrinted": [
+        "markCourtPrinted"
+    ],
+    "Court/RemoveArtisan": [
+        "deleteCourtLineArtisan"
+    ],
+    "Court/RemoveAward": [
+        "deleteCourtLine"
+    ],
+    "Court/RemoveNote": [
+        "deleteCourtNote"
+    ],
+    "Court/ReorderAwards": [
+        "reorderCourtLines"
+    ],
+    "Court/SetAwardStatus": [
+        "setCourtLineStatus"
+    ],
+    "Court/SetCourtMode": [
+        "setCourtMode"
+    ],
+    "Court/UpdateAward": [
+        "updateCourtLine"
+    ],
+    "Court/UpdateAwardTrackingStatus": [
+        "setCourtLineTracking"
+    ],
+    "Court/UpdateCourt": [
+        "updateCourt"
+    ],
+    "Court/UpdateCourtStatus": [
+        "setCourtStatus"
+    ],
+    "Court/UpdateNote": [
+        "updateCourtNote"
     ],
     "EraPhoenice/GetDate": [
         "getEraPhoeniceDate"
