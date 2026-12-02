@@ -220,13 +220,17 @@ class ApiFacts extends Ork3
         ];
     }
 
-    /** kind: question|set|attempt -> kingdom_id (attempt also player_id, the owner). */
+    /**
+     * kind: question|set|attempt|open_attempt -> kingdom_id (attempt and open_attempt also player_id, the owner). An open attempt
+     * is a row of ork_qual_open_attempt (W-21, P3-44: its own id space, never a qual_attempt_id).
+     */
     public function qual_scope(string $kind, int $id): ?array
     {
         $sql = match ($kind) {
             'question' => 'SELECT kingdom_id FROM ' . DB_PREFIX . 'qual_question WHERE qual_question_id = :id',
             'set' => 'SELECT kingdom_id FROM ' . DB_PREFIX . 'qual_question_set WHERE qual_question_set_id = :id',
             'attempt' => 'SELECT kingdom_id, player_id FROM ' . DB_PREFIX . 'qual_attempt WHERE qual_attempt_id = :id',
+            'open_attempt' => 'SELECT kingdom_id, player_id FROM ' . DB_PREFIX . 'qual_open_attempt WHERE qual_open_attempt_id = :id',
             default => throw new \InvalidArgumentException('Unknown qual kind: ' . $kind),
         };
         $r = $this->fetch($sql, ['id' => $id]);
@@ -234,7 +238,7 @@ class ApiFacts extends Ork3
             return null;
         }
         $out = ['kingdom_id' => (int)$r['kingdom_id']];
-        if ($kind === 'attempt') {
+        if ($kind === 'attempt' || $kind === 'open_attempt') {
             $out['player_id'] = (int)$r['player_id'];
         }
         return $out;
