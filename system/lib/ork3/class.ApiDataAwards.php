@@ -243,6 +243,153 @@ class ApiDataAwards extends Ork3
         ];
     }
 
+    /**
+     * PATCH over Player::UpdateAward, which replaces rank, date, giver, note and place on every call (P3-11): the stored
+     * row is read through a bound query, the sent keys are laid over it, and the domain is called once. `note: null`
+     * clears the note. The place (park, kingdom, event) is one group: when any of its keys is sent, the place becomes
+     * exactly what was sent (a park's kingdom is derived from the park); otherwise the stored place is kept. Without
+     * If-Match the read-modify-write race is accepted.
+     *
+     * UpdateAward's unauthorized branch calls the undefined InvalidParamter() (a fatal \Error); the route policy proves
+     * the same authority first so it is unreachable, and an \Error is answered as status 1 (500) all the same.
+     *
+     * @param array<string,mixed> $changes validated PATCH body (rank, date, given_by_id, note, park_id, kingdom_id, event_id)
+     */
+    public function update_award(int $awards_id, array $changes, string $token): array
+    {
+        $cur = $this->award_raw($awards_id);
+        if ($cur === null) {
+            return ['Status' => -1, 'Error' => 'Not found', 'Detail' => null];
+        }
+        $givenBy = array_key_exists('given_by_id', $changes) ? (int)$changes['given_by_id'] : (int)$cur['given_by_id'];
+        if (array_key_exists('given_by_id', $changes) && !$this->player_exists($givenBy)) {
+            return self::invalid('given_by_id', 'No such player.');
+        }
+        $place = $this->place_of($changes, $cur);
+        if (isset($place['Status'])) {
+            return $place;
+        }
+
+        $request = [
+            'Token' => $token,
+            'AwardsId' => $awards_id,
+            'Rank' => array_key_exists('rank', $changes) ? (int)$changes['rank'] : (int)$cur['rank'],
+            'Date' => array_key_exists('date', $changes) ? (string)$changes['date'] : (string)$cur['date'],
+            'GivenById' => $givenBy,
+            'Note' => array_key_exists('note', $changes) ? (string)($changes['note'] ?? '') : (string)$cur['note'],
+            'ParkId' => $place['park_id'],
+            'KingdomId' => $place['kingdom_id'],
+            'EventId' => $place['event_id'],
+        ];
+        try {
+            $r = (new Player())->UpdateAward($request);
+        } catch (\Error $e) {
+            error_log('ApiDataAwards::update_award: UpdateAward failed for award ' . $awards_id . ': ' . $e->getMessage());
+            return ['Status' => 1, 'Error' => 'Processing error', 'Detail' => null];
+        }
+        return $this->after((array)$r, (int)$cur['mundane_id']);
+    }
+
+    /** Player::RemoveAward, which answers null on success (P3-06). */
+    public function remove_award(int $awards_id, string $token): array
+    {
+        $cur = $this->award_raw($awards_id);
+        if ($cur === null) {
+            return ['Status' => -1, 'Error' => 'Not found', 'Detail' => null];
+        }
+        $r = (new Player())->RemoveAward(['Token' => $token, 'AwardsId' => $awards_id]);
+        return $this->after($r === null ? ['Status' => 0, 'Error' => 'Success', 'Detail' => $awards_id] : (array)$r, (int)$cur['mundane_id']);
+    }
+
+    /** Player::RevokeAward: strips the award from its holder, with the reason. */
+    public function revoke_award(int $awards_id, string $revocation, string $token): array
+    {
+        $cur = $this->award_raw($awards_id);
+        if ($cur === null) {
+            return ['Status' => -1, 'Error' => 'Not found', 'Detail' => null];
+        }
+        $r = (new Player())->RevokeAward(['Token' => $token, 'AwardsId' => $awards_id, 'Revocation' => $revocation]);
+        return $this->after((array)$r, (int)$cur['mundane_id']);
+    }
+
+    /**
+     * Player::ReactivateAward for an award revoked from $player_id. A revoked award is held by nobody (mundane_id 0), so
+     * the `award_row` fact cannot tie it to the path player: this reads the row and answers -1 (404) unless it was
+     * stripped from that player, and 3 (409) for an award of theirs that is not revoked.
+     */
+    public function reactivate_award(int $awards_id, int $player_id, string $token): array
+    {
+        $cur = $this->award_raw($awards_id);
+        $stripped = $cur !== null && (int)$cur['revoked'] === 1 && (int)$cur['stripped_from'] === $player_id;
+        if (!$stripped) {
+            if ($cur !== null && (int)$cur['mundane_id'] === $player_id && $player_id > 0) {
+                return ['Status' => 3, 'Error' => 'Conflict', 'Detail' => 'That award is not currently revoked.'];
+            }
+            return ['Status' => -1, 'Error' => 'Not found', 'Detail' => null];
+        }
+        $r = (new Player())->ReactivateAward(['Token' => $token, 'AwardsId' => $awards_id]);
+        return $this->after((array)$r, $player_id);
+    }
+
+    /** A legacy flat result as the standard one; on success the player's profile caches are busted, as the website's model does. */
+    private function after(array $r, int $player_id): array
+    {
+        $status = isset($r['Status']) && !is_array($r['Status']) ? (int)$r['Status'] : 1;
+        if ($status === 0) {
+            (new Player())->bustPlayerProfileCaches($player_id);
+        }
+        return ['Status' => $status, 'Error' => (string)($r['Error'] ?? ''), 'Detail' => $r['Detail'] ?? null];
+    }
+
+    /**
+     * The place of an award after a PATCH: the stored one when no place key was sent, else exactly the sent one, checked
+     * (a park's kingdom is derived from the park). Returns a 422 result on an unknown park, kingdom or event.
+     *
+     * @return array{park_id:int,kingdom_id:int,event_id:int}|array{Status:int}
+     */
+    private function place_of(array $changes, array $cur): array
+    {
+        $keys = ['park_id', 'kingdom_id', 'event_id'];
+        if (array_intersect($keys, array_keys($changes)) === []) {
+            return ['park_id' => (int)$cur['at_park_id'], 'kingdom_id' => (int)$cur['at_kingdom_id'], 'event_id' => (int)$cur['at_event_id']];
+        }
+        $park = (int)($changes['park_id'] ?? 0);
+        $kingdom = (int)($changes['kingdom_id'] ?? 0);
+        $event = (int)($changes['event_id'] ?? 0);
+        if ($park > 0) {
+            $kingdom = $this->park_kingdom($park);
+            if ($kingdom <= 0) {
+                return self::invalid('park_id', 'No such park.');
+            }
+        } elseif ($kingdom > 0 && !$this->kingdom_exists($kingdom)) {
+            return self::invalid('kingdom_id', 'No such kingdom.');
+        }
+        if ($event > 0 && !$this->event_exists($event)) {
+            return self::invalid('event_id', 'No such event.');
+        }
+        return ['park_id' => $park, 'kingdom_id' => $kingdom, 'event_id' => $event];
+    }
+
+    /** The stored award columns, unmapped (no draft-event masking: a write must keep what is stored). */
+    private function award_raw(int $awards_id): ?array
+    {
+        if ($awards_id <= 0) {
+            return null;
+        }
+        $this->db->Clear();
+        $this->db->aid = $awards_id;
+        $rs = $this->db->DataSet(
+            'SELECT aw.awards_id, aw.mundane_id, aw.stripped_from, aw.revoked, aw.kingdomaward_id, aw.award_id, aw.rank, aw.date,'
+            . ' aw.given_by_id, aw.note, aw.custom_name, aw.at_park_id, aw.at_kingdom_id, aw.at_event_id, aw.by_whom_id'
+            . ' FROM ' . DB_PREFIX . 'awards aw WHERE aw.awards_id = :aid'
+        );
+        $this->assertOk($rs, 'award_raw');
+        if (!$rs || !$rs->Next()) {
+            return null;
+        }
+        return $rs->CurrentFieldSet();
+    }
+
     // ---- checks -------------------------------------------------------------------------------------------------
 
     /**

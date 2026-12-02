@@ -292,4 +292,139 @@ final class PlayerAwardsWriteTest extends ApiTestCase
         $this->assertNotSame([], $audit);
         $this->assertSame($this->w->officer, (int) $audit[0]['actor_mundane_id']);
     }
+
+    // ---- W-03.2: PATCH, DELETE, revocation PUT/DELETE -------------------------------------------------------------
+
+    private function send(string $method, string $path, int $actor, ?array $body = null): \Ork\Api\Kernel\Response
+    {
+        return $this->call($method, $path, ['key' => self::KEY, 'actor' => $actor] + ($body !== null ? ['body' => $body] : []));
+    }
+
+    private function seeded(int $player = 0, array $extra = []): int
+    {
+        return $this->w->award($player ?: $this->w->target, $this->w->ladder, '2025-06-10', 2, $extra + ['note' => 'Original note']);
+    }
+
+    public function testBoundaryCasesDispatch2(): void
+    {
+        $id = $this->seeded();
+        $path = ['player_id' => $this->w->target, 'player_award_id' => $id];
+        $this->assertBoundary('updatePlayerAward', $path, ['rank' => 3]);
+        $this->assertBoundary('deletePlayerAward', $path);
+        $this->assertBoundary('setPlayerAwardRevocation', $path, ['revocation' => 'Typo']);
+        $revoked = $this->w->award(0, $this->w->ladder, '2024-01-01', 1, ['stripped_from' => $this->w->target, 'revoked' => 1, 'revoked_at' => '2026-01-01', 'revocation' => 'x', 'revoked_by_id' => $this->w->officer]);
+        $this->assertBoundary('deletePlayerAwardRevocation', ['player_id' => $this->w->target, 'player_award_id' => $revoked]);
+        $row = $this->w->row('awards', 'awards_id', $id);
+        $this->assertSame(2, (int) $row['rank']);
+        $this->assertSame($this->w->target, (int) $row['mundane_id']);
+        $this->assertSame(0, (int) $this->w->row('awards', 'awards_id', $revoked)['mundane_id']);
+    }
+
+    public function testPatchChangesOnlyWhatIsSent(): void
+    {
+        $id = $this->seeded();
+        $base = "/v2/players/{$this->w->target}/awards/$id";
+        $r = $this->send('PATCH', $base, $this->w->officer, ['rank' => 5]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'PlayerAward');
+        $row = $this->w->row('awards', 'awards_id', $id);
+        $this->assertSame(5, (int) $row['rank']);
+        $this->assertSame('2025-06-10', $row['date']);
+        $this->assertSame('Original note', $row['note']);
+        $this->assertSame($this->w->giver, (int) $row['given_by_id']);
+        $this->assertSame($this->w->park, (int) $row['at_park_id']);
+        $this->assertSame($this->w->kingdom, (int) $row['at_kingdom_id']);
+        $this->assertSame(5, $this->json($r)['data']['rank']);
+
+        $r = $this->send('PATCH', $base, $this->w->officer, ['note' => null, 'date' => '2025-07-01', 'given_by_id' => $this->w->plain]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $row = $this->w->row('awards', 'awards_id', $id);
+        $this->assertSame('', $row['note']);
+        $this->assertSame('2025-07-01', $row['date']);
+        $this->assertSame($this->w->plain, (int) $row['given_by_id']);
+        $this->assertSame(5, (int) $row['rank'], 'kept');
+        $this->assertNull($this->json($r)['data']['note']);
+
+        // The place is one group.
+        $this->send('PATCH', $base, $this->w->officer, ['kingdom_id' => $this->w->principality]);
+        $row = $this->w->row('awards', 'awards_id', $id);
+        $this->assertSame([0, $this->w->principality, 0], [(int) $row['at_park_id'], (int) $row['at_kingdom_id'], (int) $row['at_event_id']]);
+        $event = $this->w->fx->insert('event', ['kingdom_id' => $this->w->kingdom, 'park_id' => $this->w->park, 'mundane_id' => $this->w->officer, 'unit_id' => 0, 'name' => "W03Evt{$this->w->tag}", 'status' => 'published']);
+        $r = $this->send('PATCH', $base, $this->w->officer, ['event_id' => $event]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $row = $this->w->row('awards', 'awards_id', $id);
+        $this->assertSame([0, 0, $event], [(int) $row['at_park_id'], (int) $row['at_kingdom_id'], (int) $row['at_event_id']]);
+        $this->assertSame($event, $this->json($r)['data']['event_id']);
+        $this->send('PATCH', $base, $this->w->officer, ['rank' => 6]);
+        $this->assertSame($event, (int) $this->w->row('awards', 'awards_id', $id)['at_event_id'], 'an untouched place is kept');
+    }
+
+    public function testPatchRefusals(): void
+    {
+        $id = $this->seeded();
+        $base = "/v2/players/{$this->w->target}/awards/$id";
+        $this->assertField($this->send('PATCH', $base, $this->w->officer, ['given_by_id' => 2147000000]), 'body.given_by_id');
+        $this->assertField($this->send('PATCH', $base, $this->w->officer, ['park_id' => $this->w->park, 'kingdom_id' => $this->w->kingdom]), 'body.kingdom_id');
+        $this->assertField($this->send('PATCH', $base, $this->w->officer, ['park_id' => 2147000000]), 'body.park_id');
+        $this->assertField($this->send('PATCH', $base, $this->w->officer, ['kingdom_award_id' => $this->w->custom]), 'body.kingdom_award_id');
+        foreach ([$this->w->farOfficer, $this->w->plain, $this->w->editOfficer] as $actor) {
+            $this->assertProblem($this->send('PATCH', $base, $actor, ['rank' => 9]), 403, 'forbidden');
+        }
+        $other = $this->seeded($this->w->plain);
+        $this->assertProblem($this->send('PATCH', "/v2/players/{$this->w->target}/awards/$other", $this->w->officer, ['rank' => 9]), 404, 'not_found');
+        $this->assertProblem($this->send('PATCH', "/v2/players/{$this->w->target}/awards/2147000000", $this->w->officer, ['rank' => 9]), 404, 'not_found');
+        $this->assertSame(2, (int) $this->w->row('awards', 'awards_id', $id)['rank']);
+        $this->assertSame(2, (int) $this->w->row('awards', 'awards_id', $other)['rank']);
+
+        // A Legend's awards: the domain refuses a park officer (403), a kingdom officer may.
+        $legendAward = $this->seeded($this->w->legend);
+        $path = "/v2/players/{$this->w->legend}/awards/$legendAward";
+        $this->assertProblem($this->send('PATCH', $path, $this->w->officer, ['rank' => 9]), 403, 'forbidden');
+        $this->assertSame(200, $this->send('PATCH', $path, $this->w->kingdomOfficer, ['rank' => 9])->status);
+    }
+
+    public function testDelete(): void
+    {
+        $id = $this->seeded();
+        $other = $this->seeded($this->w->plain);
+        $this->assertProblem($this->send('DELETE', "/v2/players/{$this->w->target}/awards/$other", $this->w->officer), 404, 'not_found');
+        $this->assertProblem($this->send('DELETE', "/v2/players/{$this->w->target}/awards/$id", $this->w->farOfficer), 403, 'forbidden');
+        $this->assertCount(1, $this->w->awardsOf($this->w->target));
+        $r = $this->send('DELETE', "/v2/players/{$this->w->target}/awards/$id", $this->w->officer);
+        $this->assertSame(204, $r->status, (string) $r->body);
+        $this->assertSame([], $this->w->awardsOf($this->w->target));
+        $this->assertCount(1, $this->w->awardsOf($this->w->plain));
+        $this->assertProblem($this->send('DELETE', "/v2/players/{$this->w->target}/awards/$id", $this->w->officer), 404, 'not_found');
+    }
+
+    public function testRevokeAndReactivate(): void
+    {
+        $id = $this->seeded();
+        $base = "/v2/players/{$this->w->target}/awards/$id/revocation";
+        $this->assertField($this->send('PUT', $base, $this->w->officer, ['revocation' => '   ']), 'body.revocation');
+        $this->assertField($this->send('PUT', $base, $this->w->officer, ['revocation' => str_repeat('x', 51)]), 'body.revocation');
+        $this->assertProblem($this->send('PUT', $base, $this->w->farOfficer, ['revocation' => 'No']), 403, 'forbidden');
+        $this->assertProblem($this->send('DELETE', $base, $this->w->officer), 409, 'conflict');
+
+        $r = $this->send('PUT', $base, $this->w->officer, ['revocation' => 'Entered for the wrong player.']);
+        $this->assertSame(204, $r->status, (string) $r->body);
+        $row = $this->w->row('awards', 'awards_id', $id);
+        $this->assertSame([0, $this->w->target, 1, 'Entered for the wrong player.', $this->w->officer], [(int) $row['mundane_id'], (int) $row['stripped_from'], (int) $row['revoked'], $row['revocation'], (int) $row['revoked_by_id']]);
+        $list = $this->json($this->call('GET', "/v2/players/{$this->w->target}/awards", ['key' => self::KEY]))['data'];
+        $this->assertNotContains($id, array_column($list, 'player_award_id'));
+        // Revoked, it is no longer the player's: a second revoke is 404.
+        $this->assertProblem($this->send('PUT', $base, $this->w->officer, ['revocation' => 'Again']), 404, 'not_found');
+
+        // Reactivation: only for the player it was stripped from, by an officer over them.
+        $this->assertProblem($this->send('DELETE', "/v2/players/{$this->w->plain}/awards/$id/revocation", $this->w->officer), 404, 'not_found');
+        $this->assertProblem($this->send('DELETE', $base, $this->w->farOfficer), 403, 'forbidden');
+        $this->assertSame(0, (int) $this->w->row('awards', 'awards_id', $id)['mundane_id']);
+        $r = $this->send('DELETE', $base, $this->w->officer);
+        $this->assertSame(204, $r->status, (string) $r->body);
+        $row = $this->w->row('awards', 'awards_id', $id);
+        $this->assertSame([$this->w->target, 0, 0, ''], [(int) $row['mundane_id'], (int) $row['stripped_from'], (int) $row['revoked'], $row['revocation']]);
+        $this->assertNull($row['revoked_at']);
+        $list = $this->json($this->call('GET', "/v2/players/{$this->w->target}/awards", ['key' => self::KEY]))['data'];
+        $this->assertContains($id, array_column($list, 'player_award_id'));
+    }
 }

@@ -28,6 +28,12 @@ use Ork\Api\V2\Support\PlayerAwardMapping;
 final class PlayerAwardsWriteResource
 {
     private const OFFICER_CREATE = ['name' => 'player.officer', 'player' => 'path.player_id', 'role' => 'create'];
+    /** An award id under the path player: 404 unless the award row is held by that player (P3 item 7). */
+    private const AWARD_CREATE = [
+        'name' => 'player.officer',
+        'player' => ['fact' => 'award_row', 'id' => 'path.player_award_id', 'field' => 'player_id', 'parent' => 'path.player_id'],
+        'role' => 'create',
+    ];
 
     #[OA\Post(
         path: '/v2/players/{player_id}/awards',
@@ -80,9 +86,7 @@ final class PlayerAwardsWriteResource
     {
         $playerId = $request->params['player_id'];
         $in = $request->input['body'];
-        if (isset($in['park_id'], $in['kingdom_id'])) {
-            throw self::fieldProblem('kingdom_id', 'conflict', 'Give park_id or kingdom_id, not both: a park\'s kingdom is taken from the park.');
-        }
+        self::onePlace($in);
         $recId = (int) ($in['recommendation_id'] ?? 0);
         if (isset($in['court_action']) && $recId <= 0) {
             throw self::fieldProblem('court_action', 'invalid', 'court_action applies only to a grant from a recommendation (recommendation_id).');
@@ -117,6 +121,65 @@ final class PlayerAwardsWriteResource
         ], 'PlayerAwardGrant', "/api/v2/players/$playerId/awards/$awardId", Subject::player($playerId));
     }
 
+    #[OA\Patch(
+        path: '/v2/players/{player_id}/awards/{player_award_id}',
+        operationId: 'updatePlayerAward',
+        summary: 'Change an award record',
+        description: 'Changes the properties sent and leaves the others as they are (`note: null` clears the note); returns the record. '
+            . 'The place is one group: sending `park_id`, `kingdom_id` or `event_id` replaces the whole place with what was sent, and an '
+            . 'award at an event keeps only the event. The award itself is not changed here. Only officers with create authority over the '
+            . 'player\'s home park (or its kingdom) and ORK admins may call this; a Legend\'s awards only kingdom officers and admins (403). '
+            . 'An award id that is not this player\'s is 404. Two concurrent changes to the same record: the last one wins.',
+        tags: ['Players'],
+        security: [['orkKey' => [], 'bearer' => []]],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId'), new OA\Parameter(ref: '#/components/parameters/PlayerAwardId')],
+        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/AwardUpdateInput')),
+        responses: [
+            new OA\Response(response: 200, description: 'The changed award record.', content: new OA\JsonContent(ref: '#/components/schemas/PlayerAwardEnvelope')),
+            new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
+            new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
+            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
+            new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
+            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+        ],
+        x: ['ork-scope' => 'awards:write', 'ork-policy' => self::AWARD_CREATE, 'ork-cost' => 1, 'ork-replaces' => ['Player/UpdateAward']]
+    )]
+    public function update(Request $request, Context $ctx): Result
+    {
+        $playerId = $request->params['player_id'];
+        $awardId = $request->params['player_award_id'];
+        $in = $request->input['body'];
+        self::onePlace($in);
+        self::unwrap($ctx->domain(\ApiDataAwards::class)->update_award($awardId, $in, $ctx->token()));
+        return Result::ok(PlayerAwardMapping::mapAward(self::row($ctx, $awardId)), 'PlayerAward', Subject::player($playerId));
+    }
+
+    #[OA\Delete(
+        path: '/v2/players/{player_id}/awards/{player_award_id}',
+        operationId: 'deletePlayerAward',
+        summary: 'Delete an award record',
+        description: 'Deletes the award record outright (recorded in the ORK audit trail with its content). To take an award away from a '
+            . 'player and keep the record, revoke it instead. Only officers with create authority over the player\'s home park (or its '
+            . 'kingdom) and ORK admins may call this; a Legend\'s awards only kingdom officers and admins (403). An award id that is not '
+            . 'this player\'s is 404.',
+        tags: ['Players'],
+        security: [['orkKey' => [], 'bearer' => []]],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId'), new OA\Parameter(ref: '#/components/parameters/PlayerAwardId')],
+        responses: [
+            new OA\Response(response: 204, description: 'The award record was deleted.'),
+            new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
+            new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
+            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
+            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+        ],
+        x: ['ork-scope' => 'awards:write', 'ork-policy' => self::AWARD_CREATE, 'ork-cost' => 1, 'ork-replaces' => ['Player/RemoveAward']]
+    )]
+    public function delete(Request $request, Context $ctx): Result
+    {
+        self::unwrap($ctx->domain(\ApiDataAwards::class)->remove_award($request->params['player_award_id'], $ctx->token()));
+        return Result::noContent();
+    }
+
     /**
      * An ApiDataAwards result as a DomainResult, or the Problem it stands for. A 422 that names its input becomes a
      * field error on `body.<field>`; everything else maps through the standard flat vocabulary (3 -> 409, 5 -> 403).
@@ -127,6 +190,14 @@ final class PlayerAwardsWriteResource
             throw self::fieldProblem((string) $r['Field'], 'invalid', DomainResult::sanitise((string) ($r['Detail'] ?? '')));
         }
         return DomainResult::flat($r)->orThrow();
+    }
+
+    /** park_id and kingdom_id are alternatives (P3 item 7): a park's kingdom is derived from the park. */
+    private static function onePlace(array $in): void
+    {
+        if (isset($in['park_id'], $in['kingdom_id'])) {
+            throw self::fieldProblem('kingdom_id', 'conflict', 'Give park_id or kingdom_id, not both: a park\'s kingdom is taken from the park.');
+        }
     }
 
     /** The award row, re-read after the write through a bound query (P3-14). */
