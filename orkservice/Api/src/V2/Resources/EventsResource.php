@@ -7,7 +7,6 @@ namespace Ork\Api\V2\Resources;
 use OpenApi\Attributes as OA;
 use Ork\Api\Kernel\Context;
 use Ork\Api\Kernel\Cursor;
-use Ork\Api\Kernel\DomainResult;
 use Ork\Api\Kernel\ErrorCodes;
 use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
@@ -98,26 +97,8 @@ final class EventsResource
     {
         $eventId = $request->params['event_id'];
         EventVisibility::visibleEvent($ctx, $eventId);
-        // GetEvent: ['Status' => Success(), 'Name', 'HeraldryUrl' => ['Url' => ...], ...]; NESTED status.
-        $e = DomainResult::nested($ctx->domain(\Event::class)->GetEvent(['EventId' => $eventId]))->orThrow()->payload();
-        $row = $ctx->domain(\ApiDataEvents::class)->event_rows([$eventId])[$eventId] ?? null;
-        if (!is_array($row)) {
-            throw new Problem(404, ErrorCodes::NOT_FOUND, 'Event not found');
-        }
-        $heraldry = (int) ($e['HasHeraldry'] ?? 0) === 1 ? M::text($e['HeraldryUrl']['Url'] ?? null) : null;
 
-        return Result::ok([
-            'event_id' => $eventId,
-            'name' => (string) $row['name'],
-            'kingdom_id' => M::id($row['kingdom_id'] ?? null),
-            'kingdom_name' => M::text($row['kingdom_name'] ?? null),
-            'park_id' => M::id($row['park_id'] ?? null),
-            'park_name' => M::text($row['park_name'] ?? null),
-            'unit_id' => M::id($row['unit_id'] ?? null),
-            'unit_name' => M::text($row['unit_name'] ?? null),
-            'heraldry_url' => $heraldry,
-            'creator_player_id' => M::id($row['mundane_id'] ?? null),
-        ], 'Event', Subject::event($eventId));
+        return Result::ok(M::event($ctx, $eventId), 'Event', Subject::event($eventId));
     }
 
     #[OA\Get(

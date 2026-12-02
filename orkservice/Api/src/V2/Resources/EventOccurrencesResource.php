@@ -13,7 +13,6 @@ use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\EventMapping as M;
-use Ork\Api\V2\Support\EventPageData;
 use Ork\Api\V2\Support\EventVisibility;
 
 /**
@@ -57,7 +56,7 @@ final class EventOccurrencesResource
         // checked above, so that is an empty list). `Current => 0` always: the key is read unguarded (P2-30).
         $r = DomainResult::nested($ctx->domain(\Event::class)->GetEventDetails(['EventId' => $eventId, 'Current' => 0]));
         $rows = $r->isOk() ? (array) ($r->payload()['CalendarEventDetails'] ?? []) : self::emptyOnNoRows($r);
-        $items = array_map(M::occurrence(...), $rows);
+        $items = array_map(M::occurrence(...), M::withEventTypes($ctx, $rows));
         // Latest start first, then newest id (the domain's own ORDER BY is not applied by its yapo find()).
         usort($items, static fn (array $a, array $b): int => [(string) $b['start'], $b['occurrence_id']] <=> [(string) $a['start'], $a['occurrence_id']]);
         return Result::collection(array_slice($items, 0, self::MAX_OCCURRENCES), 'EventOccurrence', null, null, ['count' => count($items)]);
@@ -118,35 +117,8 @@ final class EventOccurrencesResource
         $eventId = $request->params['event_id'];
         $occurrenceId = $request->params['occurrence_id'];
         EventVisibility::visibleOccurrence($ctx, $occurrenceId, $eventId);
-        $page = EventPageData::get($ctx, $eventId, $occurrenceId);
-        $event = $ctx->domain(\ApiDataEvents::class)->event_rows([$eventId])[$eventId] ?? null;
-        if (!is_array($event)) {
-            throw new Problem(404, ErrorCodes::NOT_FOUND, 'Occurrence not found');
-        }
-        $atPark = is_array($page['AtPark'] ?? null) ? $page['AtPark'] : [];
 
-        return Result::ok([
-            'event' => M::summary($event),
-            'occurrence' => $this->occurrenceRow($ctx, $occurrenceId),
-            'occurrence_count' => (int) ($page['CalendarDetailCount'] ?? 1),
-            'venue_name' => M::text($atPark['Name'] ?? null),
-            'venue_address' => M::text($atPark['Address'] ?? null),
-            'venue_city' => M::text($atPark['City'] ?? null),
-            'venue_province' => M::text($atPark['Province'] ?? null),
-            'venue_postal_code' => M::text($atPark['PostalCode'] ?? null),
-            'venue_location' => M::text($atPark['Location'] ?? null),
-            'fees' => array_map(static fn (array $f): array => [
-                'admission_type' => (string) ($f['AdmissionType'] ?? ''),
-                'cost' => (float) ($f['Cost'] ?? 0),
-            ], (array) ($page['EventFees'] ?? [])),
-            'links' => array_map(static fn (array $l): array => [
-                'title' => (string) ($l['Title'] ?? ''),
-                'url' => (string) ($l['Url'] ?? ''),
-                'icon' => M::text($l['Icon'] ?? null),
-            ], (array) ($page['ExternalLinks'] ?? [])),
-            'staff' => array_map(M::staff(...), (array) ($page['StaffList'] ?? [])),
-            'schedule' => array_map(M::scheduleItem(...), (array) ($page['ScheduleList'] ?? [])),
-        ], 'EventOccurrenceDetail', Subject::event($eventId));
+        return Result::ok(M::occurrenceDetail($ctx, $eventId, $occurrenceId), 'EventOccurrenceDetail', Subject::event($eventId));
     }
 
     #[OA\Get(
@@ -297,15 +269,10 @@ final class EventOccurrencesResource
 
     // ---- helpers ------------------------------------------------------------------------------------------------
 
-    /** One occurrence through GetEventDetail (NESTED status); the caller has already proved it exists and is visible. */
+    /** One occurrence (EventMapping::occurrenceRow); the caller has already proved it exists and is visible. */
     private function occurrenceRow(Context $ctx, int $occurrenceId): array
     {
-        $r = DomainResult::nested($ctx->domain(\Event::class)->GetEventDetail(['EventCalendarDetailId' => $occurrenceId]));
-        $row = $r->isOk() ? ($r->payload()['CalendarEventDetails'][0] ?? null) : null;
-        if (!is_array($row)) {
-            throw new Problem(404, ErrorCodes::NOT_FOUND, 'Occurrence not found');
-        }
-        return M::occurrence($row);
+        return M::occurrenceRow($ctx, $occurrenceId);
     }
 
     /** A failed domain list read: status 4 (InvalidParameter, "no rows") is an empty list, anything else throws. */
