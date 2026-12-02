@@ -39,6 +39,8 @@ final class Limits
     public const EXPLORER_PER_ACTOR_DAY = 300; // population and awards explorers, query and export share it
     public const DISTANCE_MATRIX_PER_ACTOR_DAY = 50;
     public const WEATHER_ARCHIVE_PER_ACTOR_DAY = 50;
+    /** `GET /geocode` lookups per actor per day (W-23, P3-08); the site-wide upstream cap is ORK_API_GEOCODE_DAILY_GLOBAL. */
+    public const GEOCODE_PER_ACTOR_DAY = 20;
 
     public const MINUTE_TTL = 120;
     public const DAY_TTL = 172800;

@@ -36,7 +36,9 @@ final class BodyLimits implements Middleware
             throw new Problem(413, ErrorCodes::PAYLOAD_TOO_LARGE, 'Payload too large', 'The request body exceeds the limit of ' . $max . ' bytes for this operation.');
         }
 
-        $hasBody = $request->rawBody !== '' || $request->files !== [];
+        // the same test as BodyCap: a multipart POST arrives with rawBody '' (PHP parsed it), so its declared size,
+        // files or form fields are what show a body is present (W-00.1 review I2)
+        $hasBody = $size > 0 || $request->rawBody !== '' || $request->files !== [] || $request->form !== [];
         if (!$hasBody) {
             return $next($request);
         }

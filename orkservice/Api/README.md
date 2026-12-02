@@ -11,7 +11,7 @@ the design is under `docs/api-v2/plan/`. This file is the step-by-step.
 |---|---|
 | `src/V2/Resources/<Family>Resource.php` | Handlers: `public function name(Request $request, Context $ctx): Result`, each with its attributes. Input mapping, domain calls, output mapping. No SQL |
 | `src/V2/Schemas/<Name>.php` | Schema classes: attributes only |
-| `src/V2/OpenApi.php` | Tags, security schemes, shared path/query parameters and shared problem responses. Complete; you do not edit it |
+| `src/V2/OpenApi.php` | Tags, security schemes, shared path/query parameters and shared problem responses. Owned by W-00 in Phase 3; family tasks do not edit it |
 | `src/Kernel`, `src/Policy`, `src/Auth`, ... | The runtime (request, middleware, policies, presenter). Do not change a public signature |
 | `generated/`, `spec/` | Build output: `routes.v2.php`, `schemas.v2.php`, `v1-map.json`, `openapi.v2.json`. Never hand-edited |
 | `system/lib/ork3/class.ApiData<Family>.php` | The only place new SQL for a family may live |
@@ -211,6 +211,70 @@ Both are static and pure of side effects other than the 404.
 `Exists` answers existence, not visibility. A route whose object can be hidden from the caller (a draft event for a
 single-event read) uses `EventVisibility::visibleEvent` and the policy layer. `publishedEvent` is the viewer-independent
 form for aggregate and cached reports: a draft is 404 for every caller.
+
+## Write helpers (`src/V2/Support/WriteSupport.php`) and write-route rules (Phase 3)
+
+Every write route uses these; never a private copy (standard section 4, P3-08). All are static, take the validated
+body or the `Request`, and either return or throw the `Problem` shown. Field names in `errors` are `body.<name>` /
+`query.<name>`.
+
+| Method | Returns | Refusal |
+|---|---|---|
+| `WriteSupport::exactlyOne(array $body, array $keys): string` | the one key sent (non-null) | none sent: 422 `required` on the first key; several: 422 `conflict` on the second sent key, in `$keys` order |
+| `WriteSupport::bothOrNeither(array $body, array $keys): bool` | true when the whole pair was sent, false when none (M-7 pairs: `grantor_type`/`grantor_id`, `scope_type`/`scope_id`) | half a pair: 422 `required` on the missing key |
+| `WriteSupport::requireConfirm(Request $r): void` | | the validated query lacks `confirm=true`: 422 `required` on `query.confirm`. Declare the shared parameter `#/components/parameters/Confirm` (P3-17) |
+| `WriteSupport::ifMatch(Request $r, string $currentEtag): void` | | missing `If-Match`: 428; stale or weak: 412 `stale_resource`. Strong comparison; `$currentEtag` quoted or bare; `*` matches a row that has a tag. Call it with the tag read immediately before the write (P3-16) |
+| `WriteSupport::parseRv(string $tag): ?int` | n of `"rv-<n>"` (quotes optional) | null for anything else, a weak tag or a list |
+| `WriteSupport::parseQuotedTime(string $tag): ?string` | `Y-m-d H:i:s` of a schedule item tag (`T` form accepted) | null unless a real date and time |
+| `WriteSupport::fieldTiers(array $body, array $tierMap, callable $holds): void` | | `x-ork-writable`: every body key must be in `$tierMap` (else `LogicException`, a handler bug); a tier of `null` means the route policy is enough; `$holds(string $tier): bool` is asked once per tier and only `true` holds it; the first field in `$tierMap` order above the caller is 403 `forbidden` naming it. A `null` value counts as sent |
+
+Rules the policy layer applies to every write (W-00.2); a handler does nothing to get them:
+
+- **Admin-only authority on writes (P3-22, U-P3-2).** On any method but GET and HEAD (except the read-only POSTs
+  below), authority that rests only on the global-admin grant needs `admin:write` among the key's effective scopes, so it needs a secret key whose owner is an
+  ORK admin (a publishable or acting key never holds it). Otherwise the answer is 403 `insufficient_scope`. An admin
+  who also holds a real grant on the scope passes as before; reads are unchanged; non-admins are unaffected.
+  `PolicyEngine::enforce` calls `PolicySupport::beginRequest` first: for such a request the global-admin grant is
+  masked for the rest of the request, in `PolicySupport::gate`/`isAdmin` (answered by `ApiFacts::scoped_authority`,
+  HasAuthority without the admin short-circuit) **and** in `\Ork3::$Lib->authorization`, `->authorizationgate` and what
+  `$ctx->domain(\Authorization::class)` / `(\AuthorizationGate::class)` return, so the handler's domain call sees the
+  same thing. Never build your own `new \Authorization()` in `src/V2` (`AdminMaskGuardTest` fails). On a `domain`
+  route the refusal therefore comes from the domain (its own 403). Only the **actor's** global grant is masked:
+  every check about another player (a target admin in "Only an Admin may update an Admin", `Legend::holdsRoleBeyond`)
+  sees the real grants. An admin who also holds a real grant passes the policy, but on a write without `admin:write`
+  they also lose the domain-level admin extras for the whole request: the admin tier (`Context::tierFor` caps them at
+  officer where they hold a grant), the design keys an admin may set on another player, draft visibility as an admin,
+  and any domain branch that asks `HasAuthority(actor, 'admin', …)`. They act exactly as the officer their grants make
+  them. Note `Player::UpdatePlayer` `die()`s when a non-admin updates an admin; W-01 must refuse that case before the
+  call. Test with an
+  admin who holds no grant over the fixture: a publishable key is 403 `insufficient_scope`, a secret key owned by an
+  admin with `admin:write` passes (`tests/Integration/Api/AdminWriteGateTest.php` shows the key shapes).
+- **Read-only POSTs are reads.** `PolicySupport::READ_ONLY_OPERATIONS` lists, by operation id with the reason, the
+  operations that use POST only to carry a large body and change nothing: `createMyAuthorizationCheck`,
+  `queryReportsPopulation`, `createReportsPopulationExport`, `queryReportsAwards`. They are never masked, so an admin
+  reads through them exactly as through a GET. Every other non-GET operation is a write, including one you add. A new
+  read-only POST goes on the list only by deliberate decision, in the same PR, with its reason; it must be a POST with
+  no idempotency and policy `authenticated` (`AdminMaskGuardTest` fails otherwise). Never list an operation that
+  writes a row, even "only" a session or a cache entry.
+- **Draft events (P3-04).** `event` and `org` with type `event`, `event.cap` and `attendance.scope` on an event or
+  occurrence answer 404 to a refused caller of a draft they may not see (`EventDraftRule`). Handler-level parts stay in
+  the handler: the self RSVP routes call `EventVisibility::visibleOccurrence` (404); `POST /events` with `copy_from`
+  calls `EventVisibility::visibleEvent` on the source (404).
+- **Fact kinds added (P3-05).** `bonus_granter` (`kingdom_id`, `player_id`; `DELETE …/bonus-credit-granters/{granter_id}`
+  with `parent: path.kingdom_id`), and `court_artisan` now also carries `line_id`. A nested reference proves a
+  grandchild: `['fact' => 'court_line', 'id' => ['fact' => 'court_artisan', 'id' => 'path.artisan_id', 'field' =>
+  'line_id', 'parent' => 'path.line_id'], 'field' => 'court_id', 'parent' => 'path.court_id']` is 404 for an artisan
+  of another line or a line of another court, read only after the policy allows.
+- **One status vocabulary (P3-06).** `orThrow()` only on a standard result; the four non-standard families and every
+  method that answers `null`, `[]`, `void` or `true` go through the task's `ApiData*` wrapper (0; -1 → 404; 3 → 409;
+  4 → 422; 5 → 403), which reads back what the website reads back.
+- **No memcached flush from a route a non-admin can reach (P3-09).** The limiter, semaphores and result cache share the
+  store, so a flush resets every login throttle. Kingdom configuration writes go through
+  `ApiDataKingdoms::set_configuration` (per key, that kingdom's keys only); admin-only routes keep the domain flush and
+  say so in their description.
+- **Shared spec pieces (P3-07).** Path parameter `QualOpenAttemptId` (`qual_open_attempt_id`), query parameter
+  `Confirm`, and the tag rules for the new roots are in `OpenApi.php` (its comment lists them). `Media` and `Account`
+  are gone; media writes take the entity's tag. `Limits::GEOCODE_PER_ACTOR_DAY` (20) is W-23's per-actor cap.
 
 ## Tooling installs
 

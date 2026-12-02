@@ -6,6 +6,7 @@ namespace Ork\Api\Kernel\Middleware;
 
 use Ork\Api\Kernel\ErrorCodes;
 use Ork\Api\Kernel\Middleware as MiddlewareContract;
+use Ork\Api\Kernel\Multipart;
 use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Response;
@@ -119,12 +120,20 @@ final class Idempotency implements MiddlewareContract
         return $response;
     }
 
-    /** SHA-256 over method, matched path and the canonical body (raw bytes for multipart). */
+    /**
+     * SHA-256 over method, matched path and the canonical body.
+     *
+     * JSON: the validated body with sorted keys. Multipart (W-00.1, P3-02): the sorted field names and values and
+     * the sha256 of each file part's bytes, so the hash ignores the boundary, part order and the client's
+     * filename and part type, and is the same whether PHP parsed a POST (`$form`/`$files`, `rawBody` is '') or
+     * `Multipart` parses a PUT/PATCH body. A raw body `Multipart` refuses hashes as its bytes (the handler
+     * refuses it anyway).
+     */
     public function requestHash(Request $request): string
     {
         $contentType = strtolower((string) ($request->header('content-type') ?? ''));
         if (strncmp($contentType, 'multipart/', 10) === 0) {
-            $body = $request->rawBody;
+            $body = self::multipartCanonical($request, $contentType);
         } else {
             $body = json_encode(
                 self::canonical($request->input['body'] ?? []),
@@ -132,6 +141,60 @@ final class Idempotency implements MiddlewareContract
             );
         }
         return hash('sha256', $request->method . "\n" . $request->path . "\n" . $body);
+    }
+
+    private static function multipartCanonical(Request $request, string $contentType): string
+    {
+        $fields = [];
+        $files = [];
+        if ($request->rawBody !== '') {
+            try {
+                $parts = Multipart::parse($contentType, $request->rawBody);
+            } catch (Problem $e) {
+                return 'raw:' . hash('sha256', $request->rawBody);
+            }
+            foreach ($parts as $part) {
+                if (!$part['is_file']) { // a file part carries `filename` or `filename*` (Multipart)
+                    $fields[$part['name']] = $part['body'];
+                } else {
+                    $files[$part['name']] = hash('sha256', $part['body']);
+                }
+            }
+        } else {
+            $fields = $request->form;
+            foreach ($request->files as $name => $file) {
+                $files[(string) $name] = self::uploadedFileDigest($file);
+            }
+        }
+        ksort($files, SORT_STRING);
+        // serialize(), not json_encode(): binary-safe, so field values that are not valid UTF-8 never collide
+        return 'multipart:' . serialize(['fields' => self::canonical($fields), 'files' => $files]);
+    }
+
+    /** sha256 of one `$_FILES` entry's bytes (recursing into `name[]` arrays); the upload error code otherwise. */
+    private static function uploadedFileDigest(mixed $file): mixed
+    {
+        if (!is_array($file)) {
+            return 'invalid';
+        }
+        $tmp = $file['tmp_name'] ?? null;
+        if (is_array($tmp)) {
+            $out = [];
+            foreach ($tmp as $i => $_) {
+                $out[(string) $i] = self::uploadedFileDigest([
+                    'tmp_name' => $tmp[$i],
+                    'error' => is_array($file['error'] ?? null) ? ($file['error'][$i] ?? null) : null,
+                ]);
+            }
+            ksort($out, SORT_STRING);
+            return $out;
+        }
+        $error = (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE);
+        if ($error !== UPLOAD_ERR_OK || !is_string($tmp) || $tmp === '' || !is_file($tmp)) {
+            return 'error:' . $error;
+        }
+        $digest = hash_file('sha256', $tmp);
+        return $digest === false ? 'error:unreadable' : $digest;
     }
 
     /** Sorts the keys of every associative array, recursively; lists keep their order. */

@@ -23,7 +23,7 @@ final class ContractTest extends TestCase
         $a = self::A;
         $p = self::P;
         return [
-            [$k . 'Request', '__construct', false, 'string method, string path, array query, array headers, string rawBody, array files, string clientIp, string requestId', ''],
+            [$k . 'Request', '__construct', false, 'string method, string path, array query, array headers, string rawBody, array files, string clientIp, string requestId, array form', ''], // form: W-00.1 (P3-02)
             [$k . 'Request', 'fromGlobals', true, '', 'self'],
             [$k . 'Request', 'header', false, 'string name', '?string'],
             [$k . 'Response', '__construct', false, 'int status, array headers, ?string body', ''],

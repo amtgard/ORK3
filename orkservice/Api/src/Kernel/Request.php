@@ -29,11 +29,23 @@ final class Request
         public readonly string $rawBody,
         public readonly array $files,
         public readonly string $clientIp,
-        public readonly string $requestId
+        public readonly string $requestId,
+        /**
+         * Form fields of a multipart/form-data POST, as PHP parsed them into `$_POST` (W-00.1, P3-02); `[]` for
+         * any other request. A PUT/PATCH multipart body is never parsed by PHP: it stays in `$rawBody`, and
+         * `V2\Support\UploadReader` (through `Multipart`) is the only reader of either form.
+         */
+        public readonly array $form = []
     ) {
     }
 
     private const CREDENTIAL_QUERY_NAMES = ['token', 'Token', 'key', 'x-ork-key'];
+
+    /**
+     * The most of `php://input` ever read: one byte over `BodyCap::MAX_BYTES`, so an oversize body (chunked, or
+     * with a lying Content-Length) is still refused with 413 by `BodyCap` without being held whole in memory.
+     */
+    public const RAW_BODY_READ_LIMIT = Middleware\BodyCap::MAX_BYTES + 1;
 
     /**
      * Builds the request from PHP globals. Never throws and never answers: credential-like
@@ -84,7 +96,7 @@ final class Request
 
         $method = isset($server['REQUEST_METHOD']) && is_string($server['REQUEST_METHOD'])
             ? strtoupper($server['REQUEST_METHOD']) : 'GET';
-        $raw = file_get_contents('php://input');
+        $raw = file_get_contents('php://input', false, null, 0, self::RAW_BODY_READ_LIMIT);
         $ip = isset($server['REMOTE_ADDR']) && is_string($server['REMOTE_ADDR']) ? $server['REMOTE_ADDR'] : '';
 
         $request = new self(
@@ -95,7 +107,8 @@ final class Request
             $raw === false ? '' : $raw,
             is_array($_FILES) ? $_FILES : [],
             $ip,
-            self::newRequestId()
+            self::newRequestId(),
+            is_array($_POST) && Multipart::isFormData($headers['content-type'] ?? '') ? $_POST : []
         );
         $request->queryCredentials = $credentials;
         return $request;

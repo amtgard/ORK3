@@ -644,9 +644,11 @@ final class CompilerTest extends TestCase
         $this->assertSame(OpenApi::VERSION, $spec['info']['version']);
         $this->assertSame([['url' => 'https://ork.amtgard.com/api', 'description' => $spec['servers'][0]['description']]], $spec['servers']);
         $this->assertSame([
-            'Meta', 'Reference', 'Sessions', 'Me', 'Account', 'Players', 'Kingdoms', 'Parks',
-            'Units', 'Events', 'Calendar', 'Attendance', 'Recommendations', 'Courts', 'Media', 'Reports', 'Recap', 'Explorers',
-            'Search', 'Weather', 'Era Phoenice', 'Live', 'Surveys', 'Qualification tests', 'Bonus credits', 'IdP', 'Admin',
+            'Meta', 'Reference', 'Sessions', 'Me', 'Players', 'Kingdoms', 'Parks',
+            'Units', 'Events', 'Calendar', 'Attendance', 'Recommendations', 'Courts', 'Reports', 'Recap', 'Explorers',
+            'Search', 'Weather', 'Era Phoenice', 'Live', 'Surveys', 'Qualification tests', 'Bonus credits', 'IdP',
+            // W-00.2 (P3-07, CO-6): Media and Account removed; the three Phase 3 roots added.
+            'Usernames', 'Self-registration links', 'Geocode', 'Admin',
         ], array_column($spec['tags'], 'name'));
         foreach ($spec['tags'] as $tag) {
             $this->assertGreaterThan(40, strlen($tag['description']), $tag['name']);
@@ -674,6 +676,9 @@ final class CompilerTest extends TestCase
         $params = self::spec()['components']['parameters'];
         $byName = [];
         foreach ($params as $component => $p) {
+            if ($component === 'ConfirmOptional') {
+                continue; // W-00.2 fix round 2: the one allowed twin, the optional form of Confirm; a route uses one or the other
+            }
             $this->assertArrayNotHasKey($p['in'] . ':' . $p['name'], $byName, "$component duplicates a name");
             $byName[$p['in'] . ':' . $p['name']] = $component;
         }
@@ -682,7 +687,7 @@ final class CompilerTest extends TestCase
             'occurrence_id', 'recommendation_id', 'player_award_id', 'note_id', 'court_note_id', 'schedule_item_id',
             'calendar_item_id', 'unit_member_id', 'authorization_id', 'attendance_id', 'attendance_link_id', 'survey_id', 'survey_page_id',
             'survey_question_id', 'survey_image_id', 'qual_question_id', 'qual_set_id', 'qual_attempt_id',
-            'bonus_credit_category_id', 'bonus_credit_id'];
+            'bonus_credit_category_id', 'bonus_credit_id', 'qual_open_attempt_id'];
         foreach ($ids as $name) {
             $component = $byName["path:$name"] ?? null;
             $this->assertNotNull($component, $name);
@@ -707,6 +712,11 @@ final class CompilerTest extends TestCase
         foreach (['IdempotencyKey', 'IfMatch', 'IfNoneMatch'] as $h) {
             $this->assertSame('header', $params[$h]['in']);
         }
+        // W-00.2 (P3-17): the shared ?confirm=true of mass-destructive routes, read by WriteSupport::requireConfirm.
+        $this->assertSame(['query', 'confirm', true], [$params['Confirm']['in'], $params['Confirm']['name'], $params['Confirm']['required']]);
+        $this->assertSame('boolean', $params['Confirm']['schema']['type']);
+        // Fix round 2: the optional form, for a route whose default is a dry run (W-18).
+        $this->assertSame(['query', 'confirm', false, 'boolean'], [$params['ConfirmOptional']['in'], $params['ConfirmOptional']['name'], $params['ConfirmOptional']['required'] ?? false, $params['ConfirmOptional']['schema']['type']]);
     }
 
     // -------------------------------------------------- F-16.2: access line
