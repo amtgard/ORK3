@@ -97,18 +97,8 @@ final class MediaHeraldryRemoveWriteResource
     public function deleteHeraldry(Request $request, Context $ctx): Result
     {
         [$entity, $id] = MediaWriteSupport::target($request);
-        $keys = ['Token' => $ctx->token()];
-        $r = match ($entity) {
-            'player' => $ctx->domain(\Player::class)->RemoveHeraldry($keys + ['MundaneId' => $id]),
-            'park' => $ctx->domain(\Heraldry::class)->RemoveParkHeraldry($keys + ['ParkId' => $id]),
-            'kingdom' => $ctx->domain(\Heraldry::class)->RemoveKingdomHeraldry($keys + ['KingdomId' => $id]),
-            'unit' => $ctx->domain(\Heraldry::class)->RemoveUnitHeraldry($keys + ['UnitId' => $id]),
-            'event' => $ctx->domain(\Heraldry::class)->RemoveEventHeraldry($keys + ['EventId' => $id]),
-        };
-        DomainResult::flat($r)->orThrow();
-        if ($entity === 'player') {
-            $ctx->domain(\ApiDataMedia::class)->remove_player_heraldry_files($id);
-        }
+        MediaWriteSupport::guard($ctx, $entity, $id);
+        DomainResult::flat($ctx->domain(\ApiDataMedia::class)->remove_heraldry($entity, $id, $ctx->token()))->orThrow();
 
         return Result::noContent();
     }

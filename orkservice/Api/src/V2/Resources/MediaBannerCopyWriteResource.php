@@ -132,6 +132,7 @@ final class MediaBannerCopyWriteResource
     public function copyBanner(Request $request, Context $ctx): Result
     {
         [$entity, $targetId] = MediaWriteSupport::target($request);
+        MediaWriteSupport::guard($ctx, $entity, $targetId);
         $sourceId = (int) $request->input['body']['source_' . $entity . '_id'];
         if ($entity === 'event') {
             EventVisibility::visibleEvent($ctx, $sourceId);

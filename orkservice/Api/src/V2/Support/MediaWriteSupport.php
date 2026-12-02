@@ -142,4 +142,29 @@ final class MediaWriteSupport
             throw new Problem(409, ErrorCodes::CONFLICT, 'Conflict', 'This park is retired. Restore the park before changing its banner.');
         }
     }
+
+    /**
+     * The checks every media write makes before it reads or changes anything (wave 3B review I-1, minor 3).
+     *
+     * A player's media of ANOTHER player follows the same rule as W-01's profile PATCH: an ORK admin's record is changed only by an
+     * ORK admin (`PlayerWriteGuard::refuseAdminTarget`), and a player who holds authority the actor does not hold or cover (a
+     * kingdom grant, a Monarch seat) is refused by the lenient `ApiDataPlayerModeration::authority_covered`. Both are 403, with nothing
+     * changed. Writing your own media is never refused here. A retired unit is 409 (restore it first), as every unit write (W-09).
+     *
+     * @throws Problem 403|409
+     */
+    public static function guard(Context $ctx, string $entity, int $id): void
+    {
+        if ($entity === 'player') {
+            $actor = $ctx->actorId();
+            if ($actor !== $id) {
+                PlayerWriteGuard::refuseAdminTarget($ctx, $id);
+                if (!$ctx->domain(\ApiDataPlayerModeration::class)->authority_covered($actor, $id)) {
+                    throw new Problem(403, ErrorCodes::FORBIDDEN, 'Forbidden', 'This player holds authority you do not hold or cover, so only someone who does (or an ORK admin) may change their media.');
+                }
+            }
+        } elseif ($entity === 'unit' && !self::state($ctx, 'unit', $id)['active']) {
+            throw new Problem(409, ErrorCodes::CONFLICT, 'Conflict', 'This unit is retired. Restore the unit before changing its media.');
+        }
+    }
 }

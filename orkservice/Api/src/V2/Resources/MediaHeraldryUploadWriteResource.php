@@ -138,6 +138,7 @@ final class MediaHeraldryUploadWriteResource
     public function setHeraldry(Request $request, Context $ctx): Result
     {
         [$entity, $id] = MediaWriteSupport::target($request);
+        MediaWriteSupport::guard($ctx, $entity, $id);
         $upload = UploadReader::read($request, UploadReader::HERALDRY);
         $keys = ['Token' => $ctx->token(), 'Heraldry' => $upload['base64'], 'HeraldryMimeType' => $upload['mime'], 'HeraldryUrl' => ''];
         $r = match ($entity) {

@@ -131,6 +131,7 @@ final class MediaBannerSettingsWriteResource
     public function updateBanner(Request $request, Context $ctx): Result
     {
         [$entity, $id] = MediaWriteSupport::target($request);
+        MediaWriteSupport::guard($ctx, $entity, $id);
         $body = (array) ($request->input['body'] ?? []);
         $changes = array_intersect_key($body, array_flip(['show_logo', 'vignette', 'offset_x', 'offset_y']));
         if ($changes === []) {
