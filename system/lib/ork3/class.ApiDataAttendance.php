@@ -141,6 +141,43 @@ class ApiDataAttendance extends Ork3
     }
 
     /**
+     * One attendance link, in the key shape of Attendance::GetAttendanceLinks (LinkId, Token, Credits, ExpiresAt, ParkId, ParkName,
+     * Online) plus KingdomId, EventId, EventCalendarDetailId and RevokedAt (null while active). Null for an unknown link. The row
+     * carries the link's secret: the caller presents it only where its route admits the reader, and never logs it.
+     *
+     * @return array<string,mixed>|null
+     */
+    public function link_row(int $link_id): ?array
+    {
+        $p = DB_PREFIX;
+        $rows = $this->rows(
+            'SELECT al.link_id, al.token, al.credits, al.expires_at, al.park_id, al.kingdom_id, al.event_id, al.event_calendardetail_id,'
+            . ' al.online, al.revoked_at, COALESCE(p.name, \'\') AS park_name'
+            . " FROM {$p}attendance_link al LEFT JOIN {$p}park p ON p.park_id = al.park_id AND al.park_id > 0"
+            . ' WHERE al.link_id = :id',
+            'link_row',
+            ['id' => $link_id]
+        );
+        if ($rows === []) {
+            return null;
+        }
+        $r = $rows[0];
+        return [
+            'LinkId' => (int)$r['link_id'],
+            'Token' => $r['token'],
+            'Credits' => $r['credits'],
+            'ExpiresAt' => $r['expires_at'],
+            'ParkId' => (int)$r['park_id'],
+            'ParkName' => (string)$r['park_name'],
+            'Online' => (int)$r['online'],
+            'KingdomId' => (int)$r['kingdom_id'],
+            'EventId' => (int)$r['event_id'],
+            'EventCalendarDetailId' => (int)$r['event_calendardetail_id'],
+            'RevokedAt' => $r['revoked_at'],
+        ];
+    }
+
+    /**
      * @param array<string,mixed> $params named binds
      * @return list<array<string,mixed>>
      */

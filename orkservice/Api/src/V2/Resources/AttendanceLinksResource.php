@@ -95,15 +95,7 @@ final class AttendanceLinksResource
         $r = DomainResult::flat($ctx->domain(\Attendance::class)->GetAttendanceLinks($req))->orThrow();
         $items = [];
         foreach ((array) $r->detail() as $l) {
-            $items[] = [
-                'attendance_link_id' => (int) $l['LinkId'],
-                'link_token' => M::text($l['Token'] ?? null),
-                'credits' => (float) ($l['Credits'] ?? 0),
-                'expires_at' => M::utc($l['ExpiresAt'] ?? null),
-                'park_id' => M::id($l['ParkId'] ?? null),
-                'park_name' => M::text($l['ParkName'] ?? null),
-                'online' => (int) ($l['Online'] ?? 0) === 1,
-            ];
+            $items[] = M::link($l);
         }
 
         return Result::collection($items, 'AttendanceLink', null, static fn (): Subject => $subject, ['count' => count($items)]);
@@ -128,7 +120,7 @@ final class AttendanceLinksResource
     )]
     public function byToken(Request $request, Context $ctx): Result
     {
-        $info = $this->info($ctx, (string) $request->params['link_token']);
+        $info = M::linkInfo($ctx, (string) $request->params['link_token']);
         $scopeType = (string) $info['ScopeType'];
         $subject = match ($scopeType) {
             'event' => Subject::event((int) $info['EventId']),
@@ -172,7 +164,7 @@ final class AttendanceLinksResource
     public function mySignIn(Request $request, Context $ctx): Result
     {
         $actor = $ctx->actorId();
-        $info = $this->info($ctx, (string) $request->params['link_token']);
+        $info = M::linkInfo($ctx, (string) $request->params['link_token']);
         // Attendance::GetExistingSignin($mundane_id, $link_info) trusts its id: it is always the actor, never a request value (P2-38).
         $found = $ctx->domain(\Attendance::class)->GetExistingSignin($actor, $info);
 
@@ -182,26 +174,5 @@ final class AttendanceLinksResource
             'class_id' => is_array($found) ? M::id($found['ClassId'] ?? null) : null,
             'class_name' => is_array($found) ? M::text($found['ClassName'] ?? null) : null,
         ], 'AttendanceExistingSignin', Subject::player($actor));
-    }
-
-    /**
-     * The domain's link info for a token. Attendance::GetAttendanceLinkInfo answers FLAT status 4 for an unknown, malformed,
-     * expired or revoked link, with text that names which; every one of them is the same generic 404 here, and no domain
-     * text is read.
-     *
-     * @return array<string,mixed>
-     */
-    private function info(Context $ctx, string $token): array
-    {
-        $raw = $ctx->domain(\Attendance::class)->GetAttendanceLinkInfo(['LinkToken' => $token]);
-        $status = is_array($raw) ? (int) ($raw['Status'] ?? 1) : 1;
-        if ($status === 4) {
-            throw new Problem(404, ErrorCodes::NOT_FOUND, 'Link not found');
-        }
-        if ($status !== 0 || !is_array($raw['Detail'] ?? null)) {
-            throw new Problem(500, ErrorCodes::INTERNAL_ERROR, 'Internal error');
-        }
-
-        return $raw['Detail'];
     }
 }

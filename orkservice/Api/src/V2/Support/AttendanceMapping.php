@@ -129,4 +129,46 @@ final class AttendanceMapping
             throw self::invalid('body.credits', 'invalid', 'Credits take at most two decimal places.');
         }
     }
+
+    /**
+     * One AttendanceLink from a domain link row (`Attendance::GetAttendanceLinks` keys LinkId, Token, Credits, ExpiresAt, ParkId, ParkName,
+     * Online; `ApiDataAttendance::link_row` returns the same keys). Moved out of AttendanceLinksResource by W-05.2 (P3-14). The secret is
+     * emitted as `link_token`, only by routes whose policy admits the caller; it is never logged or copied anywhere else.
+     *
+     * @param array<string,mixed> $l
+     * @return array<string,mixed>
+     */
+    public static function link(array $l): array
+    {
+        return [
+            'attendance_link_id' => (int) $l['LinkId'],
+            'link_token' => self::text($l['Token'] ?? null),
+            'credits' => (float) ($l['Credits'] ?? 0),
+            'expires_at' => self::utc($l['ExpiresAt'] ?? null),
+            'park_id' => self::id($l['ParkId'] ?? null),
+            'park_name' => self::text($l['ParkName'] ?? null),
+            'online' => (int) ($l['Online'] ?? 0) === 1,
+        ];
+    }
+
+    /**
+     * The domain's link info for a token (moved verbatim out of AttendanceLinksResource by W-05.2, P3-14, so the sign-in write shares it).
+     * Attendance::GetAttendanceLinkInfo answers FLAT status 4 for an unknown, malformed, expired or revoked link, with text that names
+     * which; every one of them is the same generic 404 here, and no domain text is read.
+     *
+     * @return array<string,mixed>
+     */
+    public static function linkInfo(Context $ctx, string $token): array
+    {
+        $raw = $ctx->domain(\Attendance::class)->GetAttendanceLinkInfo(['LinkToken' => $token]);
+        $status = is_array($raw) ? (int) ($raw['Status'] ?? 1) : 1;
+        if ($status === 4) {
+            throw new Problem(404, ErrorCodes::NOT_FOUND, 'Link not found');
+        }
+        if ($status !== 0 || !is_array($raw['Detail'] ?? null)) {
+            throw new Problem(500, ErrorCodes::INTERNAL_ERROR, 'Internal error');
+        }
+
+        return $raw['Detail'];
+    }
 }
