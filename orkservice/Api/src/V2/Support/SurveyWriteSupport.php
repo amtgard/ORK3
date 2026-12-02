@@ -22,9 +22,34 @@ final class SurveyWriteSupport
     /** survey.manage on the survey named in the path. */
     public const MANAGE_SURVEY = ['name' => 'survey.manage', 'survey' => 'path.survey_id'];
 
-    public static function manageVia(string $fact, string $idParam): array
+    /** survey.manage on the survey a page, question or image id belongs to: a PARENTLESS fact, so a refusal is 404 (CO-4). */
+    public const MANAGE_PAGE = ['name' => 'survey.manage', 'survey' => ['fact' => 'survey_page', 'id' => 'path.survey_page_id', 'field' => 'survey_id']];
+    public const MANAGE_QUESTION = ['name' => 'survey.manage', 'survey' => ['fact' => 'survey_question', 'id' => 'path.survey_question_id', 'field' => 'survey_id']];
+    public const MANAGE_IMAGE = ['name' => 'survey.manage', 'survey' => ['fact' => 'survey_image', 'id' => 'path.survey_image_id', 'field' => 'survey_id']];
+
+    /**
+     * The show-if pair of a PATCH body as the domain's keys: absent when neither property was sent; otherwise both must be
+     * sent, both null (clears the condition) or both ids.
+     *
+     * @param array<string,mixed> $in
+     * @return array{ShowIfQuestionId?:int,ShowIfOptionId?:int}
+     * @throws Problem 422
+     */
+    public static function showIf(array $in): array
     {
-        return ['name' => 'survey.manage', 'survey' => ['fact' => $fact, 'id' => 'path.' . $idParam, 'field' => 'survey_id']];
+        $q = array_key_exists('show_if_question_id', $in);
+        $o = array_key_exists('show_if_option_id', $in);
+        if (!$q && !$o) {
+            return [];
+        }
+        if ($q !== $o) {
+            throw self::invalid('body.' . ($q ? 'show_if_option_id' : 'show_if_question_id'), 'required', 'Send show_if_question_id and show_if_option_id together.');
+        }
+        if (($in['show_if_question_id'] === null) !== ($in['show_if_option_id'] === null)) {
+            throw self::invalid('body.show_if_option_id', 'invalid', 'Send both show-if properties as ids, or both as null to remove the condition.');
+        }
+
+        return ['ShowIfQuestionId' => (int) ($in['show_if_question_id'] ?? 0), 'ShowIfOptionId' => (int) ($in['show_if_option_id'] ?? 0)];
     }
 
     /**
@@ -69,6 +94,32 @@ final class SurveyWriteSupport
         $row = $d['Survey'];
 
         return SurveyMapping::detail($d, $survey->scopeName((string) $row['scope_type'], (int) $row['scope_id']), $survey);
+    }
+
+    /**
+     * Every page of the survey with its questions, exactly as `GET /surveys/{survey_id}` nests them (the same mapper, a fresh
+     * bound read: never a cached domain getter, P3-14).
+     *
+     * @return list<array<string,mixed>>
+     */
+    public static function pages(Context $ctx, int $surveyId): array
+    {
+        $survey = $ctx->domain(\Survey::class);
+        $data = $ctx->domain(\ApiDataSurveys::class);
+        ['images' => $images, 'questions' => $questions] = SurveyMapping::load($data, $survey, $surveyId);
+
+        return SurveyMapping::pages($data->survey_pages($surveyId), $questions, $images, $survey);
+    }
+
+    /** One page as the survey's page list shows it. @return array<string,mixed> */
+    public static function page(Context $ctx, int $surveyId, int $pageId): array
+    {
+        foreach (self::pages($ctx, $surveyId) as $p) {
+            if ($p['survey_page_id'] === $pageId) {
+                return $p;
+            }
+        }
+        throw new Problem(404, ErrorCodes::NOT_FOUND, 'Survey page not found');
     }
 
     /** A 422 on one body field. */

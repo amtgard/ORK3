@@ -324,6 +324,143 @@ class ApiDataSurveys extends Ork3
         return $this->one('SELECT image_id FROM ' . DB_PREFIX . 'survey_image WHERE image_id = :id AND survey_id = :sid', ['id' => $image_id, 'sid' => $survey_id], 'image_in_survey') !== null;
     }
 
+    /** A page row (page_id, survey_id, sort_order, title, description_md, show_if_*), or null. @return array<string,mixed>|null */
+    public function page_row(int $page_id): ?array
+    {
+        return $this->one(
+            'SELECT page_id, survey_id, sort_order, title, description_md, show_if_question_id, show_if_option_id FROM ' . DB_PREFIX . 'survey_page WHERE page_id = :id',
+            ['id' => $page_id],
+            'page_row'
+        );
+    }
+
+    /** A question row (question_id, survey_id, page_id, sort_order, type, ...), or null. @return array<string,mixed>|null */
+    public function question_row(int $question_id): ?array
+    {
+        return $this->one(
+            'SELECT question_id, survey_id, page_id, sort_order, type, prompt, help_md, image_id, required, settings, show_if_question_id, show_if_option_id'
+            . ' FROM ' . DB_PREFIX . 'survey_question WHERE question_id = :id',
+            ['id' => $question_id],
+            'question_row'
+        );
+    }
+
+    /** An image row (image_id, survey_id, ext, token, width, height), or null. @return array<string,mixed>|null */
+    public function image_row(int $image_id): ?array
+    {
+        return $this->one(
+            'SELECT image_id, survey_id, ext, token, width, height FROM ' . DB_PREFIX . 'survey_image WHERE image_id = :id',
+            ['id' => $image_id],
+            'image_row'
+        );
+    }
+
+    /** A survey's page ids in order. @return list<int> */
+    public function page_ids(int $survey_id): array
+    {
+        return array_map(static fn (array $r): int => (int)$r['page_id'], $this->survey_pages($survey_id));
+    }
+
+    /** A page's question ids in order. @return list<int> */
+    public function question_ids(int $page_id): array
+    {
+        $this->db->Clear();
+        $this->db->pid = $page_id;
+        $rs = $this->db->DataSet('SELECT question_id FROM ' . DB_PREFIX . 'survey_question WHERE page_id = :pid ORDER BY sort_order ASC, question_id ASC');
+        $this->throwOnError($rs, 'question_ids');
+        $ids = [];
+        while ($rs && $rs->Next()) {
+            $ids[] = (int)$rs->question_id;
+        }
+        return $ids;
+    }
+
+    /** True when the option is a `choice` option of the question. */
+    public function choice_of_question(int $option_id, int $question_id): bool
+    {
+        return $this->one(
+            'SELECT option_id FROM ' . DB_PREFIX . 'survey_option WHERE option_id = :oid AND question_id = :qid AND role = \'choice\'',
+            ['oid' => $option_id, 'qid' => $question_id],
+            'choice_of_question'
+        ) !== null;
+    }
+
+    /**
+     * A show-if reference (source question and its option) that must belong to the survey, as a 422 on the body field, or null
+     * when it is acceptable to hand to the domain. Zeroes (both) mean "clear" and are always acceptable. The domain then
+     * checks the rest (the source is a choice question that comes earlier and is not itself conditional).
+     *
+     * @return array<string,mixed>|null a refusal in the standard shape
+     */
+    private function show_if_refusal(int $survey_id, int $source_question_id, int $option_id): ?array
+    {
+        if ($source_question_id <= 0 && $option_id <= 0) {
+            return null;
+        }
+        $source = $source_question_id > 0 ? $this->question_row($source_question_id) : null;
+        if ($source === null || (int)$source['survey_id'] !== $survey_id) {
+            return $this->refuse_field('body.show_if_question_id', 'That question does not belong to this survey.');
+        }
+        if (!$this->choice_of_question($option_id, $source_question_id)) {
+            return $this->refuse_field('body.show_if_option_id', 'That option is not a choice of the question the condition depends on.');
+        }
+        return null;
+    }
+
+    /** Survey::pageAdd. Success carries `Page` (the new row). @return array<string,mixed> */
+    public function add_page(int $actor, int $survey_id): array
+    {
+        return $this->std($this->survey_domain($actor)->pageAdd($survey_id));
+    }
+
+    /**
+     * Survey::pageUpdate with the keys sent (`Title`, `DescriptionMd`, and `ShowIfQuestionId` with `ShowIfOptionId`, which the
+     * caller sends together: 0 and 0 clear the condition). A condition naming a question or option of another survey is a 422 on
+     * the field before the call.
+     *
+     * @param array<string,mixed> $f
+     * @return array<string,mixed>
+     */
+    public function update_page(int $actor, int $page_id, array $f): array
+    {
+        $page = $this->page_row($page_id);
+        if ($page === null) {
+            return ['Status' => -1, 'Error' => 'Page not found.'];
+        }
+        if (array_key_exists('ShowIfQuestionId', $f) || array_key_exists('ShowIfOptionId', $f)) {
+            $refusal = $this->show_if_refusal((int)$page['survey_id'], (int)($f['ShowIfQuestionId'] ?? 0), (int)($f['ShowIfOptionId'] ?? 0));
+            if ($refusal !== null) {
+                return $refusal;
+            }
+        }
+        return $this->std($this->survey_domain($actor)->pageUpdate($page_id, $f));
+    }
+
+    /** Survey::pageDelete (its questions move to the neighbouring page; never the last page). @return array<string,mixed> */
+    public function delete_page(int $actor, int $page_id): array
+    {
+        return $this->std($this->survey_domain($actor)->pageDelete($page_id));
+    }
+
+    /**
+     * Survey::pageReorder. The domain skips an id it does not know and leaves a page it was not given where it was, which would
+     * leave two pages with one position, so the list must be exactly the survey's pages, each once (422 on the field otherwise).
+     *
+     * @param list<int> $page_ids
+     * @return array<string,mixed>
+     */
+    public function order_pages(int $actor, int $survey_id, array $page_ids): array
+    {
+        $have = $this->page_ids($survey_id);
+        $want = $page_ids;
+        sort($have);
+        sort($want);
+        if ($have !== $want) {
+            return $this->refuse_field('body.survey_page_ids', 'List every page of this survey exactly once.');
+        }
+        return $this->std($this->survey_domain($actor)->pageReorder($survey_id, $page_ids));
+    }
+
     /** @return list<array<string,mixed>> */
     private function rows(string $sql, int $survey_id, string $method): array
     {

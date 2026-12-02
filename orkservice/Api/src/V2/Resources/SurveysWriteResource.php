@@ -11,6 +11,7 @@ use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\V2\Support\SurveyWriteSupport;
+use Ork\Api\V2\Support\WriteSupport;
 
 /**
  * Surveys family, write side part 1 (catalog section 16, W-18): create, change, delete, clone, set the status of and clear the
@@ -261,5 +262,41 @@ final class SurveysWriteResource
         SurveyWriteSupport::done($ctx->domain(\ApiDataSurveys::class)->set_status($ctx->actorId(), $surveyId, (string) $request->input['body']['status']));
 
         return Result::ok(SurveyWriteSupport::present($ctx, $surveyId), 'Survey');
+    }
+
+    #[OA\Delete(
+        path: '/v2/surveys/{survey_id}/responses',
+        operationId: 'deleteSurveyResponses',
+        summary: 'Delete every response to a survey',
+        description: 'Permanently deletes every response to the survey (the builder\'s test responses too) with its answers, completion markers, start markers and saved drafts, resets the response count and returns how many were deleted. '
+            . 'It cannot be undone and changes a whole survey\'s results at once, so it needs `?confirm=true` (422 without it); `?dry_run=true` counts what would be deleted and deletes nothing. '
+            . 'Attendance credit already posted stays, so a respondent cannot earn it twice, and the structure stays locked. The response never names a respondent. For the survey\'s managers; the activity log records who cleared the results.',
+        security: [['orkKey' => [], 'bearer' => []]],
+        parameters: [
+            new OA\Parameter(ref: '#/components/parameters/SurveyId'),
+            new OA\Parameter(name: 'confirm', in: 'query', required: false, description: 'Must be `true` to delete (unless `dry_run` is `true`); anything else, or absent, is 422.', schema: new OA\Schema(type: 'boolean', example: true)),
+            new OA\Parameter(name: 'dry_run', in: 'query', required: false, description: 'Send `true` to count the responses a delete would remove without deleting any.', schema: new OA\Schema(type: 'boolean', default: false, example: false)),
+        ],
+        responses: [
+            new OA\Response(response: 200, description: 'How many responses were (or, for a dry run, would be) deleted.', content: new OA\JsonContent(ref: '#/components/schemas/SurveyResponsesClearedEnvelope')),
+            new OA\Response(response: 400, ref: '#/components/responses/Problem400'),
+            new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
+            new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
+            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
+            new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
+            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+        ],
+        x: ['ork-scope' => 'surveys:write', 'ork-policy' => SurveyWriteSupport::MANAGE_SURVEY, 'ork-cost' => 5]
+    )]
+    public function deleteResponses(Request $request, Context $ctx): Result
+    {
+        $q = (array) ($request->input['query'] ?? []);
+        $dry = ($q['dry_run'] ?? false) === true || ($q['dry_run'] ?? null) === 'true';
+        if (!$dry) {
+            WriteSupport::requireConfirm($request);
+        }
+        $r = SurveyWriteSupport::done($ctx->domain(\ApiDataSurveys::class)->clear_results($ctx->actorId(), (int) $request->params['survey_id'], $dry));
+
+        return Result::ok(['count' => (int) ($dry ? ($r['Count'] ?? 0) : ($r['Cleared'] ?? 0)), 'dry_run' => $dry], 'SurveyResponsesCleared');
     }
 }

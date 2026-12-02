@@ -77,6 +77,7 @@ final class SurveysWriteTest extends ApiTestCase
         $this->assertBoundary('deleteSurvey', ['survey_id' => $sid]);
         $this->assertBoundary('cloneSurvey', ['survey_id' => $sid]);
         $this->assertBoundary('setSurveyStatus', ['survey_id' => $sid], ['status' => 'open']);
+        $this->assertBoundary('deleteSurveyResponses', ['survey_id' => $sid], null, ['confirm' => 'true']);
     }
 
     // ---- POST /surveys ----------------------------------------------------------------------------------------------
@@ -429,6 +430,76 @@ final class SurveysWriteTest extends ApiTestCase
         $this->assertSame('draft', $w->row('survey', 'survey_id', $sid)['status']);
     }
 
+    // ---- DELETE /surveys/{id}/responses -----------------------------------------------------------------------------
+
+    /** A survey with a page, a question and three responses (one test, one anonymous, one fully identified). @return array<string,int> */
+    private function withResponses(): array
+    {
+        $w = $this->w;
+        [$sid, $page, $q] = $this->ready(['status' => 'open', 'opened_at' => '2026-11-03 08:00:00', 'response_count' => 3]);
+        $test = $w->response($sid, ['is_test' => 1]);
+        $anon = $w->response($sid);
+        $full = $w->response($sid, ['consent' => 'full', 'mundane_id' => $w->stranger, 'kingdom_id' => $w->k]);
+        $w->fx->insert('survey_answer', ['response_id' => $full, 'question_id' => $q, 'value_text' => 'secret answer']);
+        $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . 'survey_draft (survey_id, mundane_id, answers_json, page_index, started_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
+            ->execute([$sid, $w->stranger, '{}', 0, '2026-11-20 09:00:00', '2026-11-20 09:05:00']);
+        return ['survey' => $sid, 'test' => $test, 'anon' => $anon, 'full' => $full];
+    }
+
+    private function responseCount(int $sid): int
+    {
+        return (int) $this->w->value('SELECT COUNT(*) FROM ' . DB_PREFIX . 'survey_response WHERE survey_id = ?', [$sid]);
+    }
+
+    public function testClearingResponsesNeedsConfirmAndAReallyDeletesEverything(): void
+    {
+        $w = $this->w;
+        $x = $this->withResponses();
+        $sid = $x['survey'];
+        $url = "/v2/surveys/$sid/responses";
+        // No confirm (or a wrong one) is 422 and deletes nothing.
+        $r = $this->call('DELETE', $url, ['key' => self::KEY, 'actor' => $w->kOfficer]);
+        $this->assertProblem($r, 422, 'validation_failed');
+        $this->assertSame('query.confirm', $this->json($r)['errors'][0]['field']);
+        $this->assertProblem($this->call('DELETE', $url, ['key' => self::KEY, 'actor' => $w->kOfficer, 'query' => ['confirm' => 'false']]), 422, 'validation_failed');
+        $this->assertSame(3, $this->responseCount($sid));
+        // A dry run counts and deletes nothing.
+        $dry = $this->call('DELETE', $url, ['key' => self::KEY, 'actor' => $w->kOfficer, 'query' => ['dry_run' => 'true']]);
+        $this->assertSame(200, $dry->status, (string) $dry->body);
+        $this->assertMatchesSchema($dry, 'SurveyResponsesCleared');
+        $this->assertSame(['count' => 3, 'dry_run' => true], $this->json($dry)['data']);
+        $this->assertSame(3, $this->responseCount($sid));
+        // Confirmed.
+        $r = $this->call('DELETE', $url, ['key' => self::KEY, 'actor' => $w->kOfficer, 'query' => ['confirm' => 'true']]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame(['count' => 3, 'dry_run' => false], $this->json($r)['data']);
+        $this->assertStringNotContainsString((string) $w->stranger, (string) $r->body, 'no respondent identity in a write response');
+        $this->assertStringNotContainsString('secret answer', (string) $r->body);
+        $this->assertSame(0, $this->responseCount($sid));
+        $this->assertSame(0, (int) $w->value('SELECT COUNT(*) FROM ' . DB_PREFIX . 'survey_answer WHERE response_id = ?', [$x['full']]));
+        $this->assertSame(0, (int) $w->value('SELECT COUNT(*) FROM ' . DB_PREFIX . 'survey_draft WHERE survey_id = ?', [$sid]));
+        $row = $w->row('survey', 'survey_id', $sid);
+        $this->assertSame('0', (string) $row['response_count']);
+        $this->assertNotNull($row['opened_at'], 'the structure stays locked');
+        $log = $this->activity($sid, 'clear_results');
+        $this->assertCount(1, $log);
+        $this->assertSame((string) $w->kOfficer, (string) $log[0]['mundane_id']);
+        $this->assertSame(['responses' => 3], json_decode((string) $log[0]['detail'], true));
+    }
+
+    public function testRefusedClearsDeleteNothing(): void
+    {
+        $w = $this->w;
+        $x = $this->withResponses();
+        $sid = $x['survey'];
+        $q = ['confirm' => 'true'];
+        $this->assertProblem($this->call('DELETE', "/v2/surveys/$sid/responses", ['key' => self::KEY, 'actor' => $w->farOfficer, 'query' => $q]), 403, 'forbidden');
+        $this->assertProblem($this->call('DELETE', "/v2/surveys/$sid/responses", ['key' => self::KEY, 'actor' => $w->stranger, 'query' => $q]), 403, 'forbidden');
+        $this->assertProblem($this->call('DELETE', '/v2/surveys/2147000000/responses', ['key' => self::KEY, 'actor' => $w->kOfficer, 'query' => $q]), 404, 'not_found');
+        $this->assertProblem($this->call('DELETE', "/v2/surveys/$sid/responses", ['key' => self::KEY, 'actor' => $w->farOfficer, 'query' => ['dry_run' => 'true']]), 403, 'forbidden');
+        $this->assertSame(3, $this->responseCount($sid));
+    }
+
     // ---- acting key -------------------------------------------------------------------------------------------------
 
     public function testAnActingKeyWritesAsItsOwner(): void
@@ -450,5 +521,9 @@ final class SurveysWriteTest extends ApiTestCase
         $far = ['key_type' => 'secret', 'scopes' => ['surveys:write'], 'acts_as_owner' => 1, 'owner_mundane_id' => $w->farOfficer, 'owner_confirmed_at' => gmdate('Y-m-d H:i:s')];
         $this->assertProblem($this->req('DELETE', "/v2/surveys/$id", null, null, $far), 403, 'forbidden');
         $this->assertSame(204, $this->req('DELETE', "/v2/surveys/$id", null, null, $key)->status);
+        // Clearing results as the owner is attributed to the owner.
+        $x = $this->withResponses();
+        $this->assertSame(200, $this->call('DELETE', "/v2/surveys/{$x['survey']}/responses", ['key' => $key, 'query' => ['confirm' => 'true']])->status);
+        $this->assertSame((string) $w->kOfficer, (string) $this->activity($x['survey'], 'clear_results')[0]['mundane_id']);
     }
 }
