@@ -45,6 +45,7 @@ final class W16CourtsWriteFixture
     public int $rec;
     public int $hiddenRec;
     public int $otherRec;
+    public int $deletedRec;
     public int $line1;
     public int $line2;
     public int $doneLine;
@@ -103,6 +104,8 @@ final class W16CourtsWriteFixture
         $this->rec = $rec($this->recipient, 'Served well', 0);
         $this->hiddenRec = $rec($this->recipient, "SECRET{$t}", 2); // 2 = kingdom-level Monarchy Only
         $this->otherRec = $rec($this->stranger, 'Other player', 0);
+        $this->deletedRec = $rec($this->recipient, "GONE{$t}", 0);
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'recommendations SET deleted_at = NOW(), deleted_by = ? WHERE recommendations_id = ?')->execute([$this->officer, $this->deletedRec]);
 
         $this->line1 = $this->makeLine($this->court, $this->ka, 10, ['row_version' => 4, 'rank' => 2, 'public_comment' => 'For service.']);
         $this->line2 = $this->makeLine($this->court, $this->ka, 20, ['row_version' => 7, 'status' => 'announced']);

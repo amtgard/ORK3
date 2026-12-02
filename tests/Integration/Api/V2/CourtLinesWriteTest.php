@@ -572,6 +572,78 @@ final class CourtLinesWriteTest extends ApiTestCase
         $this->assertCount(50, array_filter(array_column($this->json($this->call('GET', "/v2/courts/{$w->court}/lines", ['key' => ['key_type' => 'secret', 'scopes' => ['courts:read']], 'actor' => $w->officer]))['data'], 'artisans', 'line_id')[$w->line1]));
     }
 
+    // ---- fix round 1 ------------------------------------------------------------------------------------------------
+
+    public function testADeletedRecommendationIsRefusedAndNeverReadBackThroughALine(): void
+    {
+        $w = $this->w;
+        $before = $w->snapshot();
+        $this->assertProblem($this->send('POST', "/v2/courts/{$w->court}/lines", $w->officer, $this->lineBody(['recommendation_id' => $w->deletedRec])), 422, 'validation_failed');
+        $this->assertSame($before, $w->snapshot());
+        // A line whose recommendation was deleted after it was added: the read-back withholds the reason and recommender.
+        $line = $w->makeLine($w->court, $w->ka, 40, ['recommendations_id' => $w->deletedRec, 'row_version' => 1]);
+        $r = $this->guarded('PATCH', $this->linePath($w->court, $line), $w->officer, '"rv-1"', ['notes' => 'check']);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $d = $this->json($r)['data'];
+        $this->assertNull($d['rec_reason']);
+        $this->assertNull($d['rec_by_persona']);
+        $this->assertFalse($d['rec_monarchy_only']);
+        $this->assertStringNotContainsString("GONE{$w->tag}", (string) $r->body);
+    }
+
+    public function testAnotherActorReadingBackALineWithAHiddenRecommendationGetsNoReasonOrRecommender(): void
+    {
+        $w = $this->w;
+        $line = $w->makeLine($w->parkCourt, $w->ka, 10, ['recommendations_id' => $w->hiddenRec, 'row_version' => 1]);
+        // The park officer cannot see a kingdom-level Monarchy Only recommendation.
+        $r = $this->guarded('PATCH', $this->linePath($w->parkCourt, $line), $w->parkOfficer, '"rv-1"', ['notes' => 'mine']);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $d = $this->json($r)['data'];
+        $this->assertNull($d['rec_reason']);
+        $this->assertNull($d['rec_by_persona']);
+        $this->assertStringNotContainsString("SECRET{$w->tag}", (string) $r->body);
+        // The kingdom officer sees both.
+        $r = $this->guarded('PATCH', $this->linePath($w->parkCourt, $line), $w->officer, '"rv-2"', ['notes' => 'theirs']);
+        $d = $this->json($r)['data'];
+        $this->assertSame("SECRET{$w->tag}", $d['rec_reason']);
+        $this->assertSame("{$w->tag} Maker", $d['rec_by_persona']);
+    }
+
+    public function testActingKeyOnArtisansTrackingReorderAndPresence(): void
+    {
+        $w = $this->w;
+        $key = ['key_type' => 'secret', 'scopes' => ['courts:write'], 'acts_as_owner' => 1, 'owner_mundane_id' => $w->officer];
+        $far = ['key_type' => 'secret', 'scopes' => ['courts:write'], 'acts_as_owner' => 1, 'owner_mundane_id' => $w->farOfficer];
+        $audit = function (string $op) use ($w): void {
+            $rows = array_values(array_filter($this->auditRows((string) $this->lastRequest->requestId), static fn (array $a): bool => $a['event'] === 'request.write'));
+            $this->assertCount(1, $rows);
+            $this->assertSame((string) $w->officer, (string) $rows[0]['actor_mundane_id']);
+            $this->assertSame($op, $rows[0]['operation']);
+        };
+        $cache = Ork3::$Lib->ghettocache;
+        $r = $this->send('POST', $this->linePath($w->court, $w->line2, '/artisans'), null, ['player_id' => $w->maker, 'contribution' => 'Acting'], ['key' => $key]);
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $audit('createCourtLineArtisan');
+        $id = $this->json($r)['data']['artisan_id'];
+        $this->assertProblem($this->send('DELETE', $this->linePath($w->court, $w->line2, "/artisans/$id"), null, null, ['key' => $far]), 403, 'forbidden');
+        $r = $this->send('DELETE', $this->linePath($w->court, $w->line2, "/artisans/$id"), null, null, ['key' => $key]);
+        $this->assertSame(204, $r->status);
+        $audit('deleteCourtLineArtisan');
+        $r = $this->send('PUT', $this->linePath($w->court, $w->line1, '/tracking/scroll'), null, ['status' => 1], ['key' => $key]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $audit('setCourtLineTracking');
+        $this->assertProblem($this->send('PUT', $this->linePath($w->court, $w->line1, '/tracking/scroll'), null, ['status' => 2], ['key' => $far]), 403, 'forbidden');
+        $r = $this->send('PUT', "/v2/courts/{$w->court}/lines/order", null, ['order' => [['type' => 'line', 'id' => $w->line2]]], ['key' => $key]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $audit('reorderCourtLines');
+        $this->assertProblem($this->send('PUT', "/v2/courts/{$w->court}/lines/order", null, ['order' => [['type' => 'line', 'id' => $w->line2]]], ['key' => $far]), 403, 'forbidden');
+        $r = $this->send('PUT', "/v2/courts/{$w->court}/presence", null, null, ['key' => $key]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $audit('touchCourtPresence');
+        $this->assertProblem($this->send('PUT', "/v2/courts/{$w->court}/presence", null, null, ['key' => $far]), 403, 'forbidden');
+        unset($cache);
+    }
+
     // ---- keys -------------------------------------------------------------------------------------------------------
 
     public function testAnActingKeyWritesAsItsOwner(): void

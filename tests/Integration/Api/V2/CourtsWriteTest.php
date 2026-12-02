@@ -235,6 +235,30 @@ final class CourtsWriteTest extends ApiTestCase
         $this->assertSame('plan', $d['mode']);
     }
 
+    public function testPublishKeepsTheCurrentModeUnlessOneIsSent(): void
+    {
+        $w = $this->w; // $w->court is published in plan mode
+        $this->assertSame('plan', $this->json($this->send('PUT', "/v2/courts/{$w->court}/status", $w->officer, ['status' => 'published']))['data']['mode']);
+        $this->assertSame('run', $this->json($this->send('PUT', "/v2/courts/{$w->court}/status", $w->officer, ['status' => 'published', 'mode' => 'run']))['data']['mode']);
+        $this->assertSame('run', $w->courtRow($w->court)['mode']);
+    }
+
+    public function testALegendDefaultRecorderFallsBackToTheActorAndNoRecorderMeansNoPublish(): void
+    {
+        $w = $this->w;
+        $this->fx->insert('officer', ['kingdom_id' => $w->kingdom, 'park_id' => 0, 'mundane_id' => $w->legend, 'role' => 'Prime Minister', 'authorization_id' => 0]);
+        $r = $this->send('PUT', "/v2/courts/{$w->draft}/status", $w->officer, ['status' => 'published']);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame($w->officer, $this->json($r)['data']['recorder_id']);
+        // A Legend cannot sign in, so the wrapper is called directly: neither the default recorder nor the actor can record, the court stays a draft.
+        $legendDraft = $w->makeCourt($w->kingdom, ['name' => "{$w->tag} Legend Draft", 'status' => 'draft']);
+        $res = (new ApiDataCourts())->set_status($w->legend, $legendDraft, 'published', null);
+        $this->assertSame(3, $res['Status']);
+        $row = $w->courtRow($legendDraft);
+        $this->assertSame('draft', $row['status']);
+        $this->assertNull($row['recorder_mundane_id']);
+    }
+
     public function testStatusRefusesCompleteAndAnUnknownValueAndNeverReopensACompleteCourt(): void
     {
         $w = $this->w;

@@ -71,7 +71,7 @@ final class CourtLinesWriteResource
             . 'a recommended award, or leave it out for a walk-on. The award must belong to the court\'s kingdom, the recommendation must be about the '
             . 'recipient and one the caller may see (one 422 answer for both, so a hidden recommendation never shows), and a citation may not be the '
             . 'text of a Monarchy Only recommendation. A recommendation that is already on the court, or the same recipient, award and rank, is not '
-            . 'added twice: that live line comes back unchanged with 200. A complete court takes no new lines (409). Allowed for whoever manages courts '
+            . 'added twice: that live line comes back unchanged with 200, and that 200 ignores the request\'s notes, public comment, pass-to-local and rank. A deleted recommendation is refused like a hidden one. A complete court takes no new lines (409). Allowed for whoever manages courts '
             . 'there; anyone else gets 403 and an unknown court 404. An Idempotency-Key is optional: without one, a retried walk-on adds a second line.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/CourtId'), new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],

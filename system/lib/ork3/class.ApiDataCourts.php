@@ -81,9 +81,38 @@ class ApiDataCourts extends Ork3
         return [
             'detail' => $detail,
             'state' => $court->getCourtState($court_id),
-            'lines' => array_values($court->getCourtAwards($court_id, $viewer_id)),
+            'lines' => $this->withhold_deleted_recs(array_values($court->getCourtAwards($court_id, $viewer_id))),
             'notes' => array_values($court->getCourtNotes($court_id)),
         ];
+    }
+
+    /**
+     * `getCourtAwards` joins recommendations with no deleted filter, so a line whose recommendation was soft-deleted would show its
+     * reason and recommender. The API read-back blanks both (and the Monarchy Only flag) for such a line, like a hidden one.
+     *
+     * @param list<array<string,mixed>> $lines
+     * @return list<array<string,mixed>>
+     */
+    private function withhold_deleted_recs(array $lines): array
+    {
+        $vis = Ork3::$Lib->recommendationvisibility;
+        $dead = [];
+        foreach ($lines as $i => $row) {
+            $rid = (int)($row['RecommendationsId'] ?? 0);
+            if ($rid <= 0) {
+                continue;
+            }
+            if (!array_key_exists($rid, $dead)) {
+                $rec = $vis->loadRec($rid);
+                $dead[$rid] = $rec !== null && $rec['Deleted'];
+            }
+            if ($dead[$rid]) {
+                $lines[$i]['RecReason'] = '';
+                $lines[$i]['RecByPersona'] = null;
+                $lines[$i]['RecMonarchyOnly'] = false;
+            }
+        }
+        return $lines;
     }
 
     // ---------------------------------------------------------------------------------------------------------
@@ -203,12 +232,17 @@ class ApiDataCourts extends Ork3
         }
         $court = new Court();
         if ($status === 'published') {
+            // The recorder first, so a refusal leaves the court exactly as it was: the default recorder (a Legend is refused by the
+            // domain), then the actor; with neither possible the court is not published without a recorder.
+            if ($row['recorder_mundane_id'] <= 0) {
+                $default = (int)$court->getDefaultRecorder($row['kingdom_id'], $row['park_id']);
+                $set = $default > 0 && $court->updateCourt($court_id, ['RecorderMundaneId' => $default]);
+                if (!$set && !$court->updateCourt($court_id, ['RecorderMundaneId' => $actor_id])) {
+                    return self::fail(3, 'No recorder can be set for this court: the default recorder and the caller cannot record it. Choose a recorder first.');
+                }
+            }
             if ($mode !== null) {
                 $court->setCourtMode($court_id, $mode);
-            }
-            if ($row['recorder_mundane_id'] <= 0) {
-                $recorder = (int)$court->getDefaultRecorder($row['kingdom_id'], $row['park_id']);
-                $court->updateCourt($court_id, ['RecorderMundaneId' => $recorder > 0 ? $recorder : $actor_id]);
             }
             $court->snapshotCourtGivers($court_id);
         }
@@ -374,7 +408,8 @@ class ApiDataCourts extends Ork3
             return self::fail(4, 'That award does not belong to this court\'s kingdom, so it cannot be added to this court.');
         }
         $domain = new Court();
-        if ($rec > 0 && !$domain->canUseRecForLine($rec, $recipient, $actor_id)) {
+        $recRow = $rec > 0 ? Ork3::$Lib->recommendationvisibility->loadRec($rec) : null;
+        if ($rec > 0 && ($recRow === null || $recRow['Deleted'] || !$domain->canUseRecForLine($rec, $recipient, $actor_id))) {
             return self::fail(4, 'That recommendation cannot be added to this court.');
         }
         if ($rec > 0 && $comment !== '' && $domain->publishableCitationForRec($comment, $rec) === '') {
