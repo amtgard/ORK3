@@ -388,11 +388,28 @@ final class SchemaValidatorTest extends TestCase
         } while ($size < 64 * 1024);
         $body = ['items' => $items];
         $this->v->validateBody($body, $node); // warm up
-        $t = microtime(true);
-        [, $errors] = $this->v->validateBody($body, $node);
-        $ms = (microtime(true) - $t) * 1000;
-        $this->assertSame([], $errors);
-        $this->assertLessThan(5.0, $ms, 'validation took ' . round($ms, 2) . ' ms');
+        // CL-P3A: the best of up to 20 runs, stopping at the first under budget. One run measured on a loaded machine (other suites
+        // in parallel) includes whatever the scheduler took from it; the fastest run is the validator's own cost, which is what the
+        // 5 ms budget is about (a run typically measures about 2 ms, and single runs reached 12 ms at load average 20 on 10 cores). A short
+        // pause between runs lets a burst of contention pass. A validator that is really slower than the budget is slower on every
+        // run, so this still fails.
+        $best = INF;
+        $runs = [];
+        for ($run = 0; $run < 20; $run++) {
+            if ($run > 0) {
+                usleep(5000);
+            }
+            $t = hrtime(true);
+            [, $errors] = $this->v->validateBody($body, $node);
+            $ms = (hrtime(true) - $t) / 1e6;
+            $this->assertSame([], $errors);
+            $runs[] = round($ms, 2);
+            $best = min($best, $ms);
+            if ($best < 5.0) {
+                break;
+            }
+        }
+        $this->assertLessThan(5.0, $best, 'best of ' . count($runs) . ' validations: ' . implode(', ', $runs) . ' ms');
     }
 
     // ------------------------------------------------------------- middleware

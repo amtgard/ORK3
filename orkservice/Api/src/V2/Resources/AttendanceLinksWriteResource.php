@@ -41,8 +41,9 @@ final class AttendanceLinksWriteResource
 
     /**
      * As create, with the scope taken from the link row (child_scope('attendance_link')), never from the request. The read of the
-     * parentless row makes every refusal a 404. The row does not carry its occurrence, so event staff holding only the attendance flag
-     * (who may create an event link) cannot revoke it: officers with edit authority over the event, park or kingdom can.
+     * parentless row makes every refusal a 404 (G-05, CO-4). An event link carries its occurrence (CL-P3A), so event.cap admits the
+     * attendance staff of that occurrence, as Attendance::DeleteAttendanceLink does; staff of another occurrence are refused. A park or
+     * kingdom link reads event 0 and occurrence 0, so the event branch never applies to it.
      */
     private const DELETE_POLICY = ['any' => [
         [
@@ -54,6 +55,7 @@ final class AttendanceLinksWriteResource
         [
             'name' => 'event.cap',
             'event' => ['fact' => 'attendance_link', 'id' => 'path.attendance_link_id', 'field' => 'event_id'],
+            'occurrence' => ['fact' => 'attendance_link', 'id' => 'path.attendance_link_id', 'field' => 'occurrence_id'],
             'cap' => 'attendance',
         ],
     ]];
@@ -150,8 +152,8 @@ final class AttendanceLinksWriteResource
         summary: 'Revoke a sign-in link',
         description: 'Revokes the link: from now on it signs nobody in and disappears from the list of active links. Revoking is idempotent: a '
             . 'link that is already revoked answers 204 again, and the first revocation (when and by whom) is kept. Allowed for officers with '
-            . 'edit authority over the link\'s park, kingdom or event, and for event officers with create authority. Anyone else, and an '
-            . 'unknown link, gets 404. Staff who hold only the attendance flag of an event may create its links but not revoke them.',
+            . 'edit authority over the link\'s park, kingdom or event, for event officers with create authority, and for staff of the link\'s '
+            . 'event occurrence who hold the attendance flag. Anyone else (staff of another occurrence included), and an unknown link, gets 404.',
         tags: ['Attendance'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/AttendanceLinkId')],
@@ -185,7 +187,9 @@ final class AttendanceLinksWriteResource
         operationId: 'createAttendanceLinkSignIn',
         summary: 'Sign the caller in through an attendance link',
         description: 'Records the signed-in player\'s own attendance through the link and returns the sign-in. The link decides the scope, '
-            . 'date (the occurrence\'s date, or today for a park or kingdom link) and credits; the caller chooses only the class, which must be '
+            . 'date and credits. The date of an event link\'s sign-in is the day its occurrence starts, which can be tomorrow: an event link '
+            . 'opens a day before the event, and a sign-in then is dated the event day, as on the website. A park or kingdom link\'s sign-in is '
+            . 'dated today in the ORK\'s local time zone (America/Chicago), the date the website records. The caller chooses only the class, which must be '
             . 'an active one. Possession of the token is what authorises this, the player is always the caller, and a Legend cannot sign in '
             . '(403). A link that is unknown, expired or revoked answers 404; signing in twice for the same link scope (the same event '
             . 'occurrence, or the same park and day) is 409, and the first sign-in\'s class is changed with PATCH /me/attendance/{attendance_id}. '
@@ -216,6 +220,10 @@ final class AttendanceLinksWriteResource
         $token = (string) $request->params['link_token'];
         $classId = (int) $request->input['body']['class_id'];
 
+        // Clocks (CL-P3A): unlike the rest of W-05, which compares dates with the database clock (UTC), a link sign-in is dated by the
+        // domain on the PHP clock (America/Chicago): UseAttendanceLink takes no date, and GetExistingSignin, the duplicate pre-check below,
+        // uses the same clock, so the two always agree with each other and with the website. Checking the duplicate on the database clock
+        // instead would disagree with the insert for the hours each evening when the UTC date is already tomorrow.
         // The generic 404 for every link that is unknown, malformed, expired or revoked (before anything else about the caller is said).
         $info = M::linkInfo($ctx, $token);
         M::requireActiveClass($ctx, $classId);

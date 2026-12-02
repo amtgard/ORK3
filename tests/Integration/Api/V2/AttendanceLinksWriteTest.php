@@ -215,6 +215,7 @@ final class AttendanceLinksWriteTest extends ApiTestCase
     {
         $w = $this->w;
         [$linkId, $token] = $this->parkLink();
+        $phpBefore = date('Y-m-d');
         $r = $this->signIn($token, ['class_id' => $w->classB], $w->attendee);
         $this->assertSame(201, $r->status, (string) $r->status);
         $this->assertMatchesSchema($r, 'AttendanceEntry');
@@ -223,7 +224,8 @@ final class AttendanceLinksWriteTest extends ApiTestCase
         $this->assertSame($w->classB, $d['class_id']);
         $this->assertSame(1.5, (float) $d['credits']);
         $this->assertSame($w->park, $d['park_id']);
-        $this->assertSame($this->today === $d['date'] || $this->dbDate(-1) === $d['date'] || $this->dbDate(1) === $d['date'], true);
+        // A park or kingdom link is dated by the domain on the PHP clock (America/Chicago), as on the website: not the database clock.
+        $this->assertContains($d['date'], [$phpBefore, date('Y-m-d')]);
         $this->assertSame("/api/v2/players/{$w->attendee}/attendance", $this->header($r, 'Location'));
         // The secret appears nowhere in the response.
         $this->assertStringNotContainsString($token, (string) $r->body);
@@ -257,6 +259,68 @@ final class AttendanceLinksWriteTest extends ApiTestCase
         $this->assertSame($w->occ, $d['occurrence_id']);
         $this->assertSame($this->today, $d['date']);
         $this->assertSame(2.0, (float) $d['credits']);
+        $this->assertProblem($this->signIn($token, ['class_id' => $w->classB], $w->attendee), 409, 'conflict');
+    }
+
+    /**
+     * CL-P3A (website parity, documented on the route): an event link opens a day before the event, and a sign-in through it is
+     * dated the day the occurrence starts, so it can be dated tomorrow. The domain reads the start on the PHP clock.
+     */
+    public function testAnEventLinkSignInCanBeDatedTomorrow(): void
+    {
+        $w = $this->w;
+        $tomorrow = date('Y-m-d', strtotime('+1 day'));
+        $occ = $w->occurrence($w->event, $tomorrow . ' 00:00:01', $tomorrow . ' 18:00:00');
+        $w->fx->insert('event_staff', [
+            'event_calendardetail_id' => $occ, 'mundane_id' => $w->eventStaff, 'role_name' => 'Staff',
+            'can_manage' => 0, 'can_attendance' => 1, 'can_schedule' => 0, 'can_feast' => 0,
+        ]);
+        $r = $this->createLink(['event_id' => $w->event, 'occurrence_id' => $occ, 'credits' => 1], $w->eventStaff);
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $in = $this->signIn($this->json($r)['data']['link_token'], ['class_id' => $w->classA], $w->attendee);
+        $this->assertSame(201, $in->status, (string) $in->body);
+        $this->assertSame($tomorrow, $this->json($in)['data']['date']);
+        $this->assertSame($occ, $this->json($in)['data']['occurrence_id']);
+    }
+
+    /**
+     * CL-P3A: a kingdom link has no park, so the existing-sign-in read (park or occurrence) finds nothing and the domain's own
+     * duplicate check (date, park 0, kingdom) refuses the second sign-in: still 409, one row.
+     */
+    public function testASecondSignInThroughAKingdomLinkIs409(): void
+    {
+        $w = $this->w;
+        $r = $this->createLink(['scope_type' => 'kingdom', 'scope_id' => $w->kingdom, 'credits' => 1], $w->kingdomOfficer);
+        $this->assertSame(201, $r->status);
+        $token = $this->json($r)['data']['link_token'];
+        $first = $this->signIn($token, ['class_id' => $w->classA], $w->attendee);
+        $this->assertSame(201, $first->status, (string) $first->status);
+        $this->assertSame($w->kingdom, $this->json($first)['data']['kingdom_id']);
+        $again = $this->signIn($token, ['class_id' => $w->classB], $w->attendee);
+        $this->assertProblem($again, 409, 'conflict');
+        $this->assertStringNotContainsString($token, (string) $again->body);
+        $this->assertCount(1, $this->rowsOf($w->attendee));
+    }
+
+    /**
+     * CL-P3A: a draft event's link signs its holder in (the token is the capability, as on the website), but the sign-in does not
+     * reveal the draft to a player who may not see it: the event fields of the returned entry are null.
+     */
+    public function testSigningInThroughADraftEventLinkHidesTheDraft(): void
+    {
+        $w = $this->w;
+        $r = $this->createLink(['event_id' => $w->draft, 'occurrence_id' => $w->draftOcc, 'credits' => 1], $w->eventStaff);
+        $this->assertSame(201, $r->status, (string) $r->status);
+        $token = $this->json($r)['data']['link_token'];
+        $in = $this->signIn($token, ['class_id' => $w->classA], $w->attendee);
+        $this->assertSame(201, $in->status, (string) $in->body);
+        $this->assertMatchesSchema($in, 'AttendanceEntry');
+        $d = $this->json($in)['data'];
+        $this->assertSame([null, null, null], [$d['event_id'], $d['event_name'], $d['occurrence_id']]);
+        $this->assertStringNotContainsString('Secret Draft', (string) $in->body);
+        $this->assertSame($this->today, $d['date']);
+        $row = $this->rowsOf($w->attendee)[0];
+        $this->assertSame([(string) $w->draft, (string) $w->draftOcc], [(string) $row['event_id'], (string) $row['event_calendardetail_id']]);
         $this->assertProblem($this->signIn($token, ['class_id' => $w->classB], $w->attendee), 409, 'conflict');
     }
 
@@ -323,8 +387,8 @@ final class AttendanceLinksWriteTest extends ApiTestCase
         foreach ([$w->stranger, $w->farOfficer, $w->noFlagStaff, $w->attendee] as $caller) {
             $this->assertProblem($this->call('DELETE', "/v2/attendance-links/$id", ['key' => self::KEY, 'actor' => $caller]), 404, 'not_found');
         }
-        // Event staff holding only the attendance flag may create an event link but not revoke it (the row carries no occurrence).
-        $this->assertProblem($this->call('DELETE', "/v2/attendance-links/$eventLinkId", ['key' => self::KEY, 'actor' => $w->eventStaff]), 404, 'not_found');
+        // Staff of the occurrence without the attendance flag may not revoke its link.
+        $this->assertProblem($this->call('DELETE', "/v2/attendance-links/$eventLinkId", ['key' => self::KEY, 'actor' => $w->noFlagStaff]), 404, 'not_found');
         $this->assertProblem($this->call('DELETE', '/v2/attendance-links/2147000000', ['key' => self::KEY, 'actor' => $w->parkOfficer]), 404, 'not_found');
         $this->assertNull($this->linkRow($id)['revoked_at']);
         $this->assertNull($this->linkRow($eventLinkId)['revoked_at']);
@@ -334,31 +398,113 @@ final class AttendanceLinksWriteTest extends ApiTestCase
         $this->assertNotNull($this->linkRow($eventLinkId)['revoked_at']);
     }
 
+    /**
+     * CL-P3A: the link fact carries its occurrence, so event staff holding the attendance flag of THAT occurrence revoke its link
+     * (website parity: Attendance::DeleteAttendanceLink accepts them). Staff of another event's occurrence are refused like anyone
+     * else on a parentless fact (G-05, CO-4): 404, and the link is untouched.
+     */
+    public function testEventAttendanceStaffRevokeTheirOwnEventLinkOnly(): void
+    {
+        $w = $this->w;
+        [$eventLinkId, $token] = $this->eventLink();
+        // Another published event of the same kingdom today, with its own attendance staff.
+        $other = $w->fx->insert('event', ['kingdom_id' => $w->kingdom, 'park_id' => $w->park, 'mundane_id' => $w->parkOfficer, 'unit_id' => 0, 'name' => "{$w->tag} Other", 'status' => 'published']);
+        $otherOcc = $w->occurrence($other, $this->today . ' 10:00:00', $this->today . ' 18:00:00');
+        $otherStaff = $w->fx->player(['persona' => "{$w->tag} OtherStaff", 'kingdom_id' => $w->farKingdom, 'park_id' => $w->farPark]);
+        $w->fx->insert('event_staff', [
+            'event_calendardetail_id' => $otherOcc, 'mundane_id' => $otherStaff, 'role_name' => 'Staff',
+            'can_manage' => 0, 'can_attendance' => 1, 'can_schedule' => 0, 'can_feast' => 0,
+        ]);
+
+        $before = $this->linkRow($eventLinkId);
+        $this->assertProblem($this->call('DELETE', "/v2/attendance-links/$eventLinkId", ['key' => self::KEY, 'actor' => $otherStaff]), 404, 'not_found');
+        $this->assertSame($before, $this->linkRow($eventLinkId), 'a refused revoke changes nothing');
+        $this->assertSame(201, $this->signIn($token, ['class_id' => $w->classA], $w->attendee)->status, 'the link still signs in');
+
+        $r = $this->call('DELETE', "/v2/attendance-links/$eventLinkId", ['key' => self::KEY, 'actor' => $w->eventStaff]);
+        $this->assertSame(204, $r->status, (string) $r->body);
+        $row = $this->linkRow($eventLinkId);
+        $this->assertNotNull($row['revoked_at']);
+        $this->assertSame((string) $w->eventStaff, (string) $row['revoked_by']);
+    }
+
+    /** CL-P3A: a draft event's link. Its attendance staff revoke it; a caller who may not see the draft gets the same 404 as an unknown id. */
+    public function testADraftEventLinkIsRevokedByItsStaffAndHiddenFromOthers(): void
+    {
+        $w = $this->w;
+        $r = $this->createLink(['event_id' => $w->draft, 'occurrence_id' => $w->draftOcc, 'credits' => 1], $w->eventStaff);
+        $this->assertSame(201, $r->status, (string) $r->status);
+        $id = $this->json($r)['data']['attendance_link_id'];
+        $hidden = $this->call('DELETE', "/v2/attendance-links/$id", ['key' => self::KEY, 'actor' => $w->stranger]);
+        $unknown = $this->call('DELETE', '/v2/attendance-links/2147000000', ['key' => self::KEY, 'actor' => $w->stranger]);
+        $this->assertProblem($hidden, 404, 'not_found');
+        $this->assertProblem($unknown, 404, 'not_found');
+        $strip = static fn (string $b): string => (string) preg_replace('/"request_id":"[^"]*"/', '', $b);
+        $this->assertSame($strip((string) $unknown->body), $strip((string) $hidden->body));
+        $this->assertNull($this->linkRow($id)['revoked_at']);
+        $this->assertSame(204, $this->call('DELETE', "/v2/attendance-links/$id", ['key' => self::KEY, 'actor' => $w->eventStaff])->status);
+        $this->assertNotNull($this->linkRow($id)['revoked_at']);
+    }
+
     // ---- secrets and keys ---------------------------------------------------------------------------------------------
 
+    /**
+     * CL-P3A: every request scanned here writes an audit row (the old version also scanned a request it described as a refused
+     * delete but which was a sign-in 422, so nothing showed the redaction of a policy refusal). The sign-in route's policy
+     * (`authenticated`) cannot refuse an actor that passed authentication, so the denial row of a request carrying the token in
+     * its path is built by the engine's own row builder; the stranger's refused DELETE goes through the real sink.
+     */
     public function testNoAuditRowCarriesTheLinkSecret(): void
     {
         $w = $this->w;
+        $denials = [];
+        $this->kernelOverrides['engine'] = (new \Ork\Api\Policy\PolicyEngine(new \Ork\Api\Policy\PolicyRegistry()))->onDenied(
+            static function ($d, $p, $r) use (&$denials): void {
+                $denials[] = \Ork\Api\Policy\PolicyEngine::denialAuditRow($d, $p, $r);
+            }
+        );
         $created = $this->createLink(['scope_type' => 'park', 'scope_id' => $w->park, 'credits' => 1], $w->parkOfficer);
         $createId = $this->lastRequest->requestId;
+        $linkId = $this->json($created)['data']['attendance_link_id'];
         $token = $this->json($created)['data']['link_token'];
         $signed = $this->signIn($token, ['class_id' => $w->classA], $w->attendee);
         $signId = $this->lastRequest->requestId;
-        // A refused request with the token in the path (an acting caller without authority over nothing: a stranger asking to delete).
-        $dead = $this->signIn($token, ['class_id' => 2147000000], $w->attendee);
-        $deadId = $this->lastRequest->requestId;
+        // A handler refusal with the token in the path: a class that does not exist (422).
+        $invalid = $this->signIn($token, ['class_id' => 2147000000], $w->inactive);
+        $invalidId = $this->lastRequest->requestId;
+        // A policy refusal of the link: a stranger asking to revoke it (404, parentless fact), then the revocation itself.
+        $refused = $this->call('DELETE', "/v2/attendance-links/$linkId", ['key' => self::KEY, 'actor' => $w->stranger]);
+        $revoked = $this->call('DELETE', "/v2/attendance-links/$linkId", ['key' => self::KEY, 'actor' => $w->parkOfficer]);
+        $revokeId = $this->lastRequest->requestId;
+        unset($this->kernelOverrides['engine']);
         $this->assertSame(201, $signed->status);
-        $this->assertSame(422, $dead->status);
-        foreach ([$createId, $signId, $deadId] as $rid) {
-            foreach ($this->auditRows($rid) as $row) {
-                $this->assertStringNotContainsString($token, json_encode($row), 'api_audit row ' . $row['event']);
+        $this->assertSame(422, $invalid->status);
+        $this->assertProblem($refused, 404, 'not_found');
+        $this->assertSame(204, $revoked->status);
+
+        foreach ([$createId, $signId, $invalidId, $revokeId] as $rid) {
+            $rows = $this->auditRows($rid);
+            $this->assertNotSame([], $rows, 'the request wrote an audit row');
+            foreach ($rows as $row) {
+                $this->assertStringNotContainsString($token, json_encode($row, JSON_UNESCAPED_SLASHES), 'api_audit row ' . $row['event']);
             }
         }
+        $this->assertCount(1, $denials, 'the stranger\'s refusal reached the denial sink');
+        $this->assertStringNotContainsString($token, json_encode($denials[0], JSON_UNESCAPED_SLASHES));
+        // A denial on the sign-in path: the engine's row names the route with the token redacted.
+        $r = new \Ork\Api\Kernel\Request('POST', "/v2/attendance-links/by-token/$token/sign-ins", [], [], '', [], '127.0.0.1', \Ork\Api\Kernel\Request::newRequestId());
+        $r->params = ['link_token' => $token];
+        $row = \Ork\Api\Policy\PolicyEngine::denialAuditRow(\Ork\Api\Policy\Decision::deny('forbidden'), new \Ork\Api\Auth\Principal(['api_key_id' => 1], $w->attendee, 'session', 't', []), $r);
+        $this->assertSame('POST /v2/attendance-links/by-token/{link_token}/sign-ins', $row['target']);
+        $this->assertStringNotContainsString($token, json_encode($row, JSON_UNESCAPED_SLASHES));
+        // After the DELETE: no danger_audit row anywhere carries the secret.
         $st = $this->pdo->prepare('SELECT COUNT(*) FROM ' . DB_PREFIX . 'danger_audit WHERE parameters LIKE ? OR prior_state LIKE ? OR post_state LIKE ?');
         $like = '%' . $token . '%';
         $st->execute([$like, $like, $like]);
         $this->assertSame(0, (int) $st->fetchColumn());
-        $this->assertStringNotContainsString($token, (string) $signed->body);
+        foreach ([$signed, $invalid, $refused, $revoked] as $resp) {
+            $this->assertStringNotContainsString($token, (string) $resp->body);
+        }
     }
 
     public function testAnActingKeyCreatesAndRevokesAsItsOwner(): void
