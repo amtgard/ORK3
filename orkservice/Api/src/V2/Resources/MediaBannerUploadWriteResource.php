@@ -184,6 +184,7 @@ final class MediaBannerUploadWriteResource
     public function setBanner(Request $request, Context $ctx): Result
     {
         [$entity, $id] = MediaWriteSupport::target($request);
+        MediaWriteSupport::guard($ctx, $entity, $id);
         $upload = UploadReader::read($request, UploadReader::BANNER, ['show_logo', 'vignette', 'offset_x', 'offset_y']);
         $settings = MediaWriteSupport::bannerFields($upload['fields']);
         MediaWriteSupport::refuseRetiredPark($entity, MediaWriteSupport::state($ctx, $entity, $id));

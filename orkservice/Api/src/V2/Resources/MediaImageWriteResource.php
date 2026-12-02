@@ -52,6 +52,7 @@ final class MediaImageWriteResource
     public function setImage(Request $request, Context $ctx): Result
     {
         $playerId = $request->params['player_id'];
+        MediaWriteSupport::guard($ctx, 'player', $playerId);
         $upload = UploadReader::read($request, UploadReader::PLAYER_IMAGE);
         $r = $ctx->domain(\Player::class)->SetImage([
             'Token' => $ctx->token(),
@@ -85,9 +86,8 @@ final class MediaImageWriteResource
     public function deleteImage(Request $request, Context $ctx): Result
     {
         $playerId = $request->params['player_id'];
-        $r = $ctx->domain(\Player::class)->RemoveImage(['Token' => $ctx->token(), 'MundaneId' => $playerId]);
-        DomainResult::flat($r)->orThrow();
-        $ctx->domain(\ApiDataMedia::class)->remove_player_image_files($playerId);
+        MediaWriteSupport::guard($ctx, 'player', $playerId);
+        DomainResult::flat($ctx->domain(\ApiDataMedia::class)->remove_player_image($playerId, $ctx->token()))->orThrow();
 
         return Result::noContent();
     }

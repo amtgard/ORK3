@@ -67,8 +67,42 @@ class ApiDataMedia extends Ork3
             'banner_offset_x' => (int)$r['banner_offset_x'],
             'banner_offset_y' => (int)$r['banner_offset_y'],
             'has_image' => $entity === 'player' && (int)$r['has_image'] === 1,
-            'active' => $entity !== 'park' || trim((string)$r['active']) === 'Active',
+            'active' => ($entity !== 'park' && $entity !== 'unit') || trim((string)$r['active']) === 'Active',
         ];
+    }
+
+    /**
+     * Removes an entity's heraldry through the domain and then cleans up what the legacy remover leaves: the player remover deletes only
+     * the `.jpg`, so a player's `.png` is deleted here after the domain succeeds (P3-37c). One call per remove, the handler orchestrates nothing.
+     * Domain keys: `Token` and `MundaneId` | `ParkId` | `KingdomId` | `UnitId` | `EventId`. Flat result.
+     */
+    public function remove_heraldry(string $entity, int $id, string $token): array
+    {
+        $keys = ['Token' => $token];
+        $r = match ($entity) {
+            'player' => (new \Player())->RemoveHeraldry($keys + ['MundaneId' => $id]),
+            'park' => (new \Heraldry())->RemoveParkHeraldry($keys + ['ParkId' => $id]),
+            'kingdom' => (new \Heraldry())->RemoveKingdomHeraldry($keys + ['KingdomId' => $id]),
+            'unit' => (new \Heraldry())->RemoveUnitHeraldry($keys + ['UnitId' => $id]),
+            'event' => (new \Heraldry())->RemoveEventHeraldry($keys + ['EventId' => $id]),
+            default => ['Status' => -1, 'Error' => 'Not found', 'Detail' => ''],
+        };
+        if ($entity === 'player' && (int)($r['Status'] ?? 1) === 0) {
+            $this->remove_player_heraldry_files($id);
+        }
+
+        return $r;
+    }
+
+    /** Removes a player's photo through `Player::RemoveImage` (keys `Token`, `MundaneId`), then deletes the files it leaves (`.png`). Flat result. */
+    public function remove_player_image(int $player_id, string $token): array
+    {
+        $r = $this->server_fault((new \Player())->RemoveImage(['Token' => $token, 'MundaneId' => $player_id]));
+        if ((int)($r['Status'] ?? 1) === 0) {
+            $this->remove_player_image_files($player_id);
+        }
+
+        return $r;
     }
 
     /** Deletes a player's heraldry files of both formats. `Heraldry::RemovePlayerHeraldry` deletes only `.jpg`. */
@@ -228,7 +262,7 @@ class ApiDataMedia extends Ork3
                 . ' FROM ' . DB_PREFIX . 'kingdom WHERE kingdom_id = :eid';
         }
         if ($entity === 'unit') {
-            return 'SELECT has_heraldry, has_banner, banner_show_logo, banner_vignette, banner_offset_x, banner_offset_y, 0 AS has_image, \'Active\' AS active'
+            return 'SELECT has_heraldry, has_banner, banner_show_logo, banner_vignette, banner_offset_x, banner_offset_y, 0 AS has_image, active'
                 . ' FROM ' . DB_PREFIX . 'unit WHERE unit_id = :eid';
         }
         if ($entity === 'event') {
