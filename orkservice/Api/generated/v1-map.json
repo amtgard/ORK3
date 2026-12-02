@@ -653,14 +653,26 @@
     "QualTest/duplicateQuestion": [
         "createQualQuestionDuplicate"
     ],
+    "QualTest/getCorrectAnswers": [
+        "createQualOpenAttemptCheck"
+    ],
+    "QualTest/getQuestionsForTest": [
+        "createKingdomQualTestAttempt"
+    ],
     "QualTest/publishSet": [
         "publishQualSet"
+    ],
+    "QualTest/recordAttempt": [
+        "createQualOpenAttemptAnswer"
     ],
     "QualTest/removeManager": [
         "deleteKingdomQualTestManager"
     ],
     "QualTest/removeQuestionFromSet": [
         "deleteQualSetQuestion"
+    ],
+    "QualTest/reportQuestion": [
+        "createQualQuestionReport"
     ],
     "QualTest/resetAllRetakes": [
         "deleteKingdomQualTestRetakes"

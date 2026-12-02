@@ -138,7 +138,7 @@
         },
         {
             "name": "Qualification test setup",
-            "description": "For a kingdom's Reeve and Corpora test managers. Check [the test settings](#qualification-test-setup--get-kingdom-qual-test-config) and [save them](#qualification-test-setup--set-kingdom-qual-test-config), and see [who manages the test](#qualification-test-setup--list-kingdom-qual-test-managers); [name a manager](#qualification-test-setup--set-kingdom-qual-test-manager) or [remove one](#qualification-test-setup--delete-kingdom-qual-test-manager). The question bank holds [the kingdom's questions](#qualification-test-setup--list-kingdom-qual-test-questions): [write a new one](#qualification-test-setup--create-kingdom-qual-test-question), [import many](#qualification-test-setup--create-kingdom-qual-test-question-import), [archive or restore several](#qualification-test-setup--update-kingdom-qual-test-question-statuses), [read one with its answer key](#qualification-test-setup--get-qual-question), [edit it](#qualification-test-setup--update-qual-question), [duplicate it](#qualification-test-setup--create-qual-question-duplicate) or [reset its success rate](#qualification-test-setup--create-qual-question-stats-reset). The bank also draws on [the Global Question Library](#qualification-test-setup--list-kingdom-qual-test-library), from which you can [copy a question](#qualification-test-setup--create-kingdom-qual-test-library-copy); [reports on a question](#qualification-test-setup--list-qual-question-reports) flag the ones players found wrong, and you can [clear them](#qualification-test-setup--delete-qual-question-reports) once it is fixed.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+            "description": "For a kingdom's Reeve and Corpora test managers. Check [the test settings](#qualification-test-setup--get-kingdom-qual-test-config) and [save them](#qualification-test-setup--set-kingdom-qual-test-config), and see [who manages the test](#qualification-test-setup--list-kingdom-qual-test-managers); [name a manager](#qualification-test-setup--set-kingdom-qual-test-manager) or [remove one](#qualification-test-setup--delete-kingdom-qual-test-manager). The question bank holds [the kingdom's questions](#qualification-test-setup--list-kingdom-qual-test-questions): [write a new one](#qualification-test-setup--create-kingdom-qual-test-question), [import many](#qualification-test-setup--create-kingdom-qual-test-question-import), [archive or restore several](#qualification-test-setup--update-kingdom-qual-test-question-statuses), [read one with its answer key](#qualification-test-setup--get-qual-question), [edit it](#qualification-test-setup--update-qual-question), [duplicate it](#qualification-test-setup--create-qual-question-duplicate) or [reset its success rate](#qualification-test-setup--create-qual-question-stats-reset). The bank also draws on [the Global Question Library](#qualification-test-setup--list-kingdom-qual-test-library), from which you can [copy a question](#qualification-test-setup--create-kingdom-qual-test-library-copy); [reports on a question](#qualification-test-setup--list-qual-question-reports) flag the ones players found wrong (a player [files one](#qualification-test-setup--create-qual-question-report) on a question they were asked), and you can [clear them](#qualification-test-setup--delete-qual-question-reports) once it is fixed.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         },
         {
             "name": "Qualification test versions",
@@ -146,7 +146,7 @@
         },
         {
             "name": "Qualification test attempts",
-            "description": "Taking a test, and the results. A player sees [their qualification standing](#qualification-test-attempts--list-player-qual-results) and [their attempts](#qualification-test-attempts--list-player-qual-attempts) in a kingdom, and [one attempt with its answers](#qualification-test-attempts--get-qual-attempt). Managers read [the kingdom's results report](#qualification-test-attempts--list-kingdom-qual-test-results), and can [reset every player's retakes](#qualification-test-attempts--delete-kingdom-qual-test-retakes) or [one player's](#qualification-test-attempts--delete-kingdom-qual-test-retake).\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+            "description": "Taking a test, and the results. A player [starts a kingdom's test](#qualification-test-attempts--create-kingdom-qual-test-attempt), which serves the questions they must answer; where the kingdom allows it they may [check an answer](#qualification-test-attempts--create-qual-open-attempt-check) as they go, then [submit every answer](#qualification-test-attempts--create-qual-open-attempt-answer) once, and [report a question](#qualification-test-setup--create-qual-question-report) that seems wrong. A player sees [their qualification standing](#qualification-test-attempts--list-player-qual-results) and [their attempts](#qualification-test-attempts--list-player-qual-attempts) in a kingdom, and [one attempt with its answers](#qualification-test-attempts--get-qual-attempt). Managers read [the kingdom's results report](#qualification-test-attempts--list-kingdom-qual-test-results), and can [reset every player's retakes](#qualification-test-attempts--delete-kingdom-qual-test-retakes) or [one player's](#qualification-test-attempts--delete-kingdom-qual-test-retake).\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         },
         {
             "name": "Heraldry",
@@ -23253,6 +23253,67 @@
                     "Qualification test setup"
                 ]
             },
+            "post": {
+                "summary": "Report a problem with a test question",
+                "description": "Tells the kingdom's test managers that a question you were asked is unclear, marked wrong or out of date. You may report a question served to you, in your open attempt or in an attempt you submitted; any other question, and an unknown id, is 404. Reason `other` needs a `comment`. One report per question each time it is served: a repeat answers 204 and files nothing. The report is filed under your name and shown to the managers; it is not shown back to you. Any signed-in player may report; a key that acts as its owner files it as the owner. An Idempotency-Key is optional and makes a retry file once.\n\nAccess: scope `qualtests:take`; policy any signed-in user; cost 1; `Idempotency-Key` optional.",
+                "operationId": "createQualQuestionReport",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/QualQuestionId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/QualQuestionReportInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "The report was filed."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "qualtests:take",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "optional",
+                "x-ork-replaces": [
+                    "QualTest/reportQuestion"
+                ],
+                "tags": [
+                    "Qualification test setup"
+                ]
+            },
             "delete": {
                 "summary": "Clear the reports on a question",
                 "description": "Deletes every player report filed against the question (after you have fixed or archived it). The reports cannot be recovered, so `?confirm=true` is required (422 without it). Clearing a question with no reports is fine. Only managers of the kingdom that owns the question may call it; anyone else, and an unknown id, gets 404. Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, players named as test managers, and ORK admins.\n\nAccess: scope `qualtests:manage`; policy a qualification test manager of the kingdom (kingdom qual_question.kingdom_id of `path.qual_question_id`); cost 1.",
@@ -23889,6 +23950,245 @@
                 "x-ork-stream": true,
                 "tags": [
                     "Qualification test versions"
+                ]
+            }
+        },
+        "/v2/kingdoms/{kingdom_id}/qual-tests/{type}/attempts": {
+            "post": {
+                "summary": "Start a qualification test",
+                "description": "Draws the questions of the kingdom's live test and binds them to a new open attempt for you: the questions, each option's id and text, the pass mark and when the attempt expires. The answer key is never included. Answer the attempt with `POST /qual-open-attempts/{qual_open_attempt_id}/answers`; only the questions served here are accepted, and every one must be answered. Starting spends none of your attempts (submitting does). You have one open attempt per kingdom and test: starting again replaces it with a new draw. Any signed-in player may take any kingdom's test the kingdom has switched on; a test that is off, has too few questions, or whose attempt limit you have reached is 409, and a Legend's record cannot take a test. Only your own session may take a test: a key that acts as its owner gets 403. At most 20 starts per day (429 after that).\n\nAccess: scope `qualtests:take`; policy any signed-in user; cost 1.",
+                "operationId": "createKingdomQualTestAttempt",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Type"
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "The attempt is open.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the open attempt.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/QualOpenAttemptEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "qualtests:take",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "QualTest/getQuestionsForTest"
+                ],
+                "tags": [
+                    "Qualification test attempts"
+                ]
+            }
+        },
+        "/v2/qual-open-attempts/{qual_open_attempt_id}/checks": {
+            "post": {
+                "summary": "Lock in and check one answer",
+                "description": "Locks in your answer to one question of your open attempt and says whether it is right, and which options are correct. A check IS your answer, as on the website (\"Answer locked in\"): each question can be checked once (409 for a second check), and when you submit, that question must carry exactly the options you checked (422 otherwise) and is graded on them. Starting the test again keeps the lock until you submit. Offered only when the kingdom's test shows the correct answers on a missed question (409 otherwise), for a question served in this attempt and its served options (422 otherwise), while the attempt is open (409 once expired, 404 once submitted). `checks_remaining` counts the served questions not yet locked in. A check does not close the attempt and counts no statistics. Only the player who opened the attempt, with their own session, may check it; anyone else gets 404, and a key that acts as its owner gets 403.\n\nAccess: scope `qualtests:take`; policy the player themself (player qual_open_attempt.player_id of `path.qual_open_attempt_id`); cost 1.",
+                "operationId": "createQualOpenAttemptCheck",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/QualOpenAttemptId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/QualQuestionAnswerInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The verdict.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/QualAnswerCheckEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "qualtests:take",
+                "x-ork-policy": {
+                    "name": "self",
+                    "player": {
+                        "fact": "qual_open_attempt",
+                        "id": "path.qual_open_attempt_id",
+                        "field": "player_id"
+                    }
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "QualTest/getCorrectAnswers"
+                ],
+                "tags": [
+                    "Qualification test attempts"
+                ]
+            }
+        },
+        "/v2/qual-open-attempts/{qual_open_attempt_id}/answers": {
+            "post": {
+                "summary": "Submit your answers to a test",
+                "description": "Grades your open attempt and records it. Send one entry for every question the attempt served, and no other, picking only that question's served options (exactly one for `single`, one or more for `multi`, all or nothing), and for a question you checked exactly the options you checked (a check locks the answer in); anything else is 422 and spends nothing. Submitting spends one of the attempts the kingdom allows (409 once they are used up), closes the open attempt and returns the score and the new `qual_attempt_id`; read it with `GET /qual-attempts/{qual_attempt_id}`. A pass records the kingdom's result and sets your qualification when the test is your own kingdom's, its parent kingdom's, or a principality's of the same kingdom; another kingdom's test leaves your qualification as it was. An expired attempt, a test switched off since, or a question the test's managers changed after it was served is 409, and nothing is spent: start a new attempt. An Idempotency-Key is required; a retry with the same key returns the first outcome, and the attempt cannot be submitted twice. Only the player who opened the attempt, with their own session, may submit it; anyone else, and a closed or unknown attempt, gets 404, and a key that acts as its owner gets 403.\n\nAccess: scope `qualtests:take`; policy the player themself (player qual_open_attempt.player_id of `path.qual_open_attempt_id`); cost 1; `Idempotency-Key` required.",
+                "operationId": "createQualOpenAttemptAnswer",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/QualOpenAttemptId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/QualAttemptAnswersInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The attempt was graded and recorded.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the recorded attempt.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Idempotent-Replayed": {
+                                "description": "The string `true`, present only when this response replays an earlier request with the same Idempotency-Key.",
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true"
+                                    ]
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/QualSubmissionEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "qualtests:take",
+                "x-ork-policy": {
+                    "name": "self",
+                    "player": {
+                        "fact": "qual_open_attempt",
+                        "id": "path.qual_open_attempt_id",
+                        "field": "player_id"
+                    }
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "required",
+                "x-ork-replaces": [
+                    "QualTest/recordAttempt"
+                ],
+                "tags": [
+                    "Qualification test attempts"
                 ]
             }
         },
@@ -54515,6 +54815,75 @@
                 },
                 "type": "object"
             },
+            "QualAnswerCheck": {
+                "description": "Your locked-in answer to one question: whether it is right, and which options are.",
+                "properties": {
+                    "qual_question_id": {
+                        "description": "The question checked.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 88,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "correct": {
+                        "description": "True when the options picked are exactly the correct ones.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "correct_answer_ids": {
+                        "description": "The correct options of this question, by id.",
+                        "type": "array",
+                        "items": {
+                            "type": "integer",
+                            "format": "int64"
+                        },
+                        "maxItems": 50,
+                        "example": [
+                            413
+                        ],
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "checks_remaining": {
+                        "description": "Served questions not yet checked on this attempt.",
+                        "type": "integer",
+                        "example": 19,
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "QualAnswerCheckEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `QualAnswerCheck`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/QualAnswerCheck"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
             "QualAnswerInput": {
                 "description": "One answer option of a question and whether it is correct.",
                 "required": [
@@ -54640,6 +55009,42 @@
                     }
                 },
                 "type": "object"
+            },
+            "QualAttemptAnswersInput": {
+                "description": "Your answers to every question of an open attempt, once each.",
+                "required": [
+                    "answers"
+                ],
+                "properties": {
+                    "answers": {
+                        "description": "One entry per served question: every served question, and no other.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/QualQuestionAnswerInput"
+                        },
+                        "maxItems": 200,
+                        "minItems": 1
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "answers": [
+                        {
+                            "qual_question_id": 88,
+                            "qual_answer_ids": [
+                                412
+                            ]
+                        },
+                        {
+                            "qual_question_id": 91,
+                            "qual_answer_ids": [
+                                430,
+                                431
+                            ]
+                        }
+                    ]
+                },
+                "additionalProperties": false
             },
             "QualAttemptDetail": {
                 "description": "One attempt with the full snapshot of what was asked and answered. Correctness of missed questions is withheld from the taker unless the kingdom allows it.",
@@ -55220,6 +55625,169 @@
                     }
                 }
             },
+            "QualOpenAttempt": {
+                "description": "A test you have started: the questions to answer, bound to this attempt until you submit. It never says which options are correct.",
+                "properties": {
+                    "qual_open_attempt_id": {
+                        "description": "Id of the open attempt: answer it, and check an answer, by this id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 31,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "kingdom_id": {
+                        "description": "The kingdom whose test this is.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 14,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "test_type": {
+                        "description": "Which test.",
+                        "type": "string",
+                        "enum": [
+                            "reeve",
+                            "corpora"
+                        ],
+                        "example": "reeve",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "question_count": {
+                        "description": "How many questions were served; every one must be answered.",
+                        "type": "integer",
+                        "example": 20,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "pass_percent": {
+                        "description": "The score, as a percentage, needed to pass.",
+                        "type": "integer",
+                        "example": 80,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "instructions": {
+                        "description": "The kingdom's instructions for the test; null when it has none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Open book: keep the Rules of Play beside you.",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "expires_at": {
+                        "description": "When the attempt stops accepting answers (UTC). Open a new one after that.",
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-02T23:00:00Z",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "checks_remaining": {
+                        "description": "How many served questions you may still check (a check locks that answer in); 0 when the kingdom does not offer checks.",
+                        "type": "integer",
+                        "example": 20,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "questions": {
+                        "description": "The questions, in the order served.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/QualOpenAttemptQuestion"
+                        },
+                        "maxItems": 200,
+                        "example": [],
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "QualOpenAttemptAnswer": {
+                "description": "One option of a served question. Whether it is correct is never included.",
+                "properties": {
+                    "qual_answer_id": {
+                        "description": "Option id: send it to pick this option.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 412,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "answer_text": {
+                        "description": "The option as shown.",
+                        "type": "string",
+                        "example": "Anyone who sees a safety problem.",
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "QualOpenAttemptEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `QualOpenAttempt`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/QualOpenAttempt"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "QualOpenAttemptQuestion": {
+                "description": "One served question and its options. Which options are correct is never included.",
+                "properties": {
+                    "qual_question_id": {
+                        "description": "Question id: answer and check it by this id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 88,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "question_text": {
+                        "description": "The question as asked.",
+                        "type": "string",
+                        "example": "Who may call a hold?",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "answer_mode": {
+                        "description": "`single`: pick exactly one option. `multi`: pick every correct option (all or nothing).",
+                        "type": "string",
+                        "enum": [
+                            "single",
+                            "multi"
+                        ],
+                        "example": "single",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "answers": {
+                        "description": "The options, in the order served.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/QualOpenAttemptAnswer"
+                        },
+                        "maxItems": 50,
+                        "example": [],
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
             "QualQuestion": {
                 "description": "A question of the Global Question Library: another kingdom's live question, without its answer key.",
                 "properties": {
@@ -55273,6 +55841,47 @@
                     }
                 },
                 "type": "object"
+            },
+            "QualQuestionAnswerInput": {
+                "description": "The options you pick for one question of your open attempt.",
+                "required": [
+                    "qual_question_id",
+                    "qual_answer_ids"
+                ],
+                "properties": {
+                    "qual_question_id": {
+                        "description": "A question served in this attempt.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 88
+                    },
+                    "qual_answer_ids": {
+                        "description": "The options you pick, by id, from that question's served options: exactly one for a `single` question, one or more for `multi`.",
+                        "type": "array",
+                        "items": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1
+                        },
+                        "maxItems": 50,
+                        "minItems": 1,
+                        "uniqueItems": true,
+                        "example": [
+                            412
+                        ]
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "qual_question_id": 88,
+                    "qual_answer_ids": [
+                        412
+                    ]
+                },
+                "additionalProperties": false
             },
             "QualQuestionBankRow": {
                 "description": "One question in a kingdom's question bank, with its usage figures. It never carries the answer key; read the question for that.",
@@ -55808,6 +56417,37 @@
                 "type": "object",
                 "example": {
                     "question_text": "Who may measure a weapon first at a park day?"
+                },
+                "additionalProperties": false
+            },
+            "QualQuestionReportInput": {
+                "description": "What is wrong with a question you were asked.",
+                "required": [
+                    "reason"
+                ],
+                "properties": {
+                    "reason": {
+                        "description": "`wording`: unclear; `correct`: the marked answer is wrong; `outdated`: the rules changed; `other`: say what in `comment`.",
+                        "type": "string",
+                        "enum": [
+                            "wording",
+                            "correct",
+                            "outdated",
+                            "other"
+                        ],
+                        "example": "outdated"
+                    },
+                    "comment": {
+                        "description": "Your own words. Required (not blank) when `reason` is `other`.",
+                        "type": "string",
+                        "maxLength": 500,
+                        "example": "The current rules changed this."
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "reason": "outdated",
+                    "comment": "The current rules changed this."
                 },
                 "additionalProperties": false
             },
@@ -56561,6 +57201,113 @@
                     "rules_version": "Rules of Play 7.1"
                 },
                 "additionalProperties": false
+            },
+            "QualSubmission": {
+                "description": "Your submitted attempt: the score and whether you passed. Read the attempt for which answers were right.",
+                "properties": {
+                    "qual_attempt_id": {
+                        "description": "Id of the recorded attempt.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 8101,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "kingdom_id": {
+                        "description": "The kingdom whose test this was.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 14,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "test_type": {
+                        "description": "Which test.",
+                        "type": "string",
+                        "enum": [
+                            "reeve",
+                            "corpora"
+                        ],
+                        "example": "reeve",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "passed": {
+                        "description": "True when the score met the pass mark.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "score_percent": {
+                        "description": "The score, as a percentage (rounded).",
+                        "type": "integer",
+                        "example": 90,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "correct": {
+                        "description": "Questions answered correctly.",
+                        "type": "integer",
+                        "example": 18,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "total": {
+                        "description": "Questions asked.",
+                        "type": "integer",
+                        "example": 20,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "pass_percent": {
+                        "description": "The pass mark the attempt was judged by.",
+                        "type": "integer",
+                        "example": 80,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "qualification_updated": {
+                        "description": "True when this pass set your qualification. Only a test of your own kingdom, its parent kingdom or a principality of the same kingdom does; another kingdom's test records the pass there and leaves your qualification as it was.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "qualified_until": {
+                        "description": "When the qualification this pass set lapses; null when it set none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2027-12-02",
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "QualSubmissionEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `QualSubmission`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/QualSubmission"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
             },
             "QualTestConfiguration": {
                 "description": "The settings of one kingdom's Reeve or Corpora qualification test.",
