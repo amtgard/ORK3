@@ -97,11 +97,10 @@ final class W18WriteFixture
         return $this->fx->insert('survey_option', $values + ['question_id' => $questionId, 'role' => 'choice', 'label' => $label, 'sort_order' => $sort]);
     }
 
-    /** An image row plus a real file, as the domain would store it. */
-    public function image(int $surveyId): int
+    /** An image row (no file; `$createdAt` now keeps the domain's orphan sweep away from it). */
+    public function image(int $surveyId, ?string $createdAt = null): int
     {
-        $id = $this->fx->insert('survey_image', ['survey_id' => $surveyId, 'ext' => 'png', 'token' => bin2hex(random_bytes(8)), 'width' => 10, 'height' => 10, 'created_by' => $this->kOfficer, 'created_at' => '2026-11-01 10:00:00']);
-        return $id;
+        return $this->fx->insert('survey_image', ['survey_id' => $surveyId, 'ext' => 'png', 'token' => bin2hex(random_bytes(8)), 'width' => 10, 'height' => 10, 'created_by' => $this->kOfficer, 'created_at' => $createdAt ?? '2026-11-01 10:00:00']);
     }
 
     /** Opens a survey the way setStatus would have (a locked structure). */

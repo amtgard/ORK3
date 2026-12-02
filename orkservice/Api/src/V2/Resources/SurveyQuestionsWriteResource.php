@@ -23,6 +23,7 @@ use Ork\Api\V2\Support\SurveyWriteSupport;
  *   PATCH  /survey-questions/{id}               Survey::questionUpdate(question, Type | Prompt | HelpMd | ImageId | Required | Settings | ShowIf*)
  *   DELETE /survey-questions/{id}               Survey::questionDelete(question)
  *   POST   /survey-questions/{id}/duplicate    Survey::questionDuplicate(question)
+ *   POST   /survey-questions/{id}/moves        Survey::questionMove(question, page, index)   (the page must be the question's own survey's)
  * `questionUpdate` retypes FIRST and commits before it validates the other fields (P3-41h), so the wrapper validates every field
  * (prompt, image, settings for the resulting type, show-if) before the call: a refusal leaves the question as it was.
  */
@@ -229,5 +230,39 @@ final class SurveyQuestionsWriteResource
         }
 
         return Result::created(SurveyWriteSupport::question($ctx, (int) $q['survey_id'], $copy), 'SurveyQuestion', "/api/v2/survey-questions/$copy");
+    }
+
+    #[OA\Post(
+        path: '/v2/survey-questions/{survey_question_id}/moves',
+        operationId: 'moveSurveyQuestion',
+        summary: 'Move a question to another page',
+        description: 'Puts the question on a page of the same survey at the given place (the other questions on that page keep their order around it) and returns the target page with its questions. '
+            . 'A page of another survey is 422 naming `body.survey_page_id`. The structure of a survey that has been opened is locked (409). A question of a survey the caller does not manage answers 404. '
+            . 'To reorder within a page use `PUT /survey-pages/{survey_page_id}/questions/order`. For the survey\'s managers.',
+        security: [['orkKey' => [], 'bearer' => []]],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/SurveyQuestionId')],
+        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/SurveyQuestionMove')),
+        responses: [
+            new OA\Response(response: 200, description: 'The target page after the move.', content: new OA\JsonContent(ref: '#/components/schemas/SurveyPageEnvelope')),
+            new OA\Response(response: 400, ref: '#/components/responses/Problem400'),
+            new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
+            new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
+            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
+            new OA\Response(response: 409, ref: '#/components/responses/Problem409'),
+            new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
+            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+        ],
+        x: ['ork-scope' => 'surveys:write', 'ork-policy' => SurveyWriteSupport::MANAGE_QUESTION, 'ork-cost' => 1]
+    )]
+    public function moveQuestion(Request $request, Context $ctx): Result
+    {
+        $id = (int) $request->params['survey_question_id'];
+        $in = (array) $request->input['body'];
+        $data = $ctx->domain(\ApiDataSurveys::class);
+        $q = $data->question_row($id) ?? throw new Problem(404, ErrorCodes::NOT_FOUND, 'Survey question not found');
+        $pageId = (int) $in['survey_page_id'];
+        SurveyWriteSupport::done($data->move_question($ctx->actorId(), $id, $pageId, (int) ($in['index'] ?? 1000)));
+
+        return Result::ok(SurveyWriteSupport::page($ctx, (int) $q['survey_id'], $pageId), 'SurveyPage');
     }
 }

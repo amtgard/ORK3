@@ -619,6 +619,86 @@ class ApiDataSurveys extends Ork3
         return $this->std($this->survey_domain($actor)->questionReorder($page_id, $question_ids));
     }
 
+    /**
+     * Survey::questionMove. The target page must belong to the question's own survey (422 on `body.survey_page_id`, P3-41e: the
+     * domain checks it too, but the field name is the caller's). `$index` is the 0-based slot on the target page; a number past
+     * the end puts the question last.
+     *
+     * @return array<string,mixed>
+     */
+    public function move_question(int $actor, int $question_id, int $page_id, int $index): array
+    {
+        $q = $this->question_row($question_id);
+        if ($q === null) {
+            return ['Status' => -1, 'Error' => 'Question not found.'];
+        }
+        $page = $this->page_row($page_id);
+        if ($page === null || (int)$page['survey_id'] !== (int)$q['survey_id']) {
+            return $this->refuse_field('body.survey_page_id', 'That page does not belong to this survey.');
+        }
+        return $this->std($this->survey_domain($actor)->questionMove($question_id, $page_id, max(0, $index)));
+    }
+
+    /**
+     * Survey::optionSet: replaces every option of one role on a question with the list, in that order. `option_id` keeps an
+     * existing option (so answers stay attached), an entry without one is new, and an option left out is deleted (with any
+     * condition waiting on it). The domain silently skips an entry with an empty label and a stale id, so both are refused here
+     * (422 on `body.options[<i>].<field>`). Relabelling is allowed on an opened survey; adding, removing, reordering and the
+     * `is_other`/`is_exclusive`/`value_num` flags are not (409).
+     *
+     * @param list<array<string,mixed>> $options entries with `label` and optionally `option_id`, `value_num`, `is_other`, `is_exclusive`
+     * @return array<string,mixed>
+     */
+    public function set_options(int $actor, int $question_id, string $role, array $options): array
+    {
+        $q = $this->question_row($question_id);
+        if ($q === null) {
+            return ['Status' => -1, 'Error' => 'Question not found.'];
+        }
+        if (!in_array($role, SurveyTypes::OPTION_ROLES[(string)$q['type']] ?? [], true)) {
+            return $this->refuse_field('path.option_role', 'A ' . (string)$q['type'] . ' question has no ' . $role . ' options.');
+        }
+        $own = [];
+        $this->db->Clear();
+        $this->db->qid = $question_id;
+        $this->db->role = $role;
+        $rs = $this->db->DataSet('SELECT option_id FROM ' . DB_PREFIX . 'survey_option WHERE question_id = :qid AND role = :role');
+        $this->throwOnError($rs, 'set_options');
+        while ($rs && $rs->Next()) {
+            $own[(int)$rs->option_id] = true;
+        }
+        $seen = [];
+        foreach (array_values($options) as $i => $o) {
+            if (trim((string)($o['label'] ?? '')) === '') {
+                return $this->refuse_field("body.options[$i].label", 'An option needs a label.');
+            }
+            $id = (int)($o['option_id'] ?? 0);
+            if ($id > 0 && (!isset($own[$id]) || isset($seen[$id]))) {
+                return $this->refuse_field("body.options[$i].option_id", isset($seen[$id]) ? 'That option is listed twice.' : 'That option does not belong to this question.');
+            }
+            $seen[$id] = true;
+        }
+        return $this->std($this->survey_domain($actor)->optionSet($question_id, $role, array_values($options)));
+    }
+
+    /**
+     * Survey::imageAdd from the path of a file PHP received as an upload (the route has already sniffed, size-capped and
+     * decoded it with UploadReader::validateOnly; the domain re-encodes through GD, which drops EXIF, and writes the files).
+     * The client's file name is never passed. Success carries `ImageId`.
+     *
+     * @return array<string,mixed>
+     */
+    public function add_image(int $actor, int $survey_id, string $tmp_path): array
+    {
+        return $this->std($this->survey_domain($actor)->imageAdd($survey_id, $actor, $tmp_path, ''));
+    }
+
+    /** Survey::imageDelete (the file, its phone rendition and every reference to the image). @return array<string,mixed> */
+    public function delete_image(int $actor, int $image_id): array
+    {
+        return $this->std($this->survey_domain($actor)->imageDelete($image_id));
+    }
+
     /** @return list<array<string,mixed>> */
     private function rows(string $sql, int $survey_id, string $method): array
     {
