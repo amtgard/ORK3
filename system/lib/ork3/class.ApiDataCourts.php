@@ -1075,6 +1075,116 @@ class ApiDataCourts extends Ork3
     }
 
     // ---------------------------------------------------------------------------------------------------------
+    // Bulk staging and prepopulation (W-17.2)
+    // ---------------------------------------------------------------------------------------------------------
+
+    /** The court-level guard of a run-of-court write (P3-40c): -1 unknown, 3 complete, 3 not published; else null. */
+    private function court_run_closed(?array $court): ?array
+    {
+        if ($court === null) {
+            return self::fail(-1, 'Not found');
+        }
+        if ($court['status'] === 'complete') {
+            return self::complete();
+        }
+        if ($court['status'] !== 'published') {
+            return self::fail(3, 'The court must be published before court is run.');
+        }
+        return null;
+    }
+
+    /**
+     * Stages every `planned` line of the court at once (`Court::bulkStagePlanned`, the website's "record grants" in plan mode), crediting
+     * the court's default giver (its Monarch: the park's for a park court, else the kingdom's; the giver roster frozen at publishing for
+     * a court held before today) on every line that has no giver yet. Rank and citation stay as planned; `announced` lines are left
+     * alone, as on the website. A court with no default giver is Status 3 (stage lines one by one instead), and so is a default giver
+     * who is a Legend at a court held today or later (the domain would silently stage nothing). On success `Detail` holds `staged` (lines
+     * staged now), `staged_count` (staged lines on the court) and `given_by_id`.
+     *
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function bulk_stage(int $court_id): array
+    {
+        $court = $this->court_row($court_id);
+        $closed = $this->court_run_closed($court);
+        if ($closed !== null) {
+            return $closed;
+        }
+        $domain = new Court();
+        $givers = $domain->getCourtGiverOptions($court_id);
+        $giver = (int)($givers['default']['mundane_id'] ?? 0);
+        if ($giver <= 0) {
+            return self::fail(3, 'This court has no Monarch to credit, so its lines cannot be staged together. Stage them one by one, choosing the giver.');
+        }
+        if (\Legend::isLegend($giver) && !self::held_before_today($court['court_date'])) {
+            return self::fail(3, 'The court\'s Monarch is a Legend, who cannot be credited at a court held today or later. Stage the lines one by one.');
+        }
+        $staged = (int)$domain->bulkStagePlanned($court_id, $giver);
+        return self::ok(['staged' => $staged, 'staged_count' => (int)$domain->countStagedAwards($court_id), 'given_by_id' => $giver]);
+    }
+
+    /**
+     * Copies onto this court what the last completed court at the same level (the same kingdom, and the same park or none) left
+     * ungiven (`Court::getUngrantedFromLastCourt`, the website's prepopulate): each line the recipient still does not hold, as `planned`,
+     * through `Court::addAward` with the ACTOR as the caller (so a Monarchy Only recommendation they may not see is not copied). A line
+     * already on this court (the same recipient, award and rank) is left alone; a line whose recommendation was since granted or
+     * dismissed, or that the domain refuses, is skipped. Re-running adds nothing new. On success `Detail` holds `added` and `skipped`.
+     *
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function prepopulate(int $actor_id, int $court_id): array
+    {
+        $court = $this->court_row($court_id);
+        $closed = $this->court_run_closed($court);
+        if ($closed !== null) {
+            return $closed;
+        }
+        $domain = new Court();
+        $rows = $domain->getUngrantedFromLastCourt($court['kingdom_id'], $court['park_id']);
+        $existing = $domain->getCourtAwardKeys($court_id);
+        $vis = Ork3::$Lib->recommendationvisibility;
+        $added = 0;
+        $skipped = 0;
+        foreach ($rows as $row) {
+            $key = (int)$row['MundaneId'] . ':' . (int)$row['KingdomAwardId'] . ':' . (int)$row['Rank'];
+            if (isset($existing[$key])) {
+                continue;
+            }
+            $rid = (int)$row['RecommendationsId'];
+            if ($rid > 0) {
+                $rec = $vis->loadRec($rid);
+                if ($rec === null || $rec['Deleted']) {
+                    $skipped++;
+                    continue;
+                }
+            }
+            $res = $domain->addAward(
+                $court_id,
+                $court['kingdom_id'],
+                (int)$row['MundaneId'],
+                (int)$row['KingdomAwardId'],
+                (int)$row['Rank'],
+                $rid,
+                $row['PassToLocal'] ? 1 : 0,
+                (string)$row['Notes'],
+                (string)$row['PublicComment'],
+                false,
+                $actor_id
+            );
+            if ($res === false) {
+                $skipped++;
+                continue;
+            }
+            $existing[$key] = true;
+            if (!empty($res['AlreadyOnCourt'])) {
+                continue; // its recommendation was already on the court under another honor: nothing was added
+            }
+            $added++;
+        }
+        return self::ok(['added' => $added, 'skipped' => $skipped]);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------
     // Shared
     // ---------------------------------------------------------------------------------------------------------
 

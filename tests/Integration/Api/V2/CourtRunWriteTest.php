@@ -76,6 +76,8 @@ final class CourtRunWriteTest extends ApiTestCase
         $this->assertBoundary('deleteCourtLineStage', $line, null, null, $if);
         $this->assertBoundary('skipCourtLine', $line, null, null, $if);
         $this->assertBoundary('passCourtLineToLocal', $line);
+        $this->assertBoundary('bulkStageCourtLines', ['court_id' => $w->court]);
+        $this->assertBoundary('createCourtPrepopulation', ['court_id' => $w->court]);
     }
 
     // ---- stage ------------------------------------------------------------------------------------------------------
@@ -270,6 +272,131 @@ final class CourtRunWriteTest extends ApiTestCase
         $line = $this->r->line($w->court, ['mundane_id' => $this->r->farRecipient, 'recommendations_id' => $farRec, 'row_version' => 1]);
         $before = $this->r->snapshot();
         $this->assertProblem($this->send('POST', $this->path($w->court, $line, '/pass-to-local'), $w->officer), 403, 'forbidden');
+        $this->assertSame($before, $this->r->snapshot());
+    }
+
+    // ---- bulk staging -----------------------------------------------------------------------------------------------
+
+    public function testBulkStagingStagesEveryPlannedLineUnderTheMonarchAndKeepsAGiverAlreadyChosen(): void
+    {
+        $w = $this->w;
+        $chosen = $this->r->line($w->court, ['given_by_mundane_id' => $w->officer, 'row_version' => 1]);
+        $r = $this->send('POST', "/v2/courts/{$w->court}/staging/bulk", $w->officer);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'CourtBulkStaging');
+        $d = $this->json($r)['data'];
+        $this->assertSame(2, $d['staged']);
+        $this->assertSame(2, $d['staged_count']);
+        $this->assertSame($this->r->monarch, $d['given_by_id']);
+        $byId = array_column($d['lines'], null, 'line_id');
+        $this->assertSame('staged', $byId[$w->line1]['status']);
+        $this->assertSame($this->r->monarch, $byId[$w->line1]['given_by_id']);
+        $this->assertSame('"rv-5"', $byId[$w->line1]['etag']);
+        $this->assertSame(2, $byId[$w->line1]['rank'], 'the planned rank is kept');
+        $this->assertSame('For service.', $byId[$w->line1]['public_comment'], 'the planned citation is kept');
+        $this->assertSame('announced', $byId[$w->line2]['status'], 'announced lines are left alone');
+        $this->assertSame($w->officer, $byId[$chosen]['given_by_id'], 'a giver already chosen is kept');
+        // Running it again stages nothing more (only lines planned since).
+        $again = $this->json($this->send('POST', "/v2/courts/{$w->court}/staging/bulk", $w->officer))['data'];
+        $this->assertSame(0, $again['staged']);
+        $this->assertSame(2, $again['staged_count']);
+        $this->assertSame(5, (int) $w->lineRow($w->line1)['row_version']);
+    }
+
+    public function testBulkStagingRefusesCourtsWithoutAMonarchUnpublishedCourtsAndOutsiders(): void
+    {
+        $w = $this->w;
+        $this->r->line($w->parkCourt, ['row_version' => 1]);
+        $this->r->line($w->draft, ['row_version' => 1]);
+        $before = $this->r->snapshot();
+        $this->assertProblem($this->send('POST', "/v2/courts/{$w->parkCourt}/staging/bulk", $w->officer), 409, 'conflict');
+        $this->assertProblem($this->send('POST', "/v2/courts/{$w->draft}/staging/bulk", $w->officer), 409, 'conflict');
+        $this->assertProblem($this->send('POST', "/v2/courts/{$w->done}/staging/bulk", $w->officer), 409, 'conflict');
+        foreach ([$w->stranger, $w->farOfficer, $w->parkOfficer] as $outsider) {
+            $this->assertProblem($this->send('POST', "/v2/courts/{$w->court}/staging/bulk", $outsider), 403, 'forbidden');
+        }
+        $this->assertProblem($this->send('POST', "/v2/courts/{$w->far}/staging/bulk", $w->officer), 403, 'forbidden');
+        $this->assertProblem($this->send('POST', '/v2/courts/2147000000/staging/bulk', $w->officer), 404, 'not_found');
+        $this->assertProblem($this->send('POST', "/v2/courts/{$w->court}/staging/bulk", $w->officer, ['given_by_id' => $w->officer]), 415, 'unsupported_media_type');
+        $this->assertSame($before, $this->r->snapshot());
+    }
+
+    public function testBulkStagingRefusesALegendMonarchAtACourtHeldTodayOrLater(): void
+    {
+        $w = $this->w;
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . "officer SET mundane_id = ? WHERE kingdom_id = ? AND park_id = 0 AND role = 'Monarch'")->execute([$w->legend, $w->kingdom]);
+        $before = $this->r->snapshot();
+        $this->assertProblem($this->send('POST', "/v2/courts/{$w->court}/staging/bulk", $w->officer), 409, 'conflict');
+        $this->assertSame($before, $this->r->snapshot());
+    }
+
+    public function testAnActingKeyBulkStagesAsItsOwner(): void
+    {
+        $w = $this->w;
+        $key = ['key_type' => 'secret', 'scopes' => ['courts:write'], 'acts_as_owner' => 1, 'owner_mundane_id' => $w->officer];
+        $far = ['key_type' => 'secret', 'scopes' => ['courts:write'], 'acts_as_owner' => 1, 'owner_mundane_id' => $w->farOfficer];
+        $before = $this->r->snapshot();
+        $this->assertProblem($this->send('POST', "/v2/courts/{$w->court}/staging/bulk", null, null, ['key' => $far]), 403, 'forbidden');
+        $this->assertProblem($this->send('POST', "/v2/courts/{$w->court}/prepopulations", null, null, ['key' => $far]), 403, 'forbidden');
+        $this->assertSame($before, $this->r->snapshot());
+        $r = $this->send('POST', "/v2/courts/{$w->court}/staging/bulk", null, null, ['key' => $key]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame((string) $w->officer, (string) $this->writeAudit()[0]['actor_mundane_id']);
+        $this->assertSame('bulkStageCourtLines', $this->writeAudit()[0]['operation']);
+    }
+
+    // ---- prepopulation ----------------------------------------------------------------------------------------------
+
+    /** The last completed kingdom court, newer than the W-16 world's own: its ungiven lines are what prepopulation copies. */
+    private function lastCourt(): array
+    {
+        $w = $this->w;
+        $last = $w->makeCourt($w->kingdom, ['name' => "{$w->tag} Last", 'court_date' => '2030-03-01', 'status' => 'complete']);
+        $lines = [
+            'walkOn' => $this->r->line($last, ['kingdomaward_id' => $this->r->ladderKa, 'rank' => 4, 'status' => 'planned', 'notes' => 'carry']),
+            'recLine' => $this->r->line($last, ['recommendations_id' => $w->rec, 'rank' => 1, 'status' => 'cancelled', 'public_comment' => 'Kept']),
+            'closed' => $this->r->line($last, ['recommendations_id' => $w->deletedRec, 'rank' => 5, 'status' => 'planned']),
+            'onCourt' => $this->r->line($last, ['rank' => 2, 'status' => 'planned']),
+            'given' => $this->r->line($last, ['rank' => 6, 'status' => 'given']),
+        ];
+        return ['court' => $last] + $lines;
+    }
+
+    public function testPrepopulationCopiesTheLastCourtsUngivenLinesOnceAndSkipsClosedRecommendations(): void
+    {
+        $w = $this->w;
+        $this->lastCourt();
+        $r = $this->send('POST', "/v2/courts/{$w->court}/prepopulations", $w->officer);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'CourtPrepopulation');
+        $d = $this->json($r)['data'];
+        $this->assertSame(2, $d['added']);
+        $this->assertSame(1, $d['skipped']);
+        $this->assertCount(4, $d['lines']);
+        $new = array_values(array_filter($d['lines'], static fn (array $l): bool => !in_array($l['line_id'], [$w->line1, $w->line2], true)));
+        $this->assertEqualsCanonicalizing([[$this->r->ladderKa, 4, null], [$w->ka, 1, $w->rec]], array_map(static fn (array $l): array => [$l['kingdom_award_id'], $l['rank'], $l['recommendation_id']], $new));
+        foreach ($new as $l) {
+            $this->assertSame('planned', $l['status']);
+        }
+        $this->assertNotContains($w->deletedRec, array_column($d['lines'], 'recommendation_id'));
+        // Running it again adds nothing new.
+        $again = $this->json($this->send('POST', "/v2/courts/{$w->court}/prepopulations", $w->officer))['data'];
+        $this->assertSame(0, $again['added']);
+        $this->assertCount(4, $w->lines($w->court));
+    }
+
+    public function testPrepopulationRefusesUnpublishedCourtsAndOutsiders(): void
+    {
+        $w = $this->w;
+        $this->lastCourt();
+        $before = $this->r->snapshot();
+        $this->assertProblem($this->send('POST', "/v2/courts/{$w->draft}/prepopulations", $w->officer), 409, 'conflict');
+        $this->assertProblem($this->send('POST', "/v2/courts/{$w->done}/prepopulations", $w->officer), 409, 'conflict');
+        foreach ([$w->stranger, $w->farOfficer, $w->parkOfficer] as $outsider) {
+            $this->assertProblem($this->send('POST', "/v2/courts/{$w->court}/prepopulations", $outsider), 403, 'forbidden');
+        }
+        $this->assertProblem($this->send('POST', '/v2/courts/2147000000/prepopulations', $w->officer), 404, 'not_found');
+        $this->assertProblem($this->send('POST', "/v2/courts/{$w->court}/prepopulations", $w->officer, ['from_court_id' => $w->done]), 415, 'unsupported_media_type');
         $this->assertSame($before, $this->r->snapshot());
     }
 

@@ -14,9 +14,9 @@ use Ork\Api\V2\Support\CourtLineVersion;
 use Ork\Api\V2\Support\CourtReadBack;
 
 /**
- * Running court, line by line (catalog section 11, task W-17.1; rulings P3-40, P3-16, P3-10): stage a line (who gave it, rank and
- * citation), undo the stage, skip it, or pass a recommendation-backed line to the recipient's local park. Bulk staging, prepopulation
- * and finalize are `CourtRunBulkWriteResource`.
+ * Running court, line by line (catalog section 11, tasks W-17.1 and W-17.2; rulings P3-40, P3-16, P3-10): stage a line (who gave it,
+ * rank and citation), undo the stage, skip it, or pass a recommendation-backed line to the recipient's local park; stage every planned
+ * line at once, and copy what the last completed court left ungiven. Finalize is `CourtFinalizeWriteResource`.
  *
  * Authorization (P3-10): `Court::*` checks NOTHING, so the route's static policy is the whole gate: `court.manage` on the line's own
  * court, proved to be the path court by the `court_line` fact (a line of another court is 404 whoever asks; a refused caller gets 403
@@ -34,16 +34,24 @@ use Ork\Api\V2\Support\CourtReadBack;
  *   unstage_line        Court::unstageAward (bool, versioned): 0 -> 200 line; -1 -> 404; 3 (not staged, complete or draft court) -> 409,
  *                       with `Stale` -> 412.
  *   skip_line           Court::skipAward (bool, versioned): 0 -> 200 line; -1 -> 404; 3 (given, complete or draft court) -> 409, `Stale` -> 412.
+ *   bulk_stage          Court::getCourtGiverOptions, bulkStagePlanned (count), countStagedAwards: 0 -> 200 outcome; -1 -> 404; 3 (complete
+ *                       or draft court, no default giver, a Legend default giver at a court held today or later) -> 409.
+ *   prepopulate         Court::getUngrantedFromLastCourt, getCourtAwardKeys, addAward per row (agenda row or false): 0 -> 200 outcome;
+ *                       -1 -> 404; 3 (complete or draft court) -> 409. A refused row is counted as skipped, never an error.
  *   pass_line_to_local  Player::SetRecommendationPassedToLocal (FLAT: 0; 5 refused; 4 hidden or unknown recommendation, answered 5) then
  *                       Court::removeAward (bool): 0 -> 204; -1 -> 404; 3 (walk-on, staged, given or skipped line, closed recommendation,
  *                       complete court) -> 409; 5 -> 403.
  * Domain request keys sent (P3-12), built from validated input, never the body: stageAward line id, `given_by_mundane_id`,
  * `public_comment` (the line's own when none is sent), `rank` (the line's own when none is sent) and the expected row version;
  * unstageAward and skipAward the line id and the expected row version; SetRecommendationPassedToLocal `Token` (the caller's),
- * `RecommendationsId` (read from the line, never the body) and `Passed` = 1 (fixed). None is a fetch-by-URL key.
+ * `RecommendationsId` (read from the line, never the body) and `Passed` = 1 (fixed); bulkStagePlanned the court id and the court's default
+ * giver (server-derived); addAward the court id and its own kingdom, the recipient, award, rank, recommendation, pass-to-local, notes
+ * and citation of the last court's line (server-read), `enrich` = false and `caller_uid` = the ACTOR. None is a fetch-by-URL key.
  */
 final class CourtRunResource
 {
+    private const COURT_POLICY = ['name' => 'court.manage', 'court' => 'path.court_id'];
+
     /** The line's own court, proved to be the path court (a line of another court is 404). */
     private const LINE_POLICY = [
         'name' => 'court.manage',
@@ -199,6 +207,74 @@ final class CourtRunResource
         DomainResult::flat($ctx->domain(\ApiDataCourts::class)->pass_line_to_local($request->params['court_id'], $request->params['line_id'], $ctx->token()))->orThrow();
 
         return Result::noContent();
+    }
+
+    #[OA\Post(
+        path: '/v2/courts/{court_id}/staging/bulk',
+        operationId: 'bulkStageCourtLines',
+        summary: 'Stage every planned line of a court',
+        description: 'Stages every `planned` line at once, as the website\'s "record grants" does in plan mode, crediting the court\'s default giver (its '
+            . 'Monarch: the park\'s for a park court, else the kingdom\'s) on each line that has no giver yet; ranks and citations stay as planned and '
+            . '`announced` lines are left alone. Answers with the counts and every line of the court with its new `etag`. Running it again stages only '
+            . 'lines planned since. The court must be published (a complete court or a draft is 409), and a court with no Monarch to credit, or whose '
+            . 'Monarch is a Legend at a court held today or later, is 409: stage those lines one by one. Allowed for whoever manages courts there; anyone '
+            . 'else gets 403 and an unknown court 404.',
+        security: [['orkKey' => [], 'bearer' => []]],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/CourtId')],
+        responses: [
+            new OA\Response(response: 200, description: 'The lines were staged.', content: new OA\JsonContent(ref: '#/components/schemas/CourtBulkStagingEnvelope')),
+            new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
+            new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
+            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
+            new OA\Response(response: 409, ref: '#/components/responses/Problem409'),
+            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+        ],
+        x: ['ork-scope' => 'courts:write', 'ork-policy' => self::COURT_POLICY, 'ork-cost' => 5, 'ork-replaces' => ['Court/BulkStagePlanned']]
+    )]
+    public function bulkStageCourtLines(Request $request, Context $ctx): Result
+    {
+        $courtId = $request->params['court_id'];
+        $d = DomainResult::flat($ctx->domain(\ApiDataCourts::class)->bulk_stage($courtId))->orThrow()->detail();
+
+        return Result::ok([
+            'staged' => (int) $d['staged'],
+            'staged_count' => (int) $d['staged_count'],
+            'given_by_id' => (int) $d['given_by_id'],
+            'lines' => CourtReadBack::court($ctx, $courtId)['lines'],
+        ], 'CourtBulkStaging', Subject::none());
+    }
+
+    #[OA\Post(
+        path: '/v2/courts/{court_id}/prepopulations',
+        operationId: 'createCourtPrepopulation',
+        summary: 'Copy the last court\'s ungiven lines onto a court',
+        description: 'Copies onto this court, as `planned` lines, what the last completed court at the same level (the same kingdom, and the same park or '
+            . 'none) left ungiven and the recipient still does not hold. A line already on this court (the same recipient, award and rank) is left alone, '
+            . 'so running it again adds nothing new. A line whose recommendation was granted or dismissed since, or is a Monarchy Only recommendation the '
+            . 'caller may not see, is skipped and counted. Answers with the counts and every line of the court. The court must be published (a complete '
+            . 'court or a draft is 409). Allowed for whoever manages courts there; anyone else gets 403 and an unknown court 404.',
+        security: [['orkKey' => [], 'bearer' => []]],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/CourtId')],
+        responses: [
+            new OA\Response(response: 200, description: 'The lines were copied.', content: new OA\JsonContent(ref: '#/components/schemas/CourtPrepopulationEnvelope')),
+            new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
+            new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
+            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
+            new OA\Response(response: 409, ref: '#/components/responses/Problem409'),
+            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+        ],
+        x: ['ork-scope' => 'courts:write', 'ork-policy' => self::COURT_POLICY, 'ork-cost' => 5, 'ork-replaces' => ['Court/PrepopulateFromLastCourt']]
+    )]
+    public function createCourtPrepopulation(Request $request, Context $ctx): Result
+    {
+        $courtId = $request->params['court_id'];
+        $d = DomainResult::flat($ctx->domain(\ApiDataCourts::class)->prepopulate($ctx->actorId(), $courtId))->orThrow()->detail();
+
+        return Result::ok([
+            'added' => (int) $d['added'],
+            'skipped' => (int) $d['skipped'],
+            'lines' => CourtReadBack::court($ctx, $courtId)['lines'],
+        ], 'CourtPrepopulation', Subject::none());
     }
 
     /** A versioned line write's answer: 412 when it lost a race, the standard map otherwise, then the line re-read with its new `etag`. */
