@@ -3639,6 +3639,108 @@ return [
         ],
         'required' => [],
     ],
+    'AuthorizationGrantInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'role' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'edit',
+                    'create',
+                ],
+            ],
+        ],
+        'required' => [
+            'player_id',
+            'role',
+        ],
+        'additionalProperties' => false,
+    ],
+    'AuthorizationScopeGrant' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'authorization_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'officer',
+            ],
+            'role' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'edit',
+                    'create',
+                    'admin',
+                ],
+                'visibility' => 'officer',
+            ],
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'officer',
+            ],
+            'persona' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'officer',
+            ],
+            'officer_role' => [
+                'type' => 'string',
+                'nullable' => true,
+                'enum' => [
+                    'monarch',
+                    'regent',
+                    'prime_minister',
+                    'champion',
+                    'gmr',
+                    null,
+                ],
+                'visibility' => 'officer',
+            ],
+            'is_office' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'officer',
+            ],
+            'scope_type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'park',
+                    'kingdom',
+                    'event',
+                    'unit',
+                    'ork',
+                ],
+                'visibility' => 'officer',
+            ],
+            'scope_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'officer',
+            ],
+            'modified' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date-time',
+                'visibility' => 'officer',
+            ],
+        ],
+        'required' => [],
+    ],
     'Award' => [
         'type' => 'object',
         'nullable' => false,

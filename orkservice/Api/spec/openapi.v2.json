@@ -58,7 +58,7 @@
         },
         {
             "name": "Officers and grants",
-            "description": "Who may act for a kingdom or park. A kingdom [lists its officers](#officers-and-grants--list-kingdom-officers), [seats an officer](#officers-and-grants--set-kingdom-officer) and [vacates an office](#officers-and-grants--vacate-kingdom-officer); a park does the same with [its officers](#officers-and-grants--list-park-officers). [The officer directory](#officers-and-grants--list-reports-officer-directory) lists officers across kingdoms and parks, and [the grants roster](#officers-and-grants--list-reports-rosters-authorizations) shows every authorization grant over a park, kingdom, event or unit.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+            "description": "Who may act for a kingdom, park, event or unit. A kingdom [lists its officers](#officers-and-grants--list-kingdom-officers), [seats an officer](#officers-and-grants--set-kingdom-officer) and [vacates an office](#officers-and-grants--vacate-kingdom-officer); a park does the same with [its officers](#officers-and-grants--list-park-officers). Seating a monarch, regent or prime minister moves that office's `create` grant with it. Other grants are managed directly: [list who holds grants over a kingdom](#officers-and-grants--list-kingdom-authorizations), [grant `edit` or `create`](#officers-and-grants--create-kingdom-authorization) to a player, and [revoke a grant](#officers-and-grants--delete-kingdom-authorization); parks, [events](#officers-and-grants--list-event-authorizations) and [units](#officers-and-grants--list-unit-authorizations) have the same three calls. Each needs `create` over the scope, a grant that backs an office is revoked by vacating the office, and a unit grant also puts the player on the unit's roster. [The officer directory](#officers-and-grants--list-reports-officer-directory) lists officers across kingdoms and parks, and [the grants roster](#officers-and-grants--list-reports-rosters-authorizations) shows every authorization grant over a park, kingdom, event or unit. ORK admins also [list the global admins](#officers-and-grants--list-admin-global-admins) and [any one scope's grants](#officers-and-grants--list-admin-permissions); granting and revoking global admin is done in the Admin UI only.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         },
         {
             "name": "Park day sign-ins",
@@ -6558,6 +6558,201 @@
                 ]
             }
         },
+        "/v2/kingdoms/{kingdom_id}/authorizations": {
+            "get": {
+                "summary": "List the grants over a kingdom",
+                "description": "Returns every authorization grant over the kingdom itself (park grants are listed under each park): the role, the holder (player id and persona) and the office it backs, if any, ordered by persona (at most 500; an org has about 20). Never a username or real name. Only players with `create` authority over the kingdom and ORK admins may call it.\n\nAccess: scope `org:write`; policy create authority over the kingdom (id `path.kingdom_id`); cost 1.",
+                "operationId": "listKingdomAuthorizations",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The grants.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AuthorizationScopeGrantListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "org:write",
+                "x-ork-policy": {
+                    "name": "kingdom",
+                    "id": "path.kingdom_id",
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Kingdom/GetKingdomAuthorizations"
+                ],
+                "tags": [
+                    "Officers and grants"
+                ]
+            },
+            "post": {
+                "summary": "Grant a role over a kingdom",
+                "description": "Grants `edit` or `create` over the kingdom to the player and returns the grant. Needs `create` authority over the kingdom, the highest role this route grants, so no caller can grant a role above their own; `admin` is never granted through the API. The player must exist and must not be a Legend; a player who already holds exactly this grant is 409, and a grant that waits too long for a simultaneous one to the same player is 503 with Retry-After. The grant is recorded in the ORK audit trail against the player.\n\nAccess: scope `org:write`; policy create authority over the kingdom (id `path.kingdom_id`); cost 1; `Idempotency-Key` optional.",
+                "operationId": "createKingdomAuthorization",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AuthorizationGrantInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The grant was made.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the new grant (the path that revokes it).",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AuthorizationScopeGrantEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "org:write",
+                "x-ork-policy": {
+                    "name": "kingdom",
+                    "id": "path.kingdom_id",
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "optional",
+                "x-ork-replaces": [
+                    "Authorization/AddAuthorization"
+                ],
+                "tags": [
+                    "Officers and grants"
+                ]
+            }
+        },
+        "/v2/kingdoms/{kingdom_id}/authorizations/{authorization_id}": {
+            "delete": {
+                "summary": "Revoke a grant over a kingdom",
+                "description": "Revokes one grant over the kingdom; the removal is recorded in the ORK audit trail against the holder. A grant that is not one of this kingdom's own (a park grant, a grant of another kingdom, or the global-admin grant) is 404. A grant that backs an officer seat is 409: vacate the office instead. Needs `create` authority over the kingdom; an old row that also names another scope needs `create` over that scope too.\n\nAccess: scope `org:write`; policy create authority over the kingdom (id grant.kingdom_id of `path.authorization_id`, which must match `path.kingdom_id`); cost 1.",
+                "operationId": "deleteKingdomAuthorization",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/AuthorizationId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The grant was revoked."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "org:write",
+                "x-ork-policy": {
+                    "name": "kingdom",
+                    "id": {
+                        "fact": "grant",
+                        "id": "path.authorization_id",
+                        "field": "kingdom_id",
+                        "parent": "path.kingdom_id"
+                    },
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Authorization/RemoveAuthorization"
+                ],
+                "tags": [
+                    "Officers and grants"
+                ]
+            }
+        },
         "/v2/parks/{park_id}/officers": {
             "get": {
                 "summary": "List a park's officers",
@@ -6734,6 +6929,585 @@
                 ]
             }
         },
+        "/v2/parks/{park_id}/authorizations": {
+            "get": {
+                "summary": "List the grants over a park",
+                "description": "Returns every authorization grant over the park: the role, the holder (player id and persona) and the office it backs, if any, ordered by persona (at most 500; an org has about 20). Never a username or real name. Only players with `create` authority over the park (which kingdom `create` holders have) and ORK admins may call it.\n\nAccess: scope `org:write`; policy create authority over the park (id `path.park_id`); cost 1.",
+                "operationId": "listParkAuthorizations",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ParkId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The grants.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AuthorizationScopeGrantListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "org:write",
+                "x-ork-policy": {
+                    "name": "park",
+                    "id": "path.park_id",
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Park/GetParkAuthorizations"
+                ],
+                "tags": [
+                    "Officers and grants"
+                ]
+            },
+            "post": {
+                "summary": "Grant a role over a park",
+                "description": "Grants `edit` or `create` over the park to the player and returns the grant. Needs `create` authority over the park (which kingdom `create` holders have), the highest role this route grants, so no caller can grant a role above their own; `admin` is never granted through the API. The player must exist and must not be a Legend; a player who already holds exactly this grant is 409, and a grant that waits too long for a simultaneous one to the same player is 503 with Retry-After. The grant is recorded in the ORK audit trail against the player.\n\nAccess: scope `org:write`; policy create authority over the park (id `path.park_id`); cost 1; `Idempotency-Key` optional.",
+                "operationId": "createParkAuthorization",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ParkId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AuthorizationGrantInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The grant was made.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the new grant (the path that revokes it).",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AuthorizationScopeGrantEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "org:write",
+                "x-ork-policy": {
+                    "name": "park",
+                    "id": "path.park_id",
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "optional",
+                "x-ork-replaces": [
+                    "Authorization/AddAuthorization"
+                ],
+                "tags": [
+                    "Officers and grants"
+                ]
+            }
+        },
+        "/v2/parks/{park_id}/authorizations/{authorization_id}": {
+            "delete": {
+                "summary": "Revoke a grant over a park",
+                "description": "Revokes one grant over the park; the removal is recorded in the ORK audit trail against the holder. A grant that is not one of this park's own (a grant of another park, a kingdom grant, or the global-admin grant) is 404. A grant that backs an officer seat is 409: vacate the office instead. Needs `create` authority over the park; an old row that also names another scope needs `create` over that scope too.\n\nAccess: scope `org:write`; policy create authority over the park (id grant.park_id of `path.authorization_id`, which must match `path.park_id`); cost 1.",
+                "operationId": "deleteParkAuthorization",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ParkId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/AuthorizationId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The grant was revoked."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "org:write",
+                "x-ork-policy": {
+                    "name": "park",
+                    "id": {
+                        "fact": "grant",
+                        "id": "path.authorization_id",
+                        "field": "park_id",
+                        "parent": "path.park_id"
+                    },
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Authorization/RemoveAuthorization"
+                ],
+                "tags": [
+                    "Officers and grants"
+                ]
+            }
+        },
+        "/v2/events/{event_id}/authorizations": {
+            "get": {
+                "summary": "List the grants over an event",
+                "description": "Returns every authorization grant over the event: the role, the holder (player id and persona) and the office it backs (always null for an event), ordered by persona (at most 500). Never a username or real name. Only players with `create` authority over the event (its creator, `create` holders of its park or kingdom, event `create` holders) and ORK admins may call it; a draft event is 404 to anyone else.\n\nAccess: scope `events:write`; policy create authority over the event (id `path.event_id`); cost 1.",
+                "operationId": "listEventAuthorizations",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The grants.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AuthorizationScopeGrantListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "events:write",
+                "x-ork-policy": {
+                    "name": "event",
+                    "id": "path.event_id",
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "tags": [
+                    "Officers and grants"
+                ]
+            },
+            "post": {
+                "summary": "Grant a role over an event",
+                "description": "Grants `edit` or `create` over the event to the player and returns the grant. Needs `create` authority over the event (its creator, `create` holders of its park or kingdom, or event `create` holders), the highest role this route grants, so no caller can grant a role above their own; `admin` is never granted through the API. The player must exist and must not be a Legend; a player who already holds exactly this grant is 409, and a grant that waits too long for a simultaneous one to the same player is 503 with Retry-After. A draft event is 404 to a caller who may not see it. The grant is recorded in the ORK audit trail against the player.\n\nAccess: scope `events:write`; policy create authority over the event (id `path.event_id`); cost 1; `Idempotency-Key` optional.",
+                "operationId": "createEventAuthorization",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AuthorizationGrantInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The grant was made.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the new grant (the path that revokes it).",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AuthorizationScopeGrantEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "events:write",
+                "x-ork-policy": {
+                    "name": "event",
+                    "id": "path.event_id",
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "optional",
+                "x-ork-replaces": [
+                    "Authorization/AddAuthorization"
+                ],
+                "tags": [
+                    "Officers and grants"
+                ]
+            }
+        },
+        "/v2/events/{event_id}/authorizations/{authorization_id}": {
+            "delete": {
+                "summary": "Revoke a grant over an event",
+                "description": "Revokes one grant over the event; the removal is recorded in the ORK audit trail against the holder. A grant that is not one of this event's own (a grant of another event, a park or kingdom grant, or the global-admin grant) is 404. Needs `create` authority over the event; an old row that also names a park, kingdom or unit needs `create` over that scope too. A draft event is 404 to a caller who may not see it.\n\nAccess: scope `events:write`; policy create authority over the event (id grant.event_id of `path.authorization_id`, which must match `path.event_id`); cost 1.",
+                "operationId": "deleteEventAuthorization",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/AuthorizationId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The grant was revoked."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "events:write",
+                "x-ork-policy": {
+                    "name": "event",
+                    "id": {
+                        "fact": "grant",
+                        "id": "path.authorization_id",
+                        "field": "event_id",
+                        "parent": "path.event_id"
+                    },
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Authorization/RemoveAuthorization"
+                ],
+                "tags": [
+                    "Officers and grants"
+                ]
+            }
+        },
+        "/v2/units/{unit_id}/authorizations": {
+            "get": {
+                "summary": "List the grants over a unit",
+                "description": "Returns every authorization grant over the unit (company or household): the role, the holder (player id and persona) and the office it backs (always null for a unit), ordered by persona (at most 500). Never a username or real name. Only players with `create` authority over the unit and ORK admins may call it.\n\nAccess: scope `org:write`; policy create authority over the unit (id `path.unit_id`); cost 1.",
+                "operationId": "listUnitAuthorizations",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/UnitId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The grants.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AuthorizationScopeGrantListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "org:write",
+                "x-ork-policy": {
+                    "name": "unit",
+                    "id": "path.unit_id",
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "tags": [
+                    "Officers and grants"
+                ]
+            },
+            "post": {
+                "summary": "Grant a role over a unit",
+                "description": "Grants `edit` or `create` over the unit to the player and returns the grant, and puts the player on the unit's roster as a Member as the website does (a current member keeps their role and title; a former member is restored with the role Member and an empty title, as on the website). Needs `create` authority over the unit, the highest role this route grants, so no caller can grant a role above their own; `admin` is never granted through the API. Kingdom and park officers who may manage the unit on the website through its members' homes need a unit grant here. The player must exist and must not be a Legend; a player who already holds exactly this grant is 409, and a grant that waits too long for a simultaneous one to the same player is 503 with Retry-After. The grant is recorded in the ORK audit trail against the player.\n\nAccess: scope `org:write`; policy create authority over the unit (id `path.unit_id`); cost 1; `Idempotency-Key` optional.",
+                "operationId": "createUnitAuthorization",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/UnitId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AuthorizationGrantInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The grant was made.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the new grant (the path that revokes it).",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AuthorizationScopeGrantEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "org:write",
+                "x-ork-policy": {
+                    "name": "unit",
+                    "id": "path.unit_id",
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "optional",
+                "x-ork-replaces": [
+                    "Authorization/AddAuthorization"
+                ],
+                "tags": [
+                    "Officers and grants"
+                ]
+            }
+        },
+        "/v2/units/{unit_id}/authorizations/{authorization_id}": {
+            "delete": {
+                "summary": "Revoke a grant over a unit",
+                "description": "Revokes one grant over the unit; the removal is recorded in the ORK audit trail against the holder. The holder stays on the unit's roster. A grant that is not one of this unit's own (a grant of another unit, a park, kingdom or event grant, or the global-admin grant) is 404. Needs `create` authority over the unit; an old row that also names another scope needs `create` over that scope too.\n\nAccess: scope `org:write`; policy create authority over the unit (id grant.unit_id of `path.authorization_id`, which must match `path.unit_id`); cost 1.",
+                "operationId": "deleteUnitAuthorization",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/UnitId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/AuthorizationId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The grant was revoked."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "org:write",
+                "x-ork-policy": {
+                    "name": "unit",
+                    "id": {
+                        "fact": "grant",
+                        "id": "path.authorization_id",
+                        "field": "unit_id",
+                        "parent": "path.unit_id"
+                    },
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Authorization/RemoveAuthorization"
+                ],
+                "tags": [
+                    "Officers and grants"
+                ]
+            }
+        },
         "/v2/reports/officer-directory": {
             "get": {
                 "summary": "List the officer directory",
@@ -6885,6 +7659,143 @@
                 "x-ork-cost": 1,
                 "x-ork-replaces": [
                     "Report/GetAuthorizations"
+                ],
+                "tags": [
+                    "Officers and grants"
+                ]
+            }
+        },
+        "/v2/admin/global-admins": {
+            "get": {
+                "summary": "List the ORK global admins",
+                "description": "Returns every global-admin grant (role `admin` over the whole ORK, scope `ork`) with its holder's player id and persona, ordered by persona (at most 500; there are about 10). Never a username or real name. Granting and revoking global admin is done in the Admin UI only, never through the API. For admins only (a key needs the `admin:read` scope).\n\nAccess: scope `admin:read`; policy an ORK admin; cost 1.",
+                "operationId": "listAdminGlobalAdmins",
+                "responses": {
+                    "200": {
+                        "description": "The global-admin grants.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AuthorizationScopeGrantListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "admin:read",
+                "x-ork-policy": {
+                    "name": "admin"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Administration/GetGlobalAdminGrants"
+                ],
+                "tags": [
+                    "Officers and grants"
+                ]
+            }
+        },
+        "/v2/admin/permissions": {
+            "get": {
+                "summary": "List the grants over any park, kingdom, event or unit",
+                "description": "Returns every authorization grant over the park, kingdom, event or unit named by `scope_type` and `scope_id`, exactly as that scope's `…/authorizations` list does: the role, the holder (player id and persona) and the office it backs, ordered by persona (at most 500). An unknown scope is 404. For admins only (a key needs the `admin:read` scope); officers use the scoped lists.\n\nAccess: scope `admin:read`; policy all of: an ORK admin; and create authority over the organisation named by type and id (type `query.scope_type`, id `query.scope_id`); cost 1.",
+                "operationId": "listAdminPermissions",
+                "parameters": [
+                    {
+                        "name": "scope_type",
+                        "in": "query",
+                        "description": "The kind of scope.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "park",
+                                "kingdom",
+                                "event",
+                                "unit"
+                            ],
+                            "example": "kingdom"
+                        }
+                    },
+                    {
+                        "name": "scope_id",
+                        "in": "query",
+                        "description": "Id of that park, kingdom, event or unit.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 12
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The grants.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AuthorizationScopeGrantListEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "admin:read",
+                "x-ork-policy": {
+                    "all": [
+                        {
+                            "name": "admin"
+                        },
+                        {
+                            "name": "org",
+                            "type": "query.scope_type",
+                            "id": "query.scope_id",
+                            "role": "create"
+                        }
+                    ]
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Administration/GetScopedAuths"
                 ],
                 "tags": [
                     "Officers and grants"
@@ -28017,6 +28928,36 @@
                 },
                 "type": "object"
             },
+            "AuthorizationGrantInput": {
+                "description": "The player who receives the grant and the role they receive over the park, kingdom, event or unit in the path.",
+                "required": [
+                    "player_id",
+                    "role"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "The player who receives the grant. The player must exist and must not be a Legend.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1
+                    },
+                    "role": {
+                        "description": "`edit` lets the holder change records of the scope; `create` also lets them create records and grant and revoke grants over it.",
+                        "type": "string",
+                        "enum": [
+                            "edit",
+                            "create"
+                        ]
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "player_id": 12,
+                    "role": "edit"
+                },
+                "additionalProperties": false
+            },
             "AuthorizationGrantListEnvelope": {
                 "type": "object",
                 "description": "Envelope of a list of `AuthorizationGrant`.",
@@ -28095,6 +29036,195 @@
                         "description": "The `Authorization` items of this page.",
                         "items": {
                             "$ref": "#/components/schemas/Authorization"
+                        }
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Paging metadata.",
+                        "required": [
+                            "next_cursor"
+                        ],
+                        "properties": {
+                            "next_cursor": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Cursor of the next page; null on the last page.",
+                                "example": null
+                            },
+                            "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Total number of items, on bounded collections that return everything.",
+                                "example": 12
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self",
+                            "next"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            },
+                            "next": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "Path of the next page; null on the last page.",
+                                "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "AuthorizationScopeGrant": {
+                "description": "A grant over the scope and the player who holds it: the role, the office it backs (if any) and when it last changed.",
+                "required": [],
+                "properties": {
+                    "authorization_id": {
+                        "description": "Grant id; the id to revoke it with.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 77,
+                        "x-ork-visibility": "officer"
+                    },
+                    "role": {
+                        "description": "The role granted. `admin` appears on global-admin grants and on old scoped rows the API never creates.",
+                        "type": "string",
+                        "enum": [
+                            "edit",
+                            "create",
+                            "admin"
+                        ],
+                        "example": "edit",
+                        "x-ork-visibility": "officer"
+                    },
+                    "player_id": {
+                        "description": "Player id of the holder.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "officer"
+                    },
+                    "persona": {
+                        "description": "Persona of the holder; null when the player record is missing.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Bob the Bold",
+                        "x-ork-visibility": "officer"
+                    },
+                    "officer_role": {
+                        "description": "The office this grant backs when it is one of the five standard offices; null otherwise, including for an office outside those five. Use `is_office` to tell whether the grant backs any office.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "enum": [
+                            "monarch",
+                            "regent",
+                            "prime_minister",
+                            "champion",
+                            "gmr",
+                            null
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "officer"
+                    },
+                    "is_office": {
+                        "description": "True when an officer seat points at this grant. Such a grant cannot be revoked on its own (409): vacate the office instead.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "officer"
+                    },
+                    "scope_type": {
+                        "description": "What the grant applies to; `ork` is a global-admin grant.",
+                        "type": "string",
+                        "enum": [
+                            "park",
+                            "kingdom",
+                            "event",
+                            "unit",
+                            "ork"
+                        ],
+                        "example": "kingdom",
+                        "x-ork-visibility": "officer"
+                    },
+                    "scope_id": {
+                        "description": "Id of that park, kingdom, event or unit; 0 for `ork`.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 4,
+                        "x-ork-visibility": "officer"
+                    },
+                    "modified": {
+                        "description": "When the grant last changed; null when unknown.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "example": "2026-01-15T10:00:00Z",
+                        "x-ork-visibility": "officer"
+                    }
+                },
+                "type": "object"
+            },
+            "AuthorizationScopeGrantEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `AuthorizationScopeGrant`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/AuthorizationScopeGrant"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "AuthorizationScopeGrantListEnvelope": {
+                "type": "object",
+                "description": "Envelope of a list of `AuthorizationScopeGrant`.",
+                "required": [
+                    "data",
+                    "meta",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "type": "array",
+                        "description": "The `AuthorizationScopeGrant` items of this page.",
+                        "items": {
+                            "$ref": "#/components/schemas/AuthorizationScopeGrant"
                         }
                     },
                     "meta": {

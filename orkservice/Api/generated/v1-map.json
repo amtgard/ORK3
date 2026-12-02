@@ -1,4 +1,10 @@
 {
+    "Administration/GetGlobalAdminGrants": [
+        "listAdminGlobalAdmins"
+    ],
+    "Administration/GetScopedAuths": [
+        "listAdminPermissions"
+    ],
     "Attendance/AddAttendance": [
         "createAttendance"
     ],
@@ -38,6 +44,12 @@
     "Attendance/UseAttendanceLink": [
         "createAttendanceLinkSignIn"
     ],
+    "Authorization/AddAuthorization": [
+        "createEventAuthorization",
+        "createKingdomAuthorization",
+        "createParkAuthorization",
+        "createUnitAuthorization"
+    ],
     "Authorization/Authorize": [
         "createSession"
     ],
@@ -53,6 +65,12 @@
     ],
     "Authorization/ListSessionsForToken": [
         "listMySessions"
+    ],
+    "Authorization/RemoveAuthorization": [
+        "deleteEventAuthorization",
+        "deleteKingdomAuthorization",
+        "deleteParkAuthorization",
+        "deleteUnitAuthorization"
     ],
     "Authorization/WhoAmI": [
         "getMe"
@@ -239,6 +257,9 @@
     "Kingdom/GetAwardList": [
         "listKingdomAwards"
     ],
+    "Kingdom/GetKingdomAuthorizations": [
+        "listKingdomAuthorizations"
+    ],
     "Kingdom/GetKingdomDetails": [
         "getKingdom"
     ],
@@ -311,6 +332,9 @@
     ],
     "Park/GetOfficers": [
         "listParkOfficers"
+    ],
+    "Park/GetParkAuthorizations": [
+        "listParkAuthorizations"
     ],
     "Park/GetParkDayTypeForDate": [
         "getParkDayType"
