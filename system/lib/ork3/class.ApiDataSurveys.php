@@ -155,6 +155,555 @@ class ApiDataSurveys extends Ork3
         return ['answers_json' => (string)$rs->answers_json, 'page_index' => (int)$rs->page_index, 'started_at' => (string)$rs->started_at];
     }
 
+    // ==================================================================================================================
+    // Write side (W-18, Phase 3): definition and structure of a survey.
+    //
+    // Every wrapper takes the acting player's id (the domain's actor argument, P3-10), builds a Survey domain object with
+    // `setActor` (activity rows need it, CO-8) and returns the STANDARD flat shape (P3-06): Status 0 ok, -1 not found,
+    // 3 state conflict (409), 4 validation (422), 5 not authorized (403), 1 anything else (500); `Error`/`Detail` carry the
+    // domain's message, `Field` a body field for a 422, `Errors` the per-question problems of an opening. The domain's own
+    // vocabulary is 1 = bad request and 3 = NOT authorized, so a caller must never feed these through a plain orThrow().
+    // The Survey structure writers check no authority (P3-41a): the route's survey.manage policy is the whole gate.
+    // ==================================================================================================================
+
+    /** The domain's messages that mean "the survey is in the wrong state" (409) rather than "your input is wrong" (422). */
+    private const CONFLICT_PREFIXES = [
+        Survey::LOCKED_ERROR,
+        Survey::EDIT_UNAVAILABLE,
+        'Scope is fixed once a survey has opened',
+        'Only a draft survey can be deleted',
+        'This survey has responses and cannot be deleted',
+        'This survey is already ',
+        'A survey that is ',
+        'This survey has been opened, so it cannot go back',
+        'The closing date has passed',
+        'This survey has a bonus credit set up',
+        'This survey gives bonus credits',
+        'A survey needs at least one page',
+        'This survey already has ',
+        'This survey\'s images already use ',
+    ];
+
+    /** A fresh domain object acting as $actor. A seam: the tests override it to make a domain call fail. */
+    protected function survey_domain(int $actor): Survey
+    {
+        $survey = new Survey();
+        $survey->setActor($actor);
+        return $survey;
+    }
+
+    /**
+     * The domain's result in the standard flat vocabulary. A 1 whose text is a known state message is a 3 (409), a "not
+     * found" is -1, any other 1 is a 4 (422); the domain's 3 (denied) is a 5 (403).
+     *
+     * @param array<string,mixed> $r
+     * @return array<string,mixed>
+     */
+    private function std(array $r): array
+    {
+        if (!isset($r['Status']) || is_array($r['Status'])) {
+            return ['Status' => 1, 'Error' => ''];
+        }
+        $status = (int)$r['Status'];
+        $error = (string)($r['Error'] ?? '');
+        unset($r['Status'], $r['Error']);
+        if ($status === 0) {
+            return ['Status' => 0, 'Error' => ''] + $r;
+        }
+        if ($status === 3) {
+            return ['Status' => 5, 'Error' => $error, 'Detail' => $error];
+        }
+        if ($status !== 1) {
+            return ['Status' => 1, 'Error' => $error];
+        }
+        if (str_starts_with($error, 'Could not ')) {
+            // The domain's "Could not ..." texts are database or file faults, not the caller's input: a 500, logged.
+            error_log('ApiDataSurveys: the Survey domain failed: ' . substr($error, 0, 200));
+            return ['Status' => 1, 'Error' => $error];
+        }
+        $code = 4;
+        if (preg_match('/ not found\.$/', $error) === 1) {
+            $code = -1;
+        } else {
+            foreach (self::CONFLICT_PREFIXES as $prefix) {
+                if (str_starts_with($error, $prefix)) {
+                    $code = 3;
+                    break;
+                }
+            }
+        }
+        $out = ['Status' => $code, 'Error' => $error, 'Detail' => $error];
+        if (isset($r['Errors']) && is_array($r['Errors'])) {
+            $out['Errors'] = $r['Errors'];
+        }
+        return $out;
+    }
+
+    /** A 422 on one body field, before any domain call. @return array<string,mixed> */
+    private function refuse_field(string $field, string $message): array
+    {
+        return ['Status' => 4, 'Error' => $message, 'Detail' => $message, 'Field' => $field];
+    }
+
+    /** The survey row (any column the domain reads), or null. @return array<string,mixed>|null */
+    public function survey_row(int $survey_id): ?array
+    {
+        return $this->one('SELECT * FROM ' . DB_PREFIX . 'survey WHERE survey_id = :id', ['id' => $survey_id], 'survey_row');
+    }
+
+    /**
+     * Survey::create. Success carries `SurveyId`.
+     *
+     * @return array<string,mixed>
+     */
+    public function create_survey(int $actor, string $scope_type, int $scope_id, string $title): array
+    {
+        return $this->std($this->survey_domain($actor)->create($actor, $scope_type, $scope_id, $title));
+    }
+
+    /**
+     * Survey::update with only the keys sent (the domain leaves an absent key alone, so no read-merge is needed). $f uses the
+     * domain's keys (`Title`, `Description`, ..., `ScopeType`/`ScopeId`). An image that is not the survey's own is a 422 on
+     * the field before the call. Status and the credit category are never keys here: they have their own routes.
+     *
+     * @param array<string,mixed> $f
+     * @return array<string,mixed>
+     */
+    public function update_survey(int $actor, int $survey_id, array $f): array
+    {
+        $fields = ['WelcomeImageId' => 'body.welcome_image_id', 'ThanksImageId' => 'body.thanks_image_id'];
+        foreach ($fields as $key => $field) {
+            if ((int)($f[$key] ?? 0) > 0 && !$this->image_in_survey((int)$f[$key], $survey_id)) {
+                return $this->refuse_field($field, 'That image does not belong to this survey.');
+            }
+        }
+        return $this->std($this->survey_domain($actor)->update($survey_id, $f));
+    }
+
+    /**
+     * Survey::setStatus. A move the transition table refuses is a 3 (409) before any write; an opening the definition
+     * check refuses is a 4 with `Errors` (survey_question_id or `page_<id>` => message).
+     *
+     * @return array<string,mixed>
+     */
+    public function set_status(int $actor, int $survey_id, string $status): array
+    {
+        $row = $this->survey_row($survey_id);
+        if ($row === null) {
+            return ['Status' => -1, 'Error' => 'Survey not found.'];
+        }
+        $refused = Survey::statusTransitionError($row, $status);
+        if ($refused !== null) {
+            return ['Status' => 3, 'Error' => $refused, 'Detail' => $refused];
+        }
+        return $this->std($this->survey_domain($actor)->setStatus($survey_id, $status));
+    }
+
+    /** Survey::cloneSurvey into a new draft owned by the actor. Success carries `SurveyId`. @return array<string,mixed> */
+    public function clone_survey(int $actor, int $survey_id): array
+    {
+        return $this->std($this->survey_domain($actor)->cloneSurvey($survey_id, $actor));
+    }
+
+    /** Survey::delete (a draft with no real responses). @return array<string,mixed> */
+    public function delete_survey(int $actor, int $survey_id): array
+    {
+        return $this->std($this->survey_domain($actor)->delete($survey_id));
+    }
+
+    /**
+     * Survey::clearResults. The count of responses to delete (dry run) or deleted. The respondent is never read: the domain
+     * counts and deletes rows without returning any of them.
+     *
+     * @return array<string,mixed> Success carries `Count` (dry run) or `Cleared`
+     */
+    public function clear_results(int $actor, int $survey_id, bool $dry_run): array
+    {
+        return $this->std($this->survey_domain($actor)->clearResults($survey_id, $actor, $dry_run));
+    }
+
+    // -- ownership checks and row readers for the structure routes (bound queries) -----------------------------------
+
+    public function image_in_survey(int $image_id, int $survey_id): bool
+    {
+        return $this->one('SELECT image_id FROM ' . DB_PREFIX . 'survey_image WHERE image_id = :id AND survey_id = :sid', ['id' => $image_id, 'sid' => $survey_id], 'image_in_survey') !== null;
+    }
+
+    /** A page row (page_id, survey_id, sort_order, title, description_md, show_if_*), or null. @return array<string,mixed>|null */
+    public function page_row(int $page_id): ?array
+    {
+        return $this->one(
+            'SELECT page_id, survey_id, sort_order, title, description_md, show_if_question_id, show_if_option_id FROM ' . DB_PREFIX . 'survey_page WHERE page_id = :id',
+            ['id' => $page_id],
+            'page_row'
+        );
+    }
+
+    /** A question row (question_id, survey_id, page_id, sort_order, type, ...), or null. @return array<string,mixed>|null */
+    public function question_row(int $question_id): ?array
+    {
+        return $this->one(
+            'SELECT question_id, survey_id, page_id, sort_order, type, prompt, help_md, image_id, required, settings, show_if_question_id, show_if_option_id'
+            . ' FROM ' . DB_PREFIX . 'survey_question WHERE question_id = :id',
+            ['id' => $question_id],
+            'question_row'
+        );
+    }
+
+    /** An image row (image_id, survey_id, ext, token, width, height), or null. @return array<string,mixed>|null */
+    public function image_row(int $image_id): ?array
+    {
+        return $this->one(
+            'SELECT image_id, survey_id, ext, token, width, height FROM ' . DB_PREFIX . 'survey_image WHERE image_id = :id',
+            ['id' => $image_id],
+            'image_row'
+        );
+    }
+
+    /** A survey's page ids in order. @return list<int> */
+    public function page_ids(int $survey_id): array
+    {
+        return array_map(static fn (array $r): int => (int)$r['page_id'], $this->survey_pages($survey_id));
+    }
+
+    /** A page's question ids in order. @return list<int> */
+    public function question_ids(int $page_id): array
+    {
+        $this->db->Clear();
+        $this->db->pid = $page_id;
+        $rs = $this->db->DataSet('SELECT question_id FROM ' . DB_PREFIX . 'survey_question WHERE page_id = :pid ORDER BY sort_order ASC, question_id ASC');
+        $this->throwOnError($rs, 'question_ids');
+        $ids = [];
+        while ($rs && $rs->Next()) {
+            $ids[] = (int)$rs->question_id;
+        }
+        return $ids;
+    }
+
+    /** True when the option is a `choice` option of the question. */
+    public function choice_of_question(int $option_id, int $question_id): bool
+    {
+        return $this->one(
+            'SELECT option_id FROM ' . DB_PREFIX . 'survey_option WHERE option_id = :oid AND question_id = :qid AND role = \'choice\'',
+            ['oid' => $option_id, 'qid' => $question_id],
+            'choice_of_question'
+        ) !== null;
+    }
+
+    /**
+     * A show-if reference (source question and its option) that must belong to the survey, as a 422 on the body field, or null
+     * when it is acceptable to hand to the domain. Zeroes (both) mean "clear" and are always acceptable. The domain then
+     * checks the rest (the source is a choice question that comes earlier and is not itself conditional).
+     *
+     * @return array<string,mixed>|null a refusal in the standard shape
+     */
+    private function show_if_refusal(int $survey_id, int $source_question_id, int $option_id): ?array
+    {
+        if ($source_question_id <= 0 && $option_id <= 0) {
+            return null;
+        }
+        $source = $source_question_id > 0 ? $this->question_row($source_question_id) : null;
+        if ($source === null || (int)$source['survey_id'] !== $survey_id) {
+            return $this->refuse_field('body.show_if_question_id', 'That question does not belong to this survey.');
+        }
+        if (!$this->choice_of_question($option_id, $source_question_id)) {
+            return $this->refuse_field('body.show_if_option_id', 'That option is not a choice of the question the condition depends on.');
+        }
+        return null;
+    }
+
+    /** Survey::pageAdd. Success carries `Page` (the new row). @return array<string,mixed> */
+    public function add_page(int $actor, int $survey_id): array
+    {
+        return $this->std($this->survey_domain($actor)->pageAdd($survey_id));
+    }
+
+    /**
+     * Survey::pageUpdate with the keys sent (`Title`, `DescriptionMd`, and `ShowIfQuestionId` with `ShowIfOptionId`, which the
+     * caller sends together: 0 and 0 clear the condition). A condition naming a question or option of another survey is a 422 on
+     * the field before the call.
+     *
+     * @param array<string,mixed> $f
+     * @return array<string,mixed>
+     */
+    public function update_page(int $actor, int $page_id, array $f): array
+    {
+        $page = $this->page_row($page_id);
+        if ($page === null) {
+            return ['Status' => -1, 'Error' => 'Page not found.'];
+        }
+        if (array_key_exists('ShowIfQuestionId', $f) || array_key_exists('ShowIfOptionId', $f)) {
+            $refusal = $this->show_if_refusal((int)$page['survey_id'], (int)($f['ShowIfQuestionId'] ?? 0), (int)($f['ShowIfOptionId'] ?? 0));
+            if ($refusal !== null) {
+                return $refusal;
+            }
+        }
+        return $this->std($this->survey_domain($actor)->pageUpdate($page_id, $f));
+    }
+
+    /** Survey::pageDelete (its questions move to the neighbouring page; never the last page). @return array<string,mixed> */
+    public function delete_page(int $actor, int $page_id): array
+    {
+        return $this->std($this->survey_domain($actor)->pageDelete($page_id));
+    }
+
+    /**
+     * Survey::pageReorder. The domain skips an id it does not know and leaves a page it was not given where it was, which would
+     * leave two pages with one position, so the list must be exactly the survey's pages, each once (422 on the field otherwise).
+     *
+     * @param list<int> $page_ids
+     * @return array<string,mixed>
+     */
+    public function order_pages(int $actor, int $survey_id, array $page_ids): array
+    {
+        $have = $this->page_ids($survey_id);
+        $want = $page_ids;
+        sort($have);
+        sort($want);
+        if ($have !== $want) {
+            return $this->refuse_field('body.survey_page_ids', 'List every page of this survey exactly once.');
+        }
+        return $this->std($this->survey_domain($actor)->pageReorder($survey_id, $page_ids));
+    }
+
+    /**
+     * The survey's questions in the domain's own survey order (page order, then question order): id, type and the question its
+     * show-if depends on.
+     *
+     * @return list<array{question_id:int,type:string,show_if_question_id:int}>
+     */
+    private function question_sequence(int $survey_id): array
+    {
+        $rows = $this->rows(
+            'SELECT q.question_id, q.type, q.show_if_question_id FROM ' . DB_PREFIX . 'survey_question q'
+            . ' JOIN ' . DB_PREFIX . 'survey_page p ON p.page_id = q.page_id WHERE q.survey_id = :sid'
+            . ' ORDER BY p.sort_order ASC, p.page_id ASC, q.sort_order ASC, q.question_id ASC',
+            $survey_id,
+            'question_sequence'
+        );
+        return array_map(static fn (array $r): array => [
+            'question_id' => (int)$r['question_id'], 'type' => (string)$r['type'], 'show_if_question_id' => (int)($r['show_if_question_id'] ?? 0),
+        ], $rows);
+    }
+
+    /**
+     * The domain's show-if rules for a QUESTION, read before a retype (Survey::questionUpdate retypes first and commits, then
+     * validates the show-if, so a refusal after it would leave the type changed: P3-41h). Same rules as Survey::showIfProblem; null
+     * when the condition is acceptable. The option is checked by show_if_refusal.
+     */
+    private function question_show_if_problem(int $survey_id, int $question_id, int $source_question_id): ?string
+    {
+        if ($source_question_id === $question_id) {
+            return 'A question cannot depend on itself.';
+        }
+        $position = [];
+        $source = null;
+        foreach ($this->question_sequence($survey_id) as $i => $q) {
+            $position[$q['question_id']] = $i;
+            if ($q['question_id'] === $source_question_id) {
+                $source = $q;
+            }
+        }
+        if ($source === null) {
+            return 'The question this one depends on is no longer in this survey.';
+        }
+        if (!in_array($source['type'], SurveyTypes::SHOW_IF_SOURCES, true)) {
+            return 'Show-if conditions can only depend on a choice question.';
+        }
+        if (!isset($position[$question_id]) || $position[$source_question_id] >= $position[$question_id]) {
+            return 'The question this one depends on must come earlier in the survey.';
+        }
+        if ($source['show_if_question_id'] > 0) {
+            return 'The question this one depends on is itself conditional; only one level is supported.';
+        }
+        return null;
+    }
+
+    /**
+     * Survey::questionAdd. `$after_question_id` (0 for the end of the page) must be a question of the page, because the domain
+     * would otherwise append silently. Success carries `Question` (the new row).
+     *
+     * @return array<string,mixed>
+     */
+    public function add_question(int $actor, int $page_id, string $type, int $after_question_id): array
+    {
+        $page = $this->page_row($page_id);
+        if ($page === null) {
+            return ['Status' => -1, 'Error' => 'Page not found.'];
+        }
+        if (!SurveyTypes::isType($type)) {
+            return $this->refuse_field('body.type', 'That is not a question type.');
+        }
+        if ($after_question_id > 0) {
+            $after = $this->question_row($after_question_id);
+            if ($after === null || (int)$after['page_id'] !== $page_id) {
+                return $this->refuse_field('body.after_survey_question_id', 'That question is not on this page.');
+            }
+        }
+        return $this->std($this->survey_domain($actor)->questionAdd((int)$page['survey_id'], $page_id, $type, $after_question_id > 0 ? $after_question_id : null));
+    }
+
+    /**
+     * Survey::questionUpdate with the keys sent: `Type`, `Prompt`, `HelpMd`, `ImageId` (0 clears), `Required`, `Settings` (the
+     * FINAL settings array for the resulting type, validator keys) and `ShowIfQuestionId` with `ShowIfOptionId` (0 and 0 clear).
+     * The domain retypes first and commits before it validates the rest (P3-41h), so every field is validated here before the
+     * call: a refusal leaves the question exactly as it was.
+     *
+     * @param array<string,mixed> $f
+     * @return array<string,mixed>
+     */
+    public function update_question(int $actor, int $question_id, array $f): array
+    {
+        $q = $this->question_row($question_id);
+        if ($q === null) {
+            return ['Status' => -1, 'Error' => 'Question not found.'];
+        }
+        $survey_id = (int)$q['survey_id'];
+        $type = (string)$q['type'];
+        $retype = false;
+        if (array_key_exists('Type', $f) && (string)$f['Type'] !== $type) {
+            if (!SurveyTypes::isType((string)$f['Type'])) {
+                return $this->refuse_field('body.type', 'That is not a question type.');
+            }
+            $type = (string)$f['Type'];
+            $retype = true;
+        }
+        if (array_key_exists('Prompt', $f) && trim((string)$f['Prompt']) === '') {
+            return $this->refuse_field('body.prompt', 'A question needs a prompt.');
+        }
+        if ((int)($f['ImageId'] ?? 0) > 0 && !$this->image_in_survey((int)$f['ImageId'], $survey_id)) {
+            return $this->refuse_field('body.survey_image_id', 'That image does not belong to this survey.');
+        }
+        if (array_key_exists('Settings', $f)) {
+            $valid = SurveyTypes::validateSettings($type, $f['Settings']);
+            if (empty($valid['ok'])) {
+                return $this->refuse_field('body.settings', (string)($valid['error'] ?? 'Those question settings are not valid.'));
+            }
+        }
+        if (array_key_exists('ShowIfQuestionId', $f) || array_key_exists('ShowIfOptionId', $f)) {
+            $src = (int)($f['ShowIfQuestionId'] ?? 0);
+            $opt = (int)($f['ShowIfOptionId'] ?? 0);
+            if ($src > 0 && ($problem = $this->question_show_if_problem($survey_id, $question_id, $src)) !== null) {
+                return $this->refuse_field('body.show_if_question_id', $problem);
+            }
+            $refusal = $this->show_if_refusal($survey_id, $src, $opt);
+            if ($refusal !== null) {
+                return $refusal;
+            }
+        }
+        return $this->std($this->survey_domain($actor)->questionUpdate($question_id, $f));
+    }
+
+    /** Survey::questionDelete (its options go with it; conditions that pointed at it are cleared). @return array<string,mixed> */
+    public function delete_question(int $actor, int $question_id): array
+    {
+        return $this->std($this->survey_domain($actor)->questionDelete($question_id));
+    }
+
+    /** Survey::questionDuplicate (the copy sits right after the original). Success carries `Question`. @return array<string,mixed> */
+    public function duplicate_question(int $actor, int $question_id): array
+    {
+        return $this->std($this->survey_domain($actor)->questionDuplicate($question_id));
+    }
+
+    /**
+     * Survey::questionReorder. Like pages, the list must be exactly the page's questions, each once.
+     *
+     * @param list<int> $question_ids
+     * @return array<string,mixed>
+     */
+    public function order_questions(int $actor, int $page_id, array $question_ids): array
+    {
+        $have = $this->question_ids($page_id);
+        $want = $question_ids;
+        sort($have);
+        sort($want);
+        if ($have !== $want) {
+            return $this->refuse_field('body.survey_question_ids', 'List every question of this page exactly once.');
+        }
+        return $this->std($this->survey_domain($actor)->questionReorder($page_id, $question_ids));
+    }
+
+    /**
+     * Survey::questionMove. The target page must belong to the question's own survey (422 on `body.survey_page_id`, P3-41e: the
+     * domain checks it too, but the field name is the caller's). `$index` is the 0-based slot on the target page; a number past
+     * the end puts the question last.
+     *
+     * @return array<string,mixed>
+     */
+    public function move_question(int $actor, int $question_id, int $page_id, int $index): array
+    {
+        $q = $this->question_row($question_id);
+        if ($q === null) {
+            return ['Status' => -1, 'Error' => 'Question not found.'];
+        }
+        $page = $this->page_row($page_id);
+        if ($page === null || (int)$page['survey_id'] !== (int)$q['survey_id']) {
+            return $this->refuse_field('body.survey_page_id', 'That page does not belong to this survey.');
+        }
+        return $this->std($this->survey_domain($actor)->questionMove($question_id, $page_id, max(0, $index)));
+    }
+
+    /**
+     * Survey::optionSet: replaces every option of one role on a question with the list, in that order. `option_id` keeps an
+     * existing option (so answers stay attached), an entry without one is new, and an option left out is deleted (with any
+     * condition waiting on it). The domain silently skips an entry with an empty label and a stale id, so both are refused here
+     * (422 on `body.options[<i>].<field>`). Relabelling is allowed on an opened survey; adding, removing, reordering and the
+     * `is_other`/`is_exclusive`/`value_num` flags are not (409).
+     *
+     * @param list<array<string,mixed>> $options entries with `label` and optionally `option_id`, `value_num`, `is_other`, `is_exclusive`
+     * @return array<string,mixed>
+     */
+    public function set_options(int $actor, int $question_id, string $role, array $options): array
+    {
+        $q = $this->question_row($question_id);
+        if ($q === null) {
+            return ['Status' => -1, 'Error' => 'Question not found.'];
+        }
+        if (!in_array($role, SurveyTypes::OPTION_ROLES[(string)$q['type']] ?? [], true)) {
+            return $this->refuse_field('path.option_role', 'A ' . (string)$q['type'] . ' question has no ' . $role . ' options.');
+        }
+        $own = [];
+        $this->db->Clear();
+        $this->db->qid = $question_id;
+        $this->db->role = $role;
+        $rs = $this->db->DataSet('SELECT option_id FROM ' . DB_PREFIX . 'survey_option WHERE question_id = :qid AND role = :role');
+        $this->throwOnError($rs, 'set_options');
+        while ($rs && $rs->Next()) {
+            $own[(int)$rs->option_id] = true;
+        }
+        $seen = [];
+        foreach (array_values($options) as $i => $o) {
+            if (trim((string)($o['label'] ?? '')) === '') {
+                return $this->refuse_field("body.options[$i].label", 'An option needs a label.');
+            }
+            $id = (int)($o['option_id'] ?? 0);
+            if ($id > 0 && (!isset($own[$id]) || isset($seen[$id]))) {
+                return $this->refuse_field("body.options[$i].option_id", isset($seen[$id]) ? 'That option is listed twice.' : 'That option does not belong to this question.');
+            }
+            $seen[$id] = true;
+        }
+        return $this->std($this->survey_domain($actor)->optionSet($question_id, $role, array_values($options)));
+    }
+
+    /**
+     * Survey::imageAdd from the path of a file PHP received as an upload (the route has already sniffed, size-capped and
+     * decoded it with UploadReader::validateOnly; the domain re-encodes through GD, which drops EXIF, and writes the files).
+     * The client's file name is never passed. Success carries `ImageId`.
+     *
+     * @return array<string,mixed>
+     */
+    public function add_image(int $actor, int $survey_id, string $tmp_path): array
+    {
+        return $this->std($this->survey_domain($actor)->imageAdd($survey_id, $actor, $tmp_path, ''));
+    }
+
+    /** Survey::imageDelete (the file, its phone rendition and every reference to the image). @return array<string,mixed> */
+    public function delete_image(int $actor, int $image_id): array
+    {
+        return $this->std($this->survey_domain($actor)->imageDelete($image_id));
+    }
+
     /** @return list<array<string,mixed>> */
     private function rows(string $sql, int $survey_id, string $method): array
     {
@@ -167,6 +716,26 @@ class ApiDataSurveys extends Ork3
             $rows[] = $rs->CurrentFieldSet();
         }
         return $rows;
+    }
+
+    /**
+     * One row of a bound query, or null.
+     *
+     * @param array<string,int|string> $params
+     * @return array<string,mixed>|null
+     */
+    private function one(string $sql, array $params, string $method): ?array
+    {
+        $this->db->Clear();
+        foreach ($params as $name => $value) {
+            $this->db->$name = $value;
+        }
+        $rs = $this->db->DataSet($sql);
+        $this->throwOnError($rs, $method);
+        if (!$rs || !$rs->Next()) {
+            return null;
+        }
+        return $rs->CurrentFieldSet();
     }
 
     private function throwOnError($rs, string $method): void
