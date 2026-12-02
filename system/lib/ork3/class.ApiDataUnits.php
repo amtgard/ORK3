@@ -283,6 +283,20 @@ class ApiDataUnits extends Ork3
         return $rs && $rs->Next() ? (int)$rs->n : 0;
     }
 
+    /** How many players have a roster row (active or retired) in both units: the rows a merge would collide on. */
+    public function shared_member_count(int $unit_a, int $unit_b): int
+    {
+        $this->db->Clear();
+        $this->db->ua = $unit_a;
+        $this->db->ub = $unit_b;
+        $rs = $this->db->DataSet(
+            'SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'unit_mundane a JOIN ' . DB_PREFIX . 'unit_mundane b ON b.mundane_id = a.mundane_id'
+            . ' WHERE a.unit_id = :ua AND b.unit_id = :ub'
+        );
+        $this->throwOnError($rs, 'shared_member_count');
+        return $rs && $rs->Next() ? (int)$rs->n : 0;
+    }
+
     /** db->DataSet() never returns false: a failed statement is only visible in its SQLSTATE. */
     private function throwOnError($rs, string $method): void
     {

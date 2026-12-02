@@ -571,4 +571,216 @@ final class UnitsWriteTest extends ApiTestCase
         // a key owned by someone without authority is refused
         $this->assertProblem($this->send('POST', "/v2/units/$u/members", null, ['player_id' => $p, 'role' => 'member'], $this->actingKey($this->w->stranger)), 403, 'forbidden');
     }
+
+    // ---- W-09.3: claims, owner, merges --------------------------------------------------------------------------
+
+    /** A unit with no manager and a captain on its roster. @return array{0:int,1:int} unit id, captain id */
+    private function claimable(string $label): array
+    {
+        $unit = $this->w->unit("{$this->w->tag} $label", 'Company');
+        $leader = $this->w->person("Lead$label");
+        $this->w->addMember($unit, $leader, 'captain', 'Captain');
+        return [$unit, $leader];
+    }
+
+    public function testClaimBoundaryCases(): void
+    {
+        [$unit] = $this->claimable('ClaimB');
+        $this->assertBoundary('createUnitClaim', ['unit_id' => $unit]);
+        $this->assertSame(0, $this->w->count('authorization', 'unit_id = ?', [$unit]));
+    }
+
+    public function testALeaderClaimsAUnitWithNoManager(): void
+    {
+        [$unit, $leader] = $this->claimable('Claim');
+        $r = $this->send('POST', "/v2/units/$unit/claims", $leader);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame(['unit_id' => $unit, 'player_id' => $leader], $this->json($r)['data']);
+        $this->assertMatchesSchema($r, 'UnitClaim');
+        $this->assertSame(1, $this->w->count('authorization', 'unit_id = ? AND mundane_id = ? AND role = ?', [$unit, $leader, 'create']));
+        $this->assertSame($leader, (int) $this->w->audit('Unit::ClaimUnit', 'Unit', $unit)['by_whom_id']);
+        // the claimant now manages it, so a second claim is a conflict
+        $this->assertProblem($this->send('POST', "/v2/units/$unit/claims", $leader), 409, 'conflict');
+        $this->assertSame(1, $this->w->count('authorization', 'unit_id = ?', [$unit]));
+    }
+
+    public function testOnlyALeaderOfAnUnmanagedUnitMayClaimAndANonexistentUnitIs404(): void
+    {
+        [$unit, $leader] = $this->claimable('ClaimN');
+        $plain = $this->w->person('PlainMember');
+        $this->w->addMember($unit, $plain, 'member');
+        $retired = $this->w->person('RetiredLead');
+        $this->w->addMember($unit, $retired, 'lord', '', 'Retired');
+        foreach ([$plain, $retired, $this->w->stranger, $this->w->far] as $who) {
+            $this->assertProblem($this->send('POST', "/v2/units/$unit/claims", $who), 403, 'forbidden');
+        }
+        $this->assertSame(0, $this->w->count('authorization', 'unit_id = ?', [$unit]), 'nobody was granted anything');
+        // a unit that has a manager cannot be claimed, even by a leader on its roster
+        $lord = $this->w->person('LordOfHouse');
+        $this->w->addMember($this->w->unit, $lord, 'lord');
+        $this->assertProblem($this->send('POST', "/v2/units/{$this->w->unit}/claims", $lord), 409, 'conflict');
+        $this->assertSame(0, $this->unitGrants($this->w->unit, $lord));
+        $this->assertProblem($this->send('POST', '/v2/units/999999999/claims', $leader), 404, 'not_found');
+    }
+
+    public function testAnActingKeyClaimsAsItsOwner(): void
+    {
+        [$unit, $leader] = $this->claimable('ClaimA');
+        $r = $this->send('POST', "/v2/units/$unit/claims", null, null, $this->actingKey($leader));
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame($leader, $this->json($r)['data']['player_id']);
+        $this->assertSame($leader, (int) $this->w->audit('Unit::ClaimUnit', 'Unit', $unit)['by_whom_id']);
+        $write = array_values(array_filter($this->auditRows($this->lastRequest->requestId), fn (array $a): bool => $a['event'] === 'request.write'));
+        $this->assertSame($leader, (int) $write[0]['actor_mundane_id']);
+    }
+
+    public function testSetUnitOwnerBoundaryCases(): void
+    {
+        $this->assertBoundary('setUnitOwner', ['unit_id' => $this->w->unit], ['player_id' => $this->w->member]);
+        $this->assertSame(1, $this->unitGrants($this->w->unit, $this->w->manager));
+        $this->assertSame(0, $this->unitGrants($this->w->unit, $this->w->member));
+    }
+
+    public function testAManagerHandsTheUnitToARosterMemberAndStepsDown(): void
+    {
+        $u = $this->w->unit;
+        $r = $this->send('PUT', "/v2/units/$u/owner", $this->w->manager, ['player_id' => $this->w->member]);
+        $this->assertSame(204, $r->status, (string) $r->body);
+        $this->assertSame(1, $this->unitGrants($u, $this->w->member));
+        $this->assertSame(0, $this->unitGrants($u, $this->w->manager), 'the old manager steps down');
+        $this->assertSame('member', $this->memberRow($this->w->unitMemberMember)['role'], 'a role they already hold is kept');
+        $this->assertSame('Active', $this->memberRow($this->w->unitManagerMember)['active'], 'the old manager stays on the roster');
+        $this->assertSame($this->w->manager, (int) $this->w->audit('Unit::TransferOwnership', 'Unit', $u)['by_whom_id']);
+        // the old manager can no longer write; the new one can
+        $this->assertProblem($this->send('PATCH', "/v2/units/$u", $this->w->manager, ['url' => 'https://example.org/old']), 403, 'forbidden');
+        $this->assertSame(200, $this->send('PATCH', "/v2/units/$u", $this->w->member, ['url' => 'https://example.org/new']) ->status);
+    }
+
+    public function testHandingAUnitToAnOutsiderAddsThemToTheRoster(): void
+    {
+        $u = $this->w->unit;
+        $newcomer = $this->w->person('NewOwner');
+        $this->assertSame(204, $this->send('PUT', "/v2/units/$u/owner", $this->w->manager, ['player_id' => $newcomer])->status);
+        $this->assertSame(1, $this->unitGrants($u, $newcomer));
+        $row = $this->w->row('SELECT role, active FROM ' . DB_PREFIX . 'unit_mundane WHERE unit_id = ? AND mundane_id = ?', [$u, $newcomer]);
+        $this->assertSame(['role' => 'member', 'active' => 'Active'], $row);
+        // handing it to oneself changes nothing
+        $this->assertSame(204, $this->send('PUT', "/v2/units/$u/owner", $newcomer, ['player_id' => $newcomer])->status);
+        $this->assertSame(1, $this->unitGrants($u, $newcomer));
+    }
+
+    public function testSetUnitOwnerRefusesAnUnknownPlayerALegendAndOutsiders(): void
+    {
+        $u = $this->w->unit;
+        foreach ([999999999, $this->w->legend] as $target) {
+            $r = $this->send('PUT', "/v2/units/$u/owner", $this->w->manager, ['player_id' => $target]);
+            $this->assertProblem($r, 422, 'validation_failed');
+            $this->assertContains('body.player_id', array_column($this->json($r)['errors'], 'field'));
+        }
+        $this->assertSame(0, $this->unitGrants($u, $this->w->legend));
+        $this->assertSame(1, $this->unitGrants($u, $this->w->manager), 'a refused transfer leaves the manager in place');
+        // the domain's officer branch (authority over the actor's own park) is not reachable: the policy is the gate
+        foreach ([$this->w->officer, $this->w->stranger, $this->w->far, $this->w->member] as $who) {
+            $this->assertProblem($this->send('PUT', "/v2/units/$u/owner", $who, ['player_id' => $who]), 403, 'forbidden');
+        }
+        $this->assertSame(0, $this->unitGrants($u, $this->w->officer) + $this->unitGrants($u, $this->w->stranger) + $this->unitGrants($u, $this->w->far) + $this->unitGrants($u, $this->w->member));
+        $this->assertProblem($this->send('PUT', '/v2/units/999999999/owner', $this->w->manager, ['player_id' => $this->w->member]), 404, 'not_found');
+    }
+
+    public function testAnActingKeyHandsOverAsItsOwner(): void
+    {
+        $u = $this->w->unit;
+        $r = $this->send('PUT', "/v2/units/$u/owner", null, ['player_id' => $this->w->member], $this->actingKey($this->w->manager));
+        $this->assertSame(204, $r->status, (string) $r->body);
+        $this->assertSame($this->w->manager, (int) $this->w->audit('Unit::TransferOwnership', 'Unit', $u)['by_whom_id'], 'the domain audit names the owner');
+        $this->assertSame(0, $this->unitGrants($u, $this->w->manager), 'the owner of the key stepped down, not some other player');
+        $write = array_values(array_filter($this->auditRows($this->lastRequest->requestId), fn (array $a): bool => $a['event'] === 'request.write'));
+        $this->assertSame($this->w->manager, (int) $write[0]['actor_mundane_id']);
+    }
+
+    /** A second unit the manager also manages, with one member of its own. @return array{0:int,1:int} unit id, member id */
+    private function secondUnit(string $label): array
+    {
+        $b = $this->w->unit("{$this->w->tag} $label");
+        $this->w->grantUnit($this->w->manager, $b);
+        $own = $this->w->person("Own$label");
+        $this->w->addMember($b, $own, 'member');
+        return [$b, $own];
+    }
+
+    public function testMergeUnitsBoundaryCases(): void
+    {
+        [$b] = $this->secondUnit('MergeB');
+        $this->assertBoundary('createUnitMerge', ['unit_id' => $this->w->unit], ['into_unit_id' => $b], null, $this->idem());
+        $this->assertSame(1, $this->w->count('unit', 'unit_id = ?', [$this->w->unit]), 'no boundary case reached the domain');
+    }
+
+    public function testAManagerOfBothUnitsMergesOneIntoTheOther(): void
+    {
+        $a = $this->w->unit;
+        [$b, $own] = $this->secondUnit('MergeInto');
+        $h = $this->idem();
+        $r = $this->send('POST', "/v2/units/$a/merges", $this->w->manager, ['into_unit_id' => $b], null, $h);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame(['from_unit_id' => $a, 'into_unit_id' => $b, 'members_moved' => 2], $this->json($r)['data']);
+        $this->assertMatchesSchema($r, 'UnitMerge');
+        $this->assertSame([], $this->w->unitRow($a), 'the merged unit is deleted');
+        $this->assertSame(3, $this->w->count('unit_mundane', 'unit_id = ?', [$b]), 'its roster moved over');
+        $this->assertSame(0, $this->w->count('unit_mundane', 'unit_id = ?', [$a]));
+        $this->assertSame($this->w->manager, (int) $this->w->audit('Unit::MergeUnits', 'Unit', $a)['by_whom_id']);
+        // A retry with the same key finds the merged unit gone: the policy runs before the idempotency store, so the answer is
+        // 404, not a replay (the key still did its job: nothing is merged twice).
+        $retry = $this->send('POST', "/v2/units/$a/merges", $this->w->manager, ['into_unit_id' => $b], null, $h);
+        $this->assertProblem($retry, 404, 'not_found');
+        $this->assertSame(3, $this->w->count('unit_mundane', 'unit_id = ?', [$b]));
+        // a missing key is refused before anything happens
+        $this->assertProblem($this->send('POST', "/v2/units/$a/merges", $this->w->manager, ['into_unit_id' => $b]), 400, 'idempotency_key_required');
+        $this->assertSame($own, (int) $this->w->row('SELECT mundane_id FROM ' . DB_PREFIX . 'unit_mundane WHERE unit_id = ? AND mundane_id = ?', [$b, $own])['mundane_id']);
+    }
+
+    public function testMergeRefusesAManagerOfOnlyOneSideAndChangesNothing(): void
+    {
+        $a = $this->w->unit;
+        $b = $this->w->unit("{$this->w->tag} Foreign");
+        $theirManager = $this->w->person('ForeignMgr');
+        $this->w->grantUnit($theirManager, $b);
+        $this->w->addMember($b, $theirManager, 'lord');
+        // the manager of A has no authority over B, and the manager of B none over A
+        $this->assertProblem($this->send('POST', "/v2/units/$a/merges", $this->w->manager, ['into_unit_id' => $b], null, $this->idem()), 403, 'forbidden');
+        $this->assertProblem($this->send('POST', "/v2/units/$b/merges", $this->w->manager, ['into_unit_id' => $a], null, $this->idem()), 403, 'forbidden');
+        $this->assertProblem($this->send('POST', "/v2/units/$b/merges", $theirManager, ['into_unit_id' => $a], null, $this->idem()), 403, 'forbidden');
+        $this->assertProblem($this->send('POST', "/v2/units/$a/merges", $this->w->stranger, ['into_unit_id' => $b], null, $this->idem()), 403, 'forbidden');
+        $this->assertSame(2, $this->w->count('unit_mundane', 'unit_id = ?', [$a]));
+        $this->assertSame(1, $this->w->count('unit_mundane', 'unit_id = ?', [$b]));
+        $this->assertSame(2, $this->w->count('unit', 'unit_id IN (?, ?)', [$a, $b]));
+        // an unknown destination is 404, and merging a unit into itself is 422
+        $this->assertProblem($this->send('POST', "/v2/units/$a/merges", $this->w->manager, ['into_unit_id' => 999999999], null, $this->idem()), 404, 'not_found');
+        $self = $this->send('POST', "/v2/units/$a/merges", $this->w->manager, ['into_unit_id' => $a], null, $this->idem());
+        $this->assertProblem($self, 422, 'validation_failed');
+        $this->assertContains('body.into_unit_id', array_column($this->json($self)['errors'], 'field'));
+        $this->assertSame(1, $this->w->count('unit', 'unit_id = ?', [$a]));
+    }
+
+    public function testMergeWithAPlayerOnBothRostersIs409AndRollsNothing(): void
+    {
+        $a = $this->w->unit;
+        [$b] = $this->secondUnit('MergeShared');
+        $this->w->addMember($b, $this->w->member, 'member', 'Also here');
+        $r = $this->send('POST', "/v2/units/$a/merges", $this->w->manager, ['into_unit_id' => $b], null, $this->idem());
+        $this->assertProblem($r, 409, 'conflict');
+        $this->assertSame(1, $this->w->count('unit', 'unit_id = ?', [$a]));
+        $this->assertSame(2, $this->w->count('unit_mundane', 'unit_id = ?', [$a]));
+        $this->assertSame(2, $this->w->count('unit_mundane', 'unit_id = ?', [$b]));
+    }
+
+    public function testAnActingKeyMergesAsItsOwner(): void
+    {
+        $a = $this->w->unit;
+        [$b] = $this->secondUnit('MergeActing');
+        $r = $this->send('POST', "/v2/units/$a/merges", null, ['into_unit_id' => $b], $this->actingKey($this->w->manager), $this->idem());
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame($this->w->manager, (int) $this->w->audit('Unit::MergeUnits', 'Unit', $a)['by_whom_id'], 'the domain audit names the owner');
+        $write = array_values(array_filter($this->auditRows($this->lastRequest->requestId), fn (array $a2): bool => $a2['event'] === 'request.write'));
+        $this->assertSame($this->w->manager, (int) $write[0]['actor_mundane_id']);
+    }
 }
