@@ -7,7 +7,7 @@ declare(strict_types=1);
 
 return [
     'name' => 'Sign-in links',
-    'description' => 'Let players sign themselves in. An officer [creates a sign-in link](op:createAttendanceLink) for a park, kingdom or event and shares it, often as a QR code; officers [list the active links](op:listAttendanceLinks) and [revoke one](op:deleteAttendanceLink) when done. '
+    'description' => 'Let players sign themselves in. An officer [creates a sign-in link](op:createAttendanceLink) for a park, kingdom or event (a kingdom or park event; an old player- or unit-owned event takes none) and shares it, often as a QR code; officers [list the active links](op:listAttendanceLinks) and [revoke one](op:deleteAttendanceLink) when done. '
         . 'The player\'s app [reads what the link is for](op:getAttendanceLinkByToken), suggests [their last class](op:getMyLastAttendanceClass), [signs them in](op:createAttendanceLinkSignIn) and [shows the sign-in](op:getMyAttendanceLinkSignIn). '
         . 'A player can [change the class](op:updateMyAttendance) on their own sign-in.',
     'operations' => [

@@ -233,7 +233,7 @@ final class EventRsvpWriteResource
         path: '/v2/events/{event_id}/occurrences/{occurrence_id}/attendance/reconciliations',
         operationId: 'createEventOccurrenceAttendanceReconciliation',
         summary: 'Move past-dated sign-ins to a new occurrence',
-        description: 'For an occurrence that has sign-ins dated before today (the server\'s PHP date), creates a new, non-current occurrence '
+        description: 'For an occurrence of a kingdom or park event (409 for an old player- or unit-owned event) that has sign-ins dated before today (the server\'s PHP date), creates a new, non-current occurrence '
             . 'spanning those dates (a copy of the occurrence\'s venue and details) and moves those sign-ins to it, leaving later ones where they are. '
             . 'Nothing to move is 422. The steps are separate writes without a transaction, an address on the occurrence is looked up on the map '
             . '(not guaranteed), and a failure part-way can leave the new occurrence without the sign-ins; repeating the call with a new key is safe. '
@@ -259,6 +259,7 @@ final class EventRsvpWriteResource
     public function reconcile(Request $request, Context $ctx): Result
     {
         $occurrenceId = $request->params['occurrence_id'];
+        M::requireOrgOwned($ctx, $request->params['event_id']); // it records attendance and adds an occurrence: not for a legacy event
         $created = DomainResult::flat($ctx->domain(\ApiDataEvents::class)->reconcile_past_attendance(
             $ctx->token(),
             $request->params['event_id'],

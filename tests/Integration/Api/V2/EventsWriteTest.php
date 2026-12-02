@@ -926,4 +926,79 @@ final class EventsWriteTest extends ApiTestCase
         $types = (new ApiDataEvents())->occurrence_types([$occ, $occ, 0, -4, 2147000000]);
         $this->assertSame([$occ => null], $types);
     }
+
+    // ---- fix round 3: a legacy event takes no attendance credit through ANY route (review R-1) -------------------------
+
+    /** @return array{0:int,1:int} a legacy player-owned event and its occurrence yesterday (database clock) */
+    private function legacyWithOccurrence(): array
+    {
+        $e = $this->legacyEvent($this->w->stranger);
+        return [$e, $this->w->occurrence($e, $this->dbDate(-1) . ' 10:00:00', $this->dbDate(-1) . ' 14:00:00')];
+    }
+
+    private function attendanceRows(int $occ): int
+    {
+        return (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . "attendance WHERE event_calendardetail_id = $occ")->fetchColumn();
+    }
+
+    private function assertLegacyRefusal(\Ork\Api\Kernel\Response $r): void
+    {
+        $this->assertProblem($r, 409, 'conflict');
+        $this->assertStringContainsString('website', (string) $this->json($r)['detail']);
+    }
+
+    public function testALegacyEventTakesNoAttendanceThroughPostAttendance(): void
+    {
+        [$e, $o] = $this->legacyWithOccurrence();
+        $att = ['key_type' => 'secret', 'scopes' => ['attendance:write']];
+        $r = $this->send('POST', '/v2/attendance', $this->w->stranger, ['occurrence_id' => $o, 'player_id' => $this->kingdomCreator, 'class_id' => 1, 'credits' => 99.99], $att, $this->idem());
+        $this->assertLegacyRefusal($r);
+        $this->assertSame(0, $this->attendanceRows($o));
+    }
+
+    public function testALegacyEventTakesNoAttendanceLink(): void
+    {
+        [$e, $o] = $this->legacyWithOccurrence();
+        $att = ['key_type' => 'secret', 'scopes' => ['attendance:write']];
+        $links = fn (): int => (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . "attendance_link WHERE event_id = $e")->fetchColumn();
+        $r = $this->send('POST', '/v2/attendance-links', $this->w->stranger, ['event_id' => $e, 'occurrence_id' => $o, 'credits' => 10], $att, $this->idem());
+        $this->assertLegacyRefusal($r);
+        $this->assertSame(0, $links());
+    }
+
+    public function testASignInWithAnOldLinkToALegacyEventIsRefused(): void
+    {
+        [$e, $o] = $this->legacyWithOccurrence();
+        // a link made before the lockdown, inserted directly
+        $token = bin2hex(random_bytes(24));
+        $this->fx->insert('attendance_link', ['token' => $token, 'event_id' => $e, 'event_calendardetail_id' => $o, 'by_whom_id' => $this->w->stranger, 'credits' => 10, 'expires_at' => gmdate('Y-m-d H:i:s', time() + 7200), 'created_at' => gmdate('Y-m-d H:i:s')]);
+        $att = ['key_type' => 'secret', 'scopes' => ['attendance:write']];
+        $r = $this->send('POST', "/v2/attendance-links/by-token/$token/sign-ins", $this->kingdomCreator, ['class_id' => 1], $att);
+        $this->assertLegacyRefusal($r);
+        $this->assertSame(0, $this->attendanceRows($o));
+    }
+
+    public function testALegacyEventTakesNoReconciliation(): void
+    {
+        [$e, $o] = $this->legacyWithOccurrence();
+        $att = ['key_type' => 'secret', 'scopes' => ['attendance:write']];
+        $r = $this->send('POST', "/v2/events/$e/occurrences/$o/attendance/reconciliations", $this->w->stranger, null, $att, $this->idem());
+        $this->assertLegacyRefusal($r);
+        $this->assertSame(1, $this->occCount($e), 'no occurrence was created');
+    }
+
+    /** Review nit: deleting an event audits each grant it removes, like RemoveAuthorization. */
+    public function testDeleteAuditsEachRemovedGrant(): void
+    {
+        $e = $this->fxEvent('GrantAudit');
+        $holder = $this->fx->player(['kingdom_id' => $this->w->farKingdom, 'park_id' => $this->w->farPark]);
+        $auth = $this->fx->insert('authorization', ['mundane_id' => $holder, 'park_id' => 0, 'kingdom_id' => 0, 'event_id' => $e, 'unit_id' => 0, 'role' => 'edit']);
+        $this->assertSame(204, $this->send('DELETE', "/v2/events/$e", $this->kingdomCreator)->status);
+        $st = $this->pdo->prepare('SELECT by_whom_id, entity, entity_id FROM ' . DB_PREFIX . "danger_audit WHERE method_call = 'Authorization::RemoveAuthorization' AND entity_id = ? ORDER BY danger_audit_id DESC LIMIT 1");
+        $st->execute([$holder]);
+        $row = $st->fetch(PDO::FETCH_ASSOC);
+        $this->assertIsArray($row, 'an audit row names the grantee');
+        $this->assertSame([$this->kingdomCreator, 'Player'], [(int) $row['by_whom_id'], $row['entity']]);
+        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . "danger_audit WHERE method_call = 'Authorization::RemoveAuthorization' AND entity_id = $holder");
+    }
 }

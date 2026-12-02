@@ -13,6 +13,7 @@ use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\AttendanceMapping as M;
+use Ork\Api\V2\Support\EventMapping;
 use Ork\Api\V2\Support\EventVisibility;
 use Ork\Api\V2\Support\WriteSupport;
 
@@ -52,7 +53,7 @@ final class AttendanceWriteResource
         path: '/v2/attendance',
         operationId: 'createAttendance',
         summary: 'Record a sign-in for a player',
-        description: 'Records one sign-in of `player_id` at a park, a kingdom or an event occurrence and returns it. Name exactly one of '
+        description: 'Records one sign-in of `player_id` at a park, a kingdom or an event occurrence and returns it. An event owned by a player or a unit (an old record, with no kingdom or park) takes no attendance through the API: 409, manage it on the website. Name exactly one of '
             . '`occurrence_id`, `park_id` and `kingdom_id`; more than one is 422. Allowed for officers with edit authority over that park or kingdom, '
             . 'and for the event\'s officers and the staff of that occurrence who hold the attendance flag (a refused caller of a draft event gets 404). '
             . 'The class must be an active one, credits are above 0 and at most 99.99, and the date is never after today by the server\'s database clock '
@@ -86,6 +87,9 @@ final class AttendanceWriteResource
         $in = $request->input['body'];
         // The policy authorised the first scope present; more than one is refused here, so only the authorised scope reaches the domain.
         $scope = WriteSupport::exactlyOne($in, ['occurrence_id', 'park_id', 'kingdom_id']);
+        if ($scope === 'occurrence_id') {
+            EventMapping::requireOrgOwnedOccurrence($ctx, (int) $in['occurrence_id']); // a legacy player- or unit-owned event takes no credit
+        }
         $playerId = (int) $in['player_id'];
         $classId = (int) $in['class_id'];
         $credits = (float) $in['credits'];
