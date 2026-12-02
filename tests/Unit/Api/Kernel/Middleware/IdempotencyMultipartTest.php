@@ -127,6 +127,8 @@ final class IdempotencyMultipartTest extends TestCase
     {
         $r = new Request('POST', '/v2/things', [], ['content-type' => 'application/json'], '{"b":1,"a":2}', [], '127.0.0.1', '01HZZZZZZZZZZZZZZZZZZZZZZZ');
         $r->input = ['query' => [], 'body' => ['b' => 1, 'a' => 2]];
-        $this->assertSame(hash('sha256', "POST\n/v2/things\n" . '{"a":2,"b":1}'), (new Idempotency())->requestHash($r));
+        // CL-IDEM: the same canonical text as before, now signed with ORK_API_IDEMPOTENCY_SECRET instead of a bare SHA-256
+        $this->assertSame("POST\n/v2/things\n" . '{"a":2,"b":1}', (new Idempotency())->hashInput($r));
+        $this->assertSame(hash_hmac('sha256', "POST\n/v2/things\n" . '{"a":2,"b":1}', ORK_API_IDEMPOTENCY_SECRET), (new Idempotency())->requestHash($r));
     }
 }

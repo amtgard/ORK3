@@ -156,13 +156,14 @@ The v2 REST API (`orkservice/Api/`) reads these constants. Each is defined in `c
 | `ORK_API_KEY_PEPPER_VERSION` | Integer version of the current pepper (rotation: move the old pepper to `..._PREVIOUS`, set the new one, increment). | `1` |
 | `ORK_API_KEY_PEPPER_PREVIOUS` | Previous pepper during rotation. | empty |
 | `ORK_API_CURSOR_SECRET` | HMAC secret for pagination cursors; same fail-closed rule as the pepper. | `ORK_API_DEV_CURSOR_SECRET` |
+| `ORK_API_IDEMPOTENCY_SECRET` | HMAC secret for the stored idempotency request hash (credential-named body fields are replaced by a keyed digest first, so `ork_api_idempotency` is no offline password oracle). Same fail-closed rule: outside DEV/TEST a weak value makes every write sent with an `Idempotency-Key` answer 503 `unavailable`. | `ORK_API_DEV_IDEMPOTENCY_SECRET` |
 | `ORK_API_SESSION_MAX_AGE_DAYS` | Absolute session age accepted on v2; `0` = off. | `180` |
 | `ORK_API_GEOCODE_DAILY_GLOBAL`, `ORK_API_WEATHER_ARCHIVE_DAILY_GLOBAL` | Site-wide daily caps on paid upstreams. | `500` / `1000` |
 | `ORK_API_V2_ENABLED` | Kill switch; `0` answers 503. | `1` |
 | `ORK_API_DOCS_KEY` | Publishable docs key shown to the explorer. | empty |
 | `ORK_API_V1_DEPRECATION_DATE` | `Deprecation` header on v1; empty = off. | empty |
 
-The two dev strings are defined once, in `system/lib/ork3/api_dev_defaults.php`.
+The three dev strings are defined once, in `system/lib/ork3/api_dev_defaults.php`.
 
 ### Starting over with a clean database
 
