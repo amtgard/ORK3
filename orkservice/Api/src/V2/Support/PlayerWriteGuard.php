@@ -59,14 +59,15 @@ final class PlayerWriteGuard
     }
 
     /**
-     * M-1 (W-01 fix round): credentials and email are never changed by automation. A key that acts as its owner
-     * (`actorVia` service_key) is refused with 403 on $field, whoever the target is.
+     * M-1 (W-01 fix round): credentials and email are never changed by automation. Anything but a Bearer session
+     * (`actorVia` session) is refused with 403 on $field, whoever the target is: an acting key (service_key) and any
+     * actor source added later (fails closed).
      *
      * @throws Problem 403
      */
     public static function refuseActingKey(Context $ctx, string $field): void
     {
-        if ($ctx->principal->actorVia === 'service_key') {
+        if ($ctx->principal->actorVia !== 'session') { // fail closed: only a Bearer session may (fix round 2)
             self::forbidden($field, 'A key that acts as its owner cannot change login credentials or an email address; sign in and use a session.');
         }
     }
@@ -76,13 +77,16 @@ final class PlayerWriteGuard
      * authority covering every grant and officer seat that player holds. The one implementation is the canonical
      * ApiDataPlayerModeration::authority_covered (W-02; its docblock is the reference: park and kingdom scopes of each
      * grant with the grant's role, the global admin row only by an admin with admin:write, seats by role; unit and event
-     * grants and inert rows do not count). A park officer therefore cannot take over a kingdom officer homed in their park.
+     * grants and inert rows do not count) with its STRICT set (fix round 2): the target's event grants, unit grants and
+     * owned events must be covered too, because a credential or email change hands over the whole account. A park
+     * officer therefore cannot take over a kingdom officer, another kingdom's event staff or owner, or a unit leader
+     * homed in their park.
      *
      * @throws Problem 403 naming $field
      */
     public static function refuseUncoveredGrants(Context $ctx, int $playerId, string $field): void
     {
-        if (!$ctx->domain(\ApiDataPlayerModeration::class)->authority_covered($ctx->actorId(), $playerId)) {
+        if (!$ctx->domain(\ApiDataPlayerModeration::class)->authority_covered($ctx->actorId(), $playerId, true)) {
             self::forbidden($field, 'This player holds officer authority you do not hold or cover, so only someone who does (or an ORK admin) may change their login or email.');
         }
     }

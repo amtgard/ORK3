@@ -377,4 +377,74 @@ final class PlayerAccountWriteTest extends ApiTestCase
         $this->assertSame(0, $count());
         $this->w = new W01WriteFixture($this->pdo);
     }
+
+    // ---- fix round 2: the STRICT cover set for credentials and email ---------------------------------------------
+
+    /**
+     * Targets homed in the fixture park whose only authority is outside the park officer's reach: event staff of another
+     * kingdom's event, the owner of another kingdom's event, a unit leader. The coverer is a home-park officer who also
+     * holds those event and unit grants.
+     *
+     * @return array{staff:int,owner:int,leader:int,coverer:int}
+     */
+    private function strictTargets(): array
+    {
+        $fx = $this->w->fx;
+        $farEvent = $fx->insert('event', ['kingdom_id' => $this->w->farKingdom, 'park_id' => $this->w->farPark, 'mundane_id' => $this->w->farOfficer, 'unit_id' => 0, 'name' => 'W01 far event']);
+        $unit = $fx->insert('unit', ['name' => 'W01 unit ' . bin2hex(random_bytes(3)), 'type' => 'Company', 'description' => '', 'history' => '', 'url' => '']);
+        $staff = $this->w->officerHomedInPark([]);
+        $this->w->grant($staff, ['event_id' => $farEvent], 'edit');
+        $owner = $this->w->officerHomedInPark([]);
+        $fx->insert('event', ['kingdom_id' => $this->w->farKingdom, 'park_id' => $this->w->farPark, 'mundane_id' => $owner, 'unit_id' => 0, 'name' => 'W01 owned event']);
+        $ownedEvent = (int) $this->pdo->query('SELECT event_id FROM ' . DB_PREFIX . 'event WHERE mundane_id = ' . $owner)->fetchColumn();
+        $leader = $this->w->officerHomedInPark([]);
+        $this->w->grant($leader, ['unit_id' => $unit], 'edit');
+        $coverer = $this->w->officerHomedInPark(['park_id' => $this->w->park]);
+        $this->w->grant($coverer, ['event_id' => $farEvent], 'edit');
+        $this->w->grant($coverer, ['event_id' => $ownedEvent], 'edit');
+        $this->w->grant($coverer, ['unit_id' => $unit], 'edit');
+        return ['staff' => $staff, 'owner' => $owner, 'leader' => $leader, 'coverer' => $coverer];
+    }
+
+    /** Credentials hand the whole account over: event staff, event owners and unit leaders count (strict set). */
+    public function testCredentialsUseTheStrictCoverSet(): void
+    {
+        $t = $this->strictTargets();
+        foreach (['staff', 'owner', 'leader'] as $who) {
+            $this->w->setPassword($t[$who], self::OLD);
+            $r = $this->credentials($t[$who], ['password' => self::NEW], ['key' => self::KEY, 'actor' => $this->w->officer]);
+            $this->assertProblem($r, 403, 'forbidden');
+            $this->assertTrue($this->verify($t[$who], self::OLD), "$who unchanged");
+            $r = $this->credentials($t[$who], ['password' => self::NEW], ['key' => self::KEY, 'actor' => $t['coverer']]);
+            $this->assertSame(204, $r->status, "$who by the coverer: " . $r->body);
+            $this->w->trackCredential($t[$who], self::NEW);
+            $this->assertTrue($this->verify($t[$who], self::NEW));
+        }
+    }
+
+    /** The same strict set guards another player's email (PATCH). */
+    public function testEmailUsesTheStrictCoverSet(): void
+    {
+        $t = $this->strictTargets();
+        foreach (['staff', 'owner', 'leader'] as $who) {
+            $r = $this->call('PATCH', '/v2/players/' . $t[$who], ['key' => self::KEY, 'actor' => $this->w->officer, 'body' => ['email' => 'takeover@example.org']]);
+            $this->assertProblem($r, 403, 'forbidden');
+            $this->assertSame('officer@example.org', $this->w->column($t[$who], 'email'), "$who unchanged");
+            $r = $this->call('PATCH', '/v2/players/' . $t[$who], ['key' => self::KEY, 'actor' => $t['coverer'], 'body' => ['email' => 'covered@example.org']]);
+            $this->assertSame(200, $r->status, "$who by the coverer: " . $r->body);
+            $this->assertSame('covered@example.org', $this->w->column($t[$who], 'email'));
+        }
+    }
+
+    /** Moderation keeps the lenient set: the same targets are covered there by the park officer. */
+    public function testModerationKeepsTheLenientSet(): void
+    {
+        $t = $this->strictTargets();
+        $m = new ApiDataPlayerModeration();
+        foreach (['staff', 'owner', 'leader'] as $who) {
+            $this->assertTrue($m->authority_covered($this->w->officer, $t[$who]), "$who lenient");
+            $this->assertFalse($m->authority_covered($this->w->officer, $t[$who], true), "$who strict");
+            $this->assertTrue($m->authority_covered($t['coverer'], $t[$who], true), "$who strict, coverer");
+        }
+    }
 }
