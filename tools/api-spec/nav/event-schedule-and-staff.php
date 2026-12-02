@@ -7,10 +7,13 @@ declare(strict_types=1);
 
 return [
     'name' => 'Event schedule and staff',
-    'description' => 'The organiser\'s view of one occurrence. [The schedule](op:listEventOccurrenceSchedule) lists what happens when; [schedules of other occurrences](op:listEventOccurrenceScheduleCopySources) can be copied in, and [the embed view](op:getEventEmbed) puts a schedule on another site. '
+    'description' => 'The organiser\'s view of one occurrence. [The schedule](op:listEventOccurrenceSchedule) lists what happens when; [add an item](op:createEventOccurrenceScheduleItem), [change it](op:updateEventOccurrenceScheduleItem) or [delete it](op:deleteEventOccurrenceScheduleItem), each change guarded by the item\'s `etag` in `If-Match`. [Schedules of other occurrences](op:listEventOccurrenceScheduleCopySources) can be copied in, and [the embed view](op:getEventEmbed) puts a schedule on another site. '
         . '[The staff list](op:listEventOccurrenceStaff) names who runs the occurrence.',
     'operations' => [
         'listEventOccurrenceSchedule',
+        'createEventOccurrenceScheduleItem',
+        'deleteEventOccurrenceScheduleItem',
+        'updateEventOccurrenceScheduleItem',
         'listEventOccurrenceScheduleCopySources',
         'getEventEmbed',
         'listEventOccurrenceStaff',
