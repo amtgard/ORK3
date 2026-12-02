@@ -451,4 +451,383 @@ final class EventsWriteTest extends ApiTestCase
         $r = $this->send('PATCH', "/v2/events/$id", null, ['name' => $this->nm('ActingNo')], $actingKo);
         $this->assertProblem($r, 403, 'forbidden'); // a kingdom officer holds nothing over a stranger's personal event
     }
+
+    // ---- W-10.2: occurrences --------------------------------------------------------------------------------------
+
+    /** A fixture event of the kingdom (creator $kingdomCreator), tracked so API-created occurrences are removed. */
+    private function fxEvent(string $suffix = '', string $status = 'published'): int
+    {
+        return $this->track($this->w->event($this->nm("Occ$suffix"), $this->w->kingdom, 0, $this->kingdomCreator, $status));
+    }
+
+    private function occRow(int $occ): array
+    {
+        $st = $this->pdo->prepare('SELECT * FROM ' . DB_PREFIX . 'event_calendardetail WHERE event_calendardetail_id = ?');
+        $st->execute([$occ]);
+        $r = $st->fetch(PDO::FETCH_ASSOC);
+        return is_array($r) ? $r : [];
+    }
+
+    private function occCount(int $event): int
+    {
+        return (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'event_calendardetail WHERE event_id = ' . $event)->fetchColumn();
+    }
+
+    /** @return list<array{string,float}> */
+    private function feesOf(int $occ): array
+    {
+        $rows = $this->pdo->query('SELECT admission_type, cost FROM ' . DB_PREFIX . "event_fees WHERE event_calendardetail_id = $occ ORDER BY sort_order, event_fees_id")->fetchAll(PDO::FETCH_NUM);
+        return array_map(fn (array $r): array => [(string) $r[0], (float) $r[1]], $rows);
+    }
+
+    /** @return list<array{string,string,string}> */
+    private function linksOf(int $occ): array
+    {
+        return array_map('array_values', $this->pdo->query('SELECT title, url, icon FROM ' . DB_PREFIX . "event_links WHERE event_calendardetail_id = $occ ORDER BY sort_order, event_links_id")->fetchAll(PDO::FETCH_NUM));
+    }
+
+    private function occBody(array $over = []): array
+    {
+        return $over + ['start' => '2027-06-01T10:00:00', 'end' => '2027-06-01T18:00:00'];
+    }
+
+    public function testBoundaryCasesForTheOccurrenceRoutes(): void
+    {
+        $e = $this->fxEvent('Bnd');
+        $o = $this->w->occurrence($e, '2027-01-01 10:00:00', '2027-01-01 12:00:00');
+        $this->assertBoundary('createEventOccurrence', ['event_id' => $e], $this->occBody());
+        $this->assertBoundary('updateEventOccurrence', ['event_id' => $e, 'occurrence_id' => $o], ['price' => 3]);
+        $this->assertBoundary('deleteEventOccurrence', ['event_id' => $e, 'occurrence_id' => $o]);
+        $this->assertBoundary('setEventOccurrenceCurrent', ['event_id' => $e, 'occurrence_id' => $o]);
+        $this->assertSame(1, $this->occCount($e), 'no boundary case reached the domain');
+    }
+
+    public function testCreateAnOccurrenceWithFeesAndLinksReadsBackLikeTheGet(): void
+    {
+        $e = $this->fxEvent('Create');
+        $body = $this->occBody([
+            'price' => 12.5, 'description' => 'Bring armor.', 'url' => 'https://example.org/e', 'url_name' => 'Site', 'event_type' => 'day_event',
+            'fees' => [['admission_type' => 'Weekend', 'cost' => 25], ['admission_type' => 'Day', 'cost' => 10.5]],
+            'links' => [['title' => 'Facebook', 'url' => 'https://example.org/fb', 'icon' => 'fab fa-facebook'], ['title' => 'Mail', 'url' => 'mailto:crown@example.org']],
+        ]);
+        $r = $this->send('POST', "/v2/events/$e/occurrences", $this->kingdomCreator, $body, null, $this->idem());
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $d = $this->json($r)['data'];
+        $occ = $d['occurrence']['occurrence_id'];
+        $this->assertSame("/api/v2/events/$e/occurrences/$occ", $this->header($r, 'Location'));
+        $this->assertSame('2027-06-01T10:00:00', $d['occurrence']['start']);
+        $this->assertSame('2027-06-01T18:00:00', $d['occurrence']['end']);
+        $this->assertTrue($d['occurrence']['current']);
+        $this->assertSame(12.5, (float) $d['occurrence']['price']);
+        $this->assertMatchesSchema($r, 'EventOccurrenceDetail');
+        $this->assertSame([['Weekend', 25.0], ['Day', 10.5]], $this->feesOf($occ));
+        $this->assertSame([['Facebook', 'https://example.org/fb', 'fab fa-facebook'], ['Mail', 'mailto:crown@example.org', 'fas fa-link']], $this->linksOf($occ));
+        $this->assertSame('Day Event', $this->occRow($occ)['event_type']);
+        $get = $this->call('GET', "/v2/events/$e/occurrences/$occ", ['key' => ['key_type' => 'secret', 'scopes' => ['players:read']], 'actor' => $this->kingdomCreator]);
+        $this->assertSame($d, $this->json($get)['data'], 'the create body equals the GET');
+    }
+
+    public function testANewOccurrenceIsCurrentByDefaultAndRetiresTheOthers(): void
+    {
+        $e = $this->fxEvent('Cur');
+        $first = $this->w->occurrence($e, '2027-01-01 10:00:00', '2027-01-01 12:00:00');
+        $r = $this->send('POST', "/v2/events/$e/occurrences", $this->kingdomCreator, $this->occBody());
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $second = $this->json($r)['data']['occurrence']['occurrence_id'];
+        $this->assertSame([0, 1], [(int) $this->occRow($first)['current'], (int) $this->occRow($second)['current']]);
+        $r = $this->send('POST', "/v2/events/$e/occurrences", $this->kingdomCreator, $this->occBody(['current' => false, 'start' => '2027-07-01T10:00:00', 'end' => '2027-07-01T12:00:00']));
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $third = $this->json($r)['data']['occurrence']['occurrence_id'];
+        $this->assertSame([1, 0], [(int) $this->occRow($second)['current'], (int) $this->occRow($third)['current']]);
+    }
+
+    public function testCreateAnOccurrenceIsRefusedForOtherTenantsAndHiddenDrafts(): void
+    {
+        $before = $this->occCount($this->w->farEvent);
+        foreach ([$this->kingdomCreator, $this->w->stranger] as $who) {
+            $this->assertProblem($this->send('POST', "/v2/events/{$this->w->farEvent}/occurrences", $who, $this->occBody()), 403, 'forbidden');
+        }
+        // an edit-only officer holds edit, not create
+        $this->assertProblem($this->send('POST', "/v2/events/{$this->w->published}/occurrences", $this->w->eventOfficer, $this->occBody()), 403, 'forbidden');
+        // a hidden draft is 404 for those who may not see it
+        $draftBefore = $this->occCount($this->w->draft);
+        foreach ([$this->w->stranger, $this->w->farOfficer] as $who) {
+            $this->assertProblem($this->send('POST', "/v2/events/{$this->w->draft}/occurrences", $who, $this->occBody()), 404, 'not_found');
+        }
+        $this->assertProblem($this->send('POST', '/v2/events/2147000000/occurrences', $this->kingdomCreator, $this->occBody()), 404, 'not_found');
+        $this->assertSame($before, $this->occCount($this->w->farEvent));
+        $this->assertSame($draftBefore, $this->occCount($this->w->draft));
+    }
+
+    public function testCreateAnOccurrenceValidatesTheBody(): void
+    {
+        $e = $this->fxEvent('Val');
+        $fee = ['admission_type' => 'Day', 'cost' => 1];
+        $link = ['title' => 'T', 'url' => 'https://example.org/x'];
+        $cases = [
+            'body.end' => $this->occBody(['end' => '2027-05-31T10:00:00']),
+            'body.at_park_id' => $this->occBody(['at_park_id' => 2147000000]),
+            'body.url' => $this->occBody(['url' => 'javascript:alert(1)']),
+            'body.map_url' => $this->occBody(['map_url' => 'ftp://example.org/x']),
+            'body.links[0].url' => $this->occBody(['links' => [['title' => 'T', 'url' => 'javascript:alert(1)']]]),
+            'body.fees' => $this->occBody(['fees' => array_fill(0, 21, $fee)]),
+            'body.links' => $this->occBody(['links' => array_fill(0, 21, $link)]),
+            'body.event_type' => $this->occBody(['event_type' => 'Tournament']),
+            'body.price' => $this->occBody(['price' => 10000]),
+            'body.start' => $this->occBody(['start' => '2027-06-01']),
+        ];
+        foreach ($cases as $field => $body) {
+            $r = $this->send('POST', "/v2/events/$e/occurrences", $this->kingdomCreator, $body);
+            $this->assertProblem($r, 422, 'validation_failed');
+            $this->assertContains($field, array_column($this->json($r)['errors'] ?? [], 'field'), "$field: " . $r->body);
+        }
+        // an object where a list belongs is refused too (the keys would reach the domain's SQL)
+        $obj = $this->send('POST', "/v2/events/$e/occurrences", $this->kingdomCreator, $this->occBody(['fees' => ['x' => $fee]]));
+        $this->assertProblem($obj, 422, 'validation_failed');
+        $this->assertSame(0, $this->occCount($e), 'nothing was written');
+    }
+
+    public function testCreateAnOccurrenceReplaysOnTheSameIdempotencyKey(): void
+    {
+        $e = $this->fxEvent('Idem');
+        $h = $this->idem();
+        $first = $this->send('POST', "/v2/events/$e/occurrences", $this->kingdomCreator, $this->occBody(), null, $h);
+        $this->assertSame(201, $first->status, (string) $first->body);
+        $replay = $this->send('POST', "/v2/events/$e/occurrences", $this->kingdomCreator, $this->occBody(), null, $h);
+        $this->assertSame(201, $replay->status);
+        $this->assertSame('true', $this->header($replay, 'Idempotent-Replayed'));
+        $this->assertSame((string) $first->body, (string) $replay->body);
+        $this->assertSame(1, $this->occCount($e), 'one occurrence, not two');
+    }
+
+    // ---- W-10.2: PATCH an occurrence ------------------------------------------------------------------------------
+
+    /** An occurrence with every merge-relevant column set, fees, links and a type, by fixture rows (the geocoder is not involved). */
+    private function richOccurrence(string $suffix): array
+    {
+        $e = $this->fxEvent($suffix);
+        $o = $this->w->occurrence($e, '2027-03-01 10:00:00', '2027-03-01 18:00:00', [
+            'price' => 7, 'description' => 'Original description.', 'url' => 'https://example.org/orig', 'url_name' => 'Orig',
+            'address' => '', 'city' => '', 'province' => '', 'postal_code' => '', 'country' => 'US', 'map_url' => 'https://maps.example.org/o',
+            'map_url_name' => 'OM', 'event_type' => 'Meeting',
+        ]);
+        $this->fx->insert('event_fees', ['event_calendardetail_id' => $o, 'admission_type' => 'Orig fee', 'cost' => 5, 'sort_order' => 0]);
+        $this->fx->insert('event_links', ['event_calendardetail_id' => $o, 'title' => 'Orig link', 'url' => 'https://example.org/l', 'icon' => 'fas fa-globe', 'sort_order' => 0]);
+        return [$e, $o];
+    }
+
+    public function testPatchMergesOnlyTheSentPropertiesAndKeepsFeesLinksAndType(): void
+    {
+        [$e, $o] = $this->richOccurrence('Merge');
+        $r = $this->send('PATCH', "/v2/events/$e/occurrences/$o", $this->kingdomCreator, ['price' => 9.5, 'description' => null]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'EventOccurrenceDetail');
+        $row = $this->occRow($o);
+        $this->assertSame(9.5, (float) $row['price']);
+        $this->assertSame('', (string) $row['description'], 'null clears');
+        $this->assertSame('https://example.org/orig', $row['url'], 'an unsent property is kept');
+        $this->assertSame('https://maps.example.org/o', $row['map_url']);
+        $this->assertSame('2027-03-01 10:00:00', $row['event_start']);
+        // the domain keeps a country only beside an address, city, province or postal code: with none, it is blanked
+        $this->assertSame('', $row['country']);
+        $this->assertSame('Meeting', $row['event_type'], 'the type is kept');
+        $this->assertSame(1, (int) $row['current'], 'current is untouched');
+        $this->assertSame([['Orig fee', 5.0]], $this->feesOf($o));
+        $this->assertSame([['Orig link', 'https://example.org/l', 'fas fa-globe']], $this->linksOf($o));
+        $this->assertSame($this->json($r)['data'], $this->json($this->call('GET', "/v2/events/$e/occurrences/$o", ['key' => ['key_type' => 'secret', 'scopes' => ['players:read']], 'actor' => $this->kingdomCreator]))['data']);
+    }
+
+    public function testPatchReplacesFeesOrLinksWholesaleAndKeepsTheOtherList(): void
+    {
+        [$e, $o] = $this->richOccurrence('Lists');
+        $r = $this->send('PATCH', "/v2/events/$e/occurrences/$o", $this->kingdomCreator, ['fees' => [['admission_type' => 'A', 'cost' => 1], ['admission_type' => 'B', 'cost' => 2]]]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame([['A', 1.0], ['B', 2.0]], $this->feesOf($o));
+        $this->assertSame([['Orig link', 'https://example.org/l', 'fas fa-globe']], $this->linksOf($o), 'the links were not sent, so they stay');
+        $r = $this->send('PATCH', "/v2/events/$e/occurrences/$o", $this->kingdomCreator, ['links' => []]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame([], $this->linksOf($o));
+        $this->assertSame([['A', 1.0], ['B', 2.0]], $this->feesOf($o));
+        // the type changes through its own validated call, and null clears it
+        $this->assertSame(200, $this->send('PATCH', "/v2/events/$e/occurrences/$o", $this->kingdomCreator, ['event_type' => 'althing'])->status);
+        $this->assertSame('Althing', $this->occRow($o)['event_type']);
+        $this->assertSame(200, $this->send('PATCH', "/v2/events/$e/occurrences/$o", $this->kingdomCreator, ['event_type' => null])->status);
+        $this->assertNull($this->occRow($o)['event_type']);
+    }
+
+    public function testPatchCannotReachCurrentVenueParkOrHeraldry(): void
+    {
+        [$e, $o] = $this->richOccurrence('Guard');
+        $before = $this->occRow($o);
+        foreach ([['current' => false], ['at_park_id' => $this->w->park], ['heraldry' => 'x'], ['heraldry_url' => 'http://example.org/x.png'], ['event_id' => $this->w->farEvent]] as $bad) {
+            $this->assertProblem($this->send('PATCH', "/v2/events/$e/occurrences/$o", $this->kingdomCreator, $bad), 422, 'validation_failed');
+        }
+        $this->assertSame($before, $this->occRow($o));
+    }
+
+    public function testPatchValidatesAndKeepsTheDatesInOrder(): void
+    {
+        [$e, $o] = $this->richOccurrence('Dates');
+        $before = $this->occRow($o);
+        $r = $this->send('PATCH', "/v2/events/$e/occurrences/$o", $this->kingdomCreator, ['end' => '2027-02-28T10:00:00']);
+        $this->assertProblem($r, 422, 'validation_failed');
+        $this->assertContains('body.end', array_column($this->json($r)['errors'] ?? [], 'field'));
+        $this->assertProblem($this->send('PATCH', "/v2/events/$e/occurrences/$o", $this->kingdomCreator, ['url' => 'javascript:alert(1)']), 422, 'validation_failed');
+        $this->assertProblem($this->send('PATCH', "/v2/events/$e/occurrences/$o", $this->kingdomCreator, ['fees' => array_fill(0, 21, ['admission_type' => 'x', 'cost' => 1])]), 422, 'validation_failed');
+        $this->assertSame($before, $this->occRow($o));
+        // moving both dates is fine
+        $this->assertSame(200, $this->send('PATCH', "/v2/events/$e/occurrences/$o", $this->kingdomCreator, ['start' => '2027-04-01T09:00', 'end' => '2027-04-02T09:00:00'])->status);
+        $this->assertSame(['2027-04-01 09:00:00', '2027-04-02 09:00:00'], [$this->occRow($o)['event_start'], $this->occRow($o)['event_end']]);
+    }
+
+    public function testPatchAuthorityTenantsPairsAndDrafts(): void
+    {
+        [$e, $o] = $this->richOccurrence('Auth');
+        $before = $this->occRow($o);
+        foreach ([$this->w->farOfficer, $this->w->stranger] as $who) {
+            $this->assertProblem($this->send('PATCH', "/v2/events/$e/occurrences/$o", $who, ['price' => 99]), 403, 'forbidden');
+        }
+        $this->assertSame($before, $this->occRow($o), 'no fixture row changed');
+        // an occurrence under another event's path is 404 even for a caller who may manage both
+        $this->assertProblem($this->send('PATCH', "/v2/events/{$this->w->kingdomEvent}/occurrences/$o", $this->kingdomCreator, ['price' => 99]), 404, 'not_found');
+        $this->assertProblem($this->send('PATCH', "/v2/events/$e/occurrences/2147000000", $this->kingdomCreator, ['price' => 99]), 404, 'not_found');
+        // a hidden draft is 404
+        foreach ([$this->w->stranger, $this->w->farOfficer] as $who) {
+            $this->assertProblem($this->send('PATCH', "/v2/events/{$this->w->draft}/occurrences/{$this->w->draftOcc}", $who, ['price' => 99]), 404, 'not_found');
+        }
+        // staff holding the manage flag on the occurrence may change it, and nobody else on the staff list
+        $this->assertSame(200, $this->send('PATCH', "/v2/events/{$this->w->published}/occurrences/{$this->w->publishedOcc}", $this->manager, ['price' => 6])->status);
+        $this->assertSame(6.0, (float) $this->occRow($this->w->publishedOcc)['price']);
+        $this->assertSame(200, $this->send('PATCH', "/v2/events/{$this->w->published}/occurrences/{$this->w->publishedOcc}", $this->w->eventOfficer, ['price' => 5])->status);
+    }
+
+    // ---- W-10.2: DELETE an occurrence and PUT .../current ---------------------------------------------------------
+
+    public function testDeleteAnOccurrence(): void
+    {
+        $e = $this->fxEvent('Del');
+        $o = $this->w->occurrence($e, '2027-01-01 10:00:00', '2027-01-01 12:00:00');
+        $keep = $this->w->occurrence($e, '2027-02-01 10:00:00', '2027-02-01 12:00:00');
+        $r = $this->send('DELETE', "/v2/events/$e/occurrences/$o", $this->kingdomCreator);
+        $this->assertSame(204, $r->status, (string) $r->body);
+        $this->assertSame([], $this->occRow($o));
+        $this->assertNotSame([], $this->occRow($keep));
+        $this->assertProblem($this->send('DELETE', "/v2/events/$e/occurrences/$o", $this->kingdomCreator), 404, 'not_found');
+    }
+
+    public function testDeleteIsRefusedWhileRsvpsOrAttendanceExist(): void
+    {
+        $e = $this->fxEvent('DelDeps');
+        $withRsvp = $this->w->occurrence($e, '2027-01-01 10:00:00', '2027-01-01 12:00:00');
+        $withAttendance = $this->w->occurrence($e, '2027-02-01 10:00:00', '2027-02-01 12:00:00');
+        $rsvp = $this->fx->insert('event_rsvp', ['event_calendardetail_id' => $withRsvp, 'mundane_id' => $this->w->stranger, 'status' => 'going']);
+        $att = $this->fx->insert('attendance', ['mundane_id' => $this->w->stranger, 'event_id' => $e, 'event_calendardetail_id' => $withAttendance, 'date' => '2027-02-01', 'park_id' => 0, 'kingdom_id' => $this->w->kingdom, 'class_id' => 0, 'credits' => 1]);
+        $this->assertProblem($this->send('DELETE', "/v2/events/$e/occurrences/$withRsvp", $this->kingdomCreator), 409, 'conflict');
+        $this->assertProblem($this->send('DELETE', "/v2/events/$e/occurrences/$withAttendance", $this->kingdomCreator), 409, 'conflict');
+        $this->assertNotSame([], $this->occRow($withRsvp));
+        $this->assertNotSame([], $this->occRow($withAttendance));
+        $this->assertSame(1, (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . "event_rsvp WHERE rsvp_id = $rsvp")->fetchColumn(), 'the RSVP was not cascade-deleted');
+        $this->assertSame(1, (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . "attendance WHERE attendance_id = $att")->fetchColumn());
+        // once the RSVP is gone the occurrence can go
+        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . "event_rsvp WHERE rsvp_id = $rsvp");
+        $this->assertSame(204, $this->send('DELETE', "/v2/events/$e/occurrences/$withRsvp", $this->kingdomCreator)->status);
+    }
+
+    public function testDeleteAndCurrentNeedCreateAuthorityAndTheRightEvent(): void
+    {
+        $e = $this->fxEvent('DelAuth');
+        $o = $this->w->occurrence($e, '2027-01-01 10:00:00', '2027-01-01 12:00:00');
+        foreach (['DELETE' => "/v2/events/$e/occurrences/$o", 'PUT' => "/v2/events/$e/occurrences/$o/current"] as $m => $path) {
+            foreach ([$this->w->farOfficer, $this->w->stranger] as $who) {
+                $this->assertProblem($this->send($m, $path, $who), 403, 'forbidden');
+            }
+            // manage-flag staff and edit-only officers do not hold create
+            $this->assertProblem($this->send($m, str_replace((string) $e, (string) $this->w->published, str_replace((string) $o, (string) $this->w->publishedOcc, $path)), $this->manager), 403, 'forbidden');
+            // the occurrence of another event under this event's path is 404
+            $this->assertProblem($this->send($m, str_replace((string) $o, (string) $this->w->kingdomOcc, $path), $this->kingdomCreator), 404, 'not_found');
+            // a hidden draft is 404
+            $draftPath = str_replace((string) $e, (string) $this->w->draft, str_replace((string) $o, (string) $this->w->draftOcc, $path));
+            $this->assertProblem($this->send($m, $draftPath, $this->w->stranger), 404, 'not_found');
+        }
+        $this->assertNotSame([], $this->occRow($o));
+        $this->assertNotSame([], $this->occRow($this->w->kingdomOcc));
+        $this->assertNotSame([], $this->occRow($this->w->draftOcc));
+    }
+
+    public function testSetCurrentMakesTheOccurrenceTheOnlyCurrentOne(): void
+    {
+        $e = $this->fxEvent('SetCur');
+        $a = $this->w->occurrence($e, '2027-01-01 10:00:00', '2027-01-01 12:00:00', ['current' => 1]);
+        $b = $this->w->occurrence($e, '2027-02-01 10:00:00', '2027-02-01 12:00:00', ['current' => 0]);
+        $c = $this->w->occurrence($e, '2027-03-01 10:00:00', '2027-03-01 12:00:00', ['current' => 0]);
+        $r = $this->send('PUT', "/v2/events/$e/occurrences/$b/current", $this->kingdomCreator);
+        $this->assertSame(204, $r->status, (string) $r->body);
+        $this->assertSame([0, 1, 0], [(int) $this->occRow($a)['current'], (int) $this->occRow($b)['current'], (int) $this->occRow($c)['current']]);
+        // repeating is harmless
+        $this->assertSame(204, $this->send('PUT', "/v2/events/$e/occurrences/$b/current", $this->kingdomCreator)->status);
+        $this->assertSame([0, 1, 0], [(int) $this->occRow($a)['current'], (int) $this->occRow($b)['current'], (int) $this->occRow($c)['current']]);
+        // there is no body
+        $withBody = $this->send('PUT', "/v2/events/$e/occurrences/$c/current", $this->kingdomCreator, ['current' => false]);
+        $this->assertContains($withBody->status, [400, 415, 422], (string) $withBody->body);
+        $this->assertSame(1, (int) $this->occRow($b)['current']);
+    }
+
+    public function testAnActingKeyDeletesAnOccurrenceAsItsOwner(): void
+    {
+        $e = $this->fxEvent('ActDel');
+        $o = $this->w->occurrence($e, '2027-01-01 10:00:00', '2027-01-01 12:00:00');
+        $acting = ['key_type' => 'secret', 'scopes' => ['events:write'], 'acts_as_owner' => 1, 'owner_mundane_id' => $this->kingdomCreator];
+        $r = $this->send('DELETE', "/v2/events/$e/occurrences/$o", null, null, $acting);
+        $this->assertSame(204, $r->status, (string) $r->body);
+        $st = $this->pdo->prepare('SELECT by_whom_id FROM ' . DB_PREFIX . "danger_audit WHERE method_call = 'Event::DeleteEventDetail' AND entity_id = ? ORDER BY danger_audit_id DESC LIMIT 1");
+        $st->execute([$e]);
+        $this->assertSame($this->kingdomCreator, (int) $st->fetchColumn(), 'the domain audit names the owner');
+        $write = array_values(array_filter($this->auditRows($this->lastRequest->requestId), fn (array $a): bool => $a['event'] === 'request.write'));
+        $this->assertCount(1, $write);
+        $this->assertSame($this->kingdomCreator, (int) $write[0]['actor_mundane_id'], 'the request.write row names the owner');
+        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . "danger_audit WHERE method_call = 'Event::DeleteEventDetail' AND entity_id = $e");
+    }
+
+    public function testAnActingKeyCreatesAnOccurrenceAsItsOwner(): void
+    {
+        $e = $this->fxEvent('ActCreate');
+        $acting = ['key_type' => 'secret', 'scopes' => ['events:write'], 'acts_as_owner' => 1, 'owner_mundane_id' => $this->kingdomCreator];
+        $r = $this->send('POST', "/v2/events/$e/occurrences", null, $this->occBody(['fees' => [['admission_type' => 'Day', 'cost' => 3]]]), $acting);
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $write = array_values(array_filter($this->auditRows($this->lastRequest->requestId), fn (array $a): bool => $a['event'] === 'request.write'));
+        $this->assertSame($this->kingdomCreator, (int) ($write[0]['actor_mundane_id'] ?? 0));
+        $this->assertSame(1, $this->occCount($e));
+        // a key owned by a stranger is refused the same write
+        $actingNo = ['key_type' => 'secret', 'scopes' => ['events:write'], 'acts_as_owner' => 1, 'owner_mundane_id' => $this->w->stranger];
+        $this->assertProblem($this->send('POST', "/v2/events/$e/occurrences", null, $this->occBody(), $actingNo), 403, 'forbidden');
+        $this->assertSame(1, $this->occCount($e));
+    }
+
+    /** P3-19: an address reaches the geocoder (an external call the test cannot control); only the success and a clean body are asserted. */
+    public function testAnAddressCrossesTheGeocoderAndTheWriteStillSucceeds(): void
+    {
+        $e = $this->fxEvent('Geo');
+        $r = $this->send('POST', "/v2/events/$e/occurrences", $this->kingdomCreator, $this->occBody(['address' => '1 Main St', 'city' => 'Austin', 'province' => 'TX']));
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $this->assertIsArray(json_decode((string) $r->body, true), 'no warning text leaked into the body');
+        $occ = $this->json($r)['data']['occurrence']['occurrence_id'];
+        $p = $this->send('PATCH', "/v2/events/$e/occurrences/$occ", $this->kingdomCreator, ['address' => '2 Elm St', 'city' => 'Austin']);
+        $this->assertSame(200, $p->status, (string) $p->body);
+        $this->assertIsArray(json_decode((string) $p->body, true));
+    }
+
+    /** P3-32d: the lists reach the domain through array_values(), so a key in a list can never be concatenated into its SQL. */
+    public function testTheMergeRekeysFeesAndLinksBeforeTheDomain(): void
+    {
+        [$e, $o] = $this->richOccurrence('Rekey');
+        $token = $this->sessions->seedSession($this->kingdomCreator);
+        $r = (new ApiDataEvents())->update_occurrence($token, $e, $o, [
+            'fees' => ['1; DELETE FROM x' => ['admission_type' => 'Keyed', 'cost' => 2]],
+            'links' => ['7 OR 1=1' => ['title' => 'Keyed', 'url' => 'https://example.org/k']],
+        ]);
+        $this->assertSame(0, $r['Status'], json_encode($r));
+        $this->assertSame([['Keyed', 2.0]], $this->feesOf($o));
+        $this->assertSame([['Keyed', 'https://example.org/k', 'fas fa-link']], $this->linksOf($o));
+        $this->assertSame(-1, (new ApiDataEvents())->update_occurrence($token, $this->w->kingdomEvent, $o, ['price' => 1])['Status'], 'an occurrence of another event is not found');
+    }
 }
