@@ -118,6 +118,9 @@ class ApiDataQualAttempts extends Ork3
         foreach ($this->fetch_rows('SELECT checked_answers FROM ' . DB_PREFIX . 'qual_open_attempt WHERE player_id = :pid AND kingdom_id = :kid AND test_type = :tt', $key, 'open_attempt') as $old) {
             $locks = self::decode_checked((string)$old['checked_answers']);
         }
+        // A carried lock whose pick names options that no longer exist, or no longer fits the question's mode, can never be
+        // submitted: drop it (fix round 2, I-1). It frees nothing: the key a check revealed named options that are gone.
+        $locks = self::prune_locks($locks, $this->current_options(array_keys($locks), $kingdom_id, $type), true);
         $used = count(array_intersect($ids, array_keys($locks)));
         $this->run('DELETE FROM ' . DB_PREFIX . 'qual_open_attempt WHERE player_id = :pid AND kingdom_id = :kid AND test_type = :tt', $key, 'open_attempt');
         $this->run(
@@ -145,7 +148,7 @@ class ApiDataQualAttempts extends Ork3
     public function load_open_attempt(int $qual_open_attempt_id): ?array
     {
         $rows = $this->fetch_rows(
-            'SELECT qual_open_attempt_id, player_id, kingdom_id, test_type, question_ids, served_answers, checked_answers, checks_used,'
+            'SELECT qual_open_attempt_id, player_id, kingdom_id, test_type, question_ids, served_answers, checked_answers, checks_used, created_at, expires_at,'
             . ' TIMESTAMPDIFF(SECOND, NOW(), expires_at) AS seconds_left'
             . ' FROM ' . DB_PREFIX . 'qual_open_attempt WHERE qual_open_attempt_id = :id',
             ['id' => $qual_open_attempt_id],
@@ -168,6 +171,11 @@ class ApiDataQualAttempts extends Ork3
             'served' => $served,
             'checked' => self::decode_checked((string)$r['checked_answers']),
             'checked_raw' => (string)$r['checked_answers'],
+            // The stored row as it is, so a failed submission can put it back exactly (restore_attempt).
+            'raw' => [
+                'question_ids' => (string)$r['question_ids'], 'served_answers' => (string)$r['served_answers'], 'checked_answers' => (string)$r['checked_answers'],
+                'checks_used' => (int)$r['checks_used'], 'created_at' => (string)$r['created_at'], 'expires_at' => (string)$r['expires_at'],
+            ],
             'checks_used' => (int)$r['checks_used'],
             'expires_at' => gmdate('Y-m-d\\TH:i:s\\Z', time() + (int)$r['seconds_left']),
             'expired' => (int)$r['seconds_left'] <= 0,
@@ -202,9 +210,10 @@ class ApiDataQualAttempts extends Ork3
      *      or changed its mode voids the attempt: 3, nothing spent; a text-only edit keeps the ids and grades as served);
      *   4. the open attempt is closed: its atomic DELETE picks the one caller that proceeds (-1 for any other);
      *   5. one attempt is consumed by a conditional upsert, refused (3) once the limit is reached, even when spent elsewhere
-     *      after this attempt opened; then the domain scores it (`scoreTest`), counts the per-question
+     *      after this attempt opened (the open attempt is then put back as it was, locks included); then the domain scores it (`scoreTest`), counts the per-question
      *      statistics, records the attempt with its snapshot (`recordAttempt`) and, on a pass, the kingdom's result
-     *      (`recordResult`). If the record fails (0) the attempt spent is refunded and the answer is 1;
+     *      (`recordResult`). If the record fails (0) the attempt spent is refunded, the open
+     *      attempt is put back as it was, and the answer is 1;
      *   6. the qualification flag is synced (`syncMundaneQual`) only when the player's home kingdom is in the test kingdom's
      *      family.
      *
@@ -224,6 +233,7 @@ class ApiDataQualAttempts extends Ork3
             }
             $kingdom_id = (int)$row['kingdom_id'];
             $type = (string)$row['test_type'];
+            $row['checked'] = self::prune_locks($row['checked'], $row['served'], false);
             $given = [];
             foreach ($answers as $a) {
                 $qid = (int)($a['qual_question_id'] ?? 0);
@@ -257,6 +267,7 @@ class ApiDataQualAttempts extends Ork3
                 return self::fail(-1, 'Attempt not found');
             }
             if (!$this->consume_attempt($player_id, $kingdom_id, $type, (int)$cfg['MaxRetakes'])) {
+                $this->restore_attempt($row);
                 return self::fail(3, self::RETAKES_SPENT);
             }
             // In the order served: the snapshot keeps the presentation order. Scalar for single, list for multi (scoreTest's shape).
@@ -270,6 +281,7 @@ class ApiDataQualAttempts extends Ork3
             $attempt_id = $this->record_attempt($qt, $player_id, $kingdom_id, $type, (int)$score['score_percent'], (int)$cfg['PassPercent'], $passed, $submitted, (string)($cfg['RulesVersion'] ?? ''));
             if ($attempt_id <= 0) {
                 $this->refund_attempt($player_id, $kingdom_id, $type);
+                $this->restore_attempt($row);
                 return self::fail(1, 'The attempt could not be recorded.');
             }
             $synced = false;
@@ -318,6 +330,7 @@ class ApiDataQualAttempts extends Ork3
             if ($refusal !== null) {
                 return $refusal;
             }
+            $row['checked'] = self::prune_locks($row['checked'], $row['served'], false);
             $qt = new QualTest();
             $cfg = $qt->getConfig((int)$row['kingdom_id'], (string)$row['test_type']);
             if (empty($cfg['ShowCorrectOnIncorrect'])) {
@@ -602,6 +615,88 @@ class ApiDataQualAttempts extends Ork3
     protected function record_attempt(QualTest $qt, int $player_id, int $kingdom_id, string $type, int $score, int $pass, bool $passed, array $submitted, string $rules): int
     {
         return (int)$qt->recordAttempt($player_id, $kingdom_id, $type, $score, $pass, $passed, $submitted, $rules);
+    }
+
+    /**
+     * Puts a closed open attempt back exactly as it was (same id, served questions, locks, checks, times) after a submission
+     * that closed it then failed (retake refused, record failed), so the checked-answer locks survive. Callers hold the
+     * player's lock, so nothing can have taken its place.
+     *
+     * @param array<string,mixed> $row a `load_open_attempt` row
+     */
+    private function restore_attempt(array $row): void
+    {
+        $raw = $row['raw'];
+        $this->run(
+            'INSERT INTO ' . DB_PREFIX . 'qual_open_attempt (qual_open_attempt_id, player_id, kingdom_id, test_type, question_ids, served_answers, checked_answers, checks_used, created_at, expires_at)'
+            . ' VALUES (:id, :pid, :kid, :tt, :qids, :served, :checked, :used, :created, :expires)',
+            [
+                'id' => (int)$row['qual_open_attempt_id'], 'pid' => (int)$row['player_id'], 'kid' => (int)$row['kingdom_id'], 'tt' => (string)$row['test_type'],
+                'qids' => $raw['question_ids'], 'served' => $raw['served_answers'], 'checked' => $raw['checked_answers'], 'used' => $raw['checks_used'],
+                'created' => $raw['created_at'], 'expires' => $raw['expires_at'],
+            ],
+            'restore_attempt'
+        );
+    }
+
+    /**
+     * The current mode and option ids of questions of this kingdom's test (qid => ['mode', 'answer_ids']); a question that no
+     * longer has options, or is not this test's, is absent.
+     *
+     * @param list<int> $qids
+     * @return array<int,array{mode:string,answer_ids:list<int>}>
+     */
+    private function current_options(array $qids, int $kingdom_id, string $type): array
+    {
+        $list = [];
+        foreach ($qids as $qid) {
+            $list[] = (int)$qid;
+        }
+        if ($list === []) {
+            return [];
+        }
+        $out = [];
+        foreach ($this->fetch_rows(
+            'SELECT q.qual_question_id, q.answer_mode, a.qual_answer_id FROM ' . DB_PREFIX . 'qual_question q JOIN ' . DB_PREFIX
+            . 'qual_answer a ON a.qual_question_id = q.qual_question_id WHERE q.kingdom_id = :kid AND q.test_type = :tt AND q.qual_question_id IN ('
+            . implode(',', $list) . ')',
+            ['kid' => $kingdom_id, 'tt' => $type],
+            'current_options'
+        ) as $r) {
+            $qid = (int)$r['qual_question_id'];
+            $out[$qid]['mode'] = $r['answer_mode'] === 'multi' ? 'multi' : 'single';
+            $out[$qid]['answer_ids'][] = (int)$r['qual_answer_id'];
+        }
+        return $out;
+    }
+
+    /**
+     * Drops the locks that can never be submitted (fix round 2, I-1): a pick that names an option the question does not have, or
+     * more than one option on a single-answer question. `$options` is qid => ['mode', 'answer_ids']. A lock on a question absent
+     * from `$options` is dropped when `$drop_unknown` (the options are the question's current ones, so it is gone), and kept
+     * otherwise (the options are only the served questions; the lock belongs to a question this draw left out).
+     *
+     * @param array<int,list<int>> $locks
+     * @param array<int,array{mode:string,answer_ids:list<int>}> $options
+     * @return array<int,list<int>>
+     */
+    private static function prune_locks(array $locks, array $options, bool $drop_unknown): array
+    {
+        $out = [];
+        foreach ($locks as $qid => $pick) {
+            $o = $options[$qid] ?? null;
+            if ($o === null) {
+                if (!$drop_unknown) {
+                    $out[$qid] = $pick;
+                }
+                continue;
+            }
+            if (array_diff($pick, $o['answer_ids']) !== [] || ($o['mode'] === 'single' && count($pick) !== 1)) {
+                continue;
+            }
+            $out[$qid] = $pick;
+        }
+        return $out;
     }
 
     /** Gives back the attempt `consume_attempt` spent when the record then failed (conditional: never below zero). */

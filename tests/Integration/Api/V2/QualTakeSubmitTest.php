@@ -453,6 +453,56 @@ final class QualTakeSubmitTest extends ApiTestCase
         $this->assertSame(2, $c['checks_remaining']);
     }
 
+    public function testALockOnOptionsThatNoLongerExistIsReleased(): void
+    {
+        $w = $this->w;
+        $this->t->settings(['show_correct_on_incorrect' => 1]);
+        $a = $this->open($w->target);
+        $this->assertSame(200, $this->check($w->target, $a['qual_open_attempt_id'], $w->q1, [$this->t->wrong($w->q1)[0]])->status);
+        // A manager replaces q1's options (new ids). The old pick names options that no longer exist, so it cannot stay locked.
+        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . "qual_answer WHERE qual_question_id = {$w->q1}");
+        $this->fx->insert('qual_answer', ['qual_question_id' => $w->q1, 'answer_text' => 'new key', 'is_correct' => 1]);
+        $this->fx->insert('qual_answer', ['qual_question_id' => $w->q1, 'answer_text' => 'new wrong', 'is_correct' => 0]);
+        $b = $this->open($w->target);
+        $this->assertSame(2, $b['checks_remaining'], 'the stale lock is gone');
+        $this->assertSame([], json_decode((string) $this->t->openRows($w->target)[0]['checked_answers'], true) ?: []);
+        $r = $this->check($w->target, $b['qual_open_attempt_id'], $w->q1, $this->t->key($w->q1));
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertTrue($this->json($r)['data']['correct']);
+        $r = $this->submit($w->target, $b['qual_open_attempt_id'], $this->answers($b));
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $this->assertTrue($this->json($r)['data']['passed']);
+    }
+
+    public function testALockThatNoLongerFitsTheModeIsReleased(): void
+    {
+        $w = $this->w;
+        $this->t->settings(['show_correct_on_incorrect' => 1]);
+        $a = $this->open($w->target);
+        $this->assertSame(200, $this->check($w->target, $a['qual_open_attempt_id'], $w->q2, $this->t->key($w->q2))->status, 'two options picked on the multi question');
+        // q2 becomes a single-answer question (one correct option): a two-option pick cannot be submitted on it.
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "qual_question SET answer_mode = 'single' WHERE qual_question_id = {$w->q2}");
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . 'qual_answer SET is_correct = 0 WHERE qual_answer_id = ' . $this->t->key($w->q2)[1]);
+        $b = $this->open($w->target);
+        $this->assertSame(2, $b['checks_remaining']);
+        $this->assertSame(200, $this->check($w->target, $b['qual_open_attempt_id'], $w->q2, [$this->t->key($w->q2)[0]])->status);
+        $this->assertSame(201, $this->submit($w->target, $b['qual_open_attempt_id'], $this->answers($b))->status);
+    }
+
+    public function testARefusedRetakeKeepsTheAttemptAndItsLocks(): void
+    {
+        $w = $this->w;
+        $this->t->settings(['show_correct_on_incorrect' => 1]);
+        $a = $this->open($w->target);
+        $this->assertSame(200, $this->check($w->target, $a['qual_open_attempt_id'], $w->q1, [$this->t->wrong($w->q1)[0]])->status);
+        $before = $this->t->openRows($w->target);
+        $this->fx->insert('qual_retake', ['player_id' => $w->target, 'kingdom_id' => $w->k, 'test_type' => 'reeve', 'retake_count' => 3]);
+        $this->assertProblem($this->submit($w->target, $a['qual_open_attempt_id'], $this->answers($a, [$w->q1])), 409, 'conflict');
+        $this->assertSame($before, $this->t->openRows($w->target), 'the attempt is put back exactly, locks included');
+        $this->assertSame(3, $this->t->retakes($w->target));
+        $this->assertSame([], $this->t->attempts($w->target));
+    }
+
     public function testAFailedRecordRefundsTheAttempt(): void
     {
         $w = $this->w;
@@ -464,8 +514,12 @@ final class QualTakeSubmitTest extends ApiTestCase
                 return 0;
             }
         };
-        $r = $data->submit_attempt($w->target, $a['qual_open_attempt_id'], $this->answers($a));
+        $this->t->settings(['show_correct_on_incorrect' => 1]);
+        $this->assertSame(200, $this->check($w->target, $a['qual_open_attempt_id'], $w->q1, [$this->t->wrong($w->q1)[0]])->status);
+        $before = $this->t->openRows($w->target);
+        $r = $data->submit_attempt($w->target, $a['qual_open_attempt_id'], $this->answers($a, [$w->q1]));
         $this->assertSame(1, $r['Status']);
+        $this->assertSame($before, $this->t->openRows($w->target), 'the attempt and its locks are put back');
         $this->assertSame(1, $this->t->retakes($w->target), 'the attempt spent for the failed record is refunded');
         $this->assertSame([], $this->t->attempts($w->target));
         $this->assertNull($this->t->result($w->target));
