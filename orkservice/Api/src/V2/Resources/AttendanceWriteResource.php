@@ -164,7 +164,7 @@ final class AttendanceWriteResource
         description: 'Changes the class, credits or date of one sign-in and returns it; only the properties you send change, and the player and '
             . 'the scope never do. Allowed for whoever may record sign-ins at the row\'s own park, kingdom or event (see POST /attendance); anyone '
             . 'else, and an unknown row, gets 404. A Legend\'s rows are corrected by kingdom officers and admins only (403). The change is audited '
-            . 'and attributed to the caller. A change that would make the row identical to another sign-in (same player, day, scope, class, note and persona) is 409. There is no If-Match: two simultaneous corrections of one row, each changing different properties, '
+            . 'and attributed to the caller. A change that would make the row identical to another sign-in (same player, day, scope, class, note and persona) is 409. A sign-in at an event with no kingdom or park owner (a legacy personal or unit event) cannot be corrected here (409; manage it on the website). There is no If-Match: two simultaneous corrections of one row, each changing different properties, '
             . 'can overwrite one another.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/AttendanceId')],
@@ -188,6 +188,11 @@ final class AttendanceWriteResource
             throw M::invalid('body', 'required', 'Send at least one of `class_id`, `credits` and `date`.');
         }
         $data = $ctx->domain(\ApiDataAttendance::class);
+        // User decision 2026-12-02 (events are officer-only): a sign-in at a legacy player- or unit-owned event cannot be edited here.
+        $current = $data->attendance_row($id);
+        if ($current !== null && (int) ($current['EventId'] ?? 0) > 0) {
+            EventMapping::requireOrgOwned($ctx, (int) $current['EventId']);
+        }
         $changes = [];
         if (array_key_exists('class_id', $in)) {
             M::requireActiveClass($ctx, (int) $in['class_id']);

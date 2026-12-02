@@ -987,6 +987,18 @@ final class EventsWriteTest extends ApiTestCase
         $this->assertSame(1, $this->occCount($e), 'no occurrence was created');
     }
 
+    /** Wave 3B re-review R-2: an existing sign-in at a legacy event cannot be edited (credits, class or date) through the API. */
+    public function testALegacyEventSignInCannotBePatched(): void
+    {
+        [$e, $o] = $this->legacyWithOccurrence();
+        $row = $this->fx->insert('attendance', ['mundane_id' => $this->kingdomCreator, 'park_id' => 0, 'kingdom_id' => 0, 'event_id' => $e, 'event_calendardetail_id' => $o, 'class_id' => 1, 'credits' => 1, 'date' => $this->dbDate(-1)]);
+        $att = ['key_type' => 'secret', 'scopes' => ['attendance:write']];
+        $r = $this->send('PATCH', "/v2/attendance/$row", $this->w->stranger, ['credits' => 99.99], $att);
+        $this->assertLegacyRefusal($r);
+        $credits = (float) $this->pdo->query('SELECT credits FROM ' . DB_PREFIX . "attendance WHERE attendance_id = $row")->fetchColumn();
+        $this->assertEqualsWithDelta(1.0, $credits, 0.001, 'the stored credits are unchanged');
+    }
+
     /** Review nit: deleting an event audits each grant it removes, like RemoveAuthorization. */
     public function testDeleteAuditsEachRemovedGrant(): void
     {
