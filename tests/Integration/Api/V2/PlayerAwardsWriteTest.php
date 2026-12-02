@@ -1,0 +1,295 @@
+<?php
+
+declare(strict_types=1);
+
+require_once dirname(__DIR__, 3) . '/Support/W03WriteFixture.php';
+
+/**
+ * W-03 (player award writes) through the real kernel and the compiled routes (run `php tools/api-spec/build.php`
+ * first). Every count is scoped to the fixture's own players; the fixture removes every award, recommendation and
+ * notification about them.
+ */
+final class PlayerAwardsWriteTest extends ApiTestCase
+{
+    private const KEY = ['key_type' => 'secret', 'scopes' => ['awards:write', 'players:read']];
+
+    private W03WriteFixture $w;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->w = new W03WriteFixture($this->pdo);
+    }
+
+    protected function tearDown(): void
+    {
+        if (isset($this->w)) {
+            $this->w->cleanup();
+            unset($this->w);
+        }
+        parent::tearDown();
+    }
+
+    /**
+     * Every POST carries a fresh Idempotency-Key unless the test sends its own or sets 'idem' => false, so the generic
+     * boundary cases (which cannot pass headers) reach the checks they test instead of the 400 for a missing key.
+     */
+    protected function call(string $method, string $path, array $opts = []): \Ork\Api\Kernel\Response
+    {
+        $idem = $opts['idem'] ?? true;
+        unset($opts['idem']);
+        $headers = array_change_key_case($opts['headers'] ?? [], CASE_LOWER);
+        if ($idem && strtoupper($method) === 'POST' && !isset($headers['idempotency-key'])) {
+            $headers['idempotency-key'] = 'w03-' . bin2hex(random_bytes(8));
+        }
+        $opts['headers'] = $headers;
+        return parent::call($method, $path, $opts);
+    }
+
+    private function grantBody(array $over = []): array
+    {
+        return $over + [
+            'kingdom_award_id' => $this->w->ladder,
+            'rank' => 3,
+            'date' => '2026-11-14',
+            'given_by_id' => $this->w->giver,
+            'note' => 'For tireless service.',
+            'park_id' => $this->w->park,
+        ];
+    }
+
+    private function grant(int $actor, array $body, array $opts = []): \Ork\Api\Kernel\Response
+    {
+        return $this->call('POST', "/v2/players/{$this->w->target}/awards", $opts + ['key' => self::KEY, 'actor' => $actor, 'body' => $body]);
+    }
+
+    private function assertField(\Ork\Api\Kernel\Response $r, string $field): void
+    {
+        $this->assertProblem($r, 422, 'validation_failed');
+        $this->assertContains($field, array_column($this->json($r)['errors'] ?? [], 'field'), (string) $r->body);
+    }
+
+    // ---- POST /players/{player_id}/awards: boundary and policy ----------------------------------------------------
+
+    public function testBoundaryCasesCreate(): void
+    {
+        $this->assertBoundary('createPlayerAward', ['player_id' => $this->w->target], $this->grantBody());
+        $this->assertSame([], $this->w->awardsOf($this->w->target));
+    }
+
+    public function testIdempotencyKeyIsRequiredAndAReplayGrantsOnce(): void
+    {
+        $r = $this->grant($this->w->officer, $this->grantBody(), ['idem' => false]);
+        $this->assertProblem($r, 400, 'idempotency_key_required');
+
+        $key = 'w03-replay-' . bin2hex(random_bytes(6));
+        $first = $this->grant($this->w->officer, $this->grantBody(), ['headers' => ['Idempotency-Key' => $key]]);
+        $this->assertSame(201, $first->status, (string) $first->body);
+        $again = $this->grant($this->w->officer, $this->grantBody(), ['headers' => ['Idempotency-Key' => $key]]);
+        $this->assertSame(201, $again->status, (string) $again->body);
+        $this->assertSame('true', $this->header($again, 'Idempotent-Replayed'));
+        $this->assertSame($this->json($first)['data'], $this->json($again)['data']);
+        $this->assertCount(1, $this->w->awardsOf($this->w->target), 'a replay never writes a second award');
+    }
+
+    public function testOfficersWithoutCreateOverThePlayerAreRefused(): void
+    {
+        foreach ([$this->w->farOfficer, $this->w->plain, $this->w->editOfficer, $this->w->target] as $actor) {
+            $this->assertProblem($this->grant($actor, $this->grantBody()), 403, 'forbidden');
+        }
+        $this->assertSame([], $this->w->awardsOf($this->w->target));
+        $r = $this->call('POST', '/v2/players/2147000000/awards', ['key' => self::KEY, 'actor' => $this->w->officer, 'body' => $this->grantBody()]);
+        $this->assertProblem($r, 404, 'not_found');
+    }
+
+    public function testAnAdminNeedsASecretKeyWithAdminWrite(): void
+    {
+        $pub = ['key_type' => 'publishable', 'scopes' => ['awards:write'], 'owner_mundane_id' => $this->w->admin];
+        $this->assertProblem($this->grant($this->w->admin, $this->grantBody(), ['key' => $pub]), 403, 'insufficient_scope');
+        $this->assertSame([], $this->w->awardsOf($this->w->target));
+        $secret = ['key_type' => 'secret', 'scopes' => ['awards:write', 'admin:write'], 'owner_mundane_id' => $this->w->admin];
+        $r = $this->grant($this->w->admin, $this->grantBody(), ['key' => $secret]);
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $this->assertSame($this->w->admin, (int) $this->w->awardsOf($this->w->target)[0]['by_whom_id']);
+    }
+
+    // ---- POST: the grant ------------------------------------------------------------------------------------------
+
+    public function testGrantRecordsTheAwardAndReturnsIt(): void
+    {
+        $r = $this->grant($this->w->officer, $this->grantBody());
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'PlayerAwardGrant');
+        $rows = $this->w->awardsOf($this->w->target);
+        $this->assertCount(1, $rows);
+        $row = $rows[0];
+        $id = (int) $row['awards_id'];
+        $this->assertSame("/api/v2/players/{$this->w->target}/awards/$id", $this->header($r, 'Location'));
+        $this->assertSame($this->w->ladder, (int) $row['kingdomaward_id']);
+        $this->assertSame(3, (int) $row['rank']);
+        $this->assertSame('2026-11-14', $row['date']);
+        $this->assertSame($this->w->giver, (int) $row['given_by_id']);
+        $this->assertSame($this->w->officer, (int) $row['by_whom_id'], 'entered by the actor');
+        $this->assertSame($this->w->park, (int) $row['at_park_id']);
+        $this->assertSame($this->w->kingdom, (int) $row['at_kingdom_id'], 'the kingdom is derived from the park');
+
+        $d = $this->json($r)['data'];
+        $this->assertSame($id, $d['award']['player_award_id']);
+        $this->assertSame("W03Rose{$this->w->tag}", $d['award']['name']);
+        $this->assertSame(3, $d['award']['rank']);
+        $this->assertSame($this->w->officer, $d['award']['entered_by_id']);
+        $this->assertSame('For tireless service.', $d['award']['note']);
+        $this->assertSame($this->w->kingdom, $d['award']['kingdom_id']);
+        $this->assertNull($d['duplicate_warning']);
+        $this->assertFalse($d['note_withheld']);
+        $this->assertNull($d['court_action']);
+        $this->assertSame(0, $d['court_lines']);
+        $this->assertSame(0, $d['recommendations_resolved']);
+        $this->assertNull($d['court_warning']);
+        $this->assertNull($d['cluster_warning']);
+
+        // The list read sees it (no stale cache) with the same mapping.
+        $list = $this->call('GET', "/v2/players/{$this->w->target}/awards", ['key' => self::KEY]);
+        $this->assertSame($d['award'], array_column($this->json($list)['data'], null, 'player_award_id')[$id]);
+    }
+
+    public function testAKingdomOfficerGrantsAPrincipalityAwardOfTheSameFamily(): void
+    {
+        $body = $this->grantBody(['kingdom_award_id' => $this->w->princeAward, 'kingdom_id' => $this->w->principality]);
+        unset($body['park_id']);
+        $r = $this->grant($this->w->kingdomOfficer, $body);
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $row = $this->w->awardsOf($this->w->target)[0];
+        $this->assertSame($this->w->princeAward, (int) $row['kingdomaward_id']);
+        $this->assertSame(0, (int) $row['at_park_id']);
+        $this->assertSame($this->w->principality, (int) $row['at_kingdom_id']);
+    }
+
+    public function testTheAwardMustExistAndBelongToTheRecipientsKingdomFamily(): void
+    {
+        $this->assertField($this->grant($this->w->officer, $this->grantBody(['kingdom_award_id' => 2147000000])), 'body.kingdom_award_id');
+        $this->assertField($this->grant($this->w->officer, $this->grantBody(['kingdom_award_id' => $this->w->farAward])), 'body.kingdom_award_id');
+        $this->assertSame([], $this->w->awardsOf($this->w->target));
+    }
+
+    public function testInvalidReferencesAndCombinationsAre422(): void
+    {
+        $cases = [
+            'body.kingdom_id' => $this->grantBody(['kingdom_id' => $this->w->kingdom]),
+            'body.park_id' => $this->grantBody(['park_id' => 2147000000]),
+            'body.event_id' => $this->grantBody(['event_id' => 2147000000]),
+            'body.given_by_id' => $this->grantBody(['given_by_id' => 2147000000]),
+            'body.court_action' => $this->grantBody(['court_action' => 'remove']),
+            'body.recommendation_id' => $this->grantBody(['recommendation_id' => 2147000000]),
+            'body.date' => $this->grantBody(['date' => '2026-02-30']),
+            'body.rank' => $this->grantBody(['rank' => -1]),
+        ];
+        foreach ($cases as $field => $body) {
+            $this->assertField($this->grant($this->w->officer, $body), $field);
+        }
+        $body = $this->grantBody();
+        unset($body['date']);
+        $this->assertField($this->grant($this->w->officer, $body), 'body.date');
+        $this->assertSame([], $this->w->awardsOf($this->w->target));
+    }
+
+    public function testASecondGrantOfTheSameLadderRankOnTheSameDateIsSavedWithAWarning(): void
+    {
+        $this->w->award($this->w->target, $this->w->ladder, '2026-11-14', 3);
+        $r = $this->grant($this->w->officer, $this->grantBody());
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $this->assertStringContainsString('2026-11-14', (string) $this->json($r)['data']['duplicate_warning']);
+        $this->assertCount(2, $this->w->awardsOf($this->w->target), 'advisory only: the grant is saved');
+
+        // A repeatable award (neither ladder nor title) is never flagged; another rank or date is not a duplicate.
+        $this->w->award($this->w->target, $this->w->custom, '2026-11-14', 0);
+        $r = $this->grant($this->w->officer, $this->grantBody(['kingdom_award_id' => $this->w->custom, 'rank' => 0]));
+        $this->assertNull($this->json($r)['data']['duplicate_warning']);
+        $r = $this->grant($this->w->officer, $this->grantBody(['rank' => 4]));
+        $this->assertNull($this->json($r)['data']['duplicate_warning']);
+    }
+
+    // ---- POST: grant from a recommendation (P3-26 b) ------------------------------------------------------------
+
+    public function testGrantFromARecommendationReconcilesTheCourtAndClosesTheCluster(): void
+    {
+        $rec = $this->w->recommendation($this->w->target, $this->w->ladder, 3, $this->w->plain);
+        $sibling = $this->w->recommendation($this->w->target, $this->w->ladder, 3, $this->w->giver);
+        $otherRank = $this->w->recommendation($this->w->target, $this->w->ladder, 4, $this->w->giver);
+        [, $line] = $this->w->courtLine($this->w->target, $this->w->ladder, 3, $rec);
+        [, $doneLine] = $this->w->courtLine($this->w->target, $this->w->ladder, 3, $rec, 'complete');
+
+        $r = $this->grant($this->w->officer, $this->grantBody(['recommendation_id' => $rec]));
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $d = $this->json($r)['data'];
+        $awardId = $d['award']['player_award_id'];
+        $this->assertSame('leave', $d['court_action']);
+        $this->assertSame(1, $d['court_lines'], 'only the line on the open court');
+        $this->assertSame(2, $d['recommendations_resolved']);
+        $this->assertNull($d['court_warning']);
+        $this->assertNull($d['cluster_warning']);
+
+        $l = $this->w->row('court_award', 'court_award_id', $line);
+        $this->assertSame('given', $l['status']);
+        $this->assertSame($awardId, (int) $l['award_id']);
+        $this->assertSame($this->w->giver, (int) $l['given_by_mundane_id']);
+        $this->assertSame('planned', $this->w->row('court_award', 'court_award_id', $doneLine)['status'], 'a finalized court is history');
+        foreach ([$rec, $sibling] as $id) {
+            $this->assertSame($this->w->officer, (int) $this->w->row('recommendations', 'recommendations_id', $id)['deleted_by']);
+        }
+        $this->assertNull($this->w->row('recommendations', 'recommendations_id', $otherRank)['deleted_by'], 'another rank is another cluster');
+
+        // The same recommendation cannot be granted again: 409, and no second award.
+        $again = $this->grant($this->w->officer, $this->grantBody(['recommendation_id' => $rec]));
+        $this->assertProblem($again, 409, 'conflict');
+        $this->assertCount(1, $this->w->awardsOf($this->w->target));
+    }
+
+    public function testCourtActionRemoveCancelsTheLine(): void
+    {
+        $rec = $this->w->recommendation($this->w->target, $this->w->ladder, 3, $this->w->plain);
+        [, $line] = $this->w->courtLine($this->w->target, $this->w->ladder, 3, $rec);
+        $r = $this->grant($this->w->officer, $this->grantBody(['recommendation_id' => $rec, 'court_action' => 'remove']));
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $this->assertSame('remove', $this->json($r)['data']['court_action']);
+        $this->assertSame('cancelled', $this->w->row('court_award', 'court_award_id', $line)['status']);
+    }
+
+    public function testARecommendationOfAnotherPlayerOrHiddenFromTheActorIs422(): void
+    {
+        $other = $this->w->recommendation($this->w->plain, $this->w->ladder, 3, $this->w->giver);
+        $this->assertField($this->grant($this->w->officer, $this->grantBody(['recommendation_id' => $other])), 'body.recommendation_id');
+        // Kingdom-level Monarchy Only: a park officer may not see it, so it is unknown to them.
+        $hidden = $this->w->recommendation($this->w->target, $this->w->ladder, 3, $this->w->giver, ['monarchy_only' => 2]);
+        $this->assertField($this->grant($this->w->officer, $this->grantBody(['recommendation_id' => $hidden])), 'body.recommendation_id');
+        $this->assertSame([], $this->w->awardsOf($this->w->target));
+        $this->assertNull($this->w->row('recommendations', 'recommendations_id', $hidden)['deleted_by']);
+    }
+
+    public function testAMonarchyOnlyReasonIsNotSavedAsTheNoteAndHiddenSiblingsAreReported(): void
+    {
+        // Park-level Monarchy Only: the park officer sees it; its reason must not become the public note.
+        $rec = $this->w->recommendation($this->w->target, $this->w->ladder, 3, $this->w->plain, ['monarchy_only' => 1]);
+        $hidden = $this->w->recommendation($this->w->target, $this->w->ladder, 3, $this->w->giver, ['monarchy_only' => 2]);
+        $r = $this->grant($this->w->officer, $this->grantBody(['recommendation_id' => $rec, 'note' => "W03 reason {$this->w->tag}"]));
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $d = $this->json($r)['data'];
+        $this->assertTrue($d['note_withheld']);
+        $this->assertNull($d['award']['note']);
+        $this->assertSame('', $this->w->awardsOf($this->w->target)[0]['note']);
+        $this->assertSame(1, $d['recommendations_resolved']);
+        $this->assertNotNull($d['cluster_warning'], 'a recommendation left open is reported, never swallowed');
+        $this->assertNull($this->w->row('recommendations', 'recommendations_id', $hidden)['deleted_by']);
+    }
+
+    public function testAnActingKeyGrantsAsItsOwner(): void
+    {
+        $acting = ['key_type' => 'secret', 'scopes' => ['awards:write'], 'owner_mundane_id' => $this->w->officer, 'acts_as_owner' => 1];
+        $r = $this->call('POST', "/v2/players/{$this->w->target}/awards", ['key' => $acting, 'body' => $this->grantBody()]);
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $this->assertSame($this->w->officer, (int) $this->w->awardsOf($this->w->target)[0]['by_whom_id']);
+        $audit = $this->auditRows($this->lastRequest->requestId);
+        $this->assertNotSame([], $audit);
+        $this->assertSame($this->w->officer, (int) $audit[0]['actor_mundane_id']);
+    }
+}

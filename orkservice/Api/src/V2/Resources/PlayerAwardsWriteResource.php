@@ -1,0 +1,148 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Ork\Api\V2\Resources;
+
+use OpenApi\Attributes as OA;
+use Ork\Api\Kernel\Context;
+use Ork\Api\Kernel\DomainResult;
+use Ork\Api\Kernel\ErrorCodes;
+use Ork\Api\Kernel\Problem;
+use Ork\Api\Kernel\Request;
+use Ork\Api\Kernel\Result;
+use Ork\Api\Kernel\Subject;
+use Ork\Api\V2\Support\PlayerAwardMapping;
+
+/**
+ * Player award writes (catalog section 3, task W-03): grant, change, delete, revoke and reactivate, revoke all, and
+ * reconcile a historical award. Every route is policy `player.officer` on the path player (role `create`, as the domain
+ * checks, except revoke-all and reconcile which the domain gates on `edit`); a `player_award_id` that is not the path
+ * player's is 404 through the `award_row` fact. The domain re-checks authority with the actor's token, including the
+ * Legend rule (403).
+ *
+ * Status shapes (P3-06): everything goes through ApiDataAwards, which answers the standard FLAT status. The legacy
+ * Player::AddAward is FLAT with the new id in `AwardId`; reading it as nested (`Status['Status']`) once made a
+ * successful grant look failed and the officer granted it again.
+ */
+final class PlayerAwardsWriteResource
+{
+    private const OFFICER_CREATE = ['name' => 'player.officer', 'player' => 'path.player_id', 'role' => 'create'];
+
+    #[OA\Post(
+        path: '/v2/players/{player_id}/awards',
+        operationId: 'createPlayerAward',
+        summary: 'Grant an award to a player',
+        description: 'Records an award or title for the player and returns the new record with what the grant did besides. The award must '
+            . 'belong to the player\'s kingdom (or a principality of the same kingdom). The record is entered by the signed-in officer; '
+            . '`given_by_id` names who gave it. With `recommendation_id`, the same call does what the website\'s grant from the '
+            . 'Recommendations Manager does: a Monarchy Only recommendation\'s reason is never saved as the note, open court lines for the '
+            . 'honor on courts the caller manages are marked given or cancelled (`court_action`) and linked to the new record, and every live '
+            . 'recommendation for the same player, award and rank is closed as granted (their authors are notified). A recommendation that is '
+            . 'already granted or dismissed is 409, so two officers working the same backlog cannot grant it twice. If the player already has '
+            . 'the same ladder award or title at the same rank on the same date the grant is still saved and `duplicate_warning` says so. '
+            . 'Only officers with create authority over the player\'s home park (or its kingdom) and ORK admins may call this. '
+            . 'Idempotency-Key is required: a retry with the same key replays the first response and never grants twice.',
+        tags: ['Players'],
+        security: [['orkKey' => [], 'bearer' => []]],
+        parameters: [
+            new OA\Parameter(ref: '#/components/parameters/PlayerId'),
+            new OA\Parameter(ref: '#/components/parameters/IdempotencyKey'),
+        ],
+        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/AwardGrantInput')),
+        responses: [
+            new OA\Response(
+                response: 201,
+                description: 'The award was granted.',
+                headers: [
+                    new OA\Header(header: 'Location', description: 'Path of the new award record.', schema: new OA\Schema(type: 'string')),
+                    new OA\Header(header: 'Idempotent-Replayed', description: 'The string `true`, present only when this response is a replay of an earlier request with the same Idempotency-Key.', schema: new OA\Schema(type: 'string', enum: ['true'])),
+                ],
+                content: new OA\JsonContent(ref: '#/components/schemas/PlayerAwardGrantEnvelope')
+            ),
+            new OA\Response(response: 400, ref: '#/components/responses/Problem400'),
+            new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
+            new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
+            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
+            new OA\Response(response: 409, ref: '#/components/responses/Problem409'),
+            new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
+            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+        ],
+        x: [
+            'ork-scope' => 'awards:write',
+            'ork-policy' => self::OFFICER_CREATE,
+            'ork-cost' => 1,
+            'ork-idempotent' => 'required',
+            'ork-replaces' => ['Player/AddAward'],
+        ]
+    )]
+    public function create(Request $request, Context $ctx): Result
+    {
+        $playerId = $request->params['player_id'];
+        $in = $request->input['body'];
+        if (isset($in['park_id'], $in['kingdom_id'])) {
+            throw self::fieldProblem('kingdom_id', 'conflict', 'Give park_id or kingdom_id, not both: a park\'s kingdom is taken from the park.');
+        }
+        $recId = (int) ($in['recommendation_id'] ?? 0);
+        if (isset($in['court_action']) && $recId <= 0) {
+            throw self::fieldProblem('court_action', 'invalid', 'court_action applies only to a grant from a recommendation (recommendation_id).');
+        }
+
+        $r = $ctx->domain(\ApiDataAwards::class)->grant_with_reconciliation([
+            'recipient_id' => $playerId,
+            'kingdom_award_id' => (int) $in['kingdom_award_id'],
+            'rank' => (int) ($in['rank'] ?? 0),
+            'date' => (string) $in['date'],
+            'given_by_id' => (int) $in['given_by_id'],
+            'note' => (string) ($in['note'] ?? ''),
+            'park_id' => (int) ($in['park_id'] ?? 0),
+            'kingdom_id' => (int) ($in['kingdom_id'] ?? 0),
+            'event_id' => (int) ($in['event_id'] ?? 0),
+            'recommendation_id' => $recId,
+            'court_action' => (string) ($in['court_action'] ?? 'leave'),
+        ], $ctx->actorId(), $ctx->token());
+        $awardId = (int) self::unwrap($r)->payload()['AwardId'];
+
+        return Result::created([
+            'award' => PlayerAwardMapping::mapAward(self::row($ctx, $awardId)),
+            'duplicate_warning' => isset($r['DuplicateDate'])
+                ? 'This player already had this award recorded on ' . $r['DuplicateDate'] . '. The grant was saved; revoke one of them if it is a duplicate.'
+                : null,
+            'note_withheld' => (bool) $r['NoteWithheld'],
+            'court_action' => $recId > 0 ? (($in['court_action'] ?? 'leave') === 'remove' ? 'remove' : 'leave') : null,
+            'court_lines' => (int) $r['CourtLines'],
+            'court_warning' => $r['CourtWarning'],
+            'recommendations_resolved' => (int) $r['ClusterResolved'],
+            'cluster_warning' => $r['ClusterWarning'],
+        ], 'PlayerAwardGrant', "/api/v2/players/$playerId/awards/$awardId", Subject::player($playerId));
+    }
+
+    /**
+     * An ApiDataAwards result as a DomainResult, or the Problem it stands for. A 422 that names its input becomes a
+     * field error on `body.<field>`; everything else maps through the standard flat vocabulary (3 -> 409, 5 -> 403).
+     */
+    private static function unwrap(array $r): DomainResult
+    {
+        if ((int) ($r['Status'] ?? 1) === 4 && isset($r['Field'])) {
+            throw self::fieldProblem((string) $r['Field'], 'invalid', DomainResult::sanitise((string) ($r['Detail'] ?? '')));
+        }
+        return DomainResult::flat($r)->orThrow();
+    }
+
+    /** The award row, re-read after the write through a bound query (P3-14). */
+    private static function row(Context $ctx, int $awardId): array
+    {
+        $row = $ctx->domain(\ApiDataAwards::class)->award_row($awardId);
+        if ($row === null) {
+            throw new Problem(404, ErrorCodes::NOT_FOUND, 'Award not found');
+        }
+        return $row;
+    }
+
+    private static function fieldProblem(string $field, string $code, string $message): Problem
+    {
+        return new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Validation failed', null, [
+            ['field' => 'body.' . $field, 'code' => $code, 'message' => $message],
+        ]);
+    }
+}
