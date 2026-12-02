@@ -86,7 +86,7 @@
         },
         {
             "name": "Calendar",
-            "description": "Everything on the calendar in one feed. [List calendar entries in a date range](#calendar--list-calendar), or [a kingdom's](#calendar--list-kingdom-calendar) or [a park's](#calendar--list-park-calendar) calendar, and [get a calendar item](#calendar--get-calendar-item). Calendar apps subscribe to [a kingdom's ICS feed](#calendar--get-kingdom-events-ics). The Era Phoenice calendar gives [today](#calendar--get-era-phoenice-today), [any date](#calendar--get-era-phoenice-date) and [the Amtgard holidays](#calendar--list-era-phoenice-holidays).\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+            "description": "Everything on the calendar in one feed. [List calendar entries in a date range](#calendar--list-calendar), or [a kingdom's](#calendar--list-kingdom-calendar) or [a park's](#calendar--list-park-calendar) calendar, and [get a calendar item](#calendar--get-calendar-item). Officers with create authority [add a calendar item](#calendar--create-calendar-item) to a park or kingdom calendar, [change it](#calendar--update-calendar-item) and [delete it](#calendar--delete-calendar-item). Calendar apps subscribe to [a kingdom's ICS feed](#calendar--get-kingdom-events-ics). The Era Phoenice calendar gives [today](#calendar--get-era-phoenice-today), [any date](#calendar--get-era-phoenice-date) and [the Amtgard holidays](#calendar--list-era-phoenice-holidays).\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         },
         {
             "name": "Weather",
@@ -10084,6 +10084,95 @@
                 ]
             }
         },
+        "/v2/calendar-items": {
+            "post": {
+                "summary": "Create a calendar item",
+                "description": "Creates a calendar item on a park or kingdom calendar and returns it. Name exactly one of `park_id` and `kingdom_id` (both is 422); a park item carries its park's kingdom. Allowed for officers with create authority over that park, or over that kingdom for a kingdom item (the same rule as the website). The name is required, the colour is `#rrggbb` (default slate), and an end before the start is 422. An all-day item uses the dates of `start` and `end` only. The item is attributed to the caller. ORK admins need a secret key with `admin:write` when their authority rests only on the global grant. An Idempotency-Key is optional: without one, a retried request creates a second item. The Location header names the new item.\n\nAccess: scope `events:write`; policy create authority on the calendar item's park or kingdom (park `body.park_id`, kingdom `body.kingdom_id`); cost 1; `Idempotency-Key` optional.",
+                "operationId": "createCalendarItem",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CalendarItemInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The item was created.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the new item.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Idempotent-Replayed": {
+                                "description": "The string `true`, present only when this response replays an earlier request with the same Idempotency-Key.",
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true"
+                                    ]
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CalendarItemEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "events:write",
+                "x-ork-policy": {
+                    "name": "calendar_item.manage",
+                    "park": "body.park_id",
+                    "kingdom": "body.kingdom_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "optional",
+                "x-ork-replaces": [
+                    "CalendarItem/CreateCalendarItem"
+                ],
+                "tags": [
+                    "Calendar"
+                ]
+            }
+        },
         "/v2/calendar-items/{calendar_item_id}": {
             "get": {
                 "summary": "Get a calendar item",
@@ -10129,6 +10218,116 @@
                 },
                 "x-ork-cost": 1,
                 "x-ork-actor-adds": "officer-only and locals-only items the caller may see, and their restriction flags when the caller is an officer",
+                "tags": [
+                    "Calendar"
+                ]
+            },
+            "delete": {
+                "summary": "Delete a calendar item",
+                "description": "Deletes a calendar item. Allowed for whoever may create items at the item's own park or kingdom (see POST /calendar-items); anyone else gets 403 and an unknown item, or one already deleted, 404.\n\nAccess: scope `events:write`; policy create authority on the calendar item's park or kingdom (item `path.calendar_item_id`); cost 1.",
+                "operationId": "deleteCalendarItem",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CalendarItemId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The item was deleted."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "events:write",
+                "x-ork-policy": {
+                    "name": "calendar_item.manage",
+                    "item": "path.calendar_item_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "CalendarItem/DeleteCalendarItem"
+                ],
+                "tags": [
+                    "Calendar"
+                ]
+            },
+            "patch": {
+                "summary": "Update a calendar item",
+                "description": "Changes a calendar item and returns it; only the properties you send change, and the park and kingdom never do (`description: null` clears it). Allowed for whoever may create items at the item's own park or kingdom (see POST /calendar-items); anyone else gets 403 and an unknown item 404. The merged end must not be before the merged start (422). There is no If-Match: two simultaneous changes of one item, each changing other properties, can overwrite one another.\n\nAccess: scope `events:write`; policy create authority on the calendar item's park or kingdom (item `path.calendar_item_id`); cost 1.",
+                "operationId": "updateCalendarItem",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CalendarItemId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CalendarItemPatchInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The item as it now stands.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CalendarItemEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "events:write",
+                "x-ork-policy": {
+                    "name": "calendar_item.manage",
+                    "item": "path.calendar_item_id"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "CalendarItem/UpdateCalendarItem"
+                ],
                 "tags": [
                     "Calendar"
                 ]
@@ -26633,6 +26832,152 @@
                         }
                     }
                 }
+            },
+            "CalendarItemInput": {
+                "description": "A new calendar item on a park or kingdom calendar. Name exactly one of `park_id` and `kingdom_id`.",
+                "required": [
+                    "name",
+                    "start"
+                ],
+                "properties": {
+                    "park_id": {
+                        "description": "Park the item belongs to; its kingdom is filled in from the park. Give exactly one of `park_id` and `kingdom_id`.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 7
+                    },
+                    "kingdom_id": {
+                        "description": "Kingdom the item belongs to, with no park. Give exactly one of `park_id` and `kingdom_id`.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 3
+                    },
+                    "name": {
+                        "description": "Item name (not only spaces).",
+                        "type": "string",
+                        "maxLength": 120,
+                        "minLength": 1,
+                        "pattern": "[^ \\t\\r\\n]",
+                        "example": "Armor Inspection"
+                    },
+                    "description": {
+                        "description": "Description; empty by default.",
+                        "type": "string",
+                        "maxLength": 20000,
+                        "example": "Bring your kit."
+                    },
+                    "all_day": {
+                        "description": "True for an all-day item: only the dates of `start` and `end` count, and the item runs from the first day's midnight to the last day's end.",
+                        "type": "boolean",
+                        "default": false,
+                        "example": false
+                    },
+                    "start": {
+                        "description": "Start, wall-clock with no zone: `2026-12-12T10:00:00` (seconds optional).",
+                        "type": "string",
+                        "format": "local-date-time",
+                        "example": "2026-12-12T10:00:00"
+                    },
+                    "end": {
+                        "description": "End, wall-clock with no zone; defaults to `start`. Never before `start` (422).",
+                        "type": "string",
+                        "format": "local-date-time",
+                        "example": "2026-12-12T12:00:00"
+                    },
+                    "is_officer_only": {
+                        "description": "Show the item only to officers of its park or kingdom.",
+                        "type": "boolean",
+                        "default": false,
+                        "example": false
+                    },
+                    "is_locals_only": {
+                        "description": "Show the item only to members of its park or kingdom.",
+                        "type": "boolean",
+                        "default": false,
+                        "example": false
+                    },
+                    "color": {
+                        "description": "Hex colour `#rrggbb`; stored lower-case. Default `#64748b`.",
+                        "type": "string",
+                        "pattern": "^#[0-9a-fA-F]{6}$",
+                        "example": "#336699"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "park_id": 7,
+                    "name": "Armor Inspection",
+                    "start": "2026-12-12T10:00:00",
+                    "end": "2026-12-12T12:00:00",
+                    "color": "#336699"
+                },
+                "additionalProperties": false
+            },
+            "CalendarItemPatchInput": {
+                "description": "Changes to a calendar item. Only the properties you send change; the park and kingdom never do.",
+                "properties": {
+                    "name": {
+                        "description": "Item name (not only spaces).",
+                        "type": "string",
+                        "maxLength": 120,
+                        "minLength": 1,
+                        "pattern": "[^ \\t\\r\\n]",
+                        "example": "Armor Inspection"
+                    },
+                    "description": {
+                        "description": "Description; null clears it.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 20000,
+                        "example": "Bring your kit."
+                    },
+                    "all_day": {
+                        "description": "True for an all-day item (only the dates of the start and end count).",
+                        "type": "boolean",
+                        "example": false
+                    },
+                    "start": {
+                        "description": "Start, wall-clock with no zone.",
+                        "type": "string",
+                        "format": "local-date-time",
+                        "example": "2026-12-13T10:00:00"
+                    },
+                    "end": {
+                        "description": "End, wall-clock with no zone. The merged end is never before the merged start (422).",
+                        "type": "string",
+                        "format": "local-date-time",
+                        "example": "2026-12-13T12:00:00"
+                    },
+                    "is_officer_only": {
+                        "description": "Show the item only to officers of its park or kingdom.",
+                        "type": "boolean",
+                        "example": false
+                    },
+                    "is_locals_only": {
+                        "description": "Show the item only to members of its park or kingdom.",
+                        "type": "boolean",
+                        "example": false
+                    },
+                    "color": {
+                        "description": "Hex colour `#rrggbb`; stored lower-case.",
+                        "type": "string",
+                        "pattern": "^#[0-9a-fA-F]{6}$",
+                        "example": "#336699"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "name": "Armor Inspection (moved)",
+                    "start": "2026-12-13T10:00:00",
+                    "end": "2026-12-13T12:00:00"
+                },
+                "additionalProperties": false
             },
             "ClassLevel": {
                 "description": "One class level and the credits a player needs to reach it.",

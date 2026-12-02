@@ -69,6 +69,15 @@
     "Calendar/Next": [
         "listCalendar"
     ],
+    "CalendarItem/CreateCalendarItem": [
+        "createCalendarItem"
+    ],
+    "CalendarItem/DeleteCalendarItem": [
+        "deleteCalendarItem"
+    ],
+    "CalendarItem/UpdateCalendarItem": [
+        "updateCalendarItem"
+    ],
     "Court/GetCourtAwards": [
         "getCourt",
         "listCourtLines"

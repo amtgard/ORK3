@@ -4546,6 +4546,119 @@ return [
             'color',
         ],
     ],
+    'CalendarItemInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 120,
+            ],
+            'description' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 20000,
+            ],
+            'all_day' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+            'start' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'local-date-time',
+            ],
+            'end' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'local-date-time',
+            ],
+            'is_officer_only' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+            'is_locals_only' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+            'color' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^#[0-9a-fA-F]{6}$',
+            ],
+        ],
+        'required' => [
+            'name',
+            'start',
+        ],
+        'additionalProperties' => false,
+    ],
+    'CalendarItemPatchInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 120,
+            ],
+            'description' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 20000,
+            ],
+            'all_day' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'start' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'local-date-time',
+            ],
+            'end' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'local-date-time',
+            ],
+            'is_officer_only' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'is_locals_only' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'color' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^#[0-9a-fA-F]{6}$',
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
     'ClassLevel' => [
         'type' => 'object',
         'nullable' => false,
