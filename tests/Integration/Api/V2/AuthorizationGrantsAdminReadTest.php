@@ -55,15 +55,15 @@ final class AuthorizationGrantsAdminReadTest extends ApiTestCase
         $byId = array_column($rows, null, 'authorization_id');
         $mine = (int) $this->w->grantsOf($this->w->admin, [])[0]['authorization_id'];
         $this->assertSame(
-            ['authorization_id' => $mine, 'role' => 'admin', 'player_id' => $this->w->admin, 'officer_role' => null, 'scope_type' => 'ork', 'scope_id' => 0],
-            array_intersect_key($byId[$mine], array_flip(['authorization_id', 'role', 'player_id', 'officer_role', 'scope_type', 'scope_id']))
+            ['authorization_id' => $mine, 'role' => 'admin', 'player_id' => $this->w->admin, 'officer_role' => null, 'is_office' => false, 'scope_type' => 'ork', 'scope_id' => 0],
+            array_intersect_key($byId[$mine], array_flip(['authorization_id', 'role', 'player_id', 'officer_role', 'is_office', 'scope_type', 'scope_id']))
         );
         $this->assertStringStartsWith('W08 admin', (string) $byId[$mine]['persona']);
         $this->assertArrayNotHasKey($scopedAdmin, $byId);
         $this->assertArrayNotHasKey($inert, $byId);
         foreach ($rows as $row) {
             $this->assertSame(['admin', 'ork', 0], [$row['role'], $row['scope_type'], $row['scope_id']]);
-            $this->assertSame(['authorization_id', 'role', 'player_id', 'persona', 'officer_role', 'scope_type', 'scope_id', 'modified'], array_keys($row));
+            $this->assertSame(['authorization_id', 'role', 'player_id', 'persona', 'officer_role', 'is_office', 'scope_type', 'scope_id', 'modified'], array_keys($row));
         }
     }
 
@@ -77,6 +77,7 @@ final class AuthorizationGrantsAdminReadTest extends ApiTestCase
         $rows = $this->json($r)['data'];
         $this->assertEqualsCanonicalizing([$this->w->kingdomCreate, $this->w->kingdomEdit, $this->w->grantee], array_column($rows, 'player_id'));
         $this->assertSame('regent', array_column($rows, 'officer_role', 'authorization_id')[$aid]);
+        $this->assertTrue(array_column($rows, 'is_office', 'authorization_id')[$aid]);
 
         // the same rows as the scoped list an officer reads
         $scoped = $this->call('GET', "/v2/kingdoms/{$this->w->kA}/authorizations", ['key' => ['key_type' => 'secret', 'scopes' => ['org:write']], 'actor' => $this->w->kingdomCreate]);

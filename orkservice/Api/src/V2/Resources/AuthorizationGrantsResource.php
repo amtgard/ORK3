@@ -61,7 +61,7 @@ final class AuthorizationGrantsResource
         summary: 'Grant a role over a kingdom',
         description: 'Grants `edit` or `create` over the kingdom to the player and returns the grant. Needs `create` authority over the kingdom, the highest role '
             . 'this route grants, so no caller can grant a role above their own; `admin` is never granted through the API. The player must exist and must not be a '
-            . 'Legend; a player who already holds exactly this grant is 409. The grant is recorded in the ORK audit trail against the player.',
+            . 'Legend; a player who already holds exactly this grant is 409, and a grant that waits too long for a simultaneous one to the same player is 503 with Retry-After. The grant is recorded in the ORK audit trail against the player.',
         security: self::SECURITY,
         parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/AuthorizationGrantInput')),
@@ -73,6 +73,7 @@ final class AuthorizationGrantsResource
             new OA\Response(response: 409, ref: '#/components/responses/Problem409'),
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+            new OA\Response(response: 503, ref: '#/components/responses/Problem503'),
         ],
         x: ['ork-scope' => 'org:write', 'ork-policy' => G::KINGDOM_SCOPE, 'ork-cost' => 1, 'ork-idempotent' => 'optional', 'ork-replaces' => ['Authorization/AddAuthorization']]
     )]
@@ -136,7 +137,7 @@ final class AuthorizationGrantsResource
         summary: 'Grant a role over a park',
         description: 'Grants `edit` or `create` over the park to the player and returns the grant. Needs `create` authority over the park (which kingdom '
             . '`create` holders have), the highest role this route grants, so no caller can grant a role above their own; `admin` is never granted through '
-            . 'the API. The player must exist and must not be a Legend; a player who already holds exactly this grant is 409. The grant is recorded in the ORK '
+            . 'the API. The player must exist and must not be a Legend; a player who already holds exactly this grant is 409, and a grant that waits too long for a simultaneous one to the same player is 503 with Retry-After. The grant is recorded in the ORK '
             . 'audit trail against the player.',
         security: self::SECURITY,
         parameters: [new OA\Parameter(ref: '#/components/parameters/ParkId')],
@@ -149,6 +150,7 @@ final class AuthorizationGrantsResource
             new OA\Response(response: 409, ref: '#/components/responses/Problem409'),
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+            new OA\Response(response: 503, ref: '#/components/responses/Problem503'),
         ],
         x: ['ork-scope' => 'org:write', 'ork-policy' => G::PARK_SCOPE, 'ork-cost' => 1, 'ork-idempotent' => 'optional', 'ork-replaces' => ['Authorization/AddAuthorization']]
     )]
@@ -212,7 +214,7 @@ final class AuthorizationGrantsResource
         summary: 'Grant a role over an event',
         description: 'Grants `edit` or `create` over the event to the player and returns the grant. Needs `create` authority over the event (its creator, `create` '
             . 'holders of its park or kingdom, or event `create` holders), the highest role this route grants, so no caller can grant a role above their own; '
-            . '`admin` is never granted through the API. The player must exist and must not be a Legend; a player who already holds exactly this grant is 409. '
+            . '`admin` is never granted through the API. The player must exist and must not be a Legend; a player who already holds exactly this grant is 409, and a grant that waits too long for a simultaneous one to the same player is 503 with Retry-After. '
             . 'A draft event is 404 to a caller who may not see it. The grant is recorded in the ORK audit trail against the player.',
         security: self::SECURITY,
         parameters: [new OA\Parameter(ref: '#/components/parameters/EventId')],
@@ -225,6 +227,7 @@ final class AuthorizationGrantsResource
             new OA\Response(response: 409, ref: '#/components/responses/Problem409'),
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+            new OA\Response(response: 503, ref: '#/components/responses/Problem503'),
         ],
         x: ['ork-scope' => 'events:write', 'ork-policy' => G::EVENT_SCOPE, 'ork-cost' => 1, 'ork-idempotent' => 'optional', 'ork-replaces' => ['Authorization/AddAuthorization']]
     )]
@@ -287,10 +290,10 @@ final class AuthorizationGrantsResource
         operationId: 'createUnitAuthorization',
         summary: 'Grant a role over a unit',
         description: 'Grants `edit` or `create` over the unit to the player and returns the grant, and puts the player on the unit\'s roster as a Member as the website '
-            . 'does (a current member keeps their role and title; a former member is restored as a Member). Needs `create` authority over the unit, the highest '
+            . 'does (a current member keeps their role and title; a former member is restored with the role Member and an empty title, as on the website). Needs `create` authority over the unit, the highest '
             . 'role this route grants, so no caller can grant a role above their own; `admin` is never granted through the API. Kingdom and park officers who '
             . 'may manage the unit on the website through its members\' homes need a unit grant here. The player must exist and must not be a Legend; a player '
-            . 'who already holds exactly this grant is 409. The grant is recorded in the ORK audit trail against the player.',
+            . 'who already holds exactly this grant is 409, and a grant that waits too long for a simultaneous one to the same player is 503 with Retry-After. The grant is recorded in the ORK audit trail against the player.',
         security: self::SECURITY,
         parameters: [new OA\Parameter(ref: '#/components/parameters/UnitId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/AuthorizationGrantInput')),
@@ -302,6 +305,7 @@ final class AuthorizationGrantsResource
             new OA\Response(response: 409, ref: '#/components/responses/Problem409'),
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+            new OA\Response(response: 503, ref: '#/components/responses/Problem503'),
         ],
         x: ['ork-scope' => 'org:write', 'ork-policy' => G::UNIT_SCOPE, 'ork-cost' => 1, 'ork-idempotent' => 'optional', 'ork-replaces' => ['Authorization/AddAuthorization']]
     )]

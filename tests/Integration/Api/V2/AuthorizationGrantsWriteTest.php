@@ -96,8 +96,8 @@ final class AuthorizationGrantsWriteTest extends ApiTestCase
         $aid = (int) $rows[0]['authorization_id'];
         $this->assertSame('edit', $rows[0]['role']);
         $this->assertSame("/api/v2/kingdoms/{$this->w->kA}/authorizations/$aid", $this->header($r, 'Location'));
-        $this->assertSame(['authorization_id' => $aid, 'role' => 'edit', 'player_id' => $this->w->grantee, 'officer_role' => null, 'scope_type' => 'kingdom', 'scope_id' => $this->w->kA],
-            array_intersect_key($data, array_flip(['authorization_id', 'role', 'player_id', 'officer_role', 'scope_type', 'scope_id'])));
+        $this->assertSame(['authorization_id' => $aid, 'role' => 'edit', 'player_id' => $this->w->grantee, 'officer_role' => null, 'is_office' => false, 'scope_type' => 'kingdom', 'scope_id' => $this->w->kA],
+            array_intersect_key($data, array_flip(['authorization_id', 'role', 'player_id', 'officer_role', 'is_office', 'scope_type', 'scope_id'])));
         $this->assertStringStartsWith('W08 grantee', (string) $data['persona']);
         $this->assertArrayNotHasKey('username', $data);
         $this->assertArrayNotHasKey('given_name', $data);
@@ -218,6 +218,24 @@ final class AuthorizationGrantsWriteTest extends ApiTestCase
         $this->assertCount(2, $this->w->dangerAudit($this->w->grantee, 'Authorization::AddAuthorization'));
     }
 
+    public function testAGrantWhileTheGranteesLockIsHeldIs503Busy(): void
+    {
+        $name = \ApiDataGrants::grant_lock_name($this->w->grantee, 'park', $this->w->parkA);
+        $st = $this->pdo->prepare('SELECT GET_LOCK(?, 0)');
+        $st->execute([$name]);
+        $this->assertSame('1', (string) $st->fetchColumn());
+        try {
+            $r = $this->grant('park', $this->w->parkA, $this->w->parkCreate, ['player_id' => $this->w->grantee, 'role' => 'edit']);
+        } finally {
+            $this->pdo->prepare('SELECT RELEASE_LOCK(?)')->execute([$name]);
+        }
+        $this->assertProblem($r, 503, 'busy');
+        $this->assertSame('5', $this->header($r, 'Retry-After'));
+        $this->assertSame(0, $this->w->grantCount($this->w->grantee));
+        $this->assertSame([], $this->w->dangerAudit($this->w->grantee, 'Authorization::AddAuthorization'));
+        $this->assertSame(201, $this->grant('park', $this->w->parkA, $this->w->parkCreate, ['player_id' => $this->w->grantee, 'role' => 'edit'])->status, 'free again once released');
+    }
+
     public function testAReplayWithTheSameIdempotencyKeyMakesOneGrant(): void
     {
         $h = $this->idem();
@@ -294,6 +312,17 @@ final class AuthorizationGrantsWriteTest extends ApiTestCase
         $this->w->seat($this->w->grantee, $this->w->kA, 0, 'Monarch', $aid);
         $list = $this->json($this->listOf('kingdom', $this->w->kA, $this->w->kingdomCreate))['data'];
         $this->assertSame('monarch', array_column($list, 'officer_role', 'authorization_id')[$aid]);
+        $this->assertTrue(array_column($list, 'is_office', 'authorization_id')[$aid]);
+        // a seat whose office is none of the five standard ones: no officer_role, but still an office (and still 409)
+        $other = $this->w->grant($this->w->grantee2, ['kingdom_id' => $this->w->kA], 'edit');
+        $this->w->seat($this->w->grantee2, $this->w->kA, 0, '', $other);
+        $list = $this->json($this->listOf('kingdom', $this->w->kA, $this->w->kingdomCreate))['data'];
+        $byId = array_column($list, null, 'authorization_id');
+        $this->assertSame([null, true], [$byId[$other]['officer_role'], $byId[$other]['is_office']]);
+        $this->assertProblem($this->revoke('kingdom', $this->w->kA, $other, $this->w->kingdomCreate), 409, 'conflict');
+        $this->assertTrue($this->w->grantExists($other));
+        $plain = array_filter($list, fn ($g) => $g['player_id'] === $this->w->kingdomEdit);
+        $this->assertFalse(array_values($plain)[0]['is_office']);
 
         $r = $this->revoke('kingdom', $this->w->kA, $aid, $this->w->kingdomCreate);
         $this->assertProblem($r, 409, 'conflict');
@@ -374,7 +403,7 @@ final class AuthorizationGrantsWriteTest extends ApiTestCase
         $kingdom = $this->json($this->listOf('kingdom', $this->w->kA, $this->w->kingdomCreate))['data'];
         $this->assertEqualsCanonicalizing([$this->w->kingdomCreate, $this->w->kingdomEdit], array_column($kingdom, 'player_id'));
         foreach ($kingdom as $g) {
-            $this->assertSame(['authorization_id', 'role', 'player_id', 'persona', 'officer_role', 'scope_type', 'scope_id', 'modified'], array_keys($g));
+            $this->assertSame(['authorization_id', 'role', 'player_id', 'persona', 'officer_role', 'is_office', 'scope_type', 'scope_id', 'modified'], array_keys($g));
         }
     }
 }

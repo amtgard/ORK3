@@ -23,6 +23,9 @@ class ApiDataGrants extends Ork3
     /** Seconds to wait for the per-grantee named lock that serialises the duplicate check and the insert. */
     private const LOCK_WAIT = 5;
 
+    /** Retry-After (seconds) the handler sends with its 503 when the lock is busy. */
+    public const BUSY_RETRY_AFTER = 5;
+
     /** API scope type => the domain's scope type (the AUTH_* constants of class.Authorization.php). */
     private const DOMAIN_TYPE = ['park' => 'Park', 'kingdom' => 'Kingdom', 'event' => 'Event', 'unit' => 'Unit'];
 
@@ -39,7 +42,7 @@ class ApiDataGrants extends Ork3
      * office the grant backs, ordered by persona then id, capped at MAX_LIST. Officer-tier fields only: never a username or
      * a real name (P3-30e; Report::GetAuthorizations and Park::GetParkAuthorizations are not used).
      *
-     * @return list<array{authorization_id:int,role:string,player_id:int,persona:?string,officer_role:?string,scope_type:string,scope_id:int,modified:?string}>
+     * @return list<array{authorization_id:int,role:string,player_id:int,persona:?string,officer_role:?string,is_office:bool,scope_type:string,scope_id:int,modified:?string}>
      */
     public function grant_list(string $type, int $id): array
     {
@@ -57,7 +60,7 @@ class ApiDataGrants extends Ork3
      * The global-admin grants: role `admin` with every scope column zero (the grants HasAuthority's short-circuit honours),
      * ordered by persona then id, capped at MAX_LIST. No username, real name, login or credit dates.
      *
-     * @return list<array{authorization_id:int,role:string,player_id:int,persona:?string,officer_role:?string,scope_type:string,scope_id:int,modified:?string}>
+     * @return list<array{authorization_id:int,role:string,player_id:int,persona:?string,officer_role:?string,is_office:bool,scope_type:string,scope_id:int,modified:?string}>
      */
     public function global_admin_list(): array
     {
@@ -92,7 +95,8 @@ class ApiDataGrants extends Ork3
      *
      * Status: 0 with Detail = the id of the grant row made; 4 for a role other than edit/create, a missing player or a Legend
      * (the handler refuses these first, with field errors); 3 when the player already holds exactly this grant; 5 as the
-     * domain gave it; 1 when the lock is busy or no id came back.
+     * domain gave it; 1 when no id came back. When the named lock is not granted within LOCK_WAIT seconds the result is
+     * status 1 with `Busy => true` (the handler answers 503 with Retry-After).
      */
     public function add_grant(array $request): array
     {
@@ -111,9 +115,9 @@ class ApiDataGrants extends Ork3
         }
 
         $locks = new ApiNamedLock();
-        $name = ApiNamedLock::lock_name('authgrant:' . $player . ':' . $type . ':' . $id);
+        $name = self::grant_lock_name($player, $type, $id);
         if (!$locks->acquire_lock($name, self::LOCK_WAIT)) {
-            return ['Status' => 1, 'Error' => 'Busy', 'Detail' => null];
+            return ['Status' => 1, 'Error' => 'Busy', 'Detail' => null, 'Busy' => true];
         }
         try {
             if ($this->holds_grant($player, $type, $id, $role)) {
@@ -172,6 +176,12 @@ class ApiDataGrants extends Ork3
         }
 
         return Success($authorization_id);
+    }
+
+    /** The named lock that serialises one grantee's grants over one scope. Public for the tests. */
+    public static function grant_lock_name(int $player_id, string $type, int $id): string
+    {
+        return ApiNamedLock::lock_name('authgrant:' . $player_id . ':' . $type . ':' . $id);
     }
 
     /**
@@ -304,7 +314,7 @@ class ApiDataGrants extends Ork3
     /** The list query over one WHERE clause built only from this class's constants and bound names. */
     private function listSql(string $where): string
     {
-        return 'SELECT a.authorization_id, a.mundane_id, a.role, a.modified, m.persona, MIN(o.role) AS officer_role'
+        return 'SELECT a.authorization_id, a.mundane_id, a.role, a.modified, m.persona, MIN(o.role) AS officer_role, COUNT(o.officer_id) AS seats'
             . ' FROM ' . DB_PREFIX . 'authorization a'
             . ' LEFT JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = a.mundane_id'
             . ' LEFT JOIN ' . DB_PREFIX . 'officer o ON o.authorization_id = a.authorization_id'
@@ -326,6 +336,7 @@ class ApiDataGrants extends Ork3
                 'player_id' => (int)$r['mundane_id'],
                 'persona' => isset($r['persona']) && $r['persona'] !== '' ? (string)$r['persona'] : null,
                 'officer_role' => isset($r['officer_role']) && $r['officer_role'] !== '' ? (string)$r['officer_role'] : null,
+                'is_office' => (int)($r['seats'] ?? 0) > 0,
                 'scope_type' => $type,
                 'scope_id' => $id,
                 'modified' => ($modified === '' || str_starts_with($modified, '0000')) ? null : $modified,

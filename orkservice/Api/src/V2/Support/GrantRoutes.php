@@ -20,7 +20,8 @@ use Ork\Api\Kernel\Subject;
  *     of another scope, of another type, or the global-admin grant is 404 under that path (P3-13, P3-30b).
  *
  * Domain calls (P3-06 map), both through ApiDataGrants (the masked `Ork3::$Lib->authorization`):
- *   - add_grant -> Authorization::AddAuthorization: 0 (Detail = new id); 3 duplicate -> 409; 4 -> 422; 5 -> 403.
+ *   - add_grant -> Authorization::AddAuthorization: 0 (Detail = new id); 3 duplicate -> 409; 4 -> 422; 5 -> 403; `Busy`
+ *     (the grantee's named lock not granted in time) -> 503 `busy` with Retry-After.
  *   - remove_grant -> Authorization::RemoveAuthorization: 0; -1 -> 404; 3 officer-backed -> 409; 5 -> 403.
  */
 final class GrantRoutes
@@ -62,13 +63,19 @@ final class GrantRoutes
         }
 
         $data = $ctx->domain(\ApiDataGrants::class);
-        $added = DomainResult::flat($data->add_grant([
+        $r = $data->add_grant([
             'Token' => $ctx->token(),
             'MundaneId' => $playerId,
             'Type' => $type,
             'Id' => $id,
             'Role' => $role,
-        ]))->orThrow();
+        ]);
+        if (!empty($r['Busy'])) {
+            throw new Problem(503, ErrorCodes::BUSY, 'Busy', 'Another grant to this player over this scope is in progress; retry shortly.', [], [
+                'Retry-After' => (string) \ApiDataGrants::BUSY_RETRY_AFTER,
+            ]);
+        }
+        $added = DomainResult::flat($r)->orThrow();
         $authorizationId = (int) $added->detail();
 
         $grant = $data->grant_of_scope($type, $id, $authorizationId);
