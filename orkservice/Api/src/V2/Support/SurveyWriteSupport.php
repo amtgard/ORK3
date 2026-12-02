@@ -122,6 +122,57 @@ final class SurveyWriteSupport
         throw new Problem(404, ErrorCodes::NOT_FOUND, 'Survey page not found');
     }
 
+    /** One question as the survey's page list nests it. @return array<string,mixed> */
+    public static function question(Context $ctx, int $surveyId, int $questionId): array
+    {
+        foreach (self::pages($ctx, $surveyId) as $p) {
+            foreach ($p['questions'] as $q) {
+                if ($q['survey_question_id'] === $questionId) {
+                    return $q;
+                }
+            }
+        }
+        throw new Problem(404, ErrorCodes::NOT_FOUND, 'Survey question not found');
+    }
+
+    /** Where a flat `SurveyQuestionSettings` key lives in the domain's settings, by question type (rating, number and date share `min`/`max`). */
+    private static function settingsKey(string $type, string $key): string
+    {
+        $rename = match ($type) {
+            'rating' => ['scale_min' => 'min', 'scale_max' => 'max'],
+            'number' => ['number_min' => 'min', 'number_max' => 'max'],
+            'date' => ['date_min' => 'min', 'date_max' => 'max'],
+            default => [],
+        };
+
+        return $rename[$key] ?? $key;
+    }
+
+    /**
+     * The settings a question PATCH leaves the question with: the stored settings (or the new type's defaults when the type
+     * changes) with the keys sent laid over them, in the domain's own key names. A key the resulting type does not use is a 422 on
+     * `body.settings.<key>`; the values themselves are validated by the wrapper (the domain's `SurveyTypes::validateSettings`).
+     *
+     * @param array<string,mixed> $sent the flat `SurveyQuestionSettings` keys of the body
+     * @param mixed $stored the question's stored settings (JSON text)
+     * @return array<string,mixed>
+     * @throws Problem 422
+     */
+    public static function settings(string $type, bool $retyped, mixed $stored, array $sent): array
+    {
+        $defaults = \SurveyTypes::defaultSettings($type);
+        $base = $retyped ? $defaults : (\SurveyTypes::validateSettings($type, is_array($stored) || is_string($stored) ? $stored : null)['settings'] ?? $defaults);
+        foreach ($sent as $key => $value) {
+            $target = self::settingsKey($type, (string) $key);
+            if (!array_key_exists($target, $defaults)) {
+                throw self::invalid('body.settings.' . $key, 'not_applicable', 'This setting does not apply to a ' . $type . ' question.');
+            }
+            $base[$target] = $value;
+        }
+
+        return $base;
+    }
+
     /** A 422 on one body field. */
     public static function invalid(string $field, string $code, string $message): Problem
     {

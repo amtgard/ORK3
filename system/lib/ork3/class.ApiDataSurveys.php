@@ -461,6 +461,164 @@ class ApiDataSurveys extends Ork3
         return $this->std($this->survey_domain($actor)->pageReorder($survey_id, $page_ids));
     }
 
+    /**
+     * The survey's questions in the domain's own survey order (page order, then question order): id, type and the question its
+     * show-if depends on.
+     *
+     * @return list<array{question_id:int,type:string,show_if_question_id:int}>
+     */
+    private function question_sequence(int $survey_id): array
+    {
+        $rows = $this->rows(
+            'SELECT q.question_id, q.type, q.show_if_question_id FROM ' . DB_PREFIX . 'survey_question q'
+            . ' JOIN ' . DB_PREFIX . 'survey_page p ON p.page_id = q.page_id WHERE q.survey_id = :sid'
+            . ' ORDER BY p.sort_order ASC, p.page_id ASC, q.sort_order ASC, q.question_id ASC',
+            $survey_id,
+            'question_sequence'
+        );
+        return array_map(static fn (array $r): array => [
+            'question_id' => (int)$r['question_id'], 'type' => (string)$r['type'], 'show_if_question_id' => (int)($r['show_if_question_id'] ?? 0),
+        ], $rows);
+    }
+
+    /**
+     * The domain's show-if rules for a QUESTION, read before a retype (Survey::questionUpdate retypes first and commits, then
+     * validates the show-if, so a refusal after it would leave the type changed: P3-41h). Same rules as Survey::showIfProblem; null
+     * when the condition is acceptable. The option is checked by show_if_refusal.
+     */
+    private function question_show_if_problem(int $survey_id, int $question_id, int $source_question_id): ?string
+    {
+        if ($source_question_id === $question_id) {
+            return 'A question cannot depend on itself.';
+        }
+        $position = [];
+        $source = null;
+        foreach ($this->question_sequence($survey_id) as $i => $q) {
+            $position[$q['question_id']] = $i;
+            if ($q['question_id'] === $source_question_id) {
+                $source = $q;
+            }
+        }
+        if ($source === null) {
+            return 'The question this one depends on is no longer in this survey.';
+        }
+        if (!in_array($source['type'], SurveyTypes::SHOW_IF_SOURCES, true)) {
+            return 'Show-if conditions can only depend on a choice question.';
+        }
+        if (!isset($position[$question_id]) || $position[$source_question_id] >= $position[$question_id]) {
+            return 'The question this one depends on must come earlier in the survey.';
+        }
+        if ($source['show_if_question_id'] > 0) {
+            return 'The question this one depends on is itself conditional; only one level is supported.';
+        }
+        return null;
+    }
+
+    /**
+     * Survey::questionAdd. `$after_question_id` (0 for the end of the page) must be a question of the page, because the domain
+     * would otherwise append silently. Success carries `Question` (the new row).
+     *
+     * @return array<string,mixed>
+     */
+    public function add_question(int $actor, int $page_id, string $type, int $after_question_id): array
+    {
+        $page = $this->page_row($page_id);
+        if ($page === null) {
+            return ['Status' => -1, 'Error' => 'Page not found.'];
+        }
+        if (!SurveyTypes::isType($type)) {
+            return $this->refuse_field('body.type', 'That is not a question type.');
+        }
+        if ($after_question_id > 0) {
+            $after = $this->question_row($after_question_id);
+            if ($after === null || (int)$after['page_id'] !== $page_id) {
+                return $this->refuse_field('body.after_survey_question_id', 'That question is not on this page.');
+            }
+        }
+        return $this->std($this->survey_domain($actor)->questionAdd((int)$page['survey_id'], $page_id, $type, $after_question_id > 0 ? $after_question_id : null));
+    }
+
+    /**
+     * Survey::questionUpdate with the keys sent: `Type`, `Prompt`, `HelpMd`, `ImageId` (0 clears), `Required`, `Settings` (the
+     * FINAL settings array for the resulting type, validator keys) and `ShowIfQuestionId` with `ShowIfOptionId` (0 and 0 clear).
+     * The domain retypes first and commits before it validates the rest (P3-41h), so every field is validated here before the
+     * call: a refusal leaves the question exactly as it was.
+     *
+     * @param array<string,mixed> $f
+     * @return array<string,mixed>
+     */
+    public function update_question(int $actor, int $question_id, array $f): array
+    {
+        $q = $this->question_row($question_id);
+        if ($q === null) {
+            return ['Status' => -1, 'Error' => 'Question not found.'];
+        }
+        $survey_id = (int)$q['survey_id'];
+        $type = (string)$q['type'];
+        $retype = false;
+        if (array_key_exists('Type', $f) && (string)$f['Type'] !== $type) {
+            if (!SurveyTypes::isType((string)$f['Type'])) {
+                return $this->refuse_field('body.type', 'That is not a question type.');
+            }
+            $type = (string)$f['Type'];
+            $retype = true;
+        }
+        if (array_key_exists('Prompt', $f) && trim((string)$f['Prompt']) === '') {
+            return $this->refuse_field('body.prompt', 'A question needs a prompt.');
+        }
+        if ((int)($f['ImageId'] ?? 0) > 0 && !$this->image_in_survey((int)$f['ImageId'], $survey_id)) {
+            return $this->refuse_field('body.survey_image_id', 'That image does not belong to this survey.');
+        }
+        if (array_key_exists('Settings', $f)) {
+            $valid = SurveyTypes::validateSettings($type, $f['Settings']);
+            if (empty($valid['ok'])) {
+                return $this->refuse_field('body.settings', (string)($valid['error'] ?? 'Those question settings are not valid.'));
+            }
+        }
+        if (array_key_exists('ShowIfQuestionId', $f) || array_key_exists('ShowIfOptionId', $f)) {
+            $src = (int)($f['ShowIfQuestionId'] ?? 0);
+            $opt = (int)($f['ShowIfOptionId'] ?? 0);
+            if ($src > 0 && ($problem = $this->question_show_if_problem($survey_id, $question_id, $src)) !== null) {
+                return $this->refuse_field('body.show_if_question_id', $problem);
+            }
+            $refusal = $this->show_if_refusal($survey_id, $src, $opt);
+            if ($refusal !== null) {
+                return $refusal;
+            }
+        }
+        return $this->std($this->survey_domain($actor)->questionUpdate($question_id, $f));
+    }
+
+    /** Survey::questionDelete (its options go with it; conditions that pointed at it are cleared). @return array<string,mixed> */
+    public function delete_question(int $actor, int $question_id): array
+    {
+        return $this->std($this->survey_domain($actor)->questionDelete($question_id));
+    }
+
+    /** Survey::questionDuplicate (the copy sits right after the original). Success carries `Question`. @return array<string,mixed> */
+    public function duplicate_question(int $actor, int $question_id): array
+    {
+        return $this->std($this->survey_domain($actor)->questionDuplicate($question_id));
+    }
+
+    /**
+     * Survey::questionReorder. Like pages, the list must be exactly the page's questions, each once.
+     *
+     * @param list<int> $question_ids
+     * @return array<string,mixed>
+     */
+    public function order_questions(int $actor, int $page_id, array $question_ids): array
+    {
+        $have = $this->question_ids($page_id);
+        $want = $question_ids;
+        sort($have);
+        sort($want);
+        if ($have !== $want) {
+            return $this->refuse_field('body.survey_question_ids', 'List every question of this page exactly once.');
+        }
+        return $this->std($this->survey_domain($actor)->questionReorder($page_id, $question_ids));
+    }
+
     /** @return list<array<string,mixed>> */
     private function rows(string $sql, int $survey_id, string $method): array
     {

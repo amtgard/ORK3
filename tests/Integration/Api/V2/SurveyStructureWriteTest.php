@@ -238,6 +238,259 @@ final class SurveyStructureWriteTest extends ApiTestCase
         $this->assertSame([$x['p2']], $this->pageIds($x['survey']));
     }
 
+    // ---- questions --------------------------------------------------------------------------------------------------
+
+    private function questionIds(int $pageId): array
+    {
+        $st = $this->pdo->prepare('SELECT question_id FROM ' . DB_PREFIX . 'survey_question WHERE page_id = ? ORDER BY sort_order, question_id');
+        $st->execute([$pageId]);
+        return array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    private function optionCount(int $questionId): int
+    {
+        return (int) $this->w->value('SELECT COUNT(*) FROM ' . DB_PREFIX . 'survey_option WHERE question_id = ?', [$questionId]);
+    }
+
+    public function testQuestionBoundaryCases(): void
+    {
+        $x = $this->world();
+        $this->assertBoundary('createSurveyQuestion', ['survey_page_id' => $x['p1']], ['type' => 'single']);
+        $this->assertBoundary('setSurveyQuestionOrder', ['survey_page_id' => $x['p1']], ['survey_question_ids' => [$x['q2'], $x['q1']]]);
+        $this->assertBoundary('updateSurveyQuestion', ['survey_question_id' => $x['q2']], ['prompt' => 'Why not?']);
+        $this->assertBoundary('duplicateSurveyQuestion', ['survey_question_id' => $x['q2']]);
+        $this->assertBoundary('deleteSurveyQuestion', ['survey_question_id' => $x['q2']]);
+    }
+
+    public function testAQuestionIsAddedAtTheEndOrAfterAnother(): void
+    {
+        $w = $this->w;
+        $x = $this->world();
+        $r = $this->req('POST', "/v2/survey-pages/{$x['p1']}/questions", ['type' => 'single'], $w->kOfficer);
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'SurveyQuestion');
+        $d = $this->json($r)['data'];
+        $this->assertSame("/api/v2/survey-questions/{$d['survey_question_id']}", $this->header($r, 'Location'));
+        $this->assertSame('single', $d['type']);
+        $this->assertSame('Untitled question', $d['prompt']);
+        $this->assertFalse($d['required']);
+        $this->assertGreaterThanOrEqual(2, count($d['options']), 'the type\'s starter options');
+        $this->assertSame([$x['q1'], $x['q2'], $d['survey_question_id']], $this->questionIds($x['p1']));
+        $this->assertSame((string) $w->kOfficer, (string) $this->activity($x['survey'], 'structure')[0]['mundane_id']);
+        $after = $this->req('POST', "/v2/survey-pages/{$x['p1']}/questions", ['type' => 'rating', 'after_survey_question_id' => $x['q1']], $w->kOfficer);
+        $this->assertSame(201, $after->status, (string) $after->body);
+        $this->assertSame([$x['q1'], $this->json($after)['data']['survey_question_id'], $x['q2'], $d['survey_question_id']], $this->questionIds($x['p1']));
+        $this->assertSame(1, $this->json($after)['data']['settings']['scale_min']);
+        // The same question the survey GET nests.
+        $get = $this->json($this->req('GET', "/v2/surveys/{$x['survey']}", null, $w->kOfficer, ['key_type' => 'secret', 'scopes' => ['surveys:read']]))['data'];
+        $this->assertSame($this->json($after)['data'], $get['pages'][0]['questions'][1]);
+    }
+
+    public function testRefusedQuestionAddsChangeNothing(): void
+    {
+        $w = $this->w;
+        $x = $this->world();
+        $other = $this->world();
+        $url = "/v2/survey-pages/{$x['p1']}/questions";
+        $this->assertProblem($this->req('POST', $url, ['type' => 'single'], $w->farOfficer), 404, 'not_found');
+        $this->assertProblem($this->req('POST', $url, ['type' => 'single'], $w->stranger), 404, 'not_found');
+        $this->assertProblem($this->req('POST', '/v2/survey-pages/2147000000/questions', ['type' => 'single'], $w->kOfficer), 404, 'not_found');
+        $this->assertProblem($this->req('POST', $url, ['type' => 'nonsense'], $w->kOfficer), 422, 'validation_failed');
+        $r = $this->req('POST', $url, ['type' => 'single', 'after_survey_question_id' => $other['q1']], $w->kOfficer);
+        $this->assertProblem($r, 422, 'validation_failed');
+        $this->assertSame('body.after_survey_question_id', $this->json($r)['errors'][0]['field']);
+        $this->assertCount(2, $this->questionIds($x['p1']));
+        $this->assertCount(2, $this->questionIds($other['p1']));
+    }
+
+    public function testAQuestionAddToAnOpenedSurveyIs409(): void
+    {
+        $w = $this->w;
+        $x = $this->world();
+        $w->lock($x['survey']);
+        $this->assertProblem($this->req('POST', "/v2/survey-pages/{$x['p1']}/questions", ['type' => 'single'], $w->kOfficer), 409, 'conflict');
+        $this->assertSame([$x['q1'], $x['q2']], $this->questionIds($x['p1']));
+    }
+
+    public function testAddingAQuestionReplaysOnTheSameIdempotencyKey(): void
+    {
+        $w = $this->w;
+        $x = $this->world();
+        $idem = 'w18q-' . bin2hex(random_bytes(8));
+        $h = ['Idempotency-Key' => $idem];
+        try {
+            $a = $this->req('POST', "/v2/survey-pages/{$x['p1']}/questions", ['type' => 'paragraph'], $w->kOfficer, self::KEY, $h);
+            $b = $this->req('POST', "/v2/survey-pages/{$x['p1']}/questions", ['type' => 'paragraph'], $w->kOfficer, self::KEY, $h);
+            $this->assertSame(201, $a->status, (string) $a->body);
+            $this->assertSame('true', $this->header($b, 'Idempotent-Replayed'));
+            $this->assertCount(3, $this->questionIds($x['p1']));
+        } finally {
+            $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'api_idempotency WHERE idem_key_hash = ?')->execute([hash('sha256', $idem)]);
+        }
+    }
+
+    public function testQuestionsAreReorderedWithinTheirPageOnly(): void
+    {
+        $w = $this->w;
+        $x = $this->world();
+        $other = $this->world();
+        $url = "/v2/survey-pages/{$x['p1']}/questions/order";
+        $r = $this->req('PUT', $url, ['survey_question_ids' => [$x['q2'], $x['q1']]], $w->kOfficer);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame([$x['q2'], $x['q1']], array_column($this->json($r)['data'], 'survey_question_id'));
+        $this->assertSame([$x['q2'], $x['q1']], $this->questionIds($x['p1']));
+        foreach ([[$x['q1']], [$x['q1'], $x['q1']], [$x['q1'], $x['q2'], $other['q1']], [$x['q1'], $other['q1']]] as $ids) {
+            $this->assertProblem($this->req('PUT', $url, ['survey_question_ids' => $ids], $w->kOfficer), 422, 'validation_failed');
+        }
+        $this->assertSame([$x['q2'], $x['q1']], $this->questionIds($x['p1']));
+        $this->assertSame([$other['q1'], $other['q2']], $this->questionIds($other['p1']));
+        $this->assertProblem($this->req('PUT', $url, ['survey_question_ids' => [$x['q1'], $x['q2']]], $w->farOfficer), 404, 'not_found');
+        $w->lock($x['survey']);
+        $this->assertProblem($this->req('PUT', $url, ['survey_question_ids' => [$x['q1'], $x['q2']]], $w->kOfficer), 409, 'conflict');
+    }
+
+    public function testAQuestionTakesPromptHelpRequiredAndMergedSettings(): void
+    {
+        $w = $this->w;
+        $x = $this->world();
+        $rating = $w->question($x['survey'], $x['p2'], 'rating', 'Rate it', 0);
+        $r = $this->req('PATCH', "/v2/survey-questions/$rating", ['prompt' => 'How was it?', 'help_md' => '*Be honest*', 'required' => true, 'settings' => ['scale_max' => 7, 'icon' => 'number']], $w->kOfficer);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'SurveyQuestion');
+        $d = $this->json($r)['data'];
+        $this->assertSame(['How was it?', '*Be honest*', true], [$d['prompt'], $d['help_md'], $d['required']]);
+        $this->assertStringContainsString('<em>', $d['help_html']);
+        $this->assertSame([1, 7, 'number'], [$d['settings']['scale_min'], $d['settings']['scale_max'], $d['settings']['icon']], 'sent keys change, the rest stay');
+        // Another settings patch keeps what the last one set.
+        $d2 = $this->json($this->req('PATCH', "/v2/survey-questions/$rating", ['settings' => ['min_label' => 'Poor'], 'help_md' => null], $w->kOfficer))['data'];
+        $this->assertSame([7, 'number', 'Poor', null], [$d2['settings']['scale_max'], $d2['settings']['icon'], $d2['settings']['min_label'], $d2['help_md']]);
+        $this->assertSame((string) $w->kOfficer, (string) $this->activity($x['survey'], 'structure')[0]['mundane_id']);
+        // The same body as the survey GET.
+        $get = $this->json($this->req('GET', "/v2/surveys/{$x['survey']}", null, $w->kOfficer, ['key_type' => 'secret', 'scopes' => ['surveys:read']]))['data'];
+        $this->assertSame($d2, $get['pages'][1]['questions'][0]);
+    }
+
+    public function testBadQuestionValuesAre422OnTheirFieldAndChangeNothing(): void
+    {
+        $w = $this->w;
+        $x = $this->world();
+        $other = $this->world();
+        $rating = $w->question($x['survey'], $x['p2'], 'rating', 'Rate it', 0);
+        $foreignImage = $w->image($other['survey']);
+        $field = fn (int $id, array $body): string => $this->json($this->req('PATCH', "/v2/survey-questions/$id", $body, $w->kOfficer))['errors'][0]['field'] ?? '(none)';
+        $this->assertSame('body.settings.min_select', $field($rating, ['settings' => ['min_select' => 2]]));
+        $this->assertSame('body.settings', $field($rating, ['settings' => ['scale_min' => 5, 'scale_max' => 3]]));
+        $this->assertSame('body.prompt', $field($rating, ['prompt' => '   ']));
+        $this->assertSame('body.survey_image_id', $field($rating, ['survey_image_id' => $foreignImage]));
+        $this->assertSame('body.show_if_question_id', $field($rating, ['show_if_question_id' => $other['q1'], 'show_if_option_id' => $other['o1']]));
+        $this->assertSame('body.show_if_question_id', $field($x['q1'], ['show_if_question_id' => $x['q1'], 'show_if_option_id' => $x['o1']]), 'a question cannot depend on itself');
+        $this->assertSame('body.show_if_question_id', $field($x['q1'], ['show_if_question_id' => $x['q2'], 'show_if_option_id' => $x['o1']]));
+        $stored = $w->row('survey_question', 'question_id', $rating);
+        $this->assertSame('Rate it', $stored['prompt']);
+        $this->assertNull($stored['image_id']);
+        $this->assertSame(json_encode(\SurveyTypes::defaultSettings('rating')), $stored['settings']);
+    }
+
+    public function testARetypeIsAllOrNothing(): void
+    {
+        $w = $this->w;
+        $x = $this->world();
+        $before = $this->optionCount($x['q1']);
+        // The retype would commit before the prompt check in the domain: the wrapper refuses first, so the type stays.
+        $this->assertProblem($this->req('PATCH', "/v2/survey-questions/{$x['q1']}", ['type' => 'rating', 'prompt' => '  '], $w->kOfficer), 422, 'validation_failed');
+        $this->assertProblem($this->req('PATCH', "/v2/survey-questions/{$x['q1']}", ['type' => 'rating', 'settings' => ['scale_min' => 9, 'scale_max' => 3]], $w->kOfficer), 422, 'validation_failed');
+        $this->assertProblem($this->req('PATCH', "/v2/survey-questions/{$x['q1']}", ['type' => 'rating', 'settings' => ['randomize' => true]], $w->kOfficer), 422, 'validation_failed');
+        $this->assertProblem($this->req('PATCH', "/v2/survey-questions/{$x['q2']}", ['type' => 'multi', 'show_if_question_id' => $x['q2'], 'show_if_option_id' => $x['o1']], $w->kOfficer), 422, 'validation_failed');
+        $stored = $w->row('survey_question', 'question_id', $x['q1']);
+        $this->assertSame('single', $stored['type']);
+        $this->assertSame($before, $this->optionCount($x['q1']));
+        $this->assertSame('short_text', $w->row('survey_question', 'question_id', $x['q2'])['type']);
+        // A clean retype goes through: settings reset to the new type's defaults, then the settings sent apply.
+        $r = $this->req('PATCH', "/v2/survey-questions/{$x['q1']}", ['type' => 'multi', 'prompt' => 'Pick any', 'settings' => ['max_select' => 2]], $w->kOfficer);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $d = $this->json($r)['data'];
+        $this->assertSame(['multi', 'Pick any', 2, 0], [$d['type'], $d['prompt'], $d['settings']['max_select'], $d['settings']['min_select']]);
+    }
+
+    public function testAShowIfConditionIsSetAndCleared(): void
+    {
+        $w = $this->w;
+        $x = $this->world();
+        $set = $this->req('PATCH', "/v2/survey-questions/{$x['q2']}", ['show_if_question_id' => $x['q1'], 'show_if_option_id' => $x['o1']], $w->kOfficer);
+        $this->assertSame(200, $set->status, (string) $set->body);
+        $this->assertSame([$x['q1'], $x['o1']], [$this->json($set)['data']['show_if_question_id'], $this->json($set)['data']['show_if_option_id']]);
+        $this->assertProblem($this->req('PATCH', "/v2/survey-questions/{$x['q2']}", ['show_if_question_id' => $x['q1']], $w->kOfficer), 422, 'validation_failed');
+        $clear = $this->json($this->req('PATCH', "/v2/survey-questions/{$x['q2']}", ['show_if_question_id' => null, 'show_if_option_id' => null], $w->kOfficer))['data'];
+        $this->assertNull($clear['show_if_question_id']);
+    }
+
+    public function testAnOpenedSurveyLocksTheStructuralFieldsOfAQuestion(): void
+    {
+        $w = $this->w;
+        $x = $this->world();
+        $w->lock($x['survey']);
+        $url = "/v2/survey-questions/{$x['q1']}";
+        $this->assertSame(200, $this->req('PATCH', $url, ['prompt' => 'Reworded', 'help_md' => 'More'], $w->kOfficer)->status);
+        $this->assertProblem($this->req('PATCH', $url, ['required' => true], $w->kOfficer), 409, 'conflict');
+        $this->assertProblem($this->req('PATCH', $url, ['type' => 'multi'], $w->kOfficer), 409, 'conflict');
+        $this->assertProblem($this->req('DELETE', $url, null, $w->kOfficer), 409, 'conflict');
+        $this->assertProblem($this->req('POST', "$url/duplicate", null, $w->kOfficer), 409, 'conflict');
+        $stored = $w->row('survey_question', 'question_id', $x['q1']);
+        $this->assertSame(['Reworded', 'single', '0'], [$stored['prompt'], $stored['type'], (string) $stored['required']]);
+    }
+
+    public function testAnotherSurveysQuestionAnswers404ForEveryWrite(): void
+    {
+        $w = $this->w;
+        $x = $this->world();
+        $q = $x['q1'];
+        foreach ([$w->farOfficer, $w->stranger] as $who) {
+            $this->assertProblem($this->req('PATCH', "/v2/survey-questions/$q", ['prompt' => 'Hijack'], $who), 404, 'not_found');
+            $this->assertProblem($this->req('DELETE', "/v2/survey-questions/$q", null, $who), 404, 'not_found');
+            $this->assertProblem($this->req('POST', "/v2/survey-questions/$q/duplicate", null, $who), 404, 'not_found');
+        }
+        $this->assertProblem($this->req('DELETE', '/v2/survey-questions/2147000000', null, $w->kOfficer), 404, 'not_found');
+        $this->assertSame('Pick one', $w->row('survey_question', 'question_id', $q)['prompt']);
+        $this->assertSame([$q, $x['q2']], $this->questionIds($x['p1']));
+    }
+
+    public function testDeletingAQuestionClearsTheConditionsThatPointedAtIt(): void
+    {
+        $w = $this->w;
+        $x = $this->world();
+        $this->assertSame(200, $this->req('PATCH', "/v2/survey-questions/{$x['q2']}", ['show_if_question_id' => $x['q1'], 'show_if_option_id' => $x['o1']], $w->kOfficer)->status);
+        $this->assertSame(204, $this->req('DELETE', "/v2/survey-questions/{$x['q1']}", null, $w->kOfficer)->status);
+        $this->assertNull($w->row('survey_question', 'question_id', $x['q1']));
+        $this->assertSame(0, $this->optionCount($x['q1']));
+        $this->assertNull($w->row('survey_question', 'question_id', $x['q2'])['show_if_question_id']);
+        $this->assertSame((string) $w->kOfficer, (string) $this->activity($x['survey'], 'structure')[0]['mundane_id']);
+    }
+
+    public function testDuplicatingAQuestionCopiesItsOptionsRightAfterIt(): void
+    {
+        $w = $this->w;
+        $x = $this->world();
+        $r = $this->req('POST', "/v2/survey-questions/{$x['q1']}/duplicate", null, $w->kOfficer);
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'SurveyQuestion');
+        $d = $this->json($r)['data'];
+        $this->assertSame("/api/v2/survey-questions/{$d['survey_question_id']}", $this->header($r, 'Location'));
+        $this->assertSame([$x['q1'], $d['survey_question_id'], $x['q2']], $this->questionIds($x['p1']));
+        $this->assertSame('Pick one', $d['prompt']);
+        $this->assertSame(['Yes', 'No'], array_column($d['options'], 'label'));
+        $this->assertNotContains($x['o1'], array_column($d['options'], 'option_id'));
+        $this->assertSame(2, $this->optionCount($x['q1']), 'the original keeps its own options');
+        $idem = 'w18d-' . bin2hex(random_bytes(8));
+        try {
+            $a = $this->req('POST', "/v2/survey-questions/{$x['q2']}/duplicate", null, $w->kOfficer, self::KEY, ['Idempotency-Key' => $idem]);
+            $b = $this->req('POST', "/v2/survey-questions/{$x['q2']}/duplicate", null, $w->kOfficer, self::KEY, ['Idempotency-Key' => $idem]);
+            $this->assertSame($this->json($a)['data']['survey_question_id'], $this->json($b)['data']['survey_question_id']);
+            $this->assertCount(4, $this->questionIds($x['p1']));
+        } finally {
+            $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'api_idempotency WHERE idem_key_hash = ?')->execute([hash('sha256', $idem)]);
+        }
+    }
+
     // ---- acting key -------------------------------------------------------------------------------------------------
 
     public function testAnActingKeyChangesPagesAsItsOwner(): void
@@ -255,5 +508,10 @@ final class SurveyStructureWriteTest extends ApiTestCase
         $this->assertSame((string) $w->kOfficer, (string) $w->row('survey', 'survey_id', $x['survey'])['updated_by']);
         $far = ['key_type' => 'secret', 'scopes' => ['surveys:write'], 'acts_as_owner' => 1, 'owner_mundane_id' => $w->farOfficer, 'owner_confirmed_at' => gmdate('Y-m-d H:i:s')];
         $this->assertProblem($this->req('PATCH', "/v2/survey-pages/{$x['p1']}", ['title' => 'x'], null, $far), 404, 'not_found');
+        // Questions: the same key adds one as the owner and the activity row names the owner.
+        $q = $this->req('POST', "/v2/survey-pages/{$x['p1']}/questions", ['type' => 'nps'], null, $key);
+        $this->assertSame(201, $q->status, (string) $q->body);
+        $this->assertSame((string) $w->kOfficer, (string) $this->activity($x['survey'], 'structure')[1]['mundane_id']);
+        $this->assertProblem($this->req('DELETE', "/v2/survey-questions/{$x['q1']}", null, null, $far), 404, 'not_found');
     }
 }
