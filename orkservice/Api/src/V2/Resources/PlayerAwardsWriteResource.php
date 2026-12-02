@@ -49,12 +49,12 @@ final class PlayerAwardsWriteResource
         summary: 'Grant an award to a player',
         description: 'Records an award or title for the player and returns the new record with what the grant did besides. The award must '
             . 'belong to the player\'s kingdom (or a principality of the same kingdom); an `event_id` must be an event the caller may see, '
-            . 'in that kingdom. The record is entered by the signed-in officer; `given_by_id` names who gave it. With `recommendation_id`, '
+            . 'from any kingdom. The record is entered by the signed-in officer; `given_by_id` names who gave it. With `recommendation_id`, '
             . 'the same call does what the website\'s grant from the Recommendations Manager does: a Monarchy Only recommendation\'s reason is '
             . 'never saved as the note, open court lines for the honor on courts the caller manages are marked given or cancelled '
             . '(`court_action`) and linked to the new record, and every live recommendation for the same player, award and rank is closed as '
             . 'granted (their authors are notified). A grant from a recommendation must be for the recommended award (422); one that is '
-            . 'already granted or dismissed, or an award the player already holds at that rank, is 409 (`already_awarded` on the field). '
+            . 'already granted or dismissed, or a ladder award or title the player already holds at that rank, is 409 (`already_awarded` on the field). '
             . 'Grants of the same award and rank to the same player are serialised: two officers working the same backlog cannot grant it '
             . 'twice, and a grant that waits too long for another is 503 with Retry-After. Without a recommendation, if the player already '
             . 'has the same ladder award or title at the same rank on the same date the grant is still saved and `duplicate_warning` says so. '
@@ -355,7 +355,7 @@ final class PlayerAwardsWriteResource
 
     /**
      * An event_id in the body must be an event the caller may see (P3-26 M4): an unknown event and a draft they may not
-     * see get the same 422. The kingdom-family check is ApiDataAwards'.
+     * see get the same 422. An event of any kingdom is accepted (awards given at inter-kingdom events are normal).
      */
     private static function visibleEvent(Context $ctx, array $in): void
     {

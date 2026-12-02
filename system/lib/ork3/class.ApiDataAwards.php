@@ -74,16 +74,16 @@ class ApiDataAwards extends Ork3
      *
      *   0. checks: the actor may edit the recipient (Legend::blocksEdit, as every other award write); the kingdom award
      *      exists and belongs to the recipient's kingdom family (their kingdom's root and its principalities); the giver
-     *      exists; the place exists (a park's kingdom is derived from the park; an event must be in the recipient's
-     *      kingdom family; the handler has already required that the caller may see it).
+     *      exists; the place exists (a park's kingdom is derived from the park; an event may be of any kingdom, and the
+     *      handler has already required that the caller may see it).
      *   1. a NAMED LOCK per honor, `ork:grant:<recipient>:<kingdom award>:<rank>` (GET_LOCK, LOCK_WAIT seconds; for a
      *      grant from a recommendation also the recommendation's own rank, taken in sorted order), held until the end.
      *      `ork_recommendations` is MyISAM, so row locks and rollback do not exist for it: the named lock is what
      *      serialises two grants of the same honor. Not granted in time: `Busy` (503). Every grant takes it.
      *   2. under the lock, with a recommendation: it is about this recipient, the actor may see it (else 422 on
      *      recommendation_id), it is for the same kingdom award (else 422 on kingdom_award_id), it is still live (else
-     *      409), and the recipient does not already hold this award at this rank (any date, not revoked; else 409 with
-     *      the field code `already_awarded`). Without a recommendation, the same-date duplicate is advisory only
+     *      409), and, for a ladder award or a title, the recipient does not already hold it at this rank (any date, not
+     *      revoked; else 409 with the field code `already_awarded`; a repeatable award is granted again). Without a recommendation, the same-date duplicate is advisory only
      *      (`DuplicateDate`), as on the website.
      *   3. the note gate (RecommendationVisibility::publishable_text_for_rec).
      *   4. in ONE InnoDB transaction: Player::AddAward (FLAT; the new id is `AwardId`; the row is read back inside the
@@ -131,7 +131,7 @@ class ApiDataAwards extends Ork3
         if (!$this->player_exists($givenBy)) {
             return self::invalid('given_by_id', 'No such player.');
         }
-        $place = $this->place_of(['park_id' => $parkId, 'kingdom_id' => $kingdomId, 'event_id' => $eventId], [], $recipient);
+        $place = $this->place_of(['park_id' => $parkId, 'kingdom_id' => $kingdomId, 'event_id' => $eventId], []);
         if (isset($place['Status'])) {
             return $place;
         }
@@ -191,7 +191,8 @@ class ApiDataAwards extends Ork3
             if ((int)$rec['deleted_by'] > 0) {
                 return ['Status' => 3, 'Error' => 'Conflict', 'Detail' => 'That recommendation has already been granted or dismissed.'];
             }
-            if ($this->holds($recipient, $kaId, $rank, null)) {
+            // Only a non-repeatable honor (a ladder award or a title) can be "already held"; a Custom Award is repeatable.
+            if (($award['is_ladder'] || $award['is_title']) && $this->holds($recipient, $kaId, $rank, null)) {
                 return ['Status' => 3, 'Error' => 'Conflict', 'Detail' => 'The player already holds this award at this rank.', 'Field' => 'recommendation_id', 'Code' => 'already_awarded'];
             }
         } elseif (($award['is_ladder'] || $award['is_title']) && $this->holds($recipient, $kaId, $rank, $date)) {
@@ -326,7 +327,7 @@ class ApiDataAwards extends Ork3
         if (array_key_exists('given_by_id', $changes) && !$this->player_exists($givenBy)) {
             return self::invalid('given_by_id', 'No such player.');
         }
-        $place = $this->place_of($changes, $cur, (int)$cur['mundane_id']);
+        $place = $this->place_of($changes, $cur);
         if (isset($place['Status'])) {
             return $place;
         }
@@ -458,7 +459,7 @@ class ApiDataAwards extends Ork3
         if (array_key_exists('given_by_id', $changes) && !$this->player_exists($givenBy)) {
             return self::invalid('given_by_id', 'No such player.');
         }
-        $place = $this->place_of($changes, $cur, (int)$cur['mundane_id']);
+        $place = $this->place_of($changes, $cur);
         if (isset($place['Status'])) {
             return $place;
         }
@@ -500,12 +501,12 @@ class ApiDataAwards extends Ork3
 
     /**
      * The place of an award after a PATCH: the stored one when no place key was sent, else exactly the sent one, checked
-     * (a park's kingdom is derived from the park; an event must be in the holder's kingdom family, and the handler has
-     * already required that the caller may see it). Returns a 422 result on an unknown park, kingdom or event.
+     * (a park's kingdom is derived from the park; an event may be of any kingdom, since awards given at inter-kingdom
+     * events are normal, and the handler has already required that the caller may see it). Returns a 422 result on an unknown park, kingdom or event.
      *
      * @return array{park_id:int,kingdom_id:int,event_id:int}|array{Status:int}
      */
-    private function place_of(array $changes, array $cur, int $holder): array
+    private function place_of(array $changes, array $cur): array
     {
         $keys = ['park_id', 'kingdom_id', 'event_id'];
         if (array_intersect($keys, array_keys($changes)) === []) {
@@ -522,7 +523,7 @@ class ApiDataAwards extends Ork3
         } elseif ($kingdom > 0 && !$this->kingdom_exists($kingdom)) {
             return self::invalid('kingdom_id', 'No such kingdom.');
         }
-        if ($event > 0 && !$this->event_in_family($event, $holder)) {
+        if ($event > 0 && !$this->event_exists($event)) {
             return self::invalid('event_id', 'No such event.');
         }
         return ['park_id' => $park, 'kingdom_id' => $kingdom, 'event_id' => $event];
@@ -579,11 +580,11 @@ class ApiDataAwards extends Ork3
             return null;
         }
         $home = (int)$rs->home_root;
-        $pseudo = in_array($ka_id, array_map('intval', \Award::pseudoLadderKingdomAwardIds()), true);
         return [
             'in_family' => $home > 0 && (int)$rs->award_root === $home,
-            // Award::sqlEffectiveIsLadder and Court's effective-title test, for one row.
-            'is_ladder' => (int)$rs->ka_ladder === 1 || (int)$rs->a_ladder === 1 || $pseudo,
+            // The canonical ladder rule (ka flag, base award flag, kingdom-original pseudo ladders) and the effective
+            // title test (per-kingdom is_title or the base award's), as Court's duplicate guard reads them.
+            'is_ladder' => \Award::effectiveIsLadder($ka_id, (int)$rs->ka_ladder, (int)$rs->a_ladder),
             'is_title' => (int)$rs->ka_title === 1 || (int)$rs->a_title === 1,
         ];
     }
@@ -628,7 +629,13 @@ class ApiDataAwards extends Ork3
         return $rs->CurrentFieldSet();
     }
 
-    /** GET_LOCK with LOCK_WAIT seconds; false when not granted in time. */
+    /**
+     * GET_LOCK with LOCK_WAIT seconds; false when not granted in time. Named locks belong to the connection, and the
+     * `finally` in grant_with_reconciliation releases them. The connection is per request today; if it ever became
+     * persistent (PDO::ATTR_PERSISTENT), a lock leaked by a crash before that `finally` would survive the request and,
+     * being re-entrant for its holder, be held by that FPM worker: its own later grants would pass while every other
+     * worker waited and answered 503 until the worker died.
+     */
     private function lock(string $name): bool
     {
         $this->db->Clear();
@@ -685,25 +692,9 @@ class ApiDataAwards extends Ork3
         return $this->one('SELECT kingdom_id AS id FROM ' . DB_PREFIX . 'kingdom WHERE kingdom_id = :id', $kingdom_id) > 0;
     }
 
-    /** The event exists and its kingdom has the same root as the player's home kingdom (P3-26 M4). */
-    private function event_in_family(int $event_id, int $player_id): bool
+    private function event_exists(int $event_id): bool
     {
-        if ($event_id <= 0 || $player_id <= 0) {
-            return false;
-        }
-        $this->db->Clear();
-        $this->db->eid = $event_id;
-        $this->db->pid = $player_id;
-        $rs = $this->db->DataSet(
-            'SELECT e.event_id FROM ' . DB_PREFIX . 'event e'
-            . ' JOIN ' . DB_PREFIX . 'kingdom ek ON ek.kingdom_id = e.kingdom_id'
-            . ' JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = :pid'
-            . ' JOIN ' . DB_PREFIX . 'kingdom hk ON hk.kingdom_id = m.kingdom_id'
-            . ' WHERE e.event_id = :eid'
-            . ' AND COALESCE(NULLIF(ek.parent_kingdom_id, 0), ek.kingdom_id) = COALESCE(NULLIF(hk.parent_kingdom_id, 0), hk.kingdom_id)'
-        );
-        $this->assertOk($rs, 'event_in_family');
-        return (bool)($rs && $rs->Next());
+        return $this->one('SELECT event_id AS id FROM ' . DB_PREFIX . 'event WHERE event_id = :id', $event_id) > 0;
     }
 
     /** The park's kingdom, 0 when there is no such park. */

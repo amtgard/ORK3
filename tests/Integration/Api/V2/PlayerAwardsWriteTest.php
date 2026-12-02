@@ -580,26 +580,53 @@ final class PlayerAwardsWriteTest extends ApiTestCase
         $this->assertNull($this->w->row('recommendations', 'recommendations_id', $rec)['deleted_by']);
     }
 
-    /** M4: an event the caller may see, in the recipient's kingdom family; drafts and unknown ids answer alike. */
-    public function testTheEventMustBeVisibleAndInTheRecipientsKingdomFamily(): void
+    /**
+     * M4 (as amended by N1): an event the caller may see, from any kingdom (inter-kingdom events are normal); drafts the
+     * caller may not see and unknown ids answer alike. Grant, PATCH and reconciliation.
+     */
+    public function testTheEventMustBeVisibleToTheCallerFromAnyKingdom(): void
     {
         $ev = fn (int $kingdom, int $park, int $owner, string $status): int => $this->w->fx->insert('event', ['kingdom_id' => $kingdom, 'park_id' => $park, 'mundane_id' => $owner, 'unit_id' => 0, 'name' => "W03Ev$status{$this->w->tag}", 'status' => $status]);
         $farDraft = $ev($this->w->farKingdom, $this->w->farPark, $this->w->farOfficer, 'draft');
         $farPublished = $ev($this->w->farKingdom, $this->w->farPark, $this->w->farOfficer, 'published');
         $prince = $ev($this->w->principality, $this->w->princePark, $this->w->giver, 'published');
         $bodies = [];
-        foreach ([$farDraft, $farPublished, 2147000000] as $id) {
+        foreach ([$farDraft, 2147000000] as $id) {
             $r = $this->grant($this->w->officer, $this->grantBody(['event_id' => $id]));
             $this->assertField($r, 'body.event_id');
             $bodies[] = $this->json($r)['errors'];
         }
-        $this->assertSame($bodies[0], $bodies[2], 'a draft and an unknown event answer alike');
+        $this->assertSame($bodies[0], $bodies[1], 'a draft and an unknown event answer alike');
         $this->assertSame([], $this->w->awardsOf($this->w->target));
-        $r = $this->grant($this->w->officer, $this->grantBody(['event_id' => $prince]));
+
+        $r = $this->grant($this->w->officer, $this->grantBody(['event_id' => $farPublished]));
         $this->assertSame(201, $r->status, (string) $r->body);
-        $this->assertSame($prince, $this->json($r)['data']['award']['event_id']);
+        $this->assertSame($farPublished, $this->json($r)['data']['award']['event_id'], 'an inter-kingdom event is accepted');
         $id = $this->json($r)['data']['award']['player_award_id'];
-        $this->assertField($this->send('PATCH', "/v2/players/{$this->w->target}/awards/$id", $this->w->officer, ['event_id' => $farPublished]), 'body.event_id');
+        $base = "/v2/players/{$this->w->target}/awards/$id";
+        $this->assertSame(200, $this->send('PATCH', $base, $this->w->officer, ['event_id' => $prince])->status);
+        $this->assertField($this->send('PATCH', $base, $this->w->officer, ['event_id' => $farDraft]), 'body.event_id');
+        $this->assertSame(200, $this->send('PUT', "$base/reconciliation", $this->w->officer, ['event_id' => $farPublished])->status);
+        $this->assertField($this->send('PUT', "$base/reconciliation", $this->w->officer, ['event_id' => 2147000000]), 'body.event_id');
+        $this->assertSame($farPublished, (int) $this->w->row('awards', 'awards_id', $id)['at_event_id']);
+    }
+
+    /** N2: on the recommendation path only a ladder award or a title is refused as already held; a repeatable award is not. */
+    public function testARepeatableAwardFromARecommendationIsGrantedAgain(): void
+    {
+        $this->w->award($this->w->target, $this->w->custom, '2024-03-03', 0);
+        $rec = $this->w->recommendation($this->w->target, $this->w->custom, 0, $this->w->plain);
+        $r = $this->grant($this->w->officer, $this->grantBody(['recommendation_id' => $rec, 'kingdom_award_id' => $this->w->custom, 'rank' => 0]));
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $this->assertCount(2, $this->w->awardsOf($this->w->target));
+        $this->assertSame($this->w->officer, (int) $this->w->row('recommendations', 'recommendations_id', $rec)['deleted_by']);
+
+        // A per-kingdom title flag makes the same award non-repeatable.
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "kingdomaward SET is_title = 1 WHERE kingdomaward_id = {$this->w->custom}");
+        $rec2 = $this->w->recommendation($this->w->target, $this->w->custom, 0, $this->w->giver);
+        $r = $this->grant($this->w->officer, $this->grantBody(['recommendation_id' => $rec2, 'kingdom_award_id' => $this->w->custom, 'rank' => 0]));
+        $this->assertProblem($r, 409, 'conflict');
+        $this->assertSame('already_awarded', $this->json($r)['errors'][0]['code'] ?? null);
     }
 
     /** M2: the Legend check runs before the zero-awards answer of revoke-all. */
