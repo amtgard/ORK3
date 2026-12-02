@@ -8,6 +8,7 @@ use Ork\Api\Kernel\Context;
 use Ork\Api\Kernel\Cursor;
 use Ork\Api\Kernel\ErrorCodes;
 use Ork\Api\Kernel\Problem;
+use Ork\Api\Kernel\SensitiveName;
 
 /**
  * Shared plumbing of the R-21 admin read routes: key prefix lookups (a key is named by its public prefix, never
@@ -90,22 +91,10 @@ final class AdminSupport
         return mb_strlen($out) > self::MAX_JSON ? mb_substr($out, 0, self::MAX_JSON) : $out;
     }
 
-    /** Key-name fragments that mark a credential (matched on the lowercased name with `_` and `-` removed). */
-    private const SENSITIVE = ['token', 'secret', 'password', 'passwd', 'pwd', 'salt', 'hash', 'editkey', 'authkey', 'apikey', 'session', 'csrf', 'authorization', 'cookie', 'otp', 'pin'];
-
+    /** The audit list's exact names, or the shared fragment rule (Kernel\SensitiveName, CL-IDEM). */
     private static function sensitiveKey(string $key): bool
     {
-        $needle = strtolower(str_replace(['_', '-'], '', $key));
-        if (in_array($needle, \Dangeraudit::REDACTED_KEYS, true)) {
-            return true;
-        }
-        foreach (self::SENSITIVE as $fragment) {
-            if (str_contains($needle, $fragment)) {
-                return true;
-            }
-        }
-
-        return false;
+        return in_array(SensitiveName::normalise($key), \Dangeraudit::REDACTED_KEYS, true) || SensitiveName::matches($key);
     }
 
     /** Redacts key and bearer-token shaped text inside a string value (best effort). */
