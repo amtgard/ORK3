@@ -61,7 +61,7 @@ final class PlayerAccountWriteResource
             . 'per-username limit as sign-in (5 attempts per 15 minutes; a wrong password is 403 and counts as a failed sign-in). An officer with edit '
             . 'authority over the player\'s home park or kingdom (or an ORK admin) may change another player\'s without it, but must send a new password '
             . 'with a new username, and needs authority covering every officer grant that player holds (a park officer cannot reset a kingdom '
-            . 'officer). An officer with authority over either the source or the destination park may move an ordinary player and then set that player\'s credentials, as on the website; players who hold grants or officer seats are protected. Only an ORK admin may change an ORK admin\'s. A key that acts as its owner cannot call this. A username already in use is 409. Afterwards your other sessions '
+            . 'officer). An officer with authority over either the source or the destination park may move an ordinary player and then set that player\'s credentials, as on the website; players who hold grants or officer seats, own events or manage an event's staff are protected. Only an ORK admin may change an ORK admin\'s. A key that acts as its owner cannot call this. A username already in use is 409. Afterwards your other sessions '
             . 'are signed out (this one stays); when an officer changes another player\'s credentials, all of that player\'s sessions end. A Legend\'s '
             . 'login cannot be changed. Nothing is returned, and the password is never echoed or logged.',
         security: [['orkKey' => [], 'bearer' => []]],

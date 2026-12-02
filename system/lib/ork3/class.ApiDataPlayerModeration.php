@@ -107,7 +107,8 @@ class ApiDataPlayerModeration extends Ork3
      *   - each `ork_officer` seat: Monarch, Regent and Prime Minister need `create`, Champion, GMR and any other seat
      *     `edit`, over the seat's park (when set) or kingdom.
      * What does not count (they confer no power over players or orgs):
-     *   - `unit_id` and `event_id` on a grant row (unit leaders and event staff stay moderatable by their Monarch);
+     *   - `unit_id` and `event_id` on a grant row, and event staff rows (unit leaders and event staff stay moderatable by
+     *     their Monarch);
      *   - a non-admin row with every scope column zero (inert);
      *   - event ownership (`ork_event.mundane_id`). The merge guard (`merge_player`) does count it, because a merge
      *     hands the ownership, and its AUTH_EVENT, to the survivor.
@@ -136,6 +137,10 @@ class ApiDataPlayerModeration extends Ork3
      *     park officer is not locked out of their credentials. A unit whose roster sits only elsewhere still needs an
      *     officer of THAT park or kingdom;
      *   - every event the target owns (`ork_event.mundane_id`): `HasAuthority(actor, Event, event_id, edit)`.
+     *   - every event on whose occurrence staff the target sits with `can_manage` (`ork_event_staff`; CL-P3B: a managing
+     *     staffer adds and removes staff and changes the occurrence): `HasAuthority(actor, Event, event_id, edit)`, or
+     *     `create` over the target's home kingdom, the event-grant rule below. Staff without `can_manage` (attendance,
+     *     schedule, feast) are not counted.
      *   - In the strict set an `event_id` or `unit_id` grant is ALSO covered when the actor holds `create` over the
      *     target's home kingdom (wave 3B fix, W-08 review I-2: anyone can create a personal event or a unit and grant the
      *     victim `edit` on it, and a personal event has no roster path; Monarch level, never a park officer).
@@ -214,6 +219,22 @@ class ApiDataPlayerModeration extends Ork3
             }
             foreach ($owned as $eventId) {
                 if (!$auth->HasAuthority($actor_id, AUTH_EVENT, $eventId, AUTH_EDIT)) {
+                    return false;
+                }
+            }
+            // CL-P3B: managing staff (`can_manage`) of an occurrence hold that event's power, like an event grant.
+            $this->db->Clear();
+            $this->db->mid = $target_id;
+            $rs = $this->db->DataSet('SELECT DISTINCT d.event_id FROM ' . DB_PREFIX . 'event_staff s'
+                . ' JOIN ' . DB_PREFIX . 'event_calendardetail d ON d.event_calendardetail_id = s.event_calendardetail_id'
+                . ' WHERE s.mundane_id = :mid AND s.can_manage = 1');
+            $this->check($rs, 'authority_covered');
+            $managed = [];
+            while ($rs && $rs->Next()) {
+                $managed[] = (int)$rs->event_id;
+            }
+            foreach ($managed as $eventId) {
+                if ($eventId > 0 && !$auth->HasAuthority($actor_id, AUTH_EVENT, $eventId, AUTH_EDIT) && !$holdsHomeCreate()) {
                     return false;
                 }
             }

@@ -867,18 +867,20 @@ final class EventScheduleWriteTest extends ApiTestCase
     }
 
     /**
-     * W-11 concern: staff grants confer event power, and ApiDataPlayerModeration::authority_covered counts event-related GRANTS (the
-     * `event_id` of an ork_authorization row, and events a player owns) in strict mode. A staff row is neither, so adding a player as
-     * staff, even with can_manage, adds nothing a moderator's officers must cover: it cannot shield them.
+     * W-11 concern, ruled in CL-P3B: managing staff (`can_manage`) hold event power, so the STRICT set of
+     * ApiDataPlayerModeration::authority_covered (credentials and email) counts them like an event grant: after the player is
+     * added as managing staff, an actor with no authority over the event no longer covers them. The lenient (moderation) set
+     * never counts staff.
      */
-    public function testAddingStaffDoesNotChangeWhoCoversThePlayer(): void
+    public function testManagingStaffCountInTheStrictCoverOnly(): void
     {
         $mod = new ApiDataPlayerModeration();
         $actor = $this->s->w->stranger; // no authority at all
         $this->assertTrue($mod->authority_covered($actor, $this->s->target, true));
         $this->assertTrue($mod->authority_covered($actor, $this->s->target, false));
         $this->assertSame(201, $this->addStaff($this->s->creator, ['can_manage' => true, 'can_schedule' => true, 'can_feast' => true, 'can_attendance' => true])->status);
-        $this->assertTrue($mod->authority_covered($actor, $this->s->target, true), 'a manage staff row does not shield the player');
-        $this->assertTrue($mod->authority_covered($actor, $this->s->target, false));
+        $this->assertFalse($mod->authority_covered($actor, $this->s->target, true), 'a managing staffer is protected in the strict set');
+        $this->assertTrue($mod->authority_covered($this->s->creator, $this->s->target, true), 'the event\'s own creator covers them');
+        $this->assertTrue($mod->authority_covered($actor, $this->s->target, false), 'the lenient set never counts staff');
     }
 }
