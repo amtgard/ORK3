@@ -33,10 +33,6 @@
             "description": "The signed-in player: profile, notifications and the sessions of the current account. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         },
         {
-            "name": "Account",
-            "description": "Account-level operations of the signed-in player, such as credentials and username checks. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
-        },
-        {
             "name": "Players",
             "description": "Player profiles, classes, attendance summaries and officer notes. Real names and emails follow the website rules. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         },
@@ -71,10 +67,6 @@
         {
             "name": "Courts",
             "description": "Court planning: courts, lines, notes, artisans and finalization. Court lines use If-Match. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
-        },
-        {
-            "name": "Media",
-            "description": "Heraldry, banners and images. Uploads are multipart and re-encoded on the server. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         },
         {
             "name": "Reports",
@@ -119,6 +111,18 @@
         {
             "name": "IdP",
             "description": "Integration with the Amtgard identity provider. Secret keys only. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+        },
+        {
+            "name": "Usernames",
+            "description": "Whether a username is free to register. Rate limited per address and per signed-in player. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+        },
+        {
+            "name": "Self-registration links",
+            "description": "Capability links a park hands out so new players can register themselves. Possession of the link is the authorization; it never signs anyone in. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+        },
+        {
+            "name": "Geocode",
+            "description": "Address lookup for park and event forms, cached and capped per player per day. Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         },
         {
             "name": "Admin",
@@ -50381,6 +50385,27 @@
                     "example": 12
                 }
             },
+            "Confirm": {
+                "name": "confirm",
+                "in": "query",
+                "description": "Must be `true`: this operation changes or removes many records at once. Anything else is `422`.",
+                "required": true,
+                "schema": {
+                    "type": "boolean",
+                    "example": true
+                }
+            },
+            "ConfirmOptional": {
+                "name": "confirm",
+                "in": "query",
+                "description": "Send `true` to carry out a change that affects many records; without it the operation only reports what it would do (a dry run).",
+                "required": false,
+                "schema": {
+                    "type": "boolean",
+                    "default": false,
+                    "example": true
+                }
+            },
             "CourtId": {
                 "name": "court_id",
                 "in": "path",
@@ -50718,6 +50743,19 @@
                 "name": "qual_attempt_id",
                 "in": "path",
                 "description": "Qualification test attempt id.",
+                "required": true,
+                "schema": {
+                    "type": "integer",
+                    "format": "int64",
+                    "maximum": 4294967295,
+                    "minimum": 1,
+                    "example": 12
+                }
+            },
+            "QualOpenAttemptId": {
+                "name": "qual_open_attempt_id",
+                "in": "path",
+                "description": "Id of a qualification test the player has started and not yet submitted (an open attempt). A submitted attempt has a `qual_attempt_id` instead.",
                 "required": true,
                 "schema": {
                     "type": "integer",
