@@ -67,6 +67,10 @@ final class CourtLinesWriteTest extends ApiTestCase
         $this->assertBoundary('updateCourtLine', ['court_id' => $w->court, 'line_id' => $w->line1], ['notes' => 'x'], null, $if);
         $this->assertBoundary('deleteCourtLine', ['court_id' => $w->court, 'line_id' => $w->line1], null, null, $if);
         $this->assertBoundary('setCourtLineStatus', ['court_id' => $w->court, 'line_id' => $w->line1], ['status' => 'announced'], null, $if);
+        $this->assertBoundary('reorderCourtLines', ['court_id' => $w->court], ['order' => [['type' => 'line', 'id' => $w->line1]]]);
+        $this->assertBoundary('setCourtLineTracking', ['court_id' => $w->court, 'line_id' => $w->line1, 'kind' => 'scroll'], ['status' => 1]);
+        $this->assertBoundary('createCourtLineArtisan', ['court_id' => $w->court, 'line_id' => $w->line1], ['player_id' => $w->maker]);
+        $this->assertBoundary('deleteCourtLineArtisan', ['court_id' => $w->court, 'line_id' => $w->line1, 'artisan_id' => $w->artisan1]);
     }
 
     // ---- presence ---------------------------------------------------------------------------------------------------
@@ -402,6 +406,170 @@ final class CourtLinesWriteTest extends ApiTestCase
         $this->assertProblem($this->guarded('PUT', $this->linePath($w->done, $w->doneLine, '/status'), $w->officer, '"rv-2"', ['status' => 'planned']), 409, 'conflict');
         $this->assertSame('given', $w->lineRow($given)['status']);
         $this->assertSame($before[1], array_slice($w->snapshot()[1], 0, count($before[1])));
+    }
+
+    // ---- PUT /lines/order -------------------------------------------------------------------------------------------
+
+    public function testReorderPlacesLinesAndNotesTogetherAndLeavesUnlistedRowsAlone(): void
+    {
+        $w = $this->w;
+        $r = $this->send('PUT', "/v2/courts/{$w->court}/lines/order", $w->officer, ['order' => [
+            ['type' => 'line', 'id' => $w->line2], ['type' => 'note', 'id' => $w->note1], ['type' => 'line', 'id' => $w->line1],
+        ]]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'Court');
+        $d = $this->json($r)['data'];
+        $orders = array_column($d['lines'], 'sort_order', 'line_id');
+        $this->assertSame(10, $orders[$w->line2]);
+        $this->assertSame(30, $orders[$w->line1]);
+        $this->assertSame(20, $d['notes'][0]['sort_order']);
+        $etags = array_column($d['lines'], 'etag', 'line_id');
+        $this->assertSame('"rv-5"', $etags[$w->line1], 'a moved line carries its new version');
+        // An unlisted line keeps its place.
+        $extra = $w->makeLine($w->court, $w->ka, 99, ['row_version' => 1]);
+        $this->assertSame(200, $this->send('PUT', "/v2/courts/{$w->court}/lines/order", $w->officer, ['order' => [['type' => 'line', 'id' => $w->line1]]])->status);
+        $this->assertSame(99, (int) $w->lineRow($extra)['sort_order']);
+        $this->assertSame(10, (int) $w->lineRow($w->line1)['sort_order']);
+    }
+
+    public function testReorderRefusesForeignDuplicateAndMalformedEntriesWithNothingMoved(): void
+    {
+        $w = $this->w;
+        $before = $w->snapshot();
+        $path = "/v2/courts/{$w->court}/lines/order";
+        $bad = [
+            [['type' => 'line', 'id' => $w->line1], ['type' => 'line', 'id' => $w->farLine]],
+            [['type' => 'line', 'id' => $w->line1], ['type' => 'note', 'id' => $w->farNote]],
+            [['type' => 'line', 'id' => $w->line1], ['type' => 'line', 'id' => $w->doneLine]],
+            [['type' => 'line', 'id' => $w->line1], ['type' => 'line', 'id' => $w->line1]],
+            [['type' => 'line', 'id' => $w->note1]],
+            [['type' => 'line', 'id' => 2147000000]],
+            [['type' => 'row', 'id' => $w->line1]],
+            [['type' => 'line']],
+            [],
+        ];
+        foreach ($bad as $order) {
+            $this->assertProblem($this->send('PUT', $path, $w->officer, ['order' => $order]), 422, 'validation_failed');
+        }
+        $this->assertSame($before, $w->snapshot());
+    }
+
+    public function testReorderIsRefusedOnACompleteCourtAndCrossTenant(): void
+    {
+        $w = $this->w;
+        $before = $w->snapshot();
+        $one = ['order' => [['type' => 'line', 'id' => $w->line1]]];
+        $this->assertProblem($this->send('PUT', "/v2/courts/{$w->done}/lines/order", $w->officer, ['order' => [['type' => 'line', 'id' => $w->doneLine]]]), 409, 'conflict');
+        $this->assertProblem($this->send('PUT', "/v2/courts/{$w->court}/lines/order", $w->stranger, $one), 403, 'forbidden');
+        $this->assertProblem($this->send('PUT', "/v2/courts/{$w->court}/lines/order", $w->farOfficer, $one), 403, 'forbidden');
+        $this->assertProblem($this->send('PUT', "/v2/courts/{$w->far}/lines/order", $w->officer, ['order' => [['type' => 'line', 'id' => $w->farLine]]]), 403, 'forbidden');
+        $this->assertProblem($this->send('PUT', '/v2/courts/2147000000/lines/order', $w->officer, $one), 404, 'not_found');
+        $this->assertSame($before, $w->snapshot());
+    }
+
+    // ---- PUT /lines/{id}/tracking/{kind} ----------------------------------------------------------------------------
+
+    public function testTrackingIsSetByValueAndARetryChangesNothingMore(): void
+    {
+        $w = $this->w;
+        $path = $this->linePath($w->court, $w->line1, '/tracking/scroll');
+        $r = $this->send('PUT', $path, $w->officer, ['status' => 2]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'CourtLine');
+        $d = $this->json($r)['data'];
+        $this->assertSame(2, $d['scroll_status']);
+        $this->assertSame(0, $d['regalia_status']);
+        $this->assertSame('"rv-4"', $d['etag'], 'tracking does not change the line version');
+        $this->assertSame(2, $this->json($this->send('PUT', $path, $w->officer, ['status' => 2]))['data']['scroll_status'], 'a retry holds the value');
+        $this->assertSame(1, $this->json($this->send('PUT', $this->linePath($w->court, $w->line1, '/tracking/regalia'), $w->officer, ['status' => 1]))['data']['regalia_status']);
+        $this->assertSame(0, $this->json($this->send('PUT', $path, $w->officer, ['status' => 0]))['data']['scroll_status']);
+        $row = $w->lineRow($w->line1);
+        $this->assertSame([0, 1], [(int) $row['scroll_status'], (int) $row['regalia_status']]);
+    }
+
+    public function testTrackingValidationScopeAndGuards(): void
+    {
+        $w = $this->w;
+        $before = $w->snapshot();
+        $path = $this->linePath($w->court, $w->line1, '/tracking/scroll');
+        foreach ([['status' => 3], ['status' => -1], ['status' => '1'], ['status' => null], []] as $body) {
+            $this->assertProblem($this->send('PUT', $path, $w->officer, $body), 422, 'validation_failed');
+        }
+        $r = $this->send('PUT', $this->linePath($w->court, $w->line1, '/tracking/ink'), $w->officer, ['status' => 1]);
+        $this->assertContains($r->status, [404, 422], (string) $r->body);
+        $this->assertProblem($this->send('PUT', $this->linePath($w->done, $w->doneLine, '/tracking/scroll'), $w->officer, ['status' => 1]), 409, 'conflict');
+        $this->assertProblem($this->send('PUT', $this->linePath($w->court, $w->farLine, '/tracking/scroll'), $w->officer, ['status' => 1]), 404, 'not_found');
+        $this->assertProblem($this->send('PUT', $this->linePath($w->done, $w->line1, '/tracking/scroll'), $w->officer, ['status' => 1]), 404, 'not_found');
+        $this->assertProblem($this->send('PUT', $path, $w->stranger, ['status' => 1]), 403, 'forbidden');
+        $this->assertProblem($this->send('PUT', $path, $w->farOfficer, ['status' => 1]), 403, 'forbidden');
+        $this->assertProblem($this->send('PUT', $this->linePath($w->far, $w->farLine, '/tracking/scroll'), $w->officer, ['status' => 1]), 403, 'forbidden');
+        $this->assertSame($before, $w->snapshot());
+    }
+
+    // ---- artisans ---------------------------------------------------------------------------------------------------
+
+    public function testCreateAndDeleteAnArtisan(): void
+    {
+        $w = $this->w;
+        $path = $this->linePath($w->court, $w->line2, '/artisans');
+        $r = $this->send('POST', $path, $w->officer, ['player_id' => $w->maker, 'contribution' => '  Illumination ']);
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'CourtArtisan');
+        $d = $this->json($r)['data'];
+        $this->assertSame("{$path}/{$d['artisan_id']}", str_replace('/api', '', $this->header($r, 'Location')));
+        $this->assertSame($w->maker, $d['player_id']);
+        $this->assertSame("{$w->tag} Maker", $d['persona']);
+        $this->assertFalse($d['is_legend']);
+        $this->assertSame('Illumination', $d['contribution']);
+        $row = $w->artisanRow($d['artisan_id']);
+        $this->assertSame((string) $w->line2, (string) $row['court_award_id']);
+        // The artisan shows on the line, whose version did not change.
+        $line = $this->json($this->call('GET', "/v2/courts/{$w->court}/lines", ['key' => ['key_type' => 'secret', 'scopes' => ['courts:read']], 'actor' => $w->officer]))['data'];
+        $mine = array_values(array_filter($line, fn (array $l): bool => $l['line_id'] === $w->line2))[0];
+        $this->assertSame([$d['artisan_id']], array_column($mine['artisans'], 'artisan_id'));
+        $this->assertSame('"rv-7"', $mine['etag']);
+        $this->assertSame(201, $this->send('POST', $path, $w->officer, ['player_id' => $w->legend])->status, 'a Legend may be credited');
+        $del = $this->send('DELETE', "{$path}/{$d['artisan_id']}", $w->officer);
+        $this->assertSame(204, $del->status, (string) $del->body);
+        $this->assertNull($w->artisanRow($d['artisan_id']));
+        $this->assertProblem($this->send('DELETE', "{$path}/{$d['artisan_id']}", $w->officer), 404, 'not_found');
+    }
+
+    public function testArtisanWritesRefuseBadInputWrongLinesCompleteCourtsAndOutsiders(): void
+    {
+        $w = $this->w;
+        $before = $w->snapshot();
+        $path = $this->linePath($w->court, $w->line1, '/artisans');
+        foreach ([['player_id' => 2147000000], ['player_id' => 0], ['contribution' => 'x'], ['player_id' => $w->maker, 'contribution' => str_repeat('a', 256)], ['player_id' => $w->maker, 'contribution' => 5]] as $body) {
+            $this->assertProblem($this->send('POST', $path, $w->officer, $body), 422, 'validation_failed');
+        }
+        $body = ['player_id' => $w->maker, 'contribution' => 'Binding'];
+        $this->assertProblem($this->send('POST', $this->linePath($w->done, $w->doneLine, '/artisans'), $w->officer, $body), 409, 'conflict');
+        $this->assertProblem($this->send('POST', $this->linePath($w->court, $w->farLine, '/artisans'), $w->officer, $body), 404, 'not_found');
+        $this->assertProblem($this->send('POST', $this->linePath($w->court, 2147000000, '/artisans'), $w->officer, $body), 404, 'not_found');
+        $this->assertProblem($this->send('POST', $path, $w->stranger, $body), 403, 'forbidden');
+        $this->assertProblem($this->send('POST', $path, $w->farOfficer, $body), 403, 'forbidden');
+        $this->assertProblem($this->send('POST', $this->linePath($w->far, $w->farLine, '/artisans'), $w->officer, $body), 403, 'forbidden');
+        // Deleting: an artisan of another line, of another court, of a complete court, and by an outsider.
+        $this->assertProblem($this->send('DELETE', $this->linePath($w->court, $w->line2, "/artisans/{$w->artisan1}"), $w->officer), 404, 'not_found');
+        $this->assertProblem($this->send('DELETE', $this->linePath($w->court, $w->line1, "/artisans/{$w->farArtisan}"), $w->officer), 404, 'not_found');
+        $this->assertProblem($this->send('DELETE', $this->linePath($w->court, $w->line1, "/artisans/{$w->doneArtisan}"), $w->officer), 404, 'not_found');
+        $this->assertProblem($this->send('DELETE', $this->linePath($w->court, $w->line1, '/artisans/2147000000'), $w->officer), 404, 'not_found');
+        $this->assertProblem($this->send('DELETE', $this->linePath($w->done, $w->doneLine, "/artisans/{$w->doneArtisan}"), $w->officer), 409, 'conflict');
+        $this->assertProblem($this->send('DELETE', $this->linePath($w->court, $w->line1, "/artisans/{$w->artisan1}"), $w->stranger), 403, 'forbidden');
+        $this->assertProblem($this->send('DELETE', $this->linePath($w->court, $w->line1, "/artisans/{$w->artisan1}"), $w->farOfficer), 403, 'forbidden');
+        $this->assertProblem($this->send('DELETE', $this->linePath($w->far, $w->farLine, "/artisans/{$w->farArtisan}"), $w->officer), 403, 'forbidden');
+        $this->assertSame($before, $w->snapshot());
+    }
+
+    public function testALineHoldsAtMostFiftyArtisans(): void
+    {
+        $w = $this->w;
+        for ($i = 1; $i < 50; $i++) { // line1 already has one
+            $this->fx->insert('court_award_artisan', ['court_award_id' => $w->line1, 'mundane_id' => $w->maker, 'contribution' => "c$i"]);
+        }
+        $this->assertProblem($this->send('POST', $this->linePath($w->court, $w->line1, '/artisans'), $w->officer, ['player_id' => $w->maker]), 409, 'conflict');
+        $this->assertCount(50, array_filter(array_column($this->json($this->call('GET', "/v2/courts/{$w->court}/lines", ['key' => ['key_type' => 'secret', 'scopes' => ['courts:read']], 'actor' => $w->officer]))['data'], 'artisans', 'line_id')[$w->line1]));
     }
 
     // ---- keys -------------------------------------------------------------------------------------------------------

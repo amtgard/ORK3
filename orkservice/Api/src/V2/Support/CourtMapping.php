@@ -81,13 +81,19 @@ final class CourtMapping
             'rec_reason' => self::text($a['RecReason']),
             'rec_monarchy_only' => (bool) $a['RecMonarchyOnly'],
             'rec_by_persona' => self::text($a['RecByPersona']),
-            'artisans' => array_map(static fn (array $r): array => [
-                'artisan_id' => (int) $r['CourtAwardArtisanId'],
-                'player_id' => self::id($r['MundaneId']),
-                'persona' => self::text($r['Persona']),
-                'is_legend' => (bool) $r['IsLegend'],
-                'contribution' => (string) $r['Contribution'],
-            ], $a['Artisans']),
+            'artisans' => array_map(self::mapArtisan(...), $a['Artisans']),
+        ];
+    }
+
+    /** One artisan row (`getCourtAwards` `Artisans`, or `ApiDataCourts::artisan_view`) as a CourtArtisan. */
+    public static function mapArtisan(array $r): array
+    {
+        return [
+            'artisan_id' => (int) $r['CourtAwardArtisanId'],
+            'player_id' => self::id($r['MundaneId']),
+            'persona' => self::text($r['Persona']),
+            'is_legend' => (bool) $r['IsLegend'],
+            'contribution' => (string) $r['Contribution'],
         ];
     }
 

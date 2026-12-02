@@ -540,6 +540,192 @@ class ApiDataCourts extends Ork3
     }
 
     // ---------------------------------------------------------------------------------------------------------
+    // Order, tracking and artisans (W-16.3)
+    // ---------------------------------------------------------------------------------------------------------
+
+    /** Most artisans one line can credit (the schema's `maxItems`). */
+    public const ARTISANS_MAX = 50;
+
+    /** Longest contribution text the column holds. */
+    public const CONTRIBUTION_MAX = 255;
+
+    /**
+     * `Court::reorderAwards`: the running order, lines and notes together, top to bottom. $entries is a list of
+     * `['type' => 'line'|'note', 'id' => int]`; the domain gives the listed entries positions 10, 20, 30 and so on in that order and
+     * leaves unlisted rows where they are. Every listed id must be a line or note of THIS court and none may repeat: a stray id is
+     * Status 4 and nothing moves (the domain would silently skip it). Lines already given never move (the domain skips them, as the
+     * website does). A complete court is Status 3.
+     *
+     * @param list<array{type:string,id:int}> $entries
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function reorder(int $court_id, array $entries): array
+    {
+        $court = $this->court_row($court_id);
+        if ($court === null) {
+            return self::fail(-1, 'Not found');
+        }
+        if ($court['status'] === 'complete') {
+            return self::complete();
+        }
+        $seen = [];
+        $order = [];
+        foreach ($entries as $e) {
+            $type = (string)($e['type'] ?? '');
+            $id = (int)($e['id'] ?? 0);
+            if (!in_array($type, ['line', 'note'], true) || $id <= 0) {
+                return self::fail(4, 'Each entry needs a type of line or note and an id.');
+            }
+            if (isset($seen[$type . $id])) {
+                return self::fail(4, 'An entry is listed twice.');
+            }
+            $seen[$type . $id] = true;
+            $order[] = $type === 'note' ? 'n' . $id : $id;
+        }
+        if ($order === []) {
+            return self::fail(4, 'The order is empty.');
+        }
+        $on = $this->ids_on_court($court_id);
+        foreach ($entries as $e) {
+            if (!in_array((int)$e['id'], $e['type'] === 'note' ? $on['notes'] : $on['lines'], true)) {
+                return self::fail(4, 'The order names a ' . $e['type'] . ' that is not on this court.');
+            }
+        }
+        (new Court())->reorderAwards($court_id, $order);
+        return self::ok($court_id);
+    }
+
+    /**
+     * Sets one tracking value by value (P3-39e), instead of the website's cycling toggle (`updateAwardTrackingStatus`, which computes
+     * `(n + 1) % 3` and so cannot be retried safely). $kind is `scroll` or `regalia` and $status 0 (not started), 1 (in progress) or 2
+     * (done). Does not bump the line's version, exactly like the website's toggle. True when the line exists and now holds the value,
+     * false for an unknown line, kind or status. The guards (complete court, wrong court) are `set_line_tracking`.
+     */
+    public function set_tracking_status(int $line_id, string $kind, int $status): bool
+    {
+        $column = ['scroll' => 'scroll_status', 'regalia' => 'regalia_status'][$kind] ?? null;
+        if ($column === null || $status < 0 || $status > 2 || $line_id <= 0) {
+            return false;
+        }
+        $this->db->Clear();
+        $this->db->lid = $line_id;
+        $this->db->st = $status;
+        $this->db->Execute('UPDATE ' . DB_PREFIX . 'court_award SET ' . $column . ' = :st WHERE court_award_id = :lid');
+        $this->db->Clear();
+        $this->db->lid = $line_id;
+        $rs = $this->db->DataSet('SELECT ' . $column . ' AS v FROM ' . DB_PREFIX . 'court_award WHERE court_award_id = :lid');
+        $this->assertOk($rs, 'set_tracking_status');
+        return (bool)($rs && $rs->Next() && (int)$rs->v === $status);
+    }
+
+    /**
+     * The guarded tracking write: the line must be on this court and the court not complete (Status 3); then `set_tracking_status`.
+     *
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function set_line_tracking(int $court_id, int $line_id, string $kind, int $status): array
+    {
+        if (!in_array($kind, ['scroll', 'regalia'], true) || $status < 0 || $status > 2) {
+            return self::fail(4, 'The kind must be scroll or regalia and the status 0, 1 or 2.');
+        }
+        $line = $this->line_row($court_id, $line_id);
+        if ($line === null) {
+            return self::fail(-1, 'Not found');
+        }
+        if ($line['court_status'] === 'complete') {
+            return self::complete();
+        }
+        if (!$this->set_tracking_status($line_id, $kind, $status)) {
+            return self::fail(3, 'The tracking status could not be set.');
+        }
+        return self::ok($line_id);
+    }
+
+    /**
+     * `Court::addArtisan`: credits a player on the line. The player must exist (Status 4), the court must not be complete (Status
+     * 3) and a line holds at most 50 artisans (Status 3). On success `Detail` is the new artisan id.
+     *
+     * @return array<string,mixed>
+     */
+    public function add_artisan(int $court_id, int $line_id, int $player_id, string $contribution): array
+    {
+        $line = $this->line_row($court_id, $line_id);
+        if ($line === null) {
+            return self::fail(-1, 'Not found');
+        }
+        if ($line['court_status'] === 'complete') {
+            return self::complete();
+        }
+        $contribution = trim($contribution);
+        if (mb_strlen($contribution) > self::CONTRIBUTION_MAX) {
+            return self::fail(4, 'The contribution is too long.');
+        }
+        if (!$this->player_exists($player_id)) {
+            return self::fail(4, 'There is no such artisan.');
+        }
+        if (count((new Court())->getArtisans($line_id)) >= self::ARTISANS_MAX) {
+            return self::fail(3, 'This line already credits the most artisans it can.');
+        }
+        $a = (new Court())->addArtisan($line_id, $player_id, $contribution);
+        $id = (int)($a['CourtAwardArtisanId'] ?? 0);
+        if ($id <= 0) {
+            return self::fail(4, 'The artisan could not be added.');
+        }
+        return self::ok($id);
+    }
+
+    /** One artisan of a line as the domain returns it (`CourtAwardArtisanId`, `MundaneId`, `Persona`, `Contribution`); null when it is not on the line. */
+    public function artisan_view(int $line_id, int $artisan_id): ?array
+    {
+        foreach ((new Court())->getArtisans($line_id) as $a) {
+            if ((int)$a['CourtAwardArtisanId'] === $artisan_id) {
+                return $a + ['IsLegend' => $this->is_legend((int)$a['MundaneId'])];
+            }
+        }
+        return null;
+    }
+
+    /**
+     * `Court::removeArtisan`. The artisan must be credited on THIS line of THIS court (else Status -1: an artisan of another line is
+     * not found, whatever the policy proved); a complete court is Status 3.
+     *
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function delete_artisan(int $court_id, int $line_id, int $artisan_id): array
+    {
+        $line = $this->line_row($court_id, $line_id);
+        if ($line === null || $this->artisan_view($line_id, $artisan_id) === null) {
+            return self::fail(-1, 'Not found');
+        }
+        if ($line['court_status'] === 'complete') {
+            return self::complete();
+        }
+        (new Court())->removeArtisan($artisan_id);
+        return self::ok($artisan_id);
+    }
+
+    /** The ids of every line and note on the court. @return array{lines:list<int>,notes:list<int>} */
+    private function ids_on_court(int $court_id): array
+    {
+        $out = ['lines' => [], 'notes' => []];
+        foreach (['lines' => ['court_award', 'court_award_id'], 'notes' => ['court_note', 'court_note_id']] as $key => [$table, $pk]) {
+            $this->db->Clear();
+            $this->db->cid = $court_id;
+            $rs = $this->db->DataSet('SELECT ' . $pk . ' AS id FROM ' . DB_PREFIX . $table . ' WHERE court_id = :cid');
+            $this->assertOk($rs, 'ids_on_court');
+            while ($rs && $rs->Next()) {
+                $out[$key][] = (int)$rs->id;
+            }
+        }
+        return $out;
+    }
+
+    private function is_legend(int $player_id): bool
+    {
+        return \Legend::isLegend($player_id);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------
     // Shared
     // ---------------------------------------------------------------------------------------------------------
 

@@ -54,6 +54,15 @@ final class CourtLinesWriteResource
         'court' => ['fact' => 'court_line', 'id' => 'path.line_id', 'field' => 'court_id', 'parent' => 'path.court_id'],
     ];
 
+    /**
+     * The artisan's own court, proved to be the path court. That the artisan is credited on the PATH LINE is checked again by
+     * `ApiDataCourts::delete_artisan` (an artisan of another line is 404), against the same `line_id` the artisan fact carries (P3-05).
+     */
+    private const ARTISAN_POLICY = [
+        'name' => 'court.manage',
+        'court' => ['fact' => 'court_artisan', 'id' => 'path.artisan_id', 'field' => 'court_id', 'parent' => 'path.court_id'],
+    ];
+
     #[OA\Post(
         path: '/v2/courts/{court_id}/lines',
         operationId: 'createCourtLine',
@@ -248,6 +257,149 @@ final class CourtLinesWriteResource
         $line = CourtReadBack::line($ctx, $courtId, $lineId);
 
         return Result::ok($line, 'CourtLine', Subject::none())->withEtag($line['etag']);
+    }
+
+    #[OA\Put(
+        path: '/v2/courts/{court_id}/lines/order',
+        operationId: 'reorderCourtLines',
+        summary: 'Reorder the agenda of a court',
+        description: 'Sets the running order of the court, lines and notes together, and returns the court. List the entries top to bottom; they take the '
+            . 'positions 10, 20, 30 and so on in that order, and an entry you leave out keeps its place, so list every line and note you want ordered. '
+            . 'Every entry must be a line or note of this court and none may repeat (422, and nothing moves). A line that was already given never '
+            . 'moves. There is no If-Match: the last order sent wins. A complete court cannot be reordered (409). Allowed for whoever manages courts '
+            . 'there; anyone else gets 403 and an unknown court 404.',
+        security: [['orkKey' => [], 'bearer' => []]],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/CourtId')],
+        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/CourtLineOrderInput')),
+        responses: [
+            new OA\Response(response: 200, description: 'The court with its agenda in the new order.', content: new OA\JsonContent(ref: '#/components/schemas/CourtEnvelope')),
+            new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
+            new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
+            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
+            new OA\Response(response: 409, ref: '#/components/responses/Problem409'),
+            new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
+            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+        ],
+        x: ['ork-scope' => 'courts:write', 'ork-policy' => self::COURT_POLICY, 'ork-cost' => 1, 'ork-replaces' => ['Court/ReorderAwards']]
+    )]
+    public function reorderCourtLines(Request $request, Context $ctx): Result
+    {
+        $courtId = $request->params['court_id'];
+        $entries = [];
+        foreach ($request->input['body']['order'] as $e) {
+            $entries[] = ['type' => (string) $e['type'], 'id' => (int) $e['id']];
+        }
+        DomainResult::flat($ctx->domain(\ApiDataCourts::class)->reorder($courtId, $entries))->orThrow();
+
+        return Result::ok(CourtReadBack::court($ctx, $courtId), 'Court', Subject::none());
+    }
+
+    #[OA\Put(
+        path: '/v2/courts/{court_id}/lines/{line_id}/tracking/{kind}',
+        operationId: 'setCourtLineTracking',
+        summary: 'Set the scroll or regalia tracking of a line',
+        description: 'Sets how far the scroll (`kind` = `scroll`) or the regalia (`kind` = `regalia`) for a line has got: 0 not started, 1 in progress, '
+            . '2 done. The value is set exactly as sent, which replaces the website\'s cycling button: a retry cannot move it on a second step. It does '
+            . 'not change the line\'s version. A complete court cannot be changed (409). Allowed for whoever manages courts there; anyone else gets 403, '
+            . 'and an unknown court, or a line that is not on this court, 404.',
+        security: [['orkKey' => [], 'bearer' => []]],
+        parameters: [
+            new OA\Parameter(ref: '#/components/parameters/CourtId'),
+            new OA\Parameter(ref: '#/components/parameters/LineId'),
+            new OA\Parameter(ref: '#/components/parameters/Kind'),
+        ],
+        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/CourtLineTrackingInput')),
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'The line as it now stands.',
+                headers: [new OA\Header(header: 'ETag', description: 'The line\'s version (unchanged by tracking).', schema: new OA\Schema(type: 'string'))],
+                content: new OA\JsonContent(ref: '#/components/schemas/CourtLineEnvelope')
+            ),
+            new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
+            new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
+            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
+            new OA\Response(response: 409, ref: '#/components/responses/Problem409'),
+            new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
+            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+        ],
+        x: ['ork-scope' => 'courts:write', 'ork-policy' => self::LINE_POLICY, 'ork-cost' => 1, 'ork-replaces' => ['Court/UpdateAwardTrackingStatus']]
+    )]
+    public function setCourtLineTracking(Request $request, Context $ctx): Result
+    {
+        $courtId = $request->params['court_id'];
+        $lineId = $request->params['line_id'];
+        DomainResult::flat($ctx->domain(\ApiDataCourts::class)->set_line_tracking($courtId, $lineId, (string) $request->params['kind'], (int) $request->input['body']['status']))->orThrow();
+        $line = CourtReadBack::line($ctx, $courtId, $lineId);
+
+        return Result::ok($line, 'CourtLine', Subject::none())->withEtag($line['etag']);
+    }
+
+    #[OA\Post(
+        path: '/v2/courts/{court_id}/lines/{line_id}/artisans',
+        operationId: 'createCourtLineArtisan',
+        summary: 'Credit an artisan on a court line',
+        description: 'Credits a player on the line, with what they contributed, and returns the artisan. The player must exist (422), a line credits at '
+            . 'most 50 artisans and a complete court cannot be changed (409). The same player may be credited more than once. Crediting an artisan does '
+            . 'not change the line\'s version, and there is no If-Match. Allowed for whoever manages courts there; anyone else gets 403, and an unknown '
+            . 'court, or a line that is not on this court, 404.',
+        security: [['orkKey' => [], 'bearer' => []]],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/CourtId'), new OA\Parameter(ref: '#/components/parameters/LineId')],
+        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/CourtArtisanInput')),
+        responses: [
+            new OA\Response(
+                response: 201,
+                description: 'The artisan was credited.',
+                headers: [new OA\Header(header: 'Location', description: 'Path of the new artisan.', schema: new OA\Schema(type: 'string'))],
+                content: new OA\JsonContent(ref: '#/components/schemas/CourtArtisanEnvelope')
+            ),
+            new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
+            new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
+            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
+            new OA\Response(response: 409, ref: '#/components/responses/Problem409'),
+            new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
+            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+        ],
+        x: ['ork-scope' => 'courts:write', 'ork-policy' => self::LINE_POLICY, 'ork-cost' => 1, 'ork-replaces' => ['Court/AddArtisan']]
+    )]
+    public function createCourtLineArtisan(Request $request, Context $ctx): Result
+    {
+        $courtId = $request->params['court_id'];
+        $lineId = $request->params['line_id'];
+        $in = $request->input['body'];
+        $data = $ctx->domain(\ApiDataCourts::class);
+        $id = (int) DomainResult::flat($data->add_artisan($courtId, $lineId, (int) $in['player_id'], (string) ($in['contribution'] ?? '')))->orThrow()->detail();
+        $a = $data->artisan_view($lineId, $id);
+        if ($a === null) {
+            throw new Problem(404, ErrorCodes::NOT_FOUND, 'Artisan not found');
+        }
+
+        return Result::created(CourtMapping::mapArtisan($a), 'CourtArtisan', "/api/v2/courts/$courtId/lines/$lineId/artisans/$id", Subject::none());
+    }
+
+    #[OA\Delete(
+        path: '/v2/courts/{court_id}/lines/{line_id}/artisans/{artisan_id}',
+        operationId: 'deleteCourtLineArtisan',
+        summary: 'Remove an artisan credit from a court line',
+        description: 'Removes one artisan credit from the line. A complete court cannot be changed (409). Allowed for whoever manages courts there; anyone '
+            . 'else gets 403, and an unknown court, a line that is not on this court, or an artisan credited on another line, 404.',
+        security: [['orkKey' => [], 'bearer' => []]],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/CourtId'), new OA\Parameter(ref: '#/components/parameters/LineId'), new OA\Parameter(ref: '#/components/parameters/ArtisanId')],
+        responses: [
+            new OA\Response(response: 204, description: 'The artisan credit was removed.'),
+            new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
+            new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
+            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
+            new OA\Response(response: 409, ref: '#/components/responses/Problem409'),
+            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+        ],
+        x: ['ork-scope' => 'courts:write', 'ork-policy' => self::ARTISAN_POLICY, 'ork-cost' => 1, 'ork-replaces' => ['Court/RemoveArtisan']]
+    )]
+    public function deleteCourtLineArtisan(Request $request, Context $ctx): Result
+    {
+        DomainResult::flat($ctx->domain(\ApiDataCourts::class)->delete_artisan($request->params['court_id'], $request->params['line_id'], $request->params['artisan_id']))->orThrow();
+
+        return Result::noContent();
     }
 
     /**
