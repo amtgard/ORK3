@@ -28,7 +28,7 @@ use Ork\Api\V2\Support\PlayerWriteGuard;
  * player's credentials need authority covering each of their grants (I-2, PlayerWriteGuard::refuseUncoveredGrants);
  * a Legend refusal carries its reason (M-5); invisible-only usernames are 422 (M-7); a failed session purge is 500 (M-3).
  *
- * Domain calls (P3-06): UpdatePlayer through ApiDataPlayers::update_credentials (flat standard; 3 with `Field` for a
+ * Domain calls (P3-06): UpdatePlayer and the session purge through ApiDataPlayers::change_credentials (flat standard; 3 with `Field` for a
  * taken username -> 409); SaveOwnEmail through ApiDataPlayers::save_own_email (flat standard); SaveDietaryPreferences
  * (returns true) through ApiDataPlayers::save_dietary (flat standard); DestroySessionsForUser (flat standard, ignored
  * beyond the call: the change already happened).
@@ -120,18 +120,13 @@ final class PlayerAccountWriteResource
             throw self::invalid('password', 'required', 'A new username needs a new password: the stored password is keyed on the username.');
         }
 
-        $r = $ctx->domain(\ApiDataPlayers::class)->update_credentials($ctx->token(), $ctx->actorId(), $playerId, $username, $password);
+        // The credential write and its session purge are one ApiData method (wave 3A review, minor 3).
+        $r = $ctx->domain(\ApiDataPlayers::class)->change_credentials($ctx->token(), $ctx->actorId(), $playerId, $username, $password);
         PlayerWriteGuard::throwFieldError($r, ['UserName' => 'username']);
         PlayerWriteGuard::throwForbiddenWithReason($r);
         DomainResult::flat($r)->orThrow();
-
-        // M-3: the session purge is part of the change; if it fails the caller must not read success.
-        if ($self) {
-            $ended = DomainResult::flat($ctx->domain(\Authorization::class)->DestroySessionsForUser(['Token' => $ctx->token(), 'KeepCurrent' => true]))->isOk();
-        } else {
-            $ended = $ctx->domain(\ApiDataPlayers::class)->end_all_sessions($playerId) !== null;
-        }
-        if (!$ended) {
+        if (($r['SessionsEnded'] ?? false) !== true) {
+            // M-3: the purge is part of the change; if it failed the caller must not read success.
             throw new Problem(500, ErrorCodes::INTERNAL_ERROR, 'sessions not ended', 'The credentials were changed but the other sessions could not be ended; sign out everywhere and try again.');
         }
         if ($bucket !== null) {

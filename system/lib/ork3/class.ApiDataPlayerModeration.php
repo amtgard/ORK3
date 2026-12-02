@@ -92,8 +92,8 @@ class ApiDataPlayerModeration extends Ork3
     }
 
     /**
-     * The CANONICAL "is the target's authority covered by the actor" check (orchestrator rulings on W-02; W-01's
-     * `ApiDataPlayers::authority_covered` is to be consolidated onto this one). Moderation of ANOTHER player
+     * The CANONICAL "is the target's authority covered by the actor" check (orchestrator rulings on W-02; the only
+     * implementation: W-01's credential, email and officer-field writes call it too). Moderation of ANOTHER player
      * (suspension, ban, restriction, deactivation) is refused (403) when the target holds org authority beyond the
      * actor's, so a kingdom officer cannot suspend a global admin and lock them out of the ORK, nor a park officer retire
      * their own Monarch. Stricter than the website.
