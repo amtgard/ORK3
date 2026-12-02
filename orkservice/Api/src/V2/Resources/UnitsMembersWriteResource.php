@@ -24,8 +24,9 @@ use Ork\Api\V2\Support\UnitWriteSupport;
  * The three domain methods map onto two routes. All answer a FLAT standard status (0 ok, 4 -> 422, 5 -> 403), so they go
  * through DomainResult::flat()->orThrow(); AddMember's Success($unit_mundane_id) carries the id in Detail. Keys sent (P3-12):
  *   AddMember     Token, UnitId, MundaneId, Role, Title, Active (always 'Active')
- *   SetMember     Token, UnitMundaneId, Role, Title, Active (always the membership's current state: the domain overwrites
- *                 all three, so a PATCH reads the row and sends the merged values)
+ *   SetMember     Token, UnitMundaneId, Role, Title, Active (always the membership's resulting state: the domain overwrites
+ *                 all three, so a PATCH reads the row and sends the merged values). The PATCH is one call,
+ *                 ApiDataUnits::update_member, which runs RetireMember (when `active: false`) and SetMember in one transaction.
  *   RetireMember  Token, UnitMundaneId, UnitId   (PATCH {active: false}; also strips the member's unit grant, which SetMember does not)
  *   RemoveMember  Token, UnitMundaneId, UnitId   (a hard delete of the roster row)
  * Both go through ApiDataUnits::retire_member / remove_member, which also delete every remaining unit grant of the player on
@@ -183,24 +184,18 @@ final class UnitsMembersWriteResource
             throw new Problem(409, ErrorCodes::CONFLICT, 'Conflict', 'The membership is retired; add the player again with POST to give them a role and title.');
         }
 
-        $domain = $ctx->domain(\Unit::class);
-        if (array_key_exists('active', $in) && $state === 'Active') {
-            // First, so a refusal (a Legend's membership stays) leaves the role and title untouched too.
-            DomainResult::flat($data->retire_member(
-                ['Token' => $ctx->token(), 'UnitMundaneId' => $memberId, 'UnitId' => $unitId],
-                $unitId,
-                (int) $row['mundane_id']
-            ))->orThrow();
-            $state = 'Retired';
+        // One domain unit of work (retire first, then role and title; a refusal of either leaves both untouched).
+        $changes = [];
+        if (array_key_exists('active', $in)) {
+            $changes['retire'] = true;
         }
-        if ($edits) {
-            DomainResult::flat($domain->SetMember([
-                'Token' => $ctx->token(),
-                'UnitMundaneId' => $memberId,
-                'Role' => (string) ($in['role'] ?? $row['role']),
-                'Title' => array_key_exists('title', $in) ? (string) ($in['title'] ?? '') : (string) $row['title'],
-                'Active' => $state,
-            ]))->orThrow();
+        foreach (['role', 'title'] as $field) {
+            if (array_key_exists($field, $in)) {
+                $changes[$field] = $in[$field];
+            }
+        }
+        if ($changes !== []) {
+            DomainResult::flat($data->update_member($row, $changes, $ctx->token()))->orThrow();
         }
 
         return Result::ok($this->member($ctx, $memberId), 'UnitMember', Subject::player((int) $row['mundane_id']));
