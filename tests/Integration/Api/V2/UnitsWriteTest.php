@@ -656,29 +656,36 @@ final class UnitsWriteTest extends ApiTestCase
         $this->assertSame(200, $this->send('PATCH', "/v2/units/$u", $this->w->member, ['url' => 'https://example.org/new']) ->status);
     }
 
-    public function testHandingAUnitToAnOutsiderAddsThemToTheRoster(): void
+    public function testTheNewOwnerMustBeAnActiveMemberAndGoodStanding(): void
     {
         $u = $this->w->unit;
-        $newcomer = $this->w->person('NewOwner');
-        $this->assertSame(204, $this->send('PUT', "/v2/units/$u/owner", $this->w->manager, ['player_id' => $newcomer])->status);
-        $this->assertSame(1, $this->unitGrants($u, $newcomer));
-        $row = $this->w->row('SELECT role, active FROM ' . DB_PREFIX . 'unit_mundane WHERE unit_id = ? AND mundane_id = ?', [$u, $newcomer]);
-        $this->assertSame(['role' => 'member', 'active' => 'Active'], $row);
-        // handing it to oneself changes nothing
-        $this->assertSame(204, $this->send('PUT', "/v2/units/$u/owner", $newcomer, ['player_id' => $newcomer])->status);
-        $this->assertSame(1, $this->unitGrants($u, $newcomer));
-    }
-
-    public function testSetUnitOwnerRefusesAnUnknownPlayerALegendAndOutsiders(): void
-    {
-        $u = $this->w->unit;
-        foreach ([999999999, $this->w->legend] as $target) {
+        $bad = [];
+        $bad['outsider'] = $this->w->person('NotOnRoster');
+        $bad['retired'] = $this->w->person('RetiredOnRoster');
+        $this->w->addMember($u, $bad['retired'], 'member', '', 'Retired');
+        foreach (['banned' => ['penalty_box' => 1], 'suspended' => ['suspended' => 1], 'legend' => ['is_legend' => 1]] as $k => $set) {
+            $bad[$k] = $this->w->person("Std$k");
+            $this->w->addMember($u, $bad[$k], 'member');
+            $this->w->fx->updatePlayer($bad[$k], $set);
+        }
+        foreach ($bad as $label => $target) {
             $r = $this->send('PUT', "/v2/units/$u/owner", $this->w->manager, ['player_id' => $target]);
             $this->assertProblem($r, 422, 'validation_failed');
-            $this->assertContains('body.player_id', array_column($this->json($r)['errors'], 'field'));
+            $this->assertContains('body.player_id', array_column($this->json($r)['errors'], 'field'), $label);
+            $this->assertSame(0, $this->unitGrants($u, $target), "$label was granted nothing");
         }
-        $this->assertSame(0, $this->unitGrants($u, $this->w->legend));
-        $this->assertSame(1, $this->unitGrants($u, $this->w->manager), 'a refused transfer leaves the manager in place');
+        $this->assertSame(1, $this->unitGrants($u, $this->w->manager), 'a refused handover leaves the manager in place');
+        // a member in good standing is accepted; handing the unit to oneself changes nothing
+        $this->assertSame(204, $this->send('PUT', "/v2/units/$u/owner", $this->w->manager, ['player_id' => $this->w->manager])->status);
+        $this->assertSame(1, $this->unitGrants($u, $this->w->manager));
+    }
+
+    public function testSetUnitOwnerRefusesAnUnknownPlayerAndOutsiders(): void
+    {
+        $u = $this->w->unit;
+        $r = $this->send('PUT', "/v2/units/$u/owner", $this->w->manager, ['player_id' => 999999999]);
+        $this->assertProblem($r, 422, 'validation_failed');
+        $this->assertContains('body.player_id', array_column($this->json($r)['errors'], 'field'));
         // the domain's officer branch (authority over the actor's own park) is not reachable: the policy is the gate
         foreach ([$this->w->officer, $this->w->stranger, $this->w->far, $this->w->member] as $who) {
             $this->assertProblem($this->send('PUT', "/v2/units/$u/owner", $who, ['player_id' => $who]), 403, 'forbidden');
@@ -698,11 +705,12 @@ final class UnitsWriteTest extends ApiTestCase
         $this->assertSame($this->w->manager, (int) $write[0]['actor_mundane_id']);
     }
 
-    /** A second unit the manager also manages, with one member of its own. @return array{0:int,1:int} unit id, member id */
+    /** A second unit the manager also manages (and sits on the roster of), with one member of its own. @return array{0:int,1:int} unit id, member id */
     private function secondUnit(string $label): array
     {
         $b = $this->w->unit("{$this->w->tag} $label");
         $this->w->grantUnit($this->w->manager, $b);
+        $this->w->addMember($b, $this->w->manager, 'lord', 'Founder'); // a creator is always on the roster of a unit they manage
         $own = $this->w->person("Own$label");
         $this->w->addMember($b, $own, 'member');
         return [$b, $own];
@@ -725,7 +733,9 @@ final class UnitsWriteTest extends ApiTestCase
         $this->assertSame(['from_unit_id' => $a, 'into_unit_id' => $b, 'members_moved' => 2], $this->json($r)['data']);
         $this->assertMatchesSchema($r, 'UnitMerge');
         $this->assertSame([], $this->w->unitRow($a), 'the merged unit is deleted');
-        $this->assertSame(3, $this->w->count('unit_mundane', 'unit_id = ?', [$b]), 'its roster moved over');
+        $this->assertSame(3, $this->w->count('unit_mundane', 'unit_id = ?', [$b]), 'its roster moved over; the manager on both rosters is kept once');
+        $this->assertSame(1, $this->w->count('unit_mundane', 'unit_id = ? AND mundane_id = ?', [$b, $this->w->manager]));
+        $this->assertSame(1, $this->unitGrants($b, $this->w->manager), 'a manager of both units ends with one grant');
         $this->assertSame(0, $this->w->count('unit_mundane', 'unit_id = ?', [$a]));
         $this->assertSame($this->w->manager, (int) $this->w->audit('Unit::MergeUnits', 'Unit', $a)['by_whom_id']);
         // A retry with the same key finds the merged unit gone: the policy runs before the idempotency store, so the answer is
@@ -761,16 +771,126 @@ final class UnitsWriteTest extends ApiTestCase
         $this->assertSame(1, $this->w->count('unit', 'unit_id = ?', [$a]));
     }
 
-    public function testMergeWithAPlayerOnBothRostersIs409AndRollsNothing(): void
+    public function testPlayersOnBothRostersAreResolvedIntoTheDestination(): void
     {
         $a = $this->w->unit;
         [$b] = $this->secondUnit('MergeShared');
-        $this->w->addMember($b, $this->w->member, 'member', 'Also here');
+        // $member is Active in the source and Retired in the destination: the kept row becomes Active
+        $retiredHere = $this->w->addMember($b, $this->w->member, 'captain', 'Kept title', 'Retired');
         $r = $this->send('POST', "/v2/units/$a/merges", $this->w->manager, ['into_unit_id' => $b], null, $this->idem());
-        $this->assertProblem($r, 409, 'conflict');
-        $this->assertSame(1, $this->w->count('unit', 'unit_id = ?', [$a]));
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame([], $this->w->unitRow($a));
+        $this->assertSame(3, $this->w->count('unit_mundane', 'unit_id = ?', [$b]));
+        $row = $this->memberRow($retiredHere);
+        $this->assertSame(['Active', 'captain', 'Kept title'], [$row['active'], $row['role'], $row['title']], 'the destination row is kept and revived');
+        $this->assertSame(1, $this->w->count('unit_mundane', 'unit_id = ? AND mundane_id = ?', [$b, $this->w->member]));
+        $this->assertSame(1, $this->unitGrants($b, $this->w->manager));
+    }
+
+    public function testAPlayerWhoCreatedTwoUnitsThroughTheApiCanMergeThem(): void
+    {
+        $who = $this->w->stranger;
+        $a = $this->created($this->send('POST', '/v2/units', $who, $this->newUnit(['name' => "{$this->w->tag} CreatedA"])));
+        $b = $this->created($this->send('POST', '/v2/units', $who, $this->newUnit(['name' => "{$this->w->tag} CreatedB"])));
+        $r = $this->send('POST', "/v2/units/$a/merges", $who, ['into_unit_id' => $b], null, $this->idem());
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame([], $this->w->unitRow($a));
+        $this->assertSame(1, $this->w->count('unit_mundane', 'unit_id = ? AND mundane_id = ? AND active = ?', [$b, $who, 'Active']));
+        $this->assertSame(1, $this->unitGrants($b, $who), 'one grant, not two');
+        $this->assertSame(200, $this->send('PATCH', "/v2/units/$b", $who, ['url' => 'https://example.org/merged'])->status);
+    }
+
+    public function testMergeNeedsTheSameTypeAndAnActiveDestination(): void
+    {
+        $a = $this->w->unit; // household
+        $co = $this->w->unit("{$this->w->tag} CoDest", 'Company');
+        $this->w->grantUnit($this->w->manager, $co);
+        $this->assertProblem($this->send('POST', "/v2/units/$a/merges", $this->w->manager, ['into_unit_id' => $co], null, $this->idem()), 409, 'conflict');
+        [$b] = $this->secondUnit('MergeRetired');
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . "unit SET active = 'Retired' WHERE unit_id = ?")->execute([$b]);
+        $this->assertProblem($this->send('POST', "/v2/units/$a/merges", $this->w->manager, ['into_unit_id' => $b], null, $this->idem()), 409, 'conflict');
+        $this->assertSame(2, $this->w->count('unit', 'unit_id IN (?, ?)', [$a, $b]));
         $this->assertSame(2, $this->w->count('unit_mundane', 'unit_id = ?', [$a]));
-        $this->assertSame(2, $this->w->count('unit_mundane', 'unit_id = ?', [$b]));
+    }
+
+    public function testAMergeThatFailsInTheDomainRollsTheRosterResolutionBack(): void
+    {
+        $a = $this->w->unit;
+        [$b] = $this->secondUnit('MergeRollback');
+        // an actor who manages neither unit passes no policy, so drive the wrapper directly: the domain refuses and nothing changes
+        $this->w->fx->updatePlayer($this->w->stranger, ['company_id' => 0]);
+        $retiredHere = $this->w->addMember($b, $this->w->member, 'member', '', 'Retired');
+        $token = $this->sessions->seedSession($this->w->stranger);
+        $r = (new ApiDataUnits())->merge_units($a, $b, $token);
+        $this->assertNotSame(0, (int) $r['Status']);
+        $this->assertSame(2, $this->w->count('unit_mundane', 'unit_id = ?', [$a]), 'the source roster is intact');
+        $this->assertSame('Retired', $this->memberRow($retiredHere)['active'], 'the destination row was not revived');
+        $this->assertSame(1, $this->w->count('unit', 'unit_id = ?', [$a]));
+    }
+
+    // ---- fix round 1: grants, retired units ---------------------------------------------------------------------
+
+    public function testRetiringOrRemovingAMemberStripsEveryUnitGrant(): void
+    {
+        $u = $this->w->unit;
+        $co = $this->w->person('CoManager');
+        $this->w->grantUnit($co, $u);
+        $this->w->addMember($u, $co, 'lord');
+        // two duplicate grant rows, as a merge leaves behind
+        $dup = $this->w->person('DupGrants');
+        $retire = $this->w->addMember($u, $dup, 'member');
+        $this->w->grantUnit($dup, $u);
+        $this->w->grantUnit($dup, $u);
+        $this->assertSame(200, $this->send('PATCH', "/v2/units/$u", $dup, ['url' => 'https://example.org/dup'])->status, 'the duplicate holder manages the unit');
+        $r = $this->send('PATCH', "/v2/units/$u/members/$retire", $co, ['active' => false]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame(0, $this->unitGrants($u, $dup), 'no grant row survives retirement');
+        $this->assertProblem($this->send('PATCH', "/v2/units/$u", $dup, ['url' => 'https://example.org/after']), 403, 'forbidden');
+        $this->assertSame('https://example.org/dup', $this->w->unitRow($u)['url']);
+        // the same for a removal
+        $gone = $this->w->person('DupRemoved');
+        $row = $this->w->addMember($u, $gone, 'member');
+        $this->w->grantUnit($gone, $u);
+        $this->w->grantUnit($gone, $u);
+        $this->assertSame(204, $this->send('DELETE', "/v2/units/$u/members/$row", $co)->status);
+        $this->assertSame(0, $this->unitGrants($u, $gone));
+        $this->assertProblem($this->send('PATCH', "/v2/units/$u", $gone, ['url' => 'https://example.org/after']), 403, 'forbidden');
+    }
+
+    public function testAMergedManagerOfBothUnitsLosesTheGrantWhenRetired(): void
+    {
+        $a = $this->w->unit;
+        [$b] = $this->secondUnit('MergeThenRetire');
+        $co = $this->w->person('CoMgrB');
+        $this->w->grantUnit($co, $b);
+        $this->w->addMember($b, $co, 'lord');
+        $this->assertSame(200, $this->send('POST', "/v2/units/$a/merges", $this->w->manager, ['into_unit_id' => $b], null, $this->idem())->status);
+        $row = (int) $this->w->row('SELECT unit_mundane_id FROM ' . DB_PREFIX . 'unit_mundane WHERE unit_id = ? AND mundane_id = ?', [$b, $this->w->manager])['unit_mundane_id'];
+        $this->assertSame(200, $this->send('PATCH', "/v2/units/$b/members/$row", $co, ['active' => false])->status);
+        $this->assertSame(0, $this->unitGrants($b, $this->w->manager));
+        $this->assertProblem($this->send('PATCH', "/v2/units/$b", $this->w->manager, ['url' => 'https://example.org/x']), 403, 'forbidden');
+    }
+
+    public function testARetiredUnitRefusesWritesButCanBeRestored(): void
+    {
+        $u = $this->w->unit;
+        $target = $this->w->unitMemberMember;
+        $p = $this->w->person('RetiredJoin');
+        $this->assertSame(200, $this->send('PUT', "/v2/units/$u/retirement", $this->w->manager)->status);
+        $this->assertProblem($this->send('PATCH', "/v2/units/$u", $this->w->manager, ['name' => "{$this->w->tag} Nope"]), 409, 'conflict');
+        $this->assertProblem($this->send('PUT', "/v2/units/$u/type", $this->w->manager, ['type' => 'company']), 409, 'conflict');
+        $this->assertProblem($this->send('PUT', "/v2/units/$u/owner", $this->w->manager, ['player_id' => $this->w->member]), 409, 'conflict');
+        $this->assertProblem($this->send('POST', "/v2/units/$u/members", $this->w->manager, ['player_id' => $p, 'role' => 'member']), 409, 'conflict');
+        $this->assertProblem($this->send('PATCH', "/v2/units/$u/members/$target", $this->w->manager, ['title' => 'Nope']), 409, 'conflict');
+        $this->assertProblem($this->send('DELETE', "/v2/units/$u/members/$target", $this->w->manager), 409, 'conflict');
+        $row = $this->w->unitRow($u);
+        $this->assertSame(["{$this->w->tag} House", 'Household'], [$row['name'], $row['type']]);
+        $this->assertSame(0, $this->w->count('unit_mundane', 'unit_id = ? AND mundane_id = ?', [$u, $p]));
+        $this->assertSame('Squire', $this->memberRow($target)['title']);
+        $this->assertSame(1, $this->unitGrants($u, $this->w->manager));
+        // restoring still works, and then writes do too
+        $this->assertSame(204, $this->send('DELETE', "/v2/units/$u/retirement", $this->w->officer)->status);
+        $this->assertSame(200, $this->send('PATCH', "/v2/units/$u", $this->w->manager, ['name' => "{$this->w->tag} Back"])->status);
     }
 
     public function testAnActingKeyMergesAsItsOwner(): void

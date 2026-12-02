@@ -14,6 +14,7 @@ use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\ParkWriteSupport;
 use Ork\Api\V2\Support\UnitMapping;
+use Ork\Api\V2\Support\UnitWriteSupport;
 
 /**
  * Units family, write side, part 2 (catalog section 6; Phase 3 W-09.2, P3-31b): add, change, retire and remove a
@@ -27,6 +28,8 @@ use Ork\Api\V2\Support\UnitMapping;
  *                 all three, so a PATCH reads the row and sends the merged values)
  *   RetireMember  Token, UnitMundaneId, UnitId   (PATCH {active: false}; also strips the member's unit grant, which SetMember does not)
  *   RemoveMember  Token, UnitMundaneId, UnitId   (a hard delete of the roster row)
+ * Both go through ApiDataUnits::retire_member / remove_member, which also delete every remaining unit grant of the player on
+ * the unit (the domain deletes only the first, and a merge can leave a player with two).
  * The `unit_member` fact with a parent proves the member id belongs to the path unit (P3-13): the domain authorizes
  * SetMember and RetireMember on the row's real unit, never the path's.
  */
@@ -47,7 +50,7 @@ final class UnitsMembersWriteResource
         description: 'Adds a player to the unit\'s roster with a role and an optional title and returns the membership as the member list shows it. '
             . 'A player who left the unit earlier is taken back (their old membership is revived with the new role and title). The player must '
             . 'exist and must not be a Legend (422 naming `body.player_id`); a player who is already an active member is 409. Adding a member does '
-            . 'not make them a manager. Needs manager authority over the unit.',
+            . 'not make them a manager. A retired unit is 409. Needs manager authority over the unit; members cannot add themselves or leave through the API yet.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/UnitId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/UnitMemberInput')),
@@ -70,6 +73,7 @@ final class UnitsMembersWriteResource
     public function create(Request $request, Context $ctx): Result
     {
         $unitId = $request->params['unit_id'];
+        UnitWriteSupport::requireActive($ctx, $unitId);
         $in = $request->input['body'];
         $playerId = (int) $in['player_id'];
         $player = $ctx->playerScope($playerId);
@@ -108,7 +112,7 @@ final class UnitsMembersWriteResource
         description: 'Deletes the roster row of the membership (a hard delete, so the player\'s time in the unit leaves no history; to keep it, retire the member '
             . 'with `PATCH` and `active: false`) and removes the player\'s manager grant on the unit. Removing the last manager leaves the unit with none, '
             . 'which lets a remaining leader claim it. A Legend\'s membership cannot be removed (403). A membership that belongs to another unit is 404. '
-            . 'Needs manager authority over the unit.',
+            . 'Needs manager authority over the unit; a member cannot leave a unit through the API yet. A retired unit is 409.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/UnitId'), new OA\Parameter(ref: '#/components/parameters/UnitMemberId')],
         responses: [
@@ -122,11 +126,19 @@ final class UnitsMembersWriteResource
     )]
     public function delete(Request $request, Context $ctx): Result
     {
-        DomainResult::flat($ctx->domain(\Unit::class)->RemoveMember([
-            'Token' => $ctx->token(),
-            'UnitMundaneId' => $request->params['unit_member_id'],
-            'UnitId' => $request->params['unit_id'],
-        ]))->orThrow();
+        $unitId = $request->params['unit_id'];
+        $memberId = $request->params['unit_member_id'];
+        UnitWriteSupport::requireActive($ctx, $unitId);
+        $data = $ctx->domain(\ApiDataUnits::class);
+        $row = $data->member_row($memberId);
+        if ($row === null || (int) $row['unit_id'] !== $unitId) {
+            throw new Problem(404, ErrorCodes::NOT_FOUND, 'Unit member not found');
+        }
+        DomainResult::flat($data->remove_member(
+            ['Token' => $ctx->token(), 'UnitMundaneId' => $memberId, 'UnitId' => $unitId],
+            $unitId,
+            (int) $row['mundane_id']
+        ))->orThrow();
 
         return Result::noContent();
     }
@@ -138,7 +150,7 @@ final class UnitsMembersWriteResource
         description: 'Changes the role or title sent and leaves the other as it is (`null` clears the title); `active: false` retires the membership instead, '
             . 'which also removes the player\'s manager grant on the unit and keeps the roster row as history (a retired player is added again with `POST`). '
             . 'Both may be sent together: the member is retired first. Changing the role or title of a retired membership is 409. A Legend\'s membership can '
-            . 'change role and title but cannot be retired (403). A membership that belongs to another unit is 404. Needs manager authority over the unit. '
+            . 'change role and title but cannot be retired (403). A membership that belongs to another unit is 404. Needs manager authority over the unit (a member cannot retire themselves through the API yet); a retired unit is 409. '
             . 'Without `If-Match` the change is read, merged and written in one request, so two simultaneous changes can overwrite each other.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/UnitId'), new OA\Parameter(ref: '#/components/parameters/UnitMemberId')],
@@ -158,8 +170,10 @@ final class UnitsMembersWriteResource
     {
         $unitId = $request->params['unit_id'];
         $memberId = $request->params['unit_member_id'];
+        UnitWriteSupport::requireActive($ctx, $unitId);
         $in = (array) $request->input['body'];
-        $row = $ctx->domain(\ApiDataUnits::class)->member_row($memberId);
+        $data = $ctx->domain(\ApiDataUnits::class);
+        $row = $data->member_row($memberId);
         if ($row === null || (int) $row['unit_id'] !== $unitId) {
             throw new Problem(404, ErrorCodes::NOT_FOUND, 'Unit member not found');
         }
@@ -172,7 +186,11 @@ final class UnitsMembersWriteResource
         $domain = $ctx->domain(\Unit::class);
         if (array_key_exists('active', $in) && $state === 'Active') {
             // First, so a refusal (a Legend's membership stays) leaves the role and title untouched too.
-            DomainResult::flat($domain->RetireMember(['Token' => $ctx->token(), 'UnitMundaneId' => $memberId, 'UnitId' => $unitId]))->orThrow();
+            DomainResult::flat($data->retire_member(
+                ['Token' => $ctx->token(), 'UnitMundaneId' => $memberId, 'UnitId' => $unitId],
+                $unitId,
+                (int) $row['mundane_id']
+            ))->orThrow();
             $state = 'Retired';
         }
         if ($edits) {

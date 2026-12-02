@@ -14,6 +14,7 @@ use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\Exists;
 use Ork\Api\V2\Support\ParkWriteSupport;
+use Ork\Api\V2\Support\UnitWriteSupport;
 
 /**
  * Units family, write side, part 3 (catalog section 6; Phase 3 W-09.3, P3-31c-f): claim a unit that has no manager,
@@ -23,9 +24,10 @@ use Ork\Api\V2\Support\ParkWriteSupport;
  * DomainResult::flat()->orThrow(); MergeUnits answers `['Status' => 1, ...]` when its transaction fails, which stays 500
  * (P3-31f). Domain request keys sent (P3-12):
  *   ClaimUnit          Token, UnitId
- *   TransferOwnership  Token, UnitId, MundaneId. The route's `unit(create)` policy is the gate and bypasses the domain's
+ *   TransferOwnership  Token, UnitId, MundaneId (an active member who is not a Legend, banned or suspended). The route's `unit(create)` policy is the gate and bypasses the domain's
  *                      officer branch, which authorizes on the actor's own park and kingdom, never the unit's (P3-31d).
- *   MergeUnits         Token, FromUnitId (the path unit, deleted), ToUnitId (the body's)
+ *   MergeUnits         Token, FromUnitId (the path unit, deleted), ToUnitId (the body's); through ApiDataUnits::merge_units, which first
+ *                      resolves players on both rosters and afterwards de-duplicates grants, all in one transaction
  */
 final class UnitsTransfersWriteResource
 {
@@ -70,9 +72,9 @@ final class UnitsTransfersWriteResource
         path: '/v2/units/{unit_id}/owner',
         operationId: 'setUnitOwner',
         summary: 'Hand a unit to another player',
-        description: 'Makes the player a manager of the unit, puts them on the roster if they are not on it (as a `member`; a role they already hold is kept), '
-            . 'and removes the caller\'s own manager grant, so the caller stops managing the unit. Handing a unit to oneself changes nothing. The player '
-            . 'must exist and must not be a Legend (422 naming `body.player_id`). The transfer is several writes without one transaction: if it is '
+        description: 'Makes the player a manager of the unit and removes the caller\'s own manager grant, so the caller stops managing the unit; their roster role is kept. '
+            . 'The player must already be an active member of the unit (add them with `POST …/members` first). Handing a unit to oneself changes nothing. The player '
+            . 'must not be a Legend, banned or suspended (422 naming `body.player_id`, as it does for a player who is not an active member). A retired unit is 409. The transfer is several writes without one transaction: if it is '
             . 'interrupted, repeat the call. Needs manager authority over the unit.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/UnitId')],
@@ -90,13 +92,20 @@ final class UnitsTransfersWriteResource
     public function setOwner(Request $request, Context $ctx): Result
     {
         $unitId = $request->params['unit_id'];
+        UnitWriteSupport::requireActive($ctx, $unitId);
         $playerId = (int) $request->input['body']['player_id'];
-        $player = $ctx->playerScope($playerId);
-        if ($player === null) {
+        $state = $ctx->domain(\ApiDataPlayerModeration::class)->moderation_state($playerId);
+        if ($state === null) {
             throw ParkWriteSupport::invalid('body.player_id', 'not_found', 'There is no player with this id.');
         }
-        if (($player['is_legend'] ?? false) === true) {
+        if ($ctx->domain(\ApiDataUnits::class)->member_state($unitId, $playerId) !== 'Active') {
+            throw ParkWriteSupport::invalid('body.player_id', 'invalid', 'The new owner must be an active member of the unit; add them to the roster first.');
+        }
+        if ($state['is_legend'] === true) {
             throw ParkWriteSupport::invalid('body.player_id', 'invalid', 'A Legend cannot manage a unit.');
+        }
+        if ($state['banned'] === true || $state['suspended'] === true) {
+            throw ParkWriteSupport::invalid('body.player_id', 'invalid', 'A banned or suspended player cannot manage a unit.');
         }
         DomainResult::flat($ctx->domain(\Unit::class)->TransferOwnership(['Token' => $ctx->token(), 'UnitId' => $unitId, 'MundaneId' => $playerId]))->orThrow();
 
@@ -108,8 +117,8 @@ final class UnitsTransfersWriteResource
         operationId: 'createUnitMerge',
         summary: 'Merge a unit into another unit',
         description: 'Moves the roster, manager grants, awards, events and participants of the unit in the path to the destination unit, deletes the '
-            . 'merged unit and returns the outcome. The caller must manage both units. A player who is on both rosters stops the merge (409): '
-            . 'remove them from one first. The domain records what it deletes in the audit log. An `Idempotency-Key` is required, so a retry never '
+            . 'merged unit and returns the outcome. The caller must manage both units. Both units must be of the same type and the destination must be active (409). A player on both rosters '
+            . 'is kept once, on the destination, active if either membership was; a manager of both ends with one grant. The domain records what it deletes in the audit log. An `Idempotency-Key` is required, so a retry never '
             . 'merges twice. A merge is not undone by anything except a restore from the audit snapshot.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/UnitId'), new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],
@@ -134,14 +143,17 @@ final class UnitsTransfersWriteResource
             throw ParkWriteSupport::invalid('body.into_unit_id', 'conflict', 'A unit cannot be merged into itself.');
         }
         $data = $ctx->domain(\ApiDataUnits::class);
-        // Both rosters would collide on the (unit, player) key: the domain's transaction rolls back and answers 500.
-        $shared = $data->shared_member_count($fromId, $intoId);
-        if ($shared > 0) {
-            throw new Problem(409, ErrorCodes::CONFLICT, 'Conflict', "$shared player(s) belong to both units; remove them from one before merging.");
+        $from = Exists::unit($ctx, $fromId);
+        $into = Exists::unit($ctx, $intoId);
+        if (strtolower((string) $from['type']) !== strtolower((string) $into['type'])) {
+            throw new Problem(409, ErrorCodes::CONFLICT, 'Conflict', 'Only units of the same type can be merged (a household into a household, a company into a company).');
+        }
+        if ($into['active'] !== true) {
+            throw new Problem(409, ErrorCodes::CONFLICT, 'Conflict', 'The destination unit is retired; restore it before merging into it.');
         }
         $moved = $data->active_member_count($fromId);
 
-        DomainResult::flat($ctx->domain(\Unit::class)->MergeUnits(['Token' => $ctx->token(), 'FromUnitId' => $fromId, 'ToUnitId' => $intoId]))->orThrow();
+        DomainResult::flat($data->merge_units($fromId, $intoId, $ctx->token()))->orThrow();
 
         return Result::ok(['from_unit_id' => $fromId, 'into_unit_id' => $intoId, 'members_moved' => $moved], 'UnitMerge', Subject::none());
     }

@@ -283,18 +283,148 @@ class ApiDataUnits extends Ork3
         return $rs && $rs->Next() ? (int)$rs->n : 0;
     }
 
-    /** How many players have a roster row (active or retired) in both units: the rows a merge would collide on. */
-    public function shared_member_count(int $unit_a, int $unit_b): int
+    /**
+     * `Unit::RetireMember` plus the clean-up the domain leaves out: it deletes only the FIRST unit grant of the player, so a
+     * player holding more than one (a merge moves every source grant over) kept a live grant after being retired. Inside one
+     * transaction every remaining unit grant of that player on that unit is deleted too. Returns the domain's flat result.
+     *
+     * @param array<string,mixed> $request Token, UnitMundaneId, UnitId
+     * @return array<string,mixed>
+     */
+    public function retire_member(array $request, int $unit_id, int $mundane_id): array
+    {
+        return $this->member_then_strip('RetireMember', $request, $unit_id, $mundane_id);
+    }
+
+    /** `Unit::RemoveMember` with the same clean-up as `retire_member`. @return array<string,mixed> */
+    public function remove_member(array $request, int $unit_id, int $mundane_id): array
+    {
+        return $this->member_then_strip('RemoveMember', $request, $unit_id, $mundane_id);
+    }
+
+    /**
+     * Merges unit $from into unit $into (`Unit::MergeUnits`, which deletes $from), resolving what the domain cannot: a player
+     * on both rosters would collide on the unique (unit, player) key and roll the merge back. For each such player the
+     * destination row is kept, becomes Active when either row was, and the source row is deleted first. If the domain then
+     * refuses or fails, the deleted rows are put back as they were and the destination rows reset. After the domain moves the
+     * grants, a player who held a grant on both units is left with one (the lowest id). Returns the domain's flat result.
+     *
+     * Not one transaction: the domain opens its own, and its statement `update mundane set company_id` scans the whole
+     * table, which InnoDB's snapshot isolation refuses ("record has changed since last read", 1020) once a transaction that
+     * began earlier has seen other writers. Compensation keeps the failure path clean instead.
+     *
+     * @return array<string,mixed>
+     */
+    public function merge_units(int $from, int $into, string $token): array
+    {
+        $shared = $this->shared_rows($from, $into);
+        try {
+            foreach ($shared as $row) {
+                if ($row['src_active'] === 'Active' && $row['dest_active'] !== 'Active') {
+                    $this->exec('UPDATE ' . DB_PREFIX . "unit_mundane SET active = 'Active' WHERE unit_mundane_id = :id", ['id' => $row['dest_id']]);
+                }
+                $this->exec('DELETE FROM ' . DB_PREFIX . 'unit_mundane WHERE unit_mundane_id = :id', ['id' => $row['src_id']]);
+            }
+        } catch (\Throwable $e) {
+            $this->restore_rosters($shared, $from);
+            return ['Status' => 1, 'Error' => 'MergeUnits failed', 'Detail' => 'The rosters could not be prepared.'];
+        }
+        $r = (new Unit())->MergeUnits(['Token' => $token, 'FromUnitId' => $from, 'ToUnitId' => $into]);
+        if (!is_array($r) || (int)($r['Status'] ?? 1) !== 0) {
+            $this->restore_rosters($shared, $from);
+            return is_array($r) ? $r : ProcessingError('The units could not be merged.');
+        }
+        try {
+            $this->exec(
+                'DELETE a FROM ' . DB_PREFIX . 'authorization a JOIN ' . DB_PREFIX . 'authorization b'
+                . ' ON b.mundane_id = a.mundane_id AND b.unit_id = a.unit_id AND b.authorization_id < a.authorization_id WHERE a.unit_id = :into',
+                ['into' => $into]
+            );
+        } catch (\Throwable $e) {
+            error_log('ApiDataUnits::merge_units could not de-duplicate grants of unit ' . $into);
+        }
+        // The domain busts the unit-summary cache of the members it moved; the shared players' source rows were deleted first.
+        foreach ($shared as $row) {
+            $ck = Ork3::$Lib->ghettocache->key(['MundaneId' => $row['mundane_id'], 'IncludeCompanies' => 1, 'IncludeHouseHolds' => 1, 'IncludeEvents' => 1, 'ActiveOnly' => 1, 'Lightweight' => 1]);
+            Ork3::$Lib->ghettocache->bust('Report.UnitSummary', $ck);
+        }
+        return $r;
+    }
+
+    /**
+     * Players with a roster row in both units: the source row (all columns) and the destination row's id and state.
+     *
+     * @return list<array{mundane_id:int,src_id:int,src_role:string,src_title:string,src_active:string,dest_id:int,dest_active:string}>
+     */
+    private function shared_rows(int $from, int $into): array
     {
         $this->db->Clear();
-        $this->db->ua = $unit_a;
-        $this->db->ub = $unit_b;
+        $this->db->ua = $from;
+        $this->db->ub = $into;
         $rs = $this->db->DataSet(
-            'SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'unit_mundane a JOIN ' . DB_PREFIX . 'unit_mundane b ON b.mundane_id = a.mundane_id'
+            'SELECT a.mundane_id, a.unit_mundane_id AS src_id, a.role AS src_role, a.title AS src_title, a.active AS src_active,'
+            . ' b.unit_mundane_id AS dest_id, b.active AS dest_active'
+            . ' FROM ' . DB_PREFIX . 'unit_mundane a JOIN ' . DB_PREFIX . 'unit_mundane b ON b.mundane_id = a.mundane_id'
             . ' WHERE a.unit_id = :ua AND b.unit_id = :ub'
         );
-        $this->throwOnError($rs, 'shared_member_count');
-        return $rs && $rs->Next() ? (int)$rs->n : 0;
+        $this->throwOnError($rs, 'shared_rows');
+        $rows = [];
+        while ($rs && $rs->Next()) {
+            $rows[] = [
+                'mundane_id' => (int)$rs->mundane_id, 'src_id' => (int)$rs->src_id, 'src_role' => (string)$rs->src_role,
+                'src_title' => (string)$rs->src_title, 'src_active' => (string)$rs->src_active,
+                'dest_id' => (int)$rs->dest_id, 'dest_active' => (string)$rs->dest_active,
+            ];
+        }
+        return $rows;
+    }
+
+    /** Puts back what `merge_units` deleted or revived when the domain did not merge. @param list<array<string,mixed>> $shared */
+    private function restore_rosters(array $shared, int $from): void
+    {
+        foreach ($shared as $row) {
+            try {
+                $this->exec('INSERT IGNORE INTO ' . DB_PREFIX . 'unit_mundane (unit_mundane_id, unit_id, mundane_id, role, title, active)'
+                    . ' VALUES (:id, :uid, :mid, :role, :title, :active)', [
+                    'id' => $row['src_id'], 'uid' => $from, 'mid' => $row['mundane_id'], 'role' => $row['src_role'], 'title' => $row['src_title'], 'active' => $row['src_active'],
+                ]);
+                $this->exec('UPDATE ' . DB_PREFIX . 'unit_mundane SET active = :active WHERE unit_mundane_id = :id', ['active' => $row['dest_active'], 'id' => $row['dest_id']]);
+            } catch (\Throwable $e) {
+                error_log('ApiDataUnits::merge_units could not restore roster row ' . $row['src_id']);
+            }
+        }
+    }
+
+    /** @param array<string,mixed> $request @return array<string,mixed> */
+    private function member_then_strip(string $method, array $request, int $unit_id, int $mundane_id): array
+    {
+        $this->db->BeginTrans();
+        $unit = new Unit();
+        $r = $unit->$method($request);
+        if (!is_array($r) || (int)($r['Status'] ?? 1) !== 0) {
+            $this->db->RollbackTrans();
+            return is_array($r) ? $r : ProcessingError('The member could not be changed.');
+        }
+        try {
+            $this->exec('DELETE FROM ' . DB_PREFIX . 'authorization WHERE unit_id = :uid AND mundane_id = :mid', ['uid' => $unit_id, 'mid' => $mundane_id]);
+            $this->db->CommitTrans();
+        } catch (\Throwable $e) {
+            $this->db->RollbackTrans();
+            return ['Status' => 1, 'Error' => $method . ' failed', 'Detail' => 'The change was rolled back.'];
+        }
+        return $r;
+    }
+
+    /** One bound write; a failed statement throws. @param array<string,int|string> $params */
+    private function exec(string $sql, array $params): void
+    {
+        $this->db->Clear();
+        foreach ($params as $k => $v) {
+            $this->db->$k = is_int($v) ? $v : (string)$v;
+        }
+        if (!$this->db->ExecuteChecked($sql)) {
+            throw new \RuntimeException('ApiDataUnits write failed');
+        }
     }
 
     /** db->DataSet() never returns false: a failed statement is only visible in its SQLSTATE. */

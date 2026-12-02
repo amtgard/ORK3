@@ -11,8 +11,8 @@ use Ork\Api\Kernel\ErrorCodes;
 use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
-use Ork\Api\V2\Support\Exists;
 use Ork\Api\V2\Support\UnitMapping;
+use Ork\Api\V2\Support\UnitWriteSupport;
 
 /**
  * Units family, write side, part 1 (catalog section 6; Phase 3 W-09.1): create a unit, change its details, retire or
@@ -111,7 +111,7 @@ final class UnitsWriteResource
         summary: 'Change a unit\'s details',
         description: 'Changes the properties sent and leaves the others as they are (`null` clears the description, history or link); returns the unit. '
             . 'The kind is changed with `PUT /units/{unit_id}/type`, a unit is retired with `PUT /units/{unit_id}/retirement`, and the heraldry is a '
-            . 'separate upload. Needs manager authority over the unit. Without `If-Match` the change is read, merged and written in one request, so two '
+            . 'separate upload. A retired unit is 409 (restore it first). Needs manager authority over the unit. Without `If-Match` the change is read, merged and written in one request, so two '
             . 'simultaneous changes to the same unit can overwrite each other.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/UnitId')],
@@ -129,6 +129,7 @@ final class UnitsWriteResource
     public function update(Request $request, Context $ctx): Result
     {
         $unitId = $request->params['unit_id'];
+        UnitWriteSupport::requireActive($ctx, $unitId);
         $in = (array) $request->input['body'];
         if (isset($in['name'])) {
             $in['name'] = trim((string) $in['name']);
@@ -195,7 +196,7 @@ final class UnitsWriteResource
         operationId: 'setUnitType',
         summary: 'Convert a unit between household and company',
         description: 'Sets the unit\'s kind to `household` or `company` and returns it. Setting the kind it already has changes nothing. A unit of kind `event` '
-            . '(created with an event) cannot be converted (409). Needs manager authority over the unit. Converting does not move the members\' own '
+            . '(created with an event) and a retired unit cannot be converted (409). Needs manager authority over the unit. Converting does not move the members\' own '
             . '"my company" link: a company that becomes a household stays the company of members who had set it.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/UnitId')],
@@ -215,7 +216,7 @@ final class UnitsWriteResource
     {
         $unitId = $request->params['unit_id'];
         $want = (string) $request->input['body']['type'];
-        $current = strtolower((string) Exists::unit($ctx, $unitId)['type']);
+        $current = strtolower((string) UnitWriteSupport::requireActive($ctx, $unitId)['type']);
         if ($current === 'event') {
             throw new Problem(409, ErrorCodes::CONFLICT, 'Conflict', 'An event unit cannot be converted to a household or a company.');
         }
