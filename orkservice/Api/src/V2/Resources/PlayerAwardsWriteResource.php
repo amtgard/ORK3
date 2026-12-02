@@ -20,7 +20,7 @@ use Ork\Api\V2\Support\WriteSupport;
  * Player award writes (catalog section 3, task W-03): grant, change, delete, revoke and reactivate, revoke all
  * (`?confirm=true`, P3-17), and reconcile a historical award. Every route is policy `player.officer` on the path player
  * (role `create`, as the domain checks, except revoke-all and reconcile which the domain gates on `edit`); a
- * `player_award_id` that is not the path player's is 404 through the `award_row` fact (reactivation excepted: see it). The domain re-checks authority with the actor's token, including the
+ * `player_award_id` that is not the path player's is 404 through the `award_row` fact (reactivation through its owner_id). The domain re-checks authority with the actor's token, including the
  * Legend rule (403).
  *
  * Status shapes (P3-06): everything goes through ApiDataAwards, which answers the standard FLAT status. The legacy
@@ -35,6 +35,15 @@ final class PlayerAwardsWriteResource
     private const AWARD_CREATE = [
         'name' => 'player.officer',
         'player' => ['fact' => 'award_row', 'id' => 'path.player_award_id', 'field' => 'player_id', 'parent' => 'path.player_id'],
+        'role' => 'create',
+    ];
+    /**
+     * Reactivation (CL-P3A, W-03 C-1): a revoked award is held by nobody, so it is tied to the path player through the fact's
+     * owner_id (the holder, else stripped_from). An award held by the path player passes here and is 409 in the wrapper.
+     */
+    private const AWARD_OWNER_CREATE = [
+        'name' => 'player.officer',
+        'player' => ['fact' => 'award_row', 'id' => 'path.player_award_id', 'field' => 'owner_id', 'parent' => 'path.player_id'],
         'role' => 'create',
     ];
     private const AWARD_EDIT = [
@@ -281,9 +290,9 @@ final class PlayerAwardsWriteResource
             new OA\Response(response: 409, ref: '#/components/responses/Problem409'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        // A revoked award is held by nobody, so the award_row fact cannot tie it to the path player: the policy proves
-        // authority over the path player and ApiDataAwards::reactivate_award answers 404 unless it was stripped from them.
-        x: ['ork-scope' => 'awards:write', 'ork-policy' => self::OFFICER_CREATE, 'ork-cost' => 1, 'ork-replaces' => ['Player/ReactivateAward']]
+        // The award_row fact's owner_id ties a revoked award to the player it was stripped from; ApiDataAwards::reactivate_award
+        // still re-reads the row (404 unless revoked from this player, 409 if held and not revoked).
+        x: ['ork-scope' => 'awards:write', 'ork-policy' => self::AWARD_OWNER_CREATE, 'ork-cost' => 1, 'ork-replaces' => ['Player/ReactivateAward']]
     )]
     public function deleteRevocation(Request $request, Context $ctx): Result
     {

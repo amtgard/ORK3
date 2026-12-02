@@ -162,12 +162,27 @@ final class ApiFactsTest extends TestCase
         $award = $this->fx->insert('awards', ['mundane_id' => $p]);
         $note = $this->fx->insert('mundane_note', ['mundane_id' => $p]);
         $dues = $this->fx->insert('dues', ['mundane_id' => $p, 'kingdom_id' => $this->kingdom, 'park_id' => $this->park]);
-        $this->assertSame(['player_id' => $p], $this->facts->award_row_scope($award));
+        $this->assertSame(['player_id' => $p, 'owner_id' => $p], $this->facts->award_row_scope($award));
         $this->assertSame(['player_id' => $p], $this->facts->note_scope($note));
         $this->assertSame(['player_id' => $p], $this->facts->dues_scope($dues));
         $this->assertNull($this->facts->award_row_scope(self::MISS));
         $this->assertNull($this->facts->note_scope(self::MISS));
         $this->assertNull($this->facts->dues_scope(self::MISS));
+    }
+
+    /**
+     * CL-P3A (W-03 C-1): a revoked award is held by nobody (mundane_id 0), so its owner falls back to stripped_from, the
+     * player it was taken from. player_id stays the holder, so a revoked row is never "held" by the fallback.
+     */
+    public function testAwardRowOwnerFallsBackToStrippedFrom(): void
+    {
+        $p = $this->player();
+        $revoked = $this->fx->insert('awards', ['mundane_id' => 0, 'stripped_from' => $p, 'revoked' => 1]);
+        $orphan = $this->fx->insert('awards', ['mundane_id' => 0, 'stripped_from' => null]);
+        $held = $this->fx->insert('awards', ['mundane_id' => $p, 'stripped_from' => 0]);
+        $this->assertSame(['player_id' => 0, 'owner_id' => $p], $this->facts->award_row_scope($revoked));
+        $this->assertSame(['player_id' => 0, 'owner_id' => 0], $this->facts->award_row_scope($orphan));
+        $this->assertSame(['player_id' => $p, 'owner_id' => $p], $this->facts->award_row_scope($held));
     }
 
     public function testCourtScopeAndChildren(): void
@@ -266,8 +281,8 @@ final class ApiFactsTest extends TestCase
                 ['rec_id' => $rec, 'author_id' => $author],
             ],
             'attendance_link' => [
-                $this->fx->insert('attendance_link', ['token' => bin2hex(random_bytes(8)), 'park_id' => $this->park, 'kingdom_id' => $this->kingdom, 'event_id' => $e]),
-                ['scope_type' => 'event', 'scope_id' => $e, 'park_id' => 0, 'kingdom_id' => 0, 'event_id' => $e, 'unit_id' => 0],
+                $this->fx->insert('attendance_link', ['token' => bin2hex(random_bytes(8)), 'park_id' => $this->park, 'kingdom_id' => $this->kingdom, 'event_id' => $e, 'event_calendardetail_id' => $o]),
+                ['scope_type' => 'event', 'scope_id' => $e, 'park_id' => 0, 'kingdom_id' => 0, 'event_id' => $e, 'unit_id' => 0, 'occurrence_id' => $o],
             ],
             'survey_page' => [$this->fx->insert('survey_page', ['survey_id' => $sv]), ['survey_id' => $sv]],
             'survey_question' => [$this->fx->insert('survey_question', ['survey_id' => $sv, 'page_id' => 1]), ['survey_id' => $sv]],
@@ -318,6 +333,8 @@ final class ApiFactsTest extends TestCase
         $kl = $this->facts->child_scope('attendance_link', $kingdomLink);
         $this->assertSame([7, 0], [$pl['park_id'], $pl['kingdom_id']]);
         $this->assertSame([0, 7], [$kl['park_id'], $kl['kingdom_id']]);
+        // CL-P3A: only an event link carries its occurrence; a park or kingdom link reads 0, as do its other typed ids.
+        $this->assertSame([0, 0], [$pl['occurrence_id'], $kl['occurrence_id']]);
 
         // A grant carrying both ids is a park grant: the kingdom id must read 0.
         $both = $this->fx->insert('authorization', ['mundane_id' => $p, 'kingdom_id' => 3, 'park_id' => 7, 'event_id' => 0, 'unit_id' => 0, 'role' => 'edit']);

@@ -323,8 +323,8 @@ final class AttendanceLinksWriteTest extends ApiTestCase
         foreach ([$w->stranger, $w->farOfficer, $w->noFlagStaff, $w->attendee] as $caller) {
             $this->assertProblem($this->call('DELETE', "/v2/attendance-links/$id", ['key' => self::KEY, 'actor' => $caller]), 404, 'not_found');
         }
-        // Event staff holding only the attendance flag may create an event link but not revoke it (the row carries no occurrence).
-        $this->assertProblem($this->call('DELETE', "/v2/attendance-links/$eventLinkId", ['key' => self::KEY, 'actor' => $w->eventStaff]), 404, 'not_found');
+        // Staff of the occurrence without the attendance flag may not revoke its link.
+        $this->assertProblem($this->call('DELETE', "/v2/attendance-links/$eventLinkId", ['key' => self::KEY, 'actor' => $w->noFlagStaff]), 404, 'not_found');
         $this->assertProblem($this->call('DELETE', '/v2/attendance-links/2147000000', ['key' => self::KEY, 'actor' => $w->parkOfficer]), 404, 'not_found');
         $this->assertNull($this->linkRow($id)['revoked_at']);
         $this->assertNull($this->linkRow($eventLinkId)['revoked_at']);
@@ -332,6 +332,54 @@ final class AttendanceLinksWriteTest extends ApiTestCase
         $this->assertSame(204, $this->call('DELETE', "/v2/attendance-links/$eventLinkId", ['key' => self::KEY, 'actor' => $w->kingdomOfficer])->status);
         $this->assertSame(204, $this->call('DELETE', "/v2/attendance-links/$id", ['key' => self::KEY, 'actor' => $w->kingdomOfficer])->status);
         $this->assertNotNull($this->linkRow($eventLinkId)['revoked_at']);
+    }
+
+    /**
+     * CL-P3A: the link fact carries its occurrence, so event staff holding the attendance flag of THAT occurrence revoke its link
+     * (website parity: Attendance::DeleteAttendanceLink accepts them). Staff of another event's occurrence are refused like anyone
+     * else on a parentless fact (G-05, CO-4): 404, and the link is untouched.
+     */
+    public function testEventAttendanceStaffRevokeTheirOwnEventLinkOnly(): void
+    {
+        $w = $this->w;
+        [$eventLinkId, $token] = $this->eventLink();
+        // Another published event of the same kingdom today, with its own attendance staff.
+        $other = $w->fx->insert('event', ['kingdom_id' => $w->kingdom, 'park_id' => $w->park, 'mundane_id' => $w->parkOfficer, 'unit_id' => 0, 'name' => "{$w->tag} Other", 'status' => 'published']);
+        $otherOcc = $w->occurrence($other, $this->today . ' 10:00:00', $this->today . ' 18:00:00');
+        $otherStaff = $w->fx->player(['persona' => "{$w->tag} OtherStaff", 'kingdom_id' => $w->farKingdom, 'park_id' => $w->farPark]);
+        $w->fx->insert('event_staff', [
+            'event_calendardetail_id' => $otherOcc, 'mundane_id' => $otherStaff, 'role_name' => 'Staff',
+            'can_manage' => 0, 'can_attendance' => 1, 'can_schedule' => 0, 'can_feast' => 0,
+        ]);
+
+        $before = $this->linkRow($eventLinkId);
+        $this->assertProblem($this->call('DELETE', "/v2/attendance-links/$eventLinkId", ['key' => self::KEY, 'actor' => $otherStaff]), 404, 'not_found');
+        $this->assertSame($before, $this->linkRow($eventLinkId), 'a refused revoke changes nothing');
+        $this->assertSame(201, $this->signIn($token, ['class_id' => $w->classA], $w->attendee)->status, 'the link still signs in');
+
+        $r = $this->call('DELETE', "/v2/attendance-links/$eventLinkId", ['key' => self::KEY, 'actor' => $w->eventStaff]);
+        $this->assertSame(204, $r->status, (string) $r->body);
+        $row = $this->linkRow($eventLinkId);
+        $this->assertNotNull($row['revoked_at']);
+        $this->assertSame((string) $w->eventStaff, (string) $row['revoked_by']);
+    }
+
+    /** CL-P3A: a draft event's link. Its attendance staff revoke it; a caller who may not see the draft gets the same 404 as an unknown id. */
+    public function testADraftEventLinkIsRevokedByItsStaffAndHiddenFromOthers(): void
+    {
+        $w = $this->w;
+        $r = $this->createLink(['event_id' => $w->draft, 'occurrence_id' => $w->draftOcc, 'credits' => 1], $w->eventStaff);
+        $this->assertSame(201, $r->status, (string) $r->status);
+        $id = $this->json($r)['data']['attendance_link_id'];
+        $hidden = $this->call('DELETE', "/v2/attendance-links/$id", ['key' => self::KEY, 'actor' => $w->stranger]);
+        $unknown = $this->call('DELETE', '/v2/attendance-links/2147000000', ['key' => self::KEY, 'actor' => $w->stranger]);
+        $this->assertProblem($hidden, 404, 'not_found');
+        $this->assertProblem($unknown, 404, 'not_found');
+        $strip = static fn (string $b): string => (string) preg_replace('/"request_id":"[^"]*"/', '', $b);
+        $this->assertSame($strip((string) $unknown->body), $strip((string) $hidden->body));
+        $this->assertNull($this->linkRow($id)['revoked_at']);
+        $this->assertSame(204, $this->call('DELETE', "/v2/attendance-links/$id", ['key' => self::KEY, 'actor' => $w->eventStaff])->status);
+        $this->assertNotNull($this->linkRow($id)['revoked_at']);
     }
 
     // ---- secrets and keys ---------------------------------------------------------------------------------------------

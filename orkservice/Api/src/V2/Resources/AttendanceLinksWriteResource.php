@@ -41,8 +41,9 @@ final class AttendanceLinksWriteResource
 
     /**
      * As create, with the scope taken from the link row (child_scope('attendance_link')), never from the request. The read of the
-     * parentless row makes every refusal a 404. The row does not carry its occurrence, so event staff holding only the attendance flag
-     * (who may create an event link) cannot revoke it: officers with edit authority over the event, park or kingdom can.
+     * parentless row makes every refusal a 404 (G-05, CO-4). An event link carries its occurrence (CL-P3A), so event.cap admits the
+     * attendance staff of that occurrence, as Attendance::DeleteAttendanceLink does; staff of another occurrence are refused. A park or
+     * kingdom link reads event 0 and occurrence 0, so the event branch never applies to it.
      */
     private const DELETE_POLICY = ['any' => [
         [
@@ -54,6 +55,7 @@ final class AttendanceLinksWriteResource
         [
             'name' => 'event.cap',
             'event' => ['fact' => 'attendance_link', 'id' => 'path.attendance_link_id', 'field' => 'event_id'],
+            'occurrence' => ['fact' => 'attendance_link', 'id' => 'path.attendance_link_id', 'field' => 'occurrence_id'],
             'cap' => 'attendance',
         ],
     ]];
@@ -150,8 +152,8 @@ final class AttendanceLinksWriteResource
         summary: 'Revoke a sign-in link',
         description: 'Revokes the link: from now on it signs nobody in and disappears from the list of active links. Revoking is idempotent: a '
             . 'link that is already revoked answers 204 again, and the first revocation (when and by whom) is kept. Allowed for officers with '
-            . 'edit authority over the link\'s park, kingdom or event, and for event officers with create authority. Anyone else, and an '
-            . 'unknown link, gets 404. Staff who hold only the attendance flag of an event may create its links but not revoke them.',
+            . 'edit authority over the link\'s park, kingdom or event, for event officers with create authority, and for staff of the link\'s '
+            . 'event occurrence who hold the attendance flag. Anyone else (staff of another occurrence included), and an unknown link, gets 404.',
         tags: ['Attendance'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/AttendanceLinkId')],

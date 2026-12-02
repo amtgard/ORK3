@@ -428,6 +428,29 @@ final class PlayerAwardsWriteTest extends ApiTestCase
         $this->assertContains($id, array_column($list, 'player_award_id'));
     }
 
+    /**
+     * CL-P3A (W-03 C-1): reactivation resolves the award through the `award_row` fact's owner_id (the holder, or stripped_from once
+     * revoked), like every other award route, instead of in the wrapper. A parent-bound fact is read only once the policy allows
+     * (G-05): a refused officer gets 403 whatever the id, an allowed one 404 for an id that is not the path player's.
+     */
+    public function testReactivationResolvesTheAwardThroughTheFactOwner(): void
+    {
+        $policy = $this->compiledRoute('deletePlayerAwardRevocation')['policy'];
+        $this->assertSame(['fact' => 'award_row', 'id' => 'path.player_award_id', 'field' => 'owner_id', 'parent' => 'path.player_id'], $policy['player']);
+
+        $revoked = $this->w->award(0, $this->w->ladder, '2024-01-01', 1, ['stripped_from' => $this->w->target, 'revoked' => 1, 'revoked_at' => '2026-01-01', 'revocation' => 'x', 'revoked_by_id' => $this->w->officer]);
+        $others = $this->w->award(0, $this->w->ladder, '2024-01-01', 1, ['stripped_from' => $this->w->plain, 'revoked' => 1, 'revoked_at' => '2026-01-01', 'revocation' => 'x', 'revoked_by_id' => $this->w->officer]);
+        $base = "/v2/players/{$this->w->target}/awards";
+        foreach ([$revoked, $others, 2147000000] as $id) {
+            $this->assertProblem($this->send('DELETE', "$base/$id/revocation", $this->w->farOfficer), 403, 'forbidden');
+        }
+        $this->assertProblem($this->send('DELETE', "$base/$others/revocation", $this->w->officer), 404, 'not_found');
+        $this->assertProblem($this->send('DELETE', "$base/2147000000/revocation", $this->w->officer), 404, 'not_found');
+        $this->assertSame(0, (int) $this->w->row('awards', 'awards_id', $others)['mundane_id']);
+        $this->assertSame(204, $this->send('DELETE', "$base/$revoked/revocation", $this->w->officer)->status);
+        $this->assertSame($this->w->target, (int) $this->w->row('awards', 'awards_id', $revoked)['mundane_id']);
+    }
+
     // ---- W-03.3: revoke all (confirm), reconciliation ------------------------------------------------------------
 
     public function testBoundaryCasesDispatch3(): void
