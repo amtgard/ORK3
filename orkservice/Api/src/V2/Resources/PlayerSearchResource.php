@@ -39,7 +39,6 @@ final class PlayerSearchResource
             . 'persona only, except for an officer or admin: with a session token, an officer of the kingdom or park named by '
             . '`kingdom_id` or `park_id` also matches the given name, surname and username of that kingdom\'s (and its principalities\') or park\'s own players, '
             . 'including restricted ones, and an admin whose key has the admin:read scope matches them everywhere. There is no cursor: narrow the search instead.',
-        tags: ['Players'],
         security: [['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'q', in: 'query', required: true, description: 'Search text, 2 to 100 characters, matched anywhere in the persona.', schema: new OA\Schema(type: 'string', minLength: 2, maxLength: 100, example: 'bold')),

@@ -30,7 +30,6 @@ final class BonusCreditsOrgReadResource extends BonusCreditsMapping
         summary: 'List the kingdoms that adopted a category',
         description: 'Lists the kingdoms that currently hold an adoption of an Amtgard-wide bonus credit category, by kingdom name; withdrawn adoptions are left out. '
             . 'Only an ORK admin may call it. The id must name an existing category.',
-        tags: ['Bonus credits'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/BonusCreditCategoryId')],
         responses: [
@@ -55,7 +54,6 @@ final class BonusCreditsOrgReadResource extends BonusCreditsMapping
         summary: 'Get whether outside bonus credits reach a kingdom',
         description: 'Returns whether other kingdoms\' bonus credits may reach this kingdom\'s players: the kingdom\'s own choice, else the nearest parent\'s, else the default (yes). '
             . 'Callers who may define credits in the kingdom (CREATE on it, or an ORK admin) or hand them out (EDIT on it, or a granter) may call it; everyone else is refused.',
-        tags: ['Kingdoms'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId')],
         responses: [
@@ -81,7 +79,6 @@ final class BonusCreditsOrgReadResource extends BonusCreditsMapping
         summary: 'List a kingdom\'s bonus credit granters',
         description: 'Lists the players a kingdom has named to hand out its bonus credits without a kingdom authorization, by persona, each for every credit or one category. '
             . 'Only a caller who may appoint granters (CREATE on the kingdom, or an ORK admin) may call it: EDIT officers and granters themselves are refused.',
-        tags: ['Kingdoms'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId')],
         responses: [
@@ -109,7 +106,6 @@ final class BonusCreditsOrgReadResource extends BonusCreditsMapping
         description: 'Lists the bonus credits a player holds (class credits that are not attendance), newest first (at most 500). Only the player themself, or an officer '
             . 'with edit authority over the player\'s home park or kingdom who may also grant credits there, may call it; a granter who holds no officer authorization is refused here though the website shows them. '
             . 'Revoked credits are an officer\'s view: `include_revoked` is refused (403) for the player themself.',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/PlayerId'),

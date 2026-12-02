@@ -33,7 +33,6 @@ final class EventScheduleResource
         description: 'Returns the schedule items of one occurrence, by start (at most 500; `meta.count` is the full number), '
             . 'each with its `etag` for the schedule writes. An occurrence that is not the event\'s, or of a draft event the '
             . 'caller may not manage, answers 404. No credentials are needed for a published event.',
-        tags: ['Events'],
         security: [[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/EventId'), new OA\Parameter(ref: '#/components/parameters/OccurrenceId')],
         responses: [
@@ -67,7 +66,6 @@ final class EventScheduleResource
             . 'occurrences with a schedule, newest first, then the latest past occurrence of each published event of the same '
             . 'kingdom or park. Only callers who may edit this occurrence\'s schedule (event officers, staff with the schedule '
             . 'flag, admins) may call it.',
-        tags: ['Events'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/EventId'), new OA\Parameter(ref: '#/components/parameters/OccurrenceId')],
         responses: [
@@ -110,7 +108,6 @@ final class EventScheduleResource
         description: 'Returns the staff of one occurrence, by role then persona (at most 500): role and persona for everyone; '
             . 'the capability flags for the event\'s officers and admins only. An occurrence that is not the event\'s, or of a '
             . 'draft event the caller may not manage, answers 404. No credentials are needed for a published event.',
-        tags: ['Events'],
         security: [[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/EventId'), new OA\Parameter(ref: '#/components/parameters/OccurrenceId')],
         responses: [
@@ -149,7 +146,6 @@ final class EventScheduleResource
         description: 'Returns the published schedule of the event\'s next occurrence (the first starting no more than 7 days '
             . 'ago), for embedding on another site; any origin may read it without credentials. Draft events, and events with '
             . 'no such occurrence, answer 404 for everyone.',
-        tags: ['Events'],
         security: [[], ['orkKey' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/EventId')],
         responses: [

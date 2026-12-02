@@ -39,7 +39,6 @@ final class SurveysRespondentResource
         description: 'Returns what a survey share link shows anyone, signed in or not (the website\'s link card): the title, who the '
             . 'survey is for, whether answering earns a bonus credit and its scheduled close, both only while it is open. Nothing about the '
             . 'questions. A draft survey, or a slug that names no survey, is 404.',
-        tags: ['Surveys'],
         security: [[], ['orkKey' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/Slug')],
         responses: [
@@ -83,7 +82,6 @@ final class SurveysRespondentResource
             . 'audience, already answered, banned, ...), only the title, who runs it and the reason. A pure read: opening the runner '
             . 'is recorded by `POST /surveys/{survey_id}/starts`. `preview=true` lets a manager see it as a respondent would, whatever '
             . 'the audience rules. A draft survey is 404 for anyone who does not manage it.',
-        tags: ['Surveys'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/SurveyId'),
@@ -144,7 +142,6 @@ final class SurveysRespondentResource
             . '(outside its audience), `inactive`, `event_attendance`, `recent_attendance`, `tenure`, `completed` or `banned`. '
             . '`editing` is true when they already answered and may still change that response. A draft survey is 404 for anyone '
             . 'who does not manage it.',
-        tags: ['Surveys'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/SurveyId')],
         responses: [
@@ -183,7 +180,6 @@ final class SurveysRespondentResource
             . 'home park, kingdom or an event they attended and whose audience rules they meet, plus ones they answered and may '
             . 'still change (`editable`). Each says whether they have a draft and whether a full-data response would earn a bonus '
             . 'credit. At most 200; `meta.truncated` says when the list was cut.',
-        tags: ['Me'],
         security: [['orkKey' => [], 'bearer' => []]],
         responses: [
             new OA\Response(response: 200, description: 'The available surveys.', content: new OA\JsonContent(ref: '#/components/schemas/SurveyAvailableListEnvelope')),
@@ -226,7 +222,6 @@ final class SurveysRespondentResource
             . 'reaches names it with `grantor_type` and `grantor_id` and sees, while the survey is open or closed, the switches related '
             . 'to that org, plus `mine`: its own switch, whether they may turn it on or off, and a dry run of turning it on. '
             . 'Anyone else is refused (403).',
-        tags: ['Surveys'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/SurveyId'),

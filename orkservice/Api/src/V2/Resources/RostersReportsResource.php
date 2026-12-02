@@ -42,7 +42,6 @@ final class RostersReportsResource
         description: 'Returns every grant held over the org named by `scope_type` and `scope_id` (at most 500; an org has about 16): the role, '
             . 'the holder\'s persona and the office it backs, if any. Real names are shown to officers over the org the '
             . 'report is for (whatever the holder\'s home park) and to admins. Never a username. Only officers with edit authority over the org (and admins) may call it.',
-        tags: ['Reports'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'scope_type', in: 'query', required: true, description: 'The kind of org.', schema: new OA\Schema(type: 'string', enum: ['park', 'kingdom', 'event', 'unit'], example: 'park')),
@@ -104,7 +103,6 @@ final class RostersReportsResource
         description: 'Returns each player whose dues paid to the park or kingdom are current or for life (at most 2000; production has at most '
             . 'about 300), with the latest paid-through date; Legends and revoked dues are left out. Names, waiver and dues are shown to officers '
             . 'over the org the report is for (whatever the player\'s home park) and to admins. Only officers with edit authority over the org (and admins) may call it.',
-        tags: ['Reports'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'scope_type', in: 'query', required: true, description: 'Whether `scope_id` is a park or a kingdom.', schema: new OA\Schema(type: 'string', enum: ['park', 'kingdom'], example: 'park')),
@@ -172,7 +170,6 @@ final class RostersReportsResource
             . 'attendance in the window, membership time, waiver, dues and suspension, and whether that makes them eligible. '
             . '`meta.supported` is false (and the list empty) for a kingdom with no stored voting rules, as on the website. The waiver and '
             . 'dues columns are officer tier. Only officers with edit authority over the org (and admins) may call it.',
-        tags: ['Reports'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'scope_type', in: 'query', required: true, description: 'Whether `scope_id` is a park or a kingdom.', schema: new OA\Schema(type: 'string', enum: ['park', 'kingdom'], example: 'kingdom')),
@@ -248,7 +245,6 @@ final class RostersReportsResource
             . 'months) or `active_without_attendance` (marked active, no sign-in for 24 months, member for longer than that). Legends, '
             . 'suspended players and players without a persona are left out. Real names are shown to officers over the org the report is '
             . 'for (whatever the player\'s home park) and to admins. Only officers with edit authority over the org (and admins) may call it.',
-        tags: ['Reports'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'scope_type', in: 'query', required: true, description: 'Whether `scope_id` is a park or a kingdom.', schema: new OA\Schema(type: 'string', enum: ['park', 'kingdom'], example: 'park')),

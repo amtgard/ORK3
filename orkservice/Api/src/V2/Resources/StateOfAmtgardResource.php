@@ -33,7 +33,6 @@ final class StateOfAmtgardResource
         summary: 'Get the State of Amtgard report\'s kingdoms and date span',
         description: 'Returns what the State of Amtgard report needs before any section: the active kingdoms to filter by, the first and last sign-in dates on record, '
             . 'and the longest window a section accepts (12 months). For any signed-in caller. Charged 5; cached on the server for 30 minutes.',
-        tags: ['Reports'],
         security: [['orkKey' => [], 'bearer' => []]],
         responses: [
             new OA\Response(response: 200, description: 'The bootstrap.', content: new OA\JsonContent(ref: '#/components/schemas/StateOfAmtgardBootstrapEnvelope')),
@@ -68,7 +67,6 @@ final class StateOfAmtgardResource
         description: 'Returns one section of the State of Amtgard report for a window of at most 12 months (default: this calendar year), optionally limited to some '
             . 'kingdoms and to in-person or online sign-ins: sign-ins per kingdom or class, park analysis, player statistics, cohorts, longevity, new-player retention '
             . '(a fixed mature cohort that ignores the window) or peerage grants. Aggregates only. For any signed-in caller. Charged 5; cached on the server for 30 minutes.',
-        tags: ['Reports'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/Section'),

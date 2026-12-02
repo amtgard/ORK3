@@ -54,7 +54,6 @@ final class QualTestsAttemptsResource
             . 'questions they answered correctly, unless the kingdom\'s test settings allow showing the correct answers on missed questions '
             . '(`show_correct_on_incorrect`); where it is withheld `is_correct` is null and `answers_withheld` is true. A manager who took '
             . 'the attempt is still a manager.',
-        tags: ['Qualification tests'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/QualAttemptId')],
         responses: [
@@ -116,7 +115,6 @@ final class QualTestsAttemptsResource
             . 'when it lapses, whether it has) and the retakes they have used. A test type the player has only retakes for appears with no '
             . 'result and `expired` true; one they have never touched is absent. The player themself, and managers of that kingdom, may call it; '
             . 'anyone else gets 403.',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/PlayerId'),
@@ -163,7 +161,6 @@ final class QualTestsAttemptsResource
         description: 'Returns the player\'s attempts at the kingdom\'s tests, newest first (at most 500; `meta.truncated` says whether the history '
             . 'was cut): the header of each, without the questions (read one attempt for those). Optionally only one test type. The player '
             . 'themself, and managers of that kingdom, may call it; anyone else gets 403.',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/PlayerId'),
@@ -209,7 +206,6 @@ final class QualTestsAttemptsResource
             . '`meta.truncated` says whether the list was cut), and, while they hold a passing result, when it lapses. `meta` carries the '
             . 'report header figures: players currently qualified, players who signed in during the last six months, the six-month pass rate '
             . 'and its attempt count, and active and reported questions. The result is reused for 60 seconds. ' . self::MANAGE_DOC,
-        tags: ['Kingdoms'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId'), new OA\Parameter(ref: '#/components/parameters/Type')],
         responses: [

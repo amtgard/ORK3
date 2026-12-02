@@ -38,7 +38,6 @@ final class RostersResource
             . '(always for officers over that player\'s home park or kingdom and admins); the waiver flag is for the player, those officers '
             . 'and admins only (rule `player.self_or_officer`) and the ban flag for those officers and admins only. There is no email and never a username. A read only: nothing is written. Any application key with '
             . '`reports:read` may call it.',
-        tags: ['Kingdoms'],
         security: [['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/KingdomId'),
@@ -84,7 +83,6 @@ final class RostersResource
             . 'follow each player\'s own rules (always for officers over that player\'s home park or kingdom and admins); the waiver flag is for the player, those officers and admins only '
             . '(rule `player.self_or_officer`) and the ban flag for those officers and admins only. There is no email and never a username. A read only: nothing is written. '
             . 'Any application key with `reports:read` may call it.',
-        tags: ['Parks'],
         security: [['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/ParkId'),
@@ -130,7 +128,6 @@ final class RostersResource
             . 'kingdom\'s own parks first, then by park name. A vacant office is not listed; at most 1000 rows. Office, org and persona '
             . 'are public; real names and email are shown only to ORK admins on a key that holds `admin:read`. Never a username. Any '
             . 'application key with `reports:read` may call it.',
-        tags: ['Reports'],
         security: [['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'kingdom_id', in: 'query', required: false, description: 'List the park officers of this kingdom instead of the kingdom seats.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 3)),

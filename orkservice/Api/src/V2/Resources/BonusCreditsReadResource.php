@@ -34,7 +34,6 @@ final class BonusCreditsReadResource extends BonusCreditsMapping
             . '`ork` needs an ORK admin. A kingdom list needs authority to define credits there (CREATE on the kingdom) or to hand them out (EDIT on the kingdom, or a granter row); '
             . 'a granter without EDIT sees only the categories their rows cover. A park list needs authority to grant at the park and is the categories its kingdom offers that the caller may grant. '
             . '`archived` adds archived categories, for callers who may define them only; anyone else gets the live list.',
-        tags: ['Bonus credits'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'scope_type', in: 'query', required: true, description: 'Which scope to list: `ork` (Amtgard-wide), `kingdom` or `park`.', schema: new OA\Schema(type: 'string', enum: ['ork', 'kingdom', 'park'], example: 'kingdom')),
@@ -79,7 +78,6 @@ final class BonusCreditsReadResource extends BonusCreditsMapping
         description: 'Lists the live credits granted for a category, newest first (at most 200). With `park_id` it is that park\'s players plus whatever the caller gave to visitors, '
             . 'for a caller who may grant at the park where the category is offered; with `kingdom_id` it is the kingdom\'s own players (every holder, for a category the kingdom defined), '
             . 'for a caller who may grant in the kingdom where the category is offered. With neither, the caller must be able to define the category in its own scope. Revoked credits are not listed.',
-        tags: ['Bonus credits'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/BonusCreditCategoryId'),
@@ -119,7 +117,6 @@ final class BonusCreditsReadResource extends BonusCreditsMapping
         description: 'Returns how much of a bonus credit category a player may still be granted: the allowance, what they hold, and what remains (null for a repeatable category). '
             . 'Name the park or kingdom the grant is made from with `scope_type` and `scope_id`: the category must be offered there and the caller must be able to grant from there. '
             . 'Without them the caller must be able to grant for the category\'s defining kingdom, or at the player\'s home park. It changes nothing.',
-        tags: ['Bonus credits'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/BonusCreditCategoryId'),

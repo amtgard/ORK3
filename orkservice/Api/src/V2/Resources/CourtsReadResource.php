@@ -36,7 +36,6 @@ final class CourtsReadResource
         description: 'Returns the courts of one scope, newest date first (at most 500): header, status, mode and line counts. A park '
             . 'request lists that park\'s courts only; a kingdom request lists the kingdom\'s own courts, and `include_park_courts` '
             . 'adds every subordinate park\'s. ' . self::LIST_PARAMS_DOC . ' A pure read: it sends no reminder notifications.',
-        tags: ['Courts'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'kingdom_id', in: 'query', required: false, description: 'The kingdom whose courts to list.', schema: new OA\Schema(type: 'integer', minimum: 1, maximum: 4294967295, example: 14)),
@@ -86,7 +85,6 @@ final class CourtsReadResource
         description: 'Returns the scope\'s published courts that are dated in the past (or undated) and have no line marked given or '
             . 'staged: the courts nobody has recorded yet. ' . self::LIST_PARAMS_DOC . ' A pure read: the reminder notifications the '
             . 'website sent from this list are not sent here.',
-        tags: ['Courts'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'kingdom_id', in: 'query', required: false, description: 'The kingdom to check.', schema: new OA\Schema(type: 'integer', minimum: 1, maximum: 4294967295, example: 14)),
@@ -121,7 +119,6 @@ final class CourtsReadResource
         description: 'Returns the scope\'s draft or published courts that have lines marked given (staged) but never finalized, '
             . 'once the three-day grace period after the court date has passed: those honors are not on anyone\'s record yet. '
             . self::LIST_PARAMS_DOC . ' A pure read: it sends no notifications.',
-        tags: ['Courts'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'kingdom_id', in: 'query', required: false, description: 'The kingdom to check.', schema: new OA\Schema(type: 'integer', minimum: 1, maximum: 4294967295, example: 14)),
@@ -157,7 +154,6 @@ final class CourtsReadResource
             . 'A line backed by a Monarchy Only recommendation the caller may not see comes back without the reason and recommender, '
             . 'and a manager who is that line\'s recipient does not learn a hidden recommendation backs it. Only a manager of the '
             . 'court\'s kingdom or park and ORK admins may call it.',
-        tags: ['Courts'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/CourtId')],
         responses: [
@@ -216,7 +212,6 @@ final class CourtsReadResource
             . 'status, order, giver and version. `version` changes on any edit, reorder, add or remove of a line or note, and is sent '
             . 'as the ETag, so a client polls with `If-None-Match` and gets 304 while nothing changed. Writes nothing (the website\'s '
             . 'presence heartbeat is a separate write). Only a manager of the court\'s kingdom or park and ORK admins may call it.',
-        tags: ['Courts'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/CourtId')],
         responses: [

@@ -41,7 +41,6 @@ final class EventsResource
         description: 'Returns published events, newest first, one page at a time, optionally filtered by name, host kingdom, '
             . 'park or unit, and by a date window (events with at least one occurrence starting in it). Draft events are never '
             . 'listed; a caller who manages one reads it by id. No credentials are needed.',
-        tags: ['Events'],
         security: [[], ['orkKey' => []]],
         parameters: [
             new OA\Parameter(name: 'q', in: 'query', required: false, description: 'Part of the event name (2 to 100 characters, case-insensitive).', schema: new OA\Schema(type: 'string', minLength: 2, maxLength: 100, example: 'Melee')),
@@ -80,7 +79,6 @@ final class EventsResource
         description: 'Returns one event: its name, host kingdom, park and unit, and heraldry. Occurrences (the dated '
             . 'instances) are a separate operation. A draft event answers 404 unless the caller may manage it (the creator, '
             . 'event officers and staff, admins). No credentials are needed for a published event.',
-        tags: ['Events'],
         security: [[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/EventId')],
         responses: [
@@ -129,7 +127,6 @@ final class EventsResource
         description: 'Returns the published events hosted by the kingdom (its parks\' events included), newest first, one page '
             . 'at a time, optionally limited to events with an occurrence starting in a date window. Draft events are never '
             . 'listed. No credentials are needed.',
-        tags: ['Kingdoms'],
         security: [[], ['orkKey' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/KingdomId'),
@@ -161,7 +158,6 @@ final class EventsResource
         summary: 'List a park\'s events',
         description: 'Returns the published events hosted by the park, newest first, one page at a time, optionally limited '
             . 'to events with an occurrence starting in a date window. Draft events are never listed. No credentials are needed.',
-        tags: ['Parks'],
         security: [[], ['orkKey' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/ParkId'),
@@ -198,7 +194,6 @@ final class EventsResource
             . 'be short, with `meta.next_cursor` still set, when many drafts the caller may not see are skipped. A cursor whose '
             . 'event was deleted is `400 invalid_cursor`; an event renamed while paging can repeat or skip rows. Any signed-in '
             . 'player may call it.',
-        tags: ['Kingdoms'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/KingdomId'),
@@ -282,7 +277,6 @@ final class EventsResource
         description: 'Returns up to 25 past published events of a park, or the kingdom-level events of a kingdom, newest last '
             . 'occurrence first, optionally narrowed by a name fragment, to seed a new event from. Only callers who may create '
             . 'events in that park or kingdom (its officers, admins) may call it.',
-        tags: ['Events'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'scope_type', in: 'query', required: true, description: 'Whether `scope_id` is a park or a kingdom.', schema: new OA\Schema(type: 'string', enum: ['park', 'kingdom'], example: 'park')),

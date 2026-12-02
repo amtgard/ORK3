@@ -32,7 +32,6 @@ final class RecommendationsExportResource extends RecommendationMapping
             . 'with the columns of the website\'s Recommendations Manager export. For officers who may run courts for that kingdom or park '
             . '(and admins). Give `kingdom_id` or `park_id`. Text cells that a spreadsheet would read as a formula are prefixed with `\'`. '
             . 'A file cut short by an error ends with a row starting "ERROR". Every call is recorded in the audit log.',
-        tags: ['Recommendations'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'kingdom_id', in: 'query', required: false, description: 'Export this kingdom\'s recommendations.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 3)),

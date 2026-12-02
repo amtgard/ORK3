@@ -30,7 +30,6 @@ final class CourtLinesResource
             . 'a Monarchy Only recommendation they may not see comes back without the reason and recommender, and a manager who is the '
             . 'line\'s recipient does not learn a hidden recommendation backs it. Only a manager of the court\'s kingdom or park and ORK '
             . 'admins may call it.',
-        tags: ['Courts'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/CourtId')],
         responses: [
@@ -60,7 +59,6 @@ final class CourtLinesResource
         summary: 'List the notes of a court',
         description: 'Returns the court\'s agenda notes in running order (at most 500). Notes share the running order with the lines through '
             . '`sort_order`. Only a manager of the court\'s kingdom or park and ORK admins may call it.',
-        tags: ['Courts'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/CourtId')],
         responses: [

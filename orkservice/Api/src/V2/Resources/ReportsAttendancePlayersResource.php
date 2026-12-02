@@ -30,12 +30,11 @@ final class ReportsAttendancePlayersResource
     #[OA\Get(
         path: '/v2/reports/park-attendance',
         operationId: 'getReportsParkAttendance',
-        summary: 'Park attendance by period',
+        summary: 'Get park attendance by period',
         description: 'Without `park_id` (the all-parks form) returns, for the kingdom and its active parks, sign-ins, distinct players and members, and how many home-park members signed in 2, 3 or 4 or more times, '
             . 'per period (`weekly`, `monthly` by default, `quarterly` or `annually`), plus kingdom-wide distinct counts; it names no player and anyone may call it. With `park_id` (the single-park form) returns one row per player and period, '
             . 'with persona and sign-in count, and whether the player has a waiver and current dues (for an officer of the park only); this form needs a signed-in caller (401 without one). '
             . '`from` and `to` are required (at most 366 days). At most 5000 rows are answered; a wider answer is a 422. `local_players_only` keeps home-park members, `min_sign_ins` (single-park form) keeps players with at least that many sign-ins in the window.',
-        tags: ['Reports'],
         security: [[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'from', in: 'query', required: true, description: 'First day of the window, YYYY-MM-DD.', schema: new OA\Schema(type: 'string', format: 'date', maxLength: 10, example: '2026-01-01')),
@@ -140,11 +139,10 @@ final class ReportsAttendancePlayersResource
     #[OA\Get(
         path: '/v2/reports/new-player-attendance',
         operationId: 'getReportsNewPlayerAttendance',
-        summary: 'New players and how many return',
+        summary: 'Get new players and how many return',
         description: 'Returns, for each active park of a kingdom (`kingdom_id`) or for one park (`park_id`), the players whose first ever sign-in falls between `from` and `to` (at most 366 days), how many of them came back, and their visits; '
             . 'with neither id, one row per active kingdom. With `include_player_details=true` it also lists the new players by persona with their first and last sign-in; that form needs a signed-in caller (401 without one) '
             . 'and a `kingdom_id` or `park_id`. At most 5000 players are listed; a wider answer is a 422. The summary names no player; anyone may call it.',
-        tags: ['Reports'],
         security: [[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'from', in: 'query', required: true, description: 'First day of the window, YYYY-MM-DD.', schema: new OA\Schema(type: 'string', format: 'date', maxLength: 10, example: '2026-01-01')),
@@ -227,11 +225,10 @@ final class ReportsAttendancePlayersResource
     #[OA\Get(
         path: '/v2/reports/active-players',
         operationId: 'listReportsActivePlayers',
-        summary: 'Active players of a kingdom or park',
+        summary: 'List the active players of a kingdom or park',
         description: 'Returns the players of a kingdom (`kingdom_id`, with its principalities) or a park (`park_id`) who meet the attendance minimums over a window (the last `months` months, 6 by default, or the last `weeks` weeks), '
             . 'by kingdom, park and persona, with their weeks, days and credits. Whether each player has current dues and a waiver is shown only to the player themselves or an officer over that player (and an admin with the admin:read scope). '
             . 'Suspended players and Legends are left out. This report is members-only: it needs a signed-in caller. At most 5000 players are answered; a wider answer is a 422. The answer is kept on the server for 10 minutes.',
-        tags: ['Reports'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'kingdom_id', in: 'query', required: false, description: 'A kingdom and its principalities. Give exactly one of `kingdom_id` and `park_id`.', schema: new OA\Schema(type: 'integer', minimum: 1, maximum: 4294967295, example: 3)),

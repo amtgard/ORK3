@@ -45,7 +45,6 @@ final class EventRsvpsResource
         description: 'Returns the players who answered the occurrence\'s RSVP, going first and then by persona (at most 1000; '
             . '`meta.count` is the full number), with their waiver flag, home park and kingdom and last class, for check-in. '
             . 'Only the event\'s managers and staff with the attendance flag (and admins) may call it.',
-        tags: ['Events'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/EventId'), new OA\Parameter(ref: '#/components/parameters/OccurrenceId')],
         responses: [
@@ -105,7 +104,6 @@ final class EventRsvpsResource
             . '`{mild, severe}`)), and `meta.no_preferences` counts attendees who recorded nothing. Counts in small groups '
             . 'can point to a person; this data is for meal planning only. Only the event\'s '
             . 'managers, staff with the feast flag and admins may call it.',
-        tags: ['Events'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/EventId'), new OA\Parameter(ref: '#/components/parameters/OccurrenceId')],
         responses: [

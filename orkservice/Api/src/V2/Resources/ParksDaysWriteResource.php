@@ -51,7 +51,6 @@ final class ParksDaysWriteResource
             . '`week_interval` and `start_date`; properties the recurrence does not use are cleared. The time is the park\'s wall-clock '
             . '`HH:MM`. A day that meets at the park uses the park\'s own address; an alternate location is looked up on the map. A park '
             . 'may not have two days with the same weekday, month day, purpose and description (409). Needs edit authority over the park.',
-        tags: ['Parks'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/ParkId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/ParkDayInput')),
@@ -94,7 +93,6 @@ final class ParksDaysWriteResource
             . '`If-Match` the change is read, merged and written in one request, so two simultaneous changes to the same day can overwrite '
             . 'each other. A day that does not belong to this park is 404; two days of a park may not share weekday, month day, purpose and '
             . 'description (409). Needs edit authority over the park.',
-        tags: ['Parks'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/ParkId'), new OA\Parameter(ref: '#/components/parameters/ParkDayId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/ParkDayPatch')),
@@ -132,7 +130,6 @@ final class ParksDaysWriteResource
         summary: 'Remove a recurring park day',
         description: 'Removes one recurring day from the park; the removal is recorded in the ORK audit trail. A day that does not belong '
             . 'to this park is 404. Needs edit authority over the park.',
-        tags: ['Parks'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/ParkId'), new OA\Parameter(ref: '#/components/parameters/ParkDayId')],
         responses: [

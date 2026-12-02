@@ -31,7 +31,6 @@ final class AdminReportsResource
         description: 'Returns every kingdom and principality whose status is not Active, by name, with the type, the parent of a principality and the date of the last sign-in at any of its parks. '
             . 'Not paginated: at most 2000 rows, and `meta.truncated` says when more existed. Shared and kept on the server for 10 minutes. '
             . 'For admins only (a key needs the `admin:read` scope). Charged 5.',
-        tags: ['Admin'],
         security: self::SECURITY,
         responses: [
             new OA\Response(response: 200, description: 'The inactive kingdoms.', content: new OA\JsonContent(ref: '#/components/schemas/AdminInactiveKingdomListEnvelope')),
@@ -66,7 +65,6 @@ final class AdminReportsResource
         description: 'Returns every park whose status is not Active, by kingdom and name, with its title and the date of its last sign-in. '
             . '`kingdom_id` narrows it to that kingdom and its counted principalities. Not paginated: at most 2000 rows, and `meta.truncated` says when more existed. '
             . 'Shared and kept on the server for 10 minutes. For admins only (a key needs the `admin:read` scope). Charged 5.',
-        tags: ['Admin'],
         security: self::SECURITY,
         parameters: [
             new OA\Parameter(name: 'kingdom_id', in: 'query', required: false, description: 'Only parks of this kingdom (and its counted principalities).', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 3)),
@@ -111,7 +109,6 @@ final class AdminReportsResource
             . '(days with a sign-in, sign-ins, distinct players) over the last `months` whole months. `kingdom_id` narrows it to that kingdom and its counted principalities. '
             . 'Not paginated: at most 2000 rows, and `meta.truncated` says when more existed. `meta.report_date` and `meta.window_start` give the window. Shared and kept on the server for 10 minutes. '
             . 'For admins only (a key needs the `admin:read` scope). Charged 5.',
-        tags: ['Admin'],
         security: self::SECURITY,
         parameters: [
             new OA\Parameter(name: 'kingdom_id', in: 'query', required: false, description: 'Only parks of this kingdom (and its counted principalities).', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 3)),
@@ -192,7 +189,6 @@ final class AdminReportsResource
             . 'how many of them signed in at least twice in that window, their visits and the averages. `attendance_type` narrows which sign-ins count (all, in person or online). '
             . 'Both dates are required and the window is at most 366 days. Counts only; no player is named. Shared and kept on the server for 10 minutes. '
             . 'For admins only (a key needs the `admin:read` scope). Charged 5.',
-        tags: ['Admin'],
         security: self::SECURITY,
         parameters: [
             new OA\Parameter(name: 'from', in: 'query', required: true, description: 'First day of the window, YYYY-MM-DD.', schema: new OA\Schema(type: 'string', format: 'date', maxLength: 10, example: '2026-01-01')),

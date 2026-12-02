@@ -32,7 +32,6 @@ final class KingdomsResource
         description: 'Returns every kingdom and principality, ordered by name (at most 1000; there are a few dozen). By default only '
             . 'active ones are listed, as on the website; `active=false` lists the retired ones. `q` keeps those whose name or '
             . 'abbreviation contains the text, ignoring case. A principality carries its parent\'s id. Anyone may call it, with or without a key.',
-        tags: ['Kingdoms'],
         security: [[], ['orkKey' => []]],
         parameters: [
             new OA\Parameter(name: 'q', in: 'query', required: false, description: 'Text to find in the kingdom name or abbreviation.', schema: new OA\Schema(type: 'string', minLength: 2, maxLength: 100, example: 'rising')),
@@ -68,7 +67,6 @@ final class KingdomsResource
             . 'public configuration settings (attendance and dues periods, Atlas colour and four feature flags). Dues amounts and '
             . 'every other setting are officer only (see the configuration operation). Parks, officers, awards and park titles '
             . 'are separate operations. Anyone may call it, with or without a key.',
-        tags: ['Kingdoms'],
         security: [[], ['orkKey' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId')],
         responses: [
@@ -99,7 +97,6 @@ final class KingdomsResource
         description: 'Returns every configuration setting of the kingdom, dues amounts and attendance minimums included, ordered by key. '
             . 'Each value is the stored JSON as text. Only officers with edit authority over the kingdom (and ORK admins) may call '
             . 'this; the public subset is part of the kingdom itself.',
-        tags: ['Kingdoms'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId')],
         responses: [
@@ -129,7 +126,6 @@ final class KingdomsResource
         summary: 'List a kingdom\'s principalities',
         description: 'Returns the active principalities whose parent is this kingdom, ordered by name. The list is empty when it has none. '
             . 'Anyone may call it, with or without a key.',
-        tags: ['Kingdoms'],
         security: [[], ['orkKey' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId')],
         responses: [
@@ -168,7 +164,6 @@ final class KingdomsResource
         summary: 'List a kingdom\'s parks',
         description: 'Returns the kingdom\'s parks, highest park title first and then by name. Retired parks are left out unless '
             . '`include_inactive=true`. The list is empty when the kingdom has no parks. Anyone may call it, with or without a key.',
-        tags: ['Kingdoms'],
         security: [[], ['orkKey' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/KingdomId'),

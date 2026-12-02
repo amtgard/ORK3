@@ -42,7 +42,8 @@ rapi-doc { display: block; width: 100%; height: calc(100vh - 190px); min-height:
 			allow-try="true"
 			show-header="false"
 			schema-style="table"
-			sort-tags="false"></rapi-doc>
+			sort-tags="false"
+			sort-endpoints-by="none"></rapi-doc>
 	</div>
 </div>
 <script>

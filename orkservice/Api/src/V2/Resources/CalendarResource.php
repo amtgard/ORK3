@@ -37,7 +37,6 @@ final class CalendarResource
             . 'officer-only items and locals-only items are never listed here; use the kingdom or park calendar to see the ones you may. '
             . 'Recurring park days are not listed. The range is at most 366 days, and at most 2000 entries are returned: '
             . '`meta.truncated` is true when more existed. Any application key may call it.',
-        tags: ['Calendar'],
         security: [[], ['orkKey' => []]],
         parameters: [
             new OA\Parameter(name: 'from', in: 'query', required: true, description: 'First day, inclusive.', schema: new OA\Schema(type: 'string', format: 'date', maxLength: 10, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$', example: '2026-12-01')),
@@ -76,7 +75,6 @@ final class CalendarResource
         summary: 'Get a calendar item',
         description: 'Returns one calendar item. An officer-only or locals-only item is answered 404 to a caller who may not see it, exactly as '
             . 'for a missing one. Any application key may call it; the flags that make an item restricted are shown to officers only.',
-        tags: ['Calendar'],
         security: [[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/CalendarItemId')],
         responses: [
@@ -127,7 +125,6 @@ final class CalendarResource
             . 'principalities, calendar items, and recurring park days, soonest first, as the website calendar shows them. Titles of park entries '
             . 'carry the park abbreviation. Officer-only and locals-only items are shown only to callers who may see them. A draft event is shown only to its creator (ORK admins see all drafts); managers and staff do not see it here. The range is at most 366 days. '
             . 'Any application key may call it; send a session token as well to see what that player may see.',
-        tags: ['Kingdoms'],
         security: [[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/KingdomId'),
@@ -168,7 +165,6 @@ final class CalendarResource
             . 'days, soonest first. There is no separate park feed: this is the park\'s kingdom calendar filtered to the entries of this park. '
             . 'Officer-only and locals-only items are shown only to callers who may see them. A draft event is shown only to its creator (ORK admins see all drafts); managers and staff do not see it here. The range is at most 366 days. '
             . 'Any application key may call it; send a session token as well to see what that player may see.',
-        tags: ['Parks'],
         security: [[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/ParkId'),

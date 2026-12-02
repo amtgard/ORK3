@@ -70,7 +70,6 @@ final class PlayerPrivateResource
         description: 'Returns the awards and titles that were revoked from the player, newest revocation first, each marked as an award or a title '
             . 'or office, including legacy records flagged revoked that the player still holds. Only officers with edit authority over the '
             . 'player\'s home park or kingdom, and ORK admins, may call it: the website shows revocations to officers only, not to the player.',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
         responses: [
@@ -134,7 +133,6 @@ final class PlayerPrivateResource
         summary: 'Get the award reconciliation page data',
         description: 'Returns the historical ladder awards (those with no giver on record) that still need a rank, with the rank the reconciliation page '
             . 'suggests for each. Only officers with edit authority over the player\'s home park or kingdom, and ORK admins, may call it. It changes nothing.',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
         responses: [
@@ -185,7 +183,6 @@ final class PlayerPrivateResource
         summary: 'List the offices a player holds',
         description: 'Returns the park and kingdom offices the player currently holds, with the name of the park or kingdom, in the order the profile page shows '
             . 'them. Only the player themself, officers with edit authority over their home park or kingdom, and ORK admins may call it.',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
         responses: [
@@ -220,7 +217,6 @@ final class PlayerPrivateResource
         summary: 'Get a player\'s beltline',
         description: 'Returns who the player is a squire, page or person-at-arms to (peers), whom they have taken as such (associates) and the titles and peerages they hold. '
             . 'Only the player themself, officers with edit authority over their home park or kingdom, and ORK admins may call it; the website shows everyone else nothing.',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
         responses: [
@@ -266,7 +262,6 @@ final class PlayerPrivateResource
         summary: 'List the grants a player holds',
         description: 'Lists the officer and staff grants the player holds, each with the name of the park, kingdom, event or unit it applies to (at most 500). '
             . 'Only the player themself, officers with edit authority over their home park or kingdom, and ORK admins may call it.',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
         responses: [
@@ -292,7 +287,6 @@ final class PlayerPrivateResource
         description: 'Returns the player\'s dues records, newest first (at most 200): the kingdom and park paid to, the paid period and whether it is for life. Revoked records are '
             . 'left out unless `include_revoked` is true. A Legend has no dues: the website hides them for everyone, and so does this list. Only the player themself, officers '
             . 'with edit authority over their home park or kingdom, and ORK admins may call it.',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/PlayerId'),
@@ -325,7 +319,6 @@ final class PlayerPrivateResource
         summary: 'Get where a player stands on dues',
         description: 'Returns the furthest paid-until date among the player\'s non-revoked dues, whether a lifetime record exists, and whether dues are paid today. '
             . 'A Legend has no dues standing. Only the player themself, officers with edit authority over their home park or kingdom, and ORK admins may call it.',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
         responses: [
@@ -362,7 +355,6 @@ final class PlayerPrivateResource
         description: 'Returns the dietary flags and allergy severities the signed-in player saved for event feasts, including whether they let organisers count them '
             . 'without their name. A player who never saved any gets the defaults (anonymous, no flags). Only the player themself may call it: nobody else, officers '
             . 'and admins included, can read another player\'s preferences here.',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
         responses: [

@@ -35,7 +35,6 @@ final class MediaReadResource
         operationId: 'getPlayerHeraldry',
         summary: 'Get a player\'s heraldry',
         description: 'Says whether the player' . self::DESCRIPTION,
-        tags: ['Players'],
         security: [[], ['orkKey' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
         responses: [
@@ -50,7 +49,6 @@ final class MediaReadResource
         operationId: 'getParkHeraldry',
         summary: 'Get a park\'s heraldry',
         description: 'Says whether the park' . self::DESCRIPTION,
-        tags: ['Parks'],
         security: [[], ['orkKey' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/ParkId')],
         responses: [
@@ -65,7 +63,6 @@ final class MediaReadResource
         operationId: 'getKingdomHeraldry',
         summary: 'Get a kingdom\'s heraldry',
         description: 'Says whether the kingdom or principality' . self::DESCRIPTION,
-        tags: ['Kingdoms'],
         security: [[], ['orkKey' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId')],
         responses: [
@@ -80,7 +77,6 @@ final class MediaReadResource
         operationId: 'getUnitHeraldry',
         summary: 'Get a unit\'s heraldry',
         description: 'Says whether the unit (company, household or event unit)' . self::DESCRIPTION,
-        tags: ['Units'],
         security: [[], ['orkKey' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/UnitId')],
         responses: [
@@ -95,7 +91,6 @@ final class MediaReadResource
         operationId: 'getEventHeraldry',
         summary: 'Get an event\'s heraldry',
         description: 'Says whether the event' . self::DESCRIPTION . ' A draft event answers 404 unless the caller may see it.',
-        tags: ['Events'],
         security: [[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/EventId')],
         responses: [

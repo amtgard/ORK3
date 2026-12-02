@@ -36,7 +36,6 @@ final class UnitsResource
             . 'and by `kingdom_id` or `park_id`, which keep the units that have at least one active member whose home kingdom '
             . '(principalities included where the kingdom counts them in its statistics) or home park matches. Retired units are '
             . 'not listed; fetch one by id to see it. Pages are stable while units are added. Anyone may call it, with or without a key.',
-        tags: ['Units'],
         security: [[], ['orkKey' => []]],
         parameters: [
             new OA\Parameter(name: 'q', in: 'query', required: false, description: 'Part of the unit name.', schema: new OA\Schema(type: 'string', minLength: 1, maxLength: 100, example: 'silver')),
@@ -91,7 +90,6 @@ final class UnitsResource
         description: 'Returns, for up to 25 units named in `ids`, how many distinct members signed in during the last twelve months. '
             . 'Unknown unit ids are left out; a unit nobody signed in for reads 0. Results are shared for five minutes. '
             . 'Anyone may call it, with or without a key.',
-        tags: ['Units'],
         security: [[], ['orkKey' => []]],
         parameters: [
             new OA\Parameter(name: 'ids', in: 'query', required: true, description: 'Comma-separated unit ids, at most 25.', style: 'form', explode: false, schema: new OA\Schema(type: 'array', minItems: 1, maxItems: 25, items: new OA\Items(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295), example: [21, 22])),
@@ -128,7 +126,6 @@ final class UnitsResource
         summary: 'Get a unit',
         description: 'Returns one unit: name, type, whether it is retired, its description and history (Markdown), its link and its heraldry '
             . 'image. The roster is `/units/{unit_id}/members`. A retired unit can still be fetched. Anyone may call it, with or without a key.',
-        tags: ['Units'],
         security: [[], ['orkKey' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/UnitId')],
         responses: [
@@ -178,7 +175,6 @@ final class UnitsResource
         description: 'Returns the unit\'s active members, ordered by persona: the unit role and title, and who they are (persona, home park and '
             . 'kingdom, status flags). Real names and emails are never included. A Legend stays on the list, flagged. The list holds at most '
             . '1000 members. Anyone may call it, with or without a key.',
-        tags: ['Units'],
         security: [[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/UnitId')],
         responses: [

@@ -25,7 +25,6 @@ final class MeResource
         summary: 'Get the signed-in player',
         description: 'Returns the player behind the Bearer token: id, persona, home park and kingdom, the session\'s expiry and client label, and the scopes '
             . 'this request may use. It never rotates the token and does not extend the session beyond the ordinary sliding of any call.',
-        tags: ['Me'],
         security: [['orkKey' => [], 'bearer' => []]],
         responses: [
             new OA\Response(response: 200, description: 'The signed-in player', content: new OA\JsonContent(ref: '#/components/schemas/MeEnvelope')),
@@ -59,7 +58,6 @@ final class MeResource
         summary: 'List my live sessions',
         description: 'Lists the signed-in player\'s live device sessions, most recently used first, with `current` marking the one this request uses. '
             . 'Tokens are never returned. Needs a Bearer session token. The list is bounded (a player keeps a handful of sessions), so it has no cursor.',
-        tags: ['Me'],
         security: [['orkKey' => [], 'bearer' => []]],
         responses: [
             new OA\Response(response: 200, description: 'The sessions', content: new OA\JsonContent(ref: '#/components/schemas/SessionEntryListEnvelope')),
@@ -94,7 +92,6 @@ final class MeResource
         summary: 'Sign out of every session',
         description: 'Ends every session of the signed-in player ("log out everywhere"), this one included. With `except=current` the session this request '
             . 'uses is kept. Needs a Bearer session token.',
-        tags: ['Me'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'except', in: 'query', required: false, description: 'Set to `current` to keep the session making this request.', schema: new OA\Schema(type: 'string', enum: ['current'], example: 'current')),
@@ -121,7 +118,6 @@ final class MeResource
         summary: 'List my grants',
         description: 'Lists the officer and staff grants the signed-in player holds, each with the name of the park, kingdom, event or unit it applies to. '
             . 'At most 500 grants are returned (no player holds anywhere near that many). Only the caller\'s own grants are ever listed.',
-        tags: ['Me'],
         security: [['orkKey' => [], 'bearer' => []]],
         responses: [
             new OA\Response(response: 200, description: 'The grants', content: new OA\JsonContent(ref: '#/components/schemas/AuthorizationListEnvelope')),
@@ -144,7 +140,6 @@ final class MeResource
         summary: 'Check my own authority',
         description: 'Answers whether the signed-in player holds a role (`edit` or `create`) over a park, kingdom, event or unit, directly or through a parent '
             . 'scope, or global admin authority with type `admin`. It always asks about the caller; nothing is created and nothing changes.',
-        tags: ['Me'],
         security: [['orkKey' => [], 'bearer' => []]],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/AuthorizationCheckInput')),
         responses: [

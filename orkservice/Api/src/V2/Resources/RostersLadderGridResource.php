@@ -36,7 +36,6 @@ final class RostersLadderGridResource
             . '`meta.columns` describes the columns (the kingdom\'s ladders, kingdom-original '
             . 'ones included) and `meta.scope_name` names the scope. Pass exactly one of `kingdom_id` and `park_id`. Persona-level award data '
             . 'that player profiles already show. Any signed-in caller may call it, as on the website.',
-        tags: ['Reports'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'kingdom_id', in: 'query', required: false, description: 'The kingdom whose players to list.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 3)),

@@ -23,7 +23,6 @@ final class EraResource
         summary: 'Get today in Era Phoenice',
         description: 'Returns today\'s date written in Era Phoenice and Era Imperium, the holiday that falls today if any, and the nearest holidays '
             . 'before and after. "Today" is the ORK server\'s calendar day (US Central). Anyone may call it, with or without a key.',
-        tags: ['Era Phoenice'],
         security: [[], ['orkKey' => []]],
         responses: [
             new OA\Response(response: 200, description: 'Today in the in-world calendars.', content: new OA\JsonContent(ref: '#/components/schemas/EraPhoeniceDateEnvelope')),
@@ -42,7 +41,6 @@ final class EraResource
         summary: 'Get a date in Era Phoenice',
         description: 'Returns the given calendar date written in Era Phoenice and Era Imperium, the holiday that falls on it if any, and the '
             . 'nearest holidays before and after. The answer for a date never changes. Anyone may call it, with or without a key.',
-        tags: ['Era Phoenice'],
         security: [[], ['orkKey' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/Date'),
@@ -71,7 +69,6 @@ final class EraResource
         summary: 'List the Amtgard holidays',
         description: 'Returns the canonical list of Amtgard holidays in calendar order. Each is anchored to a civil month and day, so it falls on the '
             . 'same Gregorian date every year. Anyone may call it, with or without a key.',
-        tags: ['Era Phoenice'],
         security: [[], ['orkKey' => []]],
         responses: [
             new OA\Response(response: 200, description: 'The holidays.', content: new OA\JsonContent(ref: '#/components/schemas/EraPhoeniceHolidayListEnvelope')),

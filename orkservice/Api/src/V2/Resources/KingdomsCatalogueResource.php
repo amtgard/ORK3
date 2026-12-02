@@ -27,7 +27,6 @@ final class KingdomsCatalogueResource
         summary: 'List a kingdom\'s park titles',
         description: 'Returns the park titles the kingdom awards its parks (Shire, Barony and so on) with the attendance each needs, '
             . 'highest class first. The list is empty when the kingdom defines none. Anyone may call it, with or without a key.',
-        tags: ['Kingdoms'],
         security: [[], ['orkKey' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId')],
         responses: [
@@ -60,7 +59,6 @@ final class KingdomsCatalogueResource
         description: 'Returns who holds each kingdom office (monarch, regent, prime minister, champion, GMR), in that order; a vacant office '
             . 'is not listed. Anyone may see the office and the officer\'s persona. Real given name and surname are shown only to '
             . 'officers with edit authority over the kingdom and to admins. There is no email and never a username.',
-        tags: ['Kingdoms'],
         security: [[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId')],
         responses: [
@@ -110,7 +108,6 @@ final class KingdomsCatalogueResource
         summary: 'List a kingdom\'s award catalogue',
         description: 'Returns every award the kingdom offers under its own names in the order the website lists them: plain awards, then titles '
             . '(highest class first), then ladders, each by name (at most 1000; a kingdom has about 150). `is_ladder` and `is_title` narrow the list. Anyone may call it, with or without a key.',
-        tags: ['Kingdoms'],
         security: [[], ['orkKey' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/KingdomId'),
@@ -152,7 +149,6 @@ final class KingdomsCatalogueResource
         description: 'Returns the kingdom\'s awards grouped the way the award pickers show them (ladder awards, knighthoods, masterhoods, '
             . 'paragons, noble titles, associate titles, other), each group ordered by name, with the custom awards as a last group marked '
             . '`standalone`. Data only, no markup. The list is empty when the kingdom has no awards. Anyone may call it, with or without a key.',
-        tags: ['Kingdoms'],
         security: [[], ['orkKey' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId')],
         responses: [

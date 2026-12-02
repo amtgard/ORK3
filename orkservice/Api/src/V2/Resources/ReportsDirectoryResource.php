@@ -32,7 +32,6 @@ final class ReportsDirectoryResource
         summary: 'List the parks closest to a park',
         description: 'Returns the 25 active parks nearest to the given park, nearest first, with the great-circle distance in miles. '
             . 'A park with no geocoded location has none. `meta.origin_park` is the given park\'s name. Anyone may call it. Charged 5; cached on the server for 10 minutes.',
-        tags: ['Reports'],
         security: [[], ['orkKey' => []]],
         parameters: [
             new OA\Parameter(name: 'park_id', in: 'query', required: true, description: 'The park to measure from.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 7)),
@@ -81,7 +80,6 @@ final class ReportsDirectoryResource
         description: 'Returns the largest units by roster size, optionally only those with members in one kingdom (and its counted principalities) or one park, of the chosen kinds. '
             . 'Retired units are left out unless `include_retired`. At most `limit` units (default 100). The unit list never names a member other than the active captains and lords. '
             . 'Anyone may call it. Charged 5; cached on the server for 10 minutes.',
-        tags: ['Reports'],
         security: [[], ['orkKey' => []]],
         parameters: [
             new OA\Parameter(name: 'kingdom_id', in: 'query', required: false, description: 'Only units with members in this kingdom (and its counted principalities). Not with park_id.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 3)),
@@ -147,7 +145,6 @@ final class ReportsDirectoryResource
             . 'optionally of one kingdom (and its counted principalities) or one park; revoked awards are left out. Ordered by award record id and paginated by cursor. '
             . 'With no scope and no admin tier, `ladder_minimum` must be at least 7, as on the website. Names individual players, so a signed-in caller is required. '
             . 'Charged 5; each page is cached on the server for 10 minutes.',
-        tags: ['Reports'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'kingdom_id', in: 'query', required: false, description: 'Only players of this kingdom (and its counted principalities). Not with park_id.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 3)),
@@ -229,7 +226,6 @@ final class ReportsDirectoryResource
         description: 'Returns the custom-named, non-ladder award records of active players who signed in during the last year (and Legends), optionally of one kingdom (and its counted principalities) or one park, '
             . 'with the giver and note. With no scope it lists every kingdom, cut at 2000 rows (`meta.truncated`). Names individual players, so a signed-in caller is required. '
             . 'Charged 5; cached on the server for 10 minutes.',
-        tags: ['Reports'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'kingdom_id', in: 'query', required: false, description: 'Only players of this kingdom (and its counted principalities). Not with park_id.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 3)),

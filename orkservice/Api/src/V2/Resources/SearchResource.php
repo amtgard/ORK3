@@ -38,7 +38,6 @@ final class SearchResource
             . 'Retired players, parks, kingdoms and units are left out unless `include_inactive` is true, suspended players unless `include_suspended` is true, and Legends unless `include_legends` is true. '
             . '`kingdom_id` and `park_id` only rank the results (that park, then that kingdom, first). A hit never contains a username, email or real name: '
             . 'players match by persona for everyone. Anyone may call it without a key; send a session token as well to widen the matching.',
-        tags: ['Search'],
         security: [[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'q', in: 'query', required: true, description: 'Search text, 2 to 100 characters, matched anywhere in the name.', schema: new OA\Schema(type: 'string', minLength: 2, maxLength: 100, example: 'dragon')),
@@ -120,7 +119,6 @@ final class SearchResource
         summary: 'Search places for a location picker',
         description: 'Finds kingdoms and parks by name (retired ones too, flagged `active: false`, since they matter for past dates), and published events that have an occurrence on the given date, for choosing where something happened. '
             . 'At most 4 of each kind. Draft events are never listed. The date defaults to today.',
-        tags: ['Search'],
         security: [[], ['orkKey' => []]],
         parameters: [
             new OA\Parameter(name: 'q', in: 'query', required: true, description: 'Search text, 2 to 100 characters, matched anywhere in the name.', schema: new OA\Schema(type: 'string', minLength: 2, maxLength: 100, example: 'dragon')),

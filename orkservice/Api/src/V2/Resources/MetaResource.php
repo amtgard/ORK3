@@ -20,7 +20,6 @@ final class MetaResource
         summary: 'Get the API root',
         description: 'Returns the API name and version and the paths of the documentation, the OpenAPI document and the liveness check. '
             . 'Anyone may call it, with or without a key. The path is `/api/v2` with no trailing slash.',
-        tags: ['Meta'],
         security: [[], ['orkKey' => []]],
         responses: [
             new OA\Response(response: 200, description: 'The API root', content: new OA\JsonContent(ref: '#/components/schemas/ApiRootEnvelope')),
@@ -45,7 +44,6 @@ final class MetaResource
         operationId: 'ping',
         summary: 'Check that the API is up',
         description: 'Liveness check for monitors and clients. It reads no database and is never cached. Anyone may call it, with or without a key.',
-        tags: ['Meta'],
         security: [[], ['orkKey' => []]],
         responses: [
             new OA\Response(response: 200, description: 'The API is up', content: new OA\JsonContent(ref: '#/components/schemas/PingEnvelope')),
@@ -65,7 +63,6 @@ final class MetaResource
         description: 'Streams the OpenAPI 3.1 document of this API. Any signed-in player may call it with an application key; it is a speed bump '
             . 'against drive-by scanning, not a security control, and the document should be treated as public knowledge. The answer carries an '
             . '`ETag` (send it back as `If-None-Match` for a 304), is never shared-cached, and sends `X-Robots-Tag: noindex`.',
-        tags: ['Meta'],
         security: [['orkKey' => [], 'bearer' => []]],
         responses: [
             new OA\Response(response: 200, description: 'The OpenAPI document', content: new OA\MediaType(mediaType: 'application/vnd.oai.openapi+json', schema: new OA\Schema(type: 'string'))),

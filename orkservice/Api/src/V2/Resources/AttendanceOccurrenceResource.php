@@ -32,7 +32,6 @@ final class AttendanceOccurrenceResource
         description: 'Returns the park\'s average distinct players per month over the last year and per week over the last six months, '
             . 'as the park page shows them. `type` splits in-person from online sign-ins (default `all`). The result is cached for '
             . 'ten minutes. Anyone may call it.',
-        tags: ['Parks'],
         security: [[], ['orkKey' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/ParkId'),
@@ -71,7 +70,6 @@ final class AttendanceOccurrenceResource
         summary: 'Get which kinds of park day fall on a date',
         description: 'Returns whether an in-person and/or an online park day of the park falls on the date, from its recurring days. '
             . 'Anyone may call it.',
-        tags: ['Parks'],
         security: [[], ['orkKey' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/ParkId'),
@@ -106,7 +104,6 @@ final class AttendanceOccurrenceResource
         description: 'Returns every sign-in recorded for the occurrence, by persona (at most 1000; `meta.count` is the full number): who, '
             . 'class, credits and home park. The sign-in note is not carried on this list. An occurrence of a draft event the caller may '
             . 'not manage, an unknown occurrence and an occurrence that is not the event\'s all answer 404. Any application key may call it.',
-        tags: ['Events'],
         security: [['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/EventId'), new OA\Parameter(ref: '#/components/parameters/OccurrenceId')],
         responses: [
@@ -174,7 +171,6 @@ final class AttendanceOccurrenceResource
         summary: 'Get the class of my latest sign-in',
         description: 'Returns the class the caller played at their most recent sign-in, so a sign-in form can preselect it. Both fields '
             . 'are null when the caller has never signed in.',
-        tags: ['Me'],
         security: [['orkKey' => [], 'bearer' => []]],
         responses: [
             new OA\Response(response: 200, description: 'The last class.', content: new OA\JsonContent(ref: '#/components/schemas/AttendanceLastClassEnvelope')),

@@ -45,7 +45,6 @@ final class PlayersResource
             . 'restriction and suspension detail are for the player, those officers and admins only. A restricted player is not '
             . 'hidden: only their names and email are. Awards, classes and attendance are separate operations. '
             . 'Any application key may call it; send a session token as well to see what that player may see.',
-        tags: ['Players'],
         security: [['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
         responses: [
@@ -91,7 +90,6 @@ final class PlayersResource
             . 'when, the class played and the credits earned. The sign-in note and who entered it, and how, are shown only to an '
             . 'officer over the player\'s home park or kingdom and to admins. Pages are stable: records added while a client pages '
             . 'through never repeat or shift a row. Any application key may call it.',
-        tags: ['Players'],
         security: [['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/PlayerId'),
@@ -180,7 +178,6 @@ final class PlayersResource
         description: 'Returns the notes officers have recorded about the player, newest first (at most 500). Only officers '
             . 'with edit authority over the player\'s home park (or its kingdom) and ORK admins may call this; the player '
             . 'themself may not. Notes are never public. Each call is recorded in the audit log.',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
         responses: [
@@ -212,7 +209,6 @@ final class PlayersResource
         description: 'Records a new note about the player and returns it. The note is attributed to the signed-in officer. '
             . 'Only officers with edit authority over the player\'s home park (or its kingdom) and ORK admins may call this; '
             . 'a Legend\'s notes can only be changed by kingdom officers and admins (403 otherwise).',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/PlayerId'),
@@ -276,7 +272,6 @@ final class PlayersResource
         description: 'Changes the properties sent and leaves the others as they are (`date_complete: null` clears it); '
             . 'returns the note. Only officers with edit authority over the player\'s home park (or its kingdom) and ORK admins '
             . 'may call this. A note id that does not belong to this player is 404.',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId'), new OA\Parameter(ref: '#/components/parameters/NoteId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/PlayerNotePatch')),
@@ -323,7 +318,6 @@ final class PlayersResource
         description: 'Deletes one note (the deletion is recorded in the ORK audit trail with the note\'s content). Only '
             . 'officers with edit authority over the player\'s home park (or its kingdom) and ORK admins may call this. '
             . 'A note id that does not belong to this player is 404.',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId'), new OA\Parameter(ref: '#/components/parameters/NoteId')],
         responses: [
@@ -352,7 +346,6 @@ final class PlayersResource
         description: 'Deletes every note on the player (recorded in the ORK audit trail with their content). Only officers '
             . 'with edit authority over the player\'s home park (or its kingdom) and ORK admins may call this. Deleting when '
             . 'there are no notes succeeds.',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
         responses: [

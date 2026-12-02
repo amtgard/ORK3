@@ -59,7 +59,6 @@ final class AttendanceWriteResource
             . '(an occurrence sign-in takes the occurrence\'s own date). The player must exist and must not be a Legend. Like the website, an inactive '
             . 'player is reactivated by the sign-in. Recording the identical sign-in twice (same player, day, scope, class, note and persona) is 409. The row is attributed to the caller. Requires an Idempotency-Key, because clients retry on a lost response. '
             . 'The Location header names the player\'s attendance list: a single sign-in has no route of its own.',
-        tags: ['Attendance'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/AttendanceInput')),
@@ -163,7 +162,6 @@ final class AttendanceWriteResource
             . 'else, and an unknown row, gets 404. A Legend\'s rows are corrected by kingdom officers and admins only (403). The change is audited '
             . 'and attributed to the caller. A change that would make the row identical to another sign-in (same player, day, scope, class, note and persona) is 409. There is no If-Match: two simultaneous corrections of one row, each changing different properties, '
             . 'can overwrite one another.',
-        tags: ['Attendance'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/AttendanceId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/AttendancePatchInput')),
@@ -225,7 +223,6 @@ final class AttendanceWriteResource
         description: 'Deletes one sign-in. Allowed for whoever may record sign-ins at the row\'s own park, kingdom or event (see POST /attendance); '
             . 'anyone else, and an unknown row, gets 404. A Legend\'s rows are removed by kingdom officers and admins only (403). The removal is '
             . 'audited with the row\'s prior state. Removing a row that is already gone is 404.',
-        tags: ['Attendance'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/AttendanceId')],
         responses: [
@@ -259,7 +256,6 @@ final class AttendanceWriteResource
         description: 'Lets a player change the class on any sign-in recorded for them (RT-24): a self sign-in through a link, or one an officer '
             . 'entered. Credits, date and scope never change here. A row that is not the caller\'s, and an unknown row, answer 404. A Legend '
             . 'cannot change their own sign-ins (403). The change is audited with the prior and new class.',
-        tags: ['Attendance'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/AttendanceId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/AttendanceClassInput')),

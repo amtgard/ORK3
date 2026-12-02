@@ -54,7 +54,6 @@ final class PlayerModerationTransfersWriteResource
             . 'still runs is `409 idempotency_in_progress`; once the merge went through, the duplicate no longer exists and any '
             . 'retry is 404 (authority is checked before a stored answer is replayed). An ORK admin acts through a secret key '
             . 'with `admin:write`.',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId'), new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/PlayerMergeInput')),
@@ -92,9 +91,8 @@ final class PlayerModerationTransfersWriteResource
             . 'their waiver flag, as the website does, then returns the new home. The caller needs park create authority over '
             . 'either the player\'s current park or the destination, as on the website (a kingdom officer with create authority '
             . 'covers its parks); any other caller gets 404. A Legend moves only by an ORK admin (403). Moving a '
-            . 'player to the park they already live at is 422, so a retry after a move that went through is 422 too; an unknown destination park is 404. A player who holds a grant or officer seat the caller does not hold or cover is 403 (a global admin only by an admin). An ORK admin acts through a secret key with `admin:write`. Report '
+            . 'player to the park they already live at is 422, so a retry after a move that went through is 422 too; an unknown destination park is 404. A player who holds a grant or officer seat the caller does not hold or cover is 403 (a global admin only by an admin). An ORK admin acts through a secret key with `admin:write`. An officer with authority over either the source or the destination park may move an ordinary player and then set that player\'s credentials, as on the website; players who hold grants or officer seats are protected. Report '
             . 'aggregates pick the move up when their server cache expires (up to 10 minutes).',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/PlayerMoveInput')),

@@ -64,10 +64,10 @@ final class BuildCheckTest extends TestCase
 
     public function testLintFailureStopsTheNormalBuildBeforeAnythingIsWritten(): void
     {
-        $args = ['--src=orkservice/Api/src/V2/OpenApi.php', '--src=tests/fixtures/api-spec-lint', '--out=' . $this->out];
+        $args = ['--src=orkservice/Api/src/V2/OpenApi.php', '--src=tests/fixtures/api-spec-lint', '--nav=tests/fixtures/api-spec-lint/nav', '--out=' . $this->out];
         [$code, , $err] = $this->build(...$args);
         $this->assertSame(1, $code);
-        $this->assertSame(1, preg_match_all('/^(OP|PA|RB|RS|SC|DOC|MAP)-\d\d /m', $err), 'exactly the fixture\'s one violation');
+        $this->assertSame(1, preg_match_all('/^(OP|PA|RB|RS|SC|DOC|MAP|NAV)-\d\d /m', $err), 'exactly the fixture\'s one violation');
         $this->assertStringContainsString('OP-08 GET /v2/lint-bad-things/{player_id}', $err);
         $this->assertStringContainsString('nothing was written', $err);
         $this->assertSame([], glob($this->out . '/*'), 'a route that fails lint never compiles');

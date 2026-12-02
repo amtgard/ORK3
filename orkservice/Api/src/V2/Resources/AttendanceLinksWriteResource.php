@@ -72,7 +72,6 @@ final class AttendanceLinksWriteResource
             . 'staff of that occurrence who hold the attendance flag; this is stricter than the website for event officers who only hold edit '
             . 'authority. A refused caller of the park or kingdom form gets 404, of a published event 403, and of a draft event they may not see 404 '
             . '(as does an occurrence that is not the event\'s); naming neither form, or half of one, is 404 from the policy. Not idempotency-stored: a retry after a lost response creates a second link, which you can revoke.',
-        tags: ['Attendance'],
         security: [['orkKey' => [], 'bearer' => []]],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/AttendanceLinkInput')),
         responses: [
@@ -154,7 +153,6 @@ final class AttendanceLinksWriteResource
             . 'link that is already revoked answers 204 again, and the first revocation (when and by whom) is kept. Allowed for officers with '
             . 'edit authority over the link\'s park, kingdom or event, for event officers with create authority, and for staff of the link\'s '
             . 'event occurrence who hold the attendance flag. Anyone else (staff of another occurrence included), and an unknown link, gets 404.',
-        tags: ['Attendance'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/AttendanceLinkId')],
         responses: [
@@ -194,7 +192,6 @@ final class AttendanceLinksWriteResource
             . '(403). A link that is unknown, expired or revoked answers 404; signing in twice for the same link scope (the same event '
             . 'occurrence, or the same park and day) is 409, and the first sign-in\'s class is changed with PATCH /me/attendance/{attendance_id}. '
             . 'The token is never returned.',
-        tags: ['Attendance'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/LinkToken')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/SignInInput')),

@@ -44,7 +44,6 @@ final class RecommendationsReadResource extends RecommendationMapping
             . 'park or player scope) with one. Monarchy Only recommendations are listed only to the officers they are meant for. Dismissed '
             . 'recommendations are included only with `include_dismissed=true`, which needs the same officer authority. Pages use an offset '
             . 'held in the signed cursor: a recommendation added or removed while a client pages through may shift one row.',
-        tags: ['Recommendations'],
         security: [['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'kingdom_id', in: 'query', required: false, description: 'List the recommendations of this kingdom.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 3)),
@@ -140,7 +139,6 @@ final class RecommendationsReadResource extends RecommendationMapping
             . 'the website shows on the kingdom\'s Recommendations tab. When the kingdom keeps its recommendations private and the caller '
             . 'is not one of its officers with create authority (or an admin), only the caller\'s own recommendations are counted and '
             . '`mine_only` is true. Monarchy Only recommendations count only for the officers who may see them. Needs a signed-in caller.',
-        tags: ['Recommendations'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'kingdom_id', in: 'query', required: true, description: 'The kingdom to count.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 3)),
@@ -189,7 +187,6 @@ final class RecommendationsReadResource extends RecommendationMapping
         description: 'Returns the dismissed (soft-deleted) recommendations of a kingdom (with its counted principalities) or a park, most '
             . 'recently dismissed first, with who dismissed them. For officers with create authority over that kingdom or park, and admins. '
             . 'Monarchy Only recommendations are listed only to the officers they are meant for. Pages use an offset held in the signed cursor.',
-        tags: ['Recommendations'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'scope_type', in: 'query', required: true, description: 'Whether `scope_id` is a kingdom or a park.', schema: new OA\Schema(type: 'string', enum: ['kingdom', 'park'], example: 'kingdom')),
@@ -245,7 +242,6 @@ final class RecommendationsReadResource extends RecommendationMapping
             . 'are left out), so a client can warn before a duplicate is filed, as the website\'s recommend form does. Anonymous '
             . 'recommenders are not named, and Monarchy Only recommendations are listed only to the officers they are meant for. Needs a '
             . 'signed-in caller.',
-        tags: ['Recommendations'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'player_id', in: 'query', required: true, description: 'The recommended player.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 12)),

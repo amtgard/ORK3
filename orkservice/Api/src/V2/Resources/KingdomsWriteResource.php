@@ -33,7 +33,6 @@ final class KingdomsWriteResource
             . 'exist and must not itself be a principality. The name and the one-to-three character abbreviation (upper-cased) must be '
             . 'unused. Only ORK admins may call this, with a secret key that has the `admin:write` scope. Creating a kingdom clears the '
             . 'whole application cache (the domain does this for any change to the kingdom tree), which also resets login throttles for a moment.',
-        tags: ['Kingdoms'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/KingdomInput')),
@@ -116,7 +115,6 @@ final class KingdomsWriteResource
         description: 'Changes the name, abbreviation, description or website that are sent and leaves the rest as they are (`null` clears '
             . 'the description or website); returns the kingdom. A new name or abbreviation must be unused by another kingdom (409). '
             . 'Heraldry and configuration are separate operations. Only officers with edit authority over the kingdom and ORK admins may call this.',
-        tags: ['Kingdoms'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/KingdomPatch')),
@@ -184,7 +182,6 @@ final class KingdomsWriteResource
             . 'returns the kingdom. The parent must exist, must not itself be a principality, must not be this kingdom or one of its '
             . 'descendants, and the kingdom must not have principalities of its own (422 each). Only ORK admins may call this, with a secret key that has the `admin:write` scope. Re-parenting clears the whole '
             . 'application cache (the domain does this for any change to the kingdom tree), which also resets login throttles for a moment.',
-        tags: ['Kingdoms'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/KingdomParentInput')),
@@ -241,7 +238,6 @@ final class KingdomsWriteResource
             . 'Setting the state it already has succeeds. Only ORK admins may call this, with a secret key that has the `admin:write` scope. '
             . 'Retiring or restoring clears the whole application cache (the domain does this for any change to the kingdom tree), which also '
             . 'resets login throttles for a moment.',
-        tags: ['Kingdoms'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/KingdomActiveInput')),

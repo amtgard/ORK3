@@ -41,7 +41,6 @@ final class ExplorersResource
             . 'the columns, and the named classes, awards, parks and kingdoms (with the scope\'s ladder ranks). For any signed-in caller. '
             . 'The officer-only criteria and columns (dues, waiver, suspended, banned) are listed only to officers of the scope and ORK admins (`officer`). '
             . 'Cached on the server for 5 minutes.',
-        tags: ['Explorers'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'scope_type', in: 'query', required: true, description: 'Whether `scope_id` is a kingdom or a park.', schema: new OA\Schema(type: 'string', enum: ['kingdom', 'park'], example: 'park')),
@@ -87,7 +86,6 @@ final class ExplorersResource
             . 'Charged 25 and counted against a per-caller daily allowance shared with the export (300 a day; 429 when spent). One run per caller at a time: '
             . 'a second while the first is running is 429 with `Retry-After`. Each database statement is limited to 10 seconds (503 `timeout`); when every explorer slot '
             . 'of the site is busy the answer is 503 `busy`. Recorded in the audit log.',
-        tags: ['Explorers'],
         security: [['orkKey' => [], 'bearer' => []]],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/ExplorerQuery')),
         responses: [
@@ -120,7 +118,6 @@ final class ExplorersResource
         description: 'Runs the same query as `queryReportsPopulation` and streams the result as an .xlsx file (the website\'s export: one sheet, the column labels as a header row, '
             . 'flags as Yes/No, a closing note when the 5000-row cap cut it). Same access, refusals and limits as the query, and the same daily allowance. '
             . 'Text cells are written as text, so nothing in them is evaluated as a formula. Recorded in the audit log.',
-        tags: ['Explorers'],
         security: [['orkKey' => [], 'bearer' => []]],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/ExplorerQuery')),
         responses: [

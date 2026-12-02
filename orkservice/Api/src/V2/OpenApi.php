@@ -7,10 +7,11 @@ namespace Ork\Api\V2;
 use OpenApi\Attributes as OA;
 
 /**
- * Document-level OpenAPI declarations for API v2: info, servers, tags, security
+ * Document-level OpenAPI declarations for API v2: info, servers, security
  * schemes, the shared path/query/header parameters, the shared problem
  * responses and the shared schemas Problem, ProblemFieldError and
  * BatchItemResult. Complete on day one (F-16): fan-out tasks never edit it.
+ * Tags come from the navigation manifest in tools/api-spec/nav (DOC-IA).
  *
  * Inert metadata at runtime: nothing in the request path loads this class.
  * The build (tools/api-spec) reads the attributes and the helpers below.
@@ -28,48 +29,8 @@ use OpenApi\Attributes as OA;
     contact: new OA\Contact(name: 'ORK maintainers', url: 'https://github.com/amtgard/ORK3')
 )]
 #[OA\Server(url: 'https://ork.amtgard.com/api', description: 'Production. The in-app explorer sends Try-it calls to the origin it is served from.')]
-#[OA\Tag(name: 'Meta', description: 'Service health, version and the OpenAPI document itself.' . OpenApi::TOLERANCE)]
-#[OA\Tag(name: 'Reference', description: 'Reference data that changes rarely: award definitions, classes, park titles and similar lists.' . OpenApi::TOLERANCE)]
-#[OA\Tag(name: 'Sessions', description: 'Sign in and sign out. A session token is sent as `Authorization: Bearer <token>`, never in a URL.' . OpenApi::TOLERANCE)]
-#[OA\Tag(name: 'Me', description: 'The signed-in player: profile, notifications and the sessions of the current account.' . OpenApi::TOLERANCE)]
-#[OA\Tag(name: 'Players', description: 'Player profiles, classes, attendance summaries and officer notes. Real names and emails follow the website rules.' . OpenApi::TOLERANCE)]
-#[OA\Tag(name: 'Kingdoms', description: 'Kingdoms and principalities: details, officers, parks, players, awards and configuration.' . OpenApi::TOLERANCE)]
-#[OA\Tag(name: 'Parks', description: 'Parks: details, officers, park days, players and the park map.' . OpenApi::TOLERANCE)]
-#[OA\Tag(name: 'Units', description: 'Companies, households and other units, their members and officers.' . OpenApi::TOLERANCE)]
-#[OA\Tag(name: 'Events', description: 'Events, occurrences, schedules, staff and RSVPs. Event times are local to the event, without an offset.' . OpenApi::TOLERANCE)]
-#[OA\Tag(name: 'Calendar', description: 'Calendar listings and calendar items for kingdoms and parks.' . OpenApi::TOLERANCE)]
-#[OA\Tag(name: 'Attendance', description: 'Sign-ins at parks and events, and attendance links.' . OpenApi::TOLERANCE)]
-#[OA\Tag(name: 'Recommendations', description: 'Award recommendations, seconds and moderation.' . OpenApi::TOLERANCE)]
-#[OA\Tag(name: 'Courts', description: 'Court planning: courts, lines, notes, artisans and finalization. Court lines use If-Match.' . OpenApi::TOLERANCE)]
-#[OA\Tag(name: 'Reports', description: 'Read-only reports over attendance, awards, dues and activity.' . OpenApi::TOLERANCE)]
-#[OA\Tag(name: 'Recap', description: 'The stored weekly recap and its trend series.' . OpenApi::TOLERANCE)]
-// J-6 exception to "tag = path root": the explorer routes (/reports/population/*, /reports/awards/* explorer queries and
-// registries) are tagged Explorers, not Reports. Player awards and Player records were removed (unused; R-09 uses Players).
-#[OA\Tag(name: 'Explorers', description: 'Population and award explorers: registries and bounded queries.' . OpenApi::TOLERANCE)]
-#[OA\Tag(name: 'Search', description: 'Search across players, parks, kingdoms, units and events.' . OpenApi::TOLERANCE)]
-#[OA\Tag(name: 'Weather', description: 'Weather for parks and events, from the ORK weather cache.' . OpenApi::TOLERANCE)]
-#[OA\Tag(name: 'Era Phoenice', description: 'The Era Phoenice calendar: today, dates and holidays.' . OpenApi::TOLERANCE)]
-#[OA\Tag(name: 'Live', description: 'Live activity feeds.' . OpenApi::TOLERANCE)]
-#[OA\Tag(name: 'Surveys', description: 'Surveys: structure, responses and results.' . OpenApi::TOLERANCE)]
-#[OA\Tag(name: 'Qualification tests', description: 'Reeve and Corpora qualification tests: questions, sets and attempts.' . OpenApi::TOLERANCE)]
-#[OA\Tag(name: 'Bonus credits', description: 'Bonus credit categories and grants.' . OpenApi::TOLERANCE)]
-#[OA\Tag(name: 'IdP', description: 'Integration with the Amtgard identity provider. Secret keys only.' . OpenApi::TOLERANCE)]
-#[OA\Tag(name: 'Usernames', description: 'Whether a username is free to register. Rate limited per address and per signed-in player.' . OpenApi::TOLERANCE)]
-#[OA\Tag(name: 'Self-registration links', description: 'Capability links a park hands out so new players can register themselves. Possession of the link is the authorization; it never signs anyone in.' . OpenApi::TOLERANCE)]
-#[OA\Tag(name: 'Geocode', description: 'Address lookup for park and event forms, cached and capped per player per day.' . OpenApi::TOLERANCE)]
-// Tag = path root (J-4), with the rules for the roots Phase 3 adds (W-00.2, P3-07, CO-6). Family tasks follow these and
-// never edit this file:
-//   /attendance, /attendance-links                                              -> Attendance
-//   /survey-pages, /survey-questions, /survey-images, /survey-markdown-previews -> Surveys
-//   /bonus-credits                                                              -> Bonus credits
-//   /qual-open-attempts                                                         -> Qualification tests
-//   /awards (reads and writes)                                                  -> Reference
-//   /usernames                                                                  -> Usernames
-//   /self-registration-links                                                    -> Self-registration links
-//   /geocode                                                                    -> Geocode
-//   media writes under an entity (/players/{player_id}/heraldry, /parks/{park_id}/banner, ...) take the entity's tag;
-//   POST /parks/{park_id}/self-registration-links is Parks. The `Media` and `Account` tags are gone.
-#[OA\Tag(name: 'Admin', description: 'ORK administration for global admins: usage, audit and global settings.' . OpenApi::TOLERANCE)]
+// Tags, their descriptions, their order and the explorer's sections (x-tagGroups) live in the navigation manifest,
+// tools/api-spec/nav (DOC-IA). No #[OA\Tag] here and no `tags` on an operation attribute (lint OP-17).
 #[OA\SecurityScheme(
     securityScheme: 'orkKey',
     type: 'apiKey',

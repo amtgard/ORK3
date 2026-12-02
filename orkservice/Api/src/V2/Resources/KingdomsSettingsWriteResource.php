@@ -32,7 +32,6 @@ final class KingdomsSettingsWriteResource
             . 'validated before the first write and are stored the way the website stores them. Each change is recorded in the ORK audit '
             . 'trail. Only this kingdom\'s cached figures (attendance averages and rosters) are cleared; the rest catch up within their '
             . 'cache lifetime, up to half an hour. Only officers with edit authority over the kingdom and ORK admins may call this.',
-        tags: ['Kingdoms'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/KingdomConfigurationPatch')),
@@ -73,7 +72,6 @@ final class KingdomsSettingsWriteResource
             . 'changes that title (it must be one of this kingdom\'s: 422 otherwise), an item without one adds a title, and a current title '
             . 'that is not in the list is removed, unless a park holds it (409). Titles that did not change are not written. Only officers '
             . 'with edit authority over the kingdom and ORK admins may call this.',
-        tags: ['Kingdoms'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/KingdomParkTitlesInput')),
@@ -115,7 +113,6 @@ final class KingdomsSettingsWriteResource
         description: 'Sets whether the kingdom shows its award recommendations to everyone (`public: true`) or keeps them private to the '
             . 'monarchy and the people who submitted them (`public: false`). Setting the value it already has succeeds. Only officers with '
             . 'edit authority over the kingdom and ORK admins may call this.',
-        tags: ['Kingdoms'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/KingdomRecommendationVisibilityInput')),

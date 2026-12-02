@@ -47,7 +47,6 @@ final class PlayerModerationRecordsWriteResource
             . 'this API. Officers with edit authority over the player\'s home park may call it; a Legend\'s record only by '
             . 'those who may manage it (403). An ORK admin acts through a secret key with `admin:write`. Rosters show the '
             . 'flag after their cache expires (up to 20 minutes).',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
         requestBody: new OA\RequestBody(required: true, content: [
@@ -114,7 +113,6 @@ final class PlayerModerationRecordsWriteResource
             . '`GET /reference/attendance-classes`, each at most once. Officers with edit authority over the player\'s home park '
             . 'may call it; a Legend\'s record only by those who may manage it (403). An ORK admin acts through a secret key '
             . 'with `admin:write`.',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/PlayerReconciledCreditsInput')),
@@ -165,7 +163,6 @@ final class PlayerModerationRecordsWriteResource
             . 'the kingdom. The cleared players are recorded in the ORK audit log. Kingdom officers with edit authority may call '
             . 'it; an ORK admin through a secret key with `admin:write`. Rosters show the change after their cache expires (up '
             . 'to 20 minutes).',
-        tags: ['Kingdoms'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId'), new OA\Parameter(ref: '#/components/parameters/Confirm')],
         responses: [
@@ -191,7 +188,6 @@ final class PlayerModerationRecordsWriteResource
             . 'cleared. Requires `?confirm=true`: one call changes every player of the park. The cleared players are recorded in '
             . 'the ORK audit log. Park officers with edit authority (or officers of its kingdom) may call it; an ORK admin '
             . 'through a secret key with `admin:write`. Rosters show the change after their cache expires (up to 20 minutes).',
-        tags: ['Parks'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/ParkId'), new OA\Parameter(ref: '#/components/parameters/Confirm')],
         responses: [
