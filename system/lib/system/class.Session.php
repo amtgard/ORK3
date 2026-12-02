@@ -4,7 +4,10 @@ class Session
 {
     public function __construct($default_path = true, $path = '')
     {
-        $path = $default_path ? str_replace('//', '/', ('/' . ORK_DIST_NAME . '/orkui/')) : $path;
+        // The whole site, not only /orkui/: the kingdom and park sites answer on
+        // pretty /k/{slug} and /p/{slug} URLs, and a cookie scoped to /orkui/ is
+        // never sent there, so a logged-in editor looked logged out on those pages.
+        $path = $default_path ? str_replace('//', '/', ('/' . ORK_DIST_NAME . '/')) : $path;
         $server = explode(':', $_SERVER[ 'HTTP_HOST' ])[0];
         session_set_cookie_params(LOGIN_TIMEOUT, $path, $server);
         session_start();

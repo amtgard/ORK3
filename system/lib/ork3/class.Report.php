@@ -12,6 +12,9 @@ I have no apologies for the following code.  It works well enough.
 
 class Report extends Ork3
 {
+    /** How long a newcomer has to come back to count as returned (GetNewPlayerReturnRate). */
+    public const RETURN_WINDOW_DAYS = 30;
+
     /**
      * Schema version folded into every recommendation cache key. Bump it whenever the
      * selected predicate or the row shape changes, so entries written under the old
@@ -2999,6 +3002,96 @@ class Report extends Ork3
         return Ork3::$Lib->ghettocache->cache(__CLASS__ . '.' . __FUNCTION__, $key, $response);
     }
 
+    /**
+     * The distinct states/provinces each active kingdom plays in, derived from
+     * the province column of its active parks — the front door's Kingdoms Teaser
+     * "show states/provinces" line.
+     *
+     * One grouped scan for every kingdom at once (no per-kingdom queries). A
+     * principality's parks fold into its parent kingdom, since the teaser lists
+     * parent kingdoms only and the principality is part of that realm's footprint.
+     * Uncached here: the only caller renders inside a CMS block cache.
+     *
+     * @return array<int,string[]> kingdom_id => sorted distinct province names
+     */
+    public function GetActiveKingdomProvinces()
+    {
+        $sql = "SELECT IF(k.parent_kingdom_id > 0, k.parent_kingdom_id, k.kingdom_id) AS realm_id,
+                       TRIM(p.province) AS province
+                  FROM " . DB_PREFIX . "park p
+                  INNER JOIN " . DB_PREFIX . "kingdom k ON k.kingdom_id = p.kingdom_id
+                 WHERE p.active = 'Active' AND k.active = 'Active' AND TRIM(p.province) <> ''
+                 GROUP BY realm_id, province";
+        $this->db->Clear();
+        $rs = $this->db->DataSet($sql);
+
+        $raw = array();
+        if ($rs && $rs->Size() > 0) {
+            while ($rs->Next()) {
+                $raw[(int) $rs->realm_id][] = (string) $rs->province;
+            }
+        }
+
+        $out = array();
+        foreach ($raw as $kingdomId => $names) {
+            $out[$kingdomId] = self::NormalizeProvinceList($names);
+        }
+        return $out;
+    }
+
+    /**
+     * Clean a free-text province list into distinct, sorted display names.
+     *
+     * ork_park.province mostly holds full names, but some rows carry a US/Canadian
+     * postal code ("OH" beside "Ohio") or blanks. Codes expand to full names so the
+     * two spellings collapse; distinctness is case-insensitive (first spelling
+     * wins); anything unrecognized passes through verbatim.
+     *
+     * @param array $names raw province values
+     * @return string[]
+     */
+    public static function NormalizeProvinceList(array $names)
+    {
+        static $codes = array(
+            'AL' => 'Alabama', 'AK' => 'Alaska', 'AZ' => 'Arizona', 'AR' => 'Arkansas', 'CA' => 'California',
+            'CO' => 'Colorado', 'CT' => 'Connecticut', 'DE' => 'Delaware', 'DC' => 'District of Columbia',
+            'FL' => 'Florida', 'GA' => 'Georgia', 'HI' => 'Hawaii', 'ID' => 'Idaho', 'IL' => 'Illinois',
+            'IN' => 'Indiana', 'IA' => 'Iowa', 'KS' => 'Kansas', 'KY' => 'Kentucky', 'LA' => 'Louisiana',
+            'ME' => 'Maine', 'MD' => 'Maryland', 'MA' => 'Massachusetts', 'MI' => 'Michigan', 'MN' => 'Minnesota',
+            'MS' => 'Mississippi', 'MO' => 'Missouri', 'MT' => 'Montana', 'NE' => 'Nebraska', 'NV' => 'Nevada',
+            'NH' => 'New Hampshire', 'NJ' => 'New Jersey', 'NM' => 'New Mexico', 'NY' => 'New York',
+            'NC' => 'North Carolina', 'ND' => 'North Dakota', 'OH' => 'Ohio', 'OK' => 'Oklahoma', 'OR' => 'Oregon',
+            'PA' => 'Pennsylvania', 'RI' => 'Rhode Island', 'SC' => 'South Carolina', 'SD' => 'South Dakota',
+            'TN' => 'Tennessee', 'TX' => 'Texas', 'UT' => 'Utah', 'VT' => 'Vermont', 'VA' => 'Virginia',
+            'WA' => 'Washington', 'WV' => 'West Virginia', 'WI' => 'Wisconsin', 'WY' => 'Wyoming',
+            'PR' => 'Puerto Rico',
+            'AB' => 'Alberta', 'BC' => 'British Columbia', 'MB' => 'Manitoba', 'NB' => 'New Brunswick',
+            'NL' => 'Newfoundland and Labrador', 'NS' => 'Nova Scotia', 'NT' => 'Northwest Territories',
+            'NU' => 'Nunavut', 'ON' => 'Ontario', 'PE' => 'Prince Edward Island', 'QC' => 'Québec',
+            'SK' => 'Saskatchewan', 'YT' => 'Yukon',
+        );
+
+        $distinct = array();
+        foreach ($names as $name) {
+            $name = trim((string) $name);
+            if ($name === '') {
+                continue;
+            }
+            $upper = strtoupper($name);
+            if (isset($codes[$upper])) {
+                $name = $codes[$upper];
+            }
+            $fold = mb_strtolower($name, 'UTF-8');
+            if (!isset($distinct[$fold])) {
+                $distinct[$fold] = $name;
+            }
+        }
+
+        $list = array_values($distinct);
+        usort($list, 'strcasecmp');
+        return $list;
+    }
+
     public function GetDistinctPlayerStats($request)
     {
         $where = '';
@@ -3998,6 +4091,99 @@ class Report extends Ork3
         }
 
         logtrace("Report->GetNewPlayerAttendanceByKingdom()", array($this->db->lastSql, $request));
+        return Ork3::$Lib->ghettocache->cache(__CLASS__ . '.' . __FUNCTION__, $cache_key, $response);
+    }
+
+    /**
+     * New players who came back: of the people whose first-ever sign-in fell in
+     * the date range, how many signed in again (anywhere) within the next
+     * RETURN_WINDOW_DAYS days. Per park, attributed to the park of that first
+     * sign-in.
+     *
+     * Unlike "Returning" on the New Player Attendance report (two or more visits
+     * inside the chosen range, which short-changes whoever joined near its end),
+     * every newcomer here gets the same full window. The caller must therefore
+     * end the range at least RETURN_WINDOW_DAYS before today; EndDate is capped
+     * to that here so a later date cannot understate the rate.
+     *
+     * @param array $request StartDate, EndDate (Y-m-d)
+     * @return array{Status:array,StartDate:string,EndDate:string,WindowDays:int,Parks:array}
+     */
+    public function GetNewPlayerReturnRate($request)
+    {
+        $window = self::RETURN_WINDOW_DAYS;
+        $latest = date('Y-m-d', strtotime('-' . $window . ' days'));
+        $isDate = function ($d) {
+            return is_string($d) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) === 1;
+        };
+        $end   = ($isDate($request['EndDate'] ?? null) && $request['EndDate'] < $latest) ? $request['EndDate'] : $latest;
+        $start = $isDate($request['StartDate'] ?? null) ? $request['StartDate'] : date('Y-m-d', strtotime($end . ' -12 months'));
+        if ($start > $end) {
+            $start = $end;
+        }
+
+        $response = array('Status' => Success(), 'StartDate' => $start, 'EndDate' => $end, 'WindowDays' => $window, 'Parks' => array());
+
+        $cache_key = Ork3::$Lib->ghettocache->key(array($start, $end, $window));
+        if (($cache = Ork3::$Lib->ghettocache->get(__CLASS__ . '.' . __FUNCTION__, $cache_key, 3600)) !== false) {
+            return $cache;
+        }
+
+        // $start/$end are validated Y-m-d strings and $window a class constant.
+        $att = DB_PREFIX . 'attendance';
+        $sql = "SELECT p.park_id, p.name AS park_name, k.kingdom_id, k.name AS kingdom_name,
+				COUNT(*) AS newcomers,
+				SUM(nf.came_back) AS returned
+			FROM (
+				SELECT f.mundane_id,
+					-- The park of the first sign-in; the lowest id if they signed in at two that day.
+					(SELECT MIN(fa.park_id) FROM $att fa
+					  WHERE fa.mundane_id = f.mundane_id AND fa.date = f.first_date AND fa.park_id > 0) AS first_park_id,
+					EXISTS (SELECT 1 FROM $att r
+					         WHERE r.mundane_id = f.mundane_id
+					           AND r.date > f.first_date
+					           AND r.date <= DATE_ADD(f.first_date, INTERVAL $window DAY)) AS came_back
+				FROM (
+					-- First sign-in is in range and nothing earlier exists (same rule as
+					-- GetNewPlayerAttendanceByKingdom; NOT EXISTS rides the mundane index).
+					SELECT a_in.mundane_id, MIN(a_in.date) AS first_date
+					FROM $att a_in
+					WHERE a_in.mundane_id > 0
+					  AND a_in.park_id > 0
+					  AND a_in.date >= '$start'
+					  AND a_in.date <= '$end'
+					  AND NOT EXISTS (
+					      SELECT 1 FROM $att a_pre
+					      WHERE a_pre.mundane_id = a_in.mundane_id
+					        AND a_pre.date < '$start'
+					      LIMIT 1
+					  )
+					GROUP BY a_in.mundane_id
+				) f
+			) nf
+			INNER JOIN " . DB_PREFIX . "park p ON p.park_id = nf.first_park_id
+			LEFT JOIN " . DB_PREFIX . "kingdom k ON k.kingdom_id = p.kingdom_id
+			GROUP BY p.park_id, p.name, k.kingdom_id, k.name
+			ORDER BY newcomers DESC, p.name";
+
+        $r = $this->db->query($sql);
+        if ($r !== false && $r->size() > 0) {
+            do {
+                // The result set can hand back a blank record after its last row.
+                if ((int)$r->park_id <= 0) {
+                    continue;
+                }
+                $response['Parks'][] = array(
+                    'ParkId'      => (int)$r->park_id,
+                    'ParkName'    => (string)$r->park_name,
+                    'KingdomId'   => (int)$r->kingdom_id,
+                    'KingdomName' => (string)$r->kingdom_name,
+                    'Newcomers'   => (int)$r->newcomers,
+                    'Returned'    => (int)$r->returned,
+                );
+            } while ($r->next());
+        }
+
         return Ork3::$Lib->ghettocache->cache(__CLASS__ . '.' . __FUNCTION__, $cache_key, $response);
     }
 

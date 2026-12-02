@@ -189,6 +189,10 @@ final class OnlineAttendanceTest extends TestCase
 
     private function dayType(int $park, string $date): array
     {
+        // The fixture writes ork_parkday rows with plain SQL, past the writers that
+        // bust Park's per-request GetParkDays() memo, and PHPUnit is one long request.
+        Park::BustParkMemo($park);
+
         return (new Park())->GetParkDayTypeForDate($park, $date);
     }
 

@@ -1859,6 +1859,20 @@ html[data-theme="dark"] .pn-acct-help-tip:hover { background: var(--ork-hover); 
     gap: 8px;
     align-items: flex-end;
 }
+/* The hero clips its overflow (rounded corners, banner image) and these buttons
+   sit at its right edge, so the generic centred tooltip is cut off on the right.
+   Anchor it to the button's right edge and let it wrap instead.
+   !important: the generic [data-tip] rule has higher specificity. */
+.kn-hero-actions [data-tip]:hover::after {
+    left: auto !important;
+    right: 0 !important;
+    transform: none !important;
+    min-width: 0 !important;
+    width: max-content;
+    max-width: 240px !important;
+    white-space: normal !important;
+    text-align: left;
+}
 .kn-btn {
     display: inline-block;
     padding: 8px 16px;
