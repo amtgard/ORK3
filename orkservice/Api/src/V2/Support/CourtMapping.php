@@ -4,9 +4,47 @@ declare(strict_types=1);
 
 namespace Ork\Api\V2\Support;
 
-/** Court domain rows to API field sets, and the legacy zero-value conversions, shared by the Courts read resources. */
+/**
+ * Court domain rows to API field sets, and the legacy zero-value conversions, shared by the Courts read and write resources.
+ * First editor: W-16 (P3-50); read-only to W-17.
+ */
 final class CourtMapping
 {
+    /**
+     * One court with its agenda, as `GET /courts/{court_id}` and every court write present it. Moved verbatim out of
+     * `CourtsReadResource::getCourt` (P3-14).
+     *
+     * @param array<string,mixed> $d `Court::getCourtDetail`
+     * @param array<string,mixed> $state `Court::getCourtState` (only `mode` is read)
+     * @param list<array<string,mixed>> $lines `Court::getCourtAwards`
+     * @param list<array<string,mixed>> $notes `Court::getCourtNotes`
+     * @return array<string,mixed>
+     */
+    public static function mapCourt(array $d, array $state, array $lines, array $notes): array
+    {
+        return [
+            'court_id' => (int) $d['CourtId'],
+            'kingdom_id' => (int) $d['KingdomId'],
+            'park_id' => self::id($d['ParkId']),
+            'name' => (string) $d['Name'],
+            'court_date' => self::date($d['CourtDate']),
+            'held_before_today' => (bool) $d['HeldBeforeToday'],
+            'status' => (string) $d['Status'],
+            'mode' => (string) ($state['mode'] ?? 'run'),
+            'occurrence_id' => self::id($d['EventCalendarDetailId']),
+            'event_name' => self::text($d['EventName']),
+            'park_name' => self::text($d['ParkName']),
+            'kingdom_name' => self::text($d['KingdomName']),
+            'created_by_id' => self::id($d['CreatedBy']),
+            'recorder_id' => self::id($d['RecorderMundaneId']),
+            'recorder_persona' => self::text($d['RecorderPersona']),
+            'last_printed_at' => self::dateTime($d['LastPrintedAt']),
+            'last_printed_award_count' => $d['LastPrintedAwardCount'] === null ? null : (int) $d['LastPrintedAwardCount'],
+            'lines' => array_map(self::mapLine(...), $lines),
+            'notes' => array_map(self::mapNote(...), $notes),
+        ];
+    }
+
     /** One getCourtAwards row as a CourtLine. */
     public static function mapLine(array $a): array
     {

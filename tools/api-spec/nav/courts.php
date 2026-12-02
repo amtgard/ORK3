@@ -11,7 +11,12 @@ return [
         . '[The lines](op:listCourtLines) are the awards and honours on the agenda, and [the notes](op:listCourtNotes) hold the court\'s reminders.',
     'operations' => [
         'listCourts',
+        'createCourt',
         'getCourt',
+        'updateCourt',
+        'setCourtStatus',
+        'setCourtMode',
+        'markCourtPrinted',
         'getCourtState',
         'listCourtLines',
         'listCourtNotes',
