@@ -50,12 +50,18 @@ final class W17CourtRunFixture
     }
 
     /** A recommendation of $ka for $who, rank $rank; returns its id. */
-    public function rec(int $who, int $ka, int $rank, string $reason = 'Deserves it', int $hidden = 0): int
+    public function rec(int $who, int $ka, int $rank, string $reason = 'Deserves it', int $hidden = 0, string $date = '2026-01-01'): int
     {
         return $this->fx->insert('recommendations', [
             'mundane_id' => $who, 'kingdomaward_id' => $ka, 'rank' => $rank, 'reason' => $reason, 'monarchy_only' => $hidden,
-            'recommended_by_id' => $this->w->maker, 'mask_giver' => 0, 'date_recommended' => '2026-01-01',
+            'recommended_by_id' => $this->w->maker, 'mask_giver' => 0, 'date_recommended' => $date,
         ]);
+    }
+
+    /** Makes the world's kingdom keep its recommendations private (`AwardRecsPublic` 0); the row goes with the fixture. */
+    public function makeRecsPrivate(): void
+    {
+        $this->fx->insert('configuration', ['type' => 'Kingdom', 'id' => $this->w->kingdom, 'key' => 'AwardRecsPublic', 'value' => json_encode('0'), 'var_type' => 'fixed', 'user_setting' => 1, 'allowed_values' => 'null']);
     }
 
     /** @return list<array<string,mixed>> the live (not revoked) awards of a player, by id */

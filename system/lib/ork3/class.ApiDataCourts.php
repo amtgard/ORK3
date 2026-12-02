@@ -1213,11 +1213,16 @@ class ApiDataCourts extends Ork3
         return self::LOCK_WAIT;
     }
 
-    /** `Player::ResolveRecommendationCluster` (website parity). A seam for the tests, which make it fail. */
-    protected function resolve_cluster(array $request): array
+    /**
+     * Closes the granted honour's other recommendations through W-15's one close path (`ApiDataRecommendations::close_granted_cluster`:
+     * visible, live, made on or before the grant, private-kingdom gate, liveness re-read). The caller holds the honour's lock. A seam for
+     * the tests, which make it fail.
+     *
+     * @return array{Resolved:int,Remaining:int,Gated:bool}
+     */
+    protected function close_cluster(int $actor_id, string $token, array $line, string $granted): array
     {
-        $r = Ork3::$Lib->player->ResolveRecommendationCluster($request);
-        return is_array($r) ? $r : [];
+        return (new ApiDataRecommendations())->close_granted_cluster($actor_id, $token, $line['mundane_id'], $line['kingdomaward_id'], $line['rank'], $granted);
     }
 
     /**
@@ -1244,17 +1249,20 @@ class ApiDataCourts extends Ork3
      *          `error` / `not_authorized`, website parity, P3-40b), the award linked to the line, and the line's own recommendation closed.
      *          A failed grant leaves the line staged, its reason recorded on the line by the domain. A lock not granted in time is
      *          `error` / `busy`, the line untouched;
-     *   5. after the loop, once per committed honour and under its lock again, `Player::ResolveRecommendationCluster` with the caller's
-     *      token closes the honour's other live recommendations as granted (P3-40d). It never undoes a grant: a failure, a lock not
-     *      granted, or a recommendation the caller may see that is still live afterwards is a `cluster_warnings` entry. Recommendations
-     *      the caller may not see are skipped by the domain and never reported;
+     *   5. right after each successful commit, still under the honour's lock (never taken twice: GET_LOCK is re-entrant per connection),
+     *      the honour's other recommendations are closed as granted through W-15's one close path,
+     *      `ApiDataRecommendations::close_granted_cluster` (coordinator ruling, replacing the domain's unbounded
+     *      `ResolveRecommendationCluster`): only live ones the caller may see, made on or before the new award's date, behind the
+     *      private-kingdom gate, each re-read just before it is closed. It never undoes a grant: a failure (`failed`), or recommendations
+     *      the caller may see still open afterwards (`remaining`, e.g. made after the court's date) is a `cluster_warnings` entry.
+     *      Recommendations the caller may not see or close are never reported;
      *   6. the court is completed (`Court::setCourtFinalized`, by $actor_id) only when no line is `error`. Otherwise it stays published
      *      and finalize can run again: only lines still staged are tried.
      *
      * Status 0 even when lines failed (partial success is the documented outcome); `Detail` holds `completed`, `committed`,
      * `cancelled` (by $skip_remaining), `lines` (one entry per line considered: `line_id`, `recipient_id`, `kingdom_award_id`, `rank`,
      * `result` ok|noop|duplicate|error, `player_award_id`, `code`, `detail`, `duplicate_of_line_id`) and `cluster_warnings`
-     * (`player_id`, `kingdom_award_id`, `rank`, `code` busy|failed|remaining, `detail`).
+     * (`player_id`, `kingdom_award_id`, `rank`, `code` failed|remaining, `detail`).
      *
      * @return array<string,mixed>
      */
@@ -1291,7 +1299,7 @@ class ApiDataCourts extends Ork3
         $results = [];
         $committed = 0;
         $committedHonours = [];
-        $clusters = [];
+        $warnings = [];
         $eventId = (int)$domain->getEventIdFromCalendarDetail($court['event_calendardetail_id']);
         foreach ($domain->getStagedAwards($court_id, $actor_id) as $row) {
             $lineId = (int)$row['CourtAwardId'];
@@ -1315,8 +1323,12 @@ class ApiDataCourts extends Ork3
                 $results[] = self::line_result($base, 'error', null, 'busy');
                 continue;
             }
+            $warning = null;
             try {
                 $res = $domain->commitStagedAward($lineId, ['Token' => $token, 'Row' => $row, 'EventId' => $eventId]);
+                if (($res['status'] ?? '') === 'ok') {
+                    $warning = $this->close_honour($line, (int)$res['award_id'], $actor_id, $token);
+                }
             } finally {
                 (new ApiNamedLock())->release_all($held);
             }
@@ -1324,7 +1336,9 @@ class ApiDataCourts extends Ork3
             if ($status === 'ok') {
                 $committed++;
                 $committedHonours[$honour] = $lineId;
-                $clusters[$honour] = $line;
+                if ($warning !== null) {
+                    $warnings[] = $warning;
+                }
                 $results[] = self::line_result($base, 'ok', (int)$res['award_id']);
             } elseif ($status === 'duplicate') {
                 $results[] = self::line_result($base, 'duplicate', null, 'ledger');
@@ -1336,14 +1350,6 @@ class ApiDataCourts extends Ork3
         }
         foreach ($this->unlinked_given_lines($court_id) as $line) {
             $results[] = self::line_result($line, 'error', null, 'needs_review');
-        }
-
-        $warnings = [];
-        foreach ($clusters as $line) {
-            $warning = $this->resolve_honour($line, $actor_id, $token);
-            if ($warning !== null) {
-                $warnings[] = $warning;
-            }
         }
 
         $completed = true;
@@ -1427,56 +1433,42 @@ class ApiDataCourts extends Ork3
     }
 
     /**
-     * Step 5 for one committed honour: under its lock, `ResolveRecommendationCluster` with the caller's token, then a check that no
-     * recommendation of the honour the caller may see is still live. Returns a warning, or null.
+     * Step 5 for one committed honour, still under the honour's lock: its other recommendations made on or before the grant's date are
+     * closed through the shared close path. Returns a warning (`failed`: the close threw; `remaining`: recommendations the caller may see
+     * are still open, e.g. made after the court's date), or null. A private kingdom's recommendations a caller may not close are left
+     * alone and never reported.
      */
-    private function resolve_honour(array $line, int $actor_id, string $token): ?array
+    private function close_honour(array $line, int $award_id, int $actor_id, string $token): ?array
     {
         $base = ['player_id' => $line['mundane_id'], 'kingdom_award_id' => $line['kingdomaward_id'], 'rank' => $line['rank']];
-        $locks = new ApiNamedLock();
-        $name = ApiDataAwards::grant_lock_name($line['mundane_id'], $line['kingdomaward_id'], $line['rank']);
-        if (!$locks->acquire_lock($name, $this->lock_wait())) {
-            return $base + ['code' => 'busy', 'detail' => 'The award was recorded, but its other recommendations were not closed: another grant of this honour was in progress. Close them in the recommendations list.'];
-        }
         try {
-            $this->resolve_cluster([
-                'Token' => $token,
-                'MundaneId' => $line['mundane_id'],
-                'KingdomAwardId' => $line['kingdomaward_id'],
-                'Rank' => $line['rank'],
-            ]);
-            $vis = Ork3::$Lib->recommendationvisibility;
-            foreach ($this->live_cluster($line['mundane_id'], $line['kingdomaward_id'], $line['rank']) as $rid) {
-                if ($vis->canSeeRecId($actor_id, $rid)) {
-                    return $base + ['code' => 'remaining', 'detail' => 'The award was recorded, but some of its recommendations are still open. Close them in the recommendations list.'];
-                }
+            $granted = $this->award_date($award_id);
+            if ($granted === null) {
+                throw new \RuntimeException('the new award ' . $award_id . ' has no date');
+            }
+            $closed = $this->close_cluster($actor_id, $token, $line, $granted);
+            if (empty($closed['Gated']) && (int)($closed['Remaining'] ?? 0) > 0) {
+                return $base + ['code' => 'remaining', 'detail' => 'The award was recorded. Some of its recommendations stay open: they were made after the court, or could not be closed. Check them in the recommendations list.'];
             }
             return null;
         } catch (\Throwable $e) {
-            error_log('ApiDataCourts::finalize_court cluster resolve failed (player ' . $line['mundane_id'] . ', award ' . $line['kingdomaward_id'] . '): ' . $e->getMessage());
+            error_log('ApiDataCourts::finalize_court cluster close failed (player ' . $line['mundane_id'] . ', award ' . $line['kingdomaward_id'] . '): ' . $e->getMessage());
             return $base + ['code' => 'failed', 'detail' => 'The award was recorded, but its other recommendations could not be closed. Close them in the recommendations list.'];
-        } finally {
-            $locks->release_all([$name]);
         }
     }
 
-    /** Live recommendation ids of one honour (the liveness reading of Player::LiveRecommendationClause). @return list<int> */
-    private function live_cluster(int $player_id, int $ka_id, int $rank): array
+    /** The date (Y-m-d) of a player award, or null. */
+    private function award_date(int $award_id): ?string
     {
         $this->db->Clear();
-        $this->db->pid = $player_id;
-        $this->db->ka = $ka_id;
-        $this->db->rnk = $rank;
-        $rs = $this->db->DataSet(
-            'SELECT recs.recommendations_id FROM ' . DB_PREFIX . 'recommendations recs WHERE recs.mundane_id = :pid AND recs.kingdomaward_id = :ka'
-            . ' AND COALESCE(recs.rank, 0) = :rnk AND (recs.deleted_by IS NULL OR recs.deleted_by = 0)'
-        );
-        $this->assertOk($rs, 'live_cluster');
-        $ids = [];
-        while ($rs && $rs->Next()) {
-            $ids[] = (int)$rs->recommendations_id;
+        $this->db->aid = $award_id;
+        $rs = $this->db->DataSet('SELECT date FROM ' . DB_PREFIX . 'awards WHERE awards_id = :aid');
+        $this->assertOk($rs, 'award_date');
+        if (!$rs || !$rs->Next()) {
+            return null;
         }
-        return $ids;
+        $d = substr(trim((string)$rs->date), 0, 10);
+        return $d === '' || $d === '0000-00-00' ? null : $d;
     }
 
     /** The finalize code of a `commitStagedAward` error, from the domain's text; the text itself is never echoed. */

@@ -29,11 +29,11 @@ use Ork\Api\Kernel\Subject;
  * Per-call status map (P3-06): finalize_court (FLAT; partial success is Status 0): 0 -> 200 `CourtFinalization`; -1 -> 404; 3 (a draft
  * court, or a court already complete) -> 409; `Busy` (another finalize of this court held its lock past the wait) -> 503 with
  * Retry-After. Inside it, per line: Court::commitStagedAward (`ok`, `noop`, `duplicate`, `error` with the domain's text, mapped to a
- * fixed code and message, never echoed), Player::ResolveRecommendationCluster (FLAT `Resolved`; any failure is a cluster warning),
+ * fixed code and message, never echoed), ApiDataRecommendations::close_granted_cluster (W-15's close path, under the honour lock; a failure or open members is a cluster warning),
  * Court::setCourtFinalized (void).
  * Domain request keys sent (P3-12), all server-derived: commitStagedAward the line id with `Token` (the caller's), `Row` (the domain's
  * own staged read) and `EventId` (the court's occurrence's event); AddAward (inside commitStagedAward) takes every field from the line
- * and the court; ResolveRecommendationCluster `Token`, `MundaneId`, `KingdomAwardId`, `Rank` of the committed line; setCourtFinalized
+ * and the court; close_granted_cluster the actor, `Token`, the committed line's recipient, kingdom award and rank, and the new award's date (DeleteAwardRecommendation `Token`, `RecommendationsId`, `Granted` = 1 per member); setCourtFinalized
  * the court id and the ACTOR. The only input is `skip_remaining`. None is a fetch-by-URL key.
  */
 final class CourtFinalizeWriteResource
@@ -45,7 +45,7 @@ final class CourtFinalizeWriteResource
         operationId: 'finalizeCourt',
         summary: 'Finalize a court',
         description: 'The last step of a court: grants every staged line on the recipients\' records (dated the court\'s date, given by the giver each '
-            . 'line names), closes the other open recommendations for each honour granted, and completes the court. Set `skip_remaining` to cancel the '
+            . 'line names), closes the honour\'s other open recommendations made on or before the court\'s date that the caller can see (newer ones stay open), and completes the court. Set `skip_remaining` to cancel the '
             . 'lines still planned or announced first. The answer lists each line with `ok`, `noop`, `duplicate` or `error`. Partial success is normal and '
             . 'still 200: when any line is `error`, `completed` is false, the court stays published and the failed lines stay staged, so fix or skip them '
             . 'and finalize again; only lines still staged are tried, so a line is never granted twice. Each grant is made as the caller, and needs '

@@ -75,12 +75,12 @@ final class CourtFinalizeWriteTest extends ApiTestCase
                 return 0;
             }
 
-            protected function resolve_cluster(array $request): array
+            protected function close_cluster(int $actor_id, string $token, array $line, string $granted): array
             {
                 if ($this->failCluster) {
                     throw new RuntimeException('cluster store unavailable');
                 }
-                return parent::resolve_cluster($request);
+                return parent::close_cluster($actor_id, $token, $line, $granted);
             }
         };
     }
@@ -362,6 +362,89 @@ final class CourtFinalizeWriteTest extends ApiTestCase
         $this->assertStringNotContainsString("HIDDEN{$w->tag}", (string) $r->body);
         $this->assertNotNull($this->r->recRow($visible)['deleted_by']);
         $this->assertNull($this->r->recRow($hidden)['deleted_by']);
+    }
+
+    // ---- the cluster close rule (W-15's close path; coordinator follow-up) ------------------------------------------
+
+    public function testOnlyRecommendationsMadeOnOrBeforeTheCourtDateAreClosed(): void
+    {
+        $w = $this->w;
+        $before = $this->r->rec($w->recipient, $this->r->ladderKa, 3, 'Before the court', 0, '2030-05-01');
+        $onTheDay = $this->r->rec($w->recipient, $this->r->ladderKa, 3, 'On the day', 0, self::COURT_DATE);
+        $after = $this->r->rec($w->recipient, $this->r->ladderKa, 3, 'After the court', 0, '2030-06-01');
+        $line = $this->r->staged($w->court, ['kingdomaward_id' => $this->r->ladderKa, 'rank' => 3]);
+        $r = $this->finalize($w->court, $w->officer);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $d = $this->json($r)['data'];
+        $this->assertSame('ok', $this->results($r)[$line]['result']);
+        $this->assertTrue($d['completed']);
+        $this->assertNotNull($this->r->recRow($before)['deleted_by'], 'made before the court: closed as granted');
+        $this->assertNotNull($this->r->recRow($onTheDay)['deleted_by'], 'made on the court date: closed');
+        $this->assertNull($this->r->recRow($after)['deleted_by'], 'made after the court: still open');
+        $this->assertSame([['player_id' => $w->recipient, 'kingdom_award_id' => $this->r->ladderKa, 'rank' => 3, 'code' => 'remaining']],
+            array_map(static fn (array $c): array => array_intersect_key($c, array_flip(['player_id', 'kingdom_award_id', 'rank', 'code'])), $d['cluster_warnings']));
+        $this->assertCount(1, $this->r->awardsOf($w->recipient));
+    }
+
+    public function testAPrivateKingdomsRecommendationsAreClosedOnlyByItsKingdomCreateOfficers(): void
+    {
+        $w = $this->w;
+        $this->r->makeRecsPrivate();
+        $sibling = $this->r->rec($w->recipient, $w->ka, 1, 'Private praise');
+        // The park officer (park create) grants on the park court, but may not close a private kingdom's recommendations.
+        $parkLine = $this->r->staged($w->parkCourt, ['rank' => 1]);
+        $r = $this->finalize($w->parkCourt, $w->parkOfficer);
+        $this->assertSame('ok', $this->results($r)[$parkLine]['result']);
+        $this->assertSame([], $this->json($r)['data']['cluster_warnings'], 'nothing is reported about what the caller may not close');
+        $this->assertNull($this->r->recRow($sibling)['deleted_by']);
+        // A kingdom create officer may (another rank, so it is a fresh grant of its own cluster).
+        $kingdomSibling = $this->r->rec($w->recipient, $w->ka, 2, 'Private praise too');
+        $line = $this->r->staged($w->court, ['rank' => 2]);
+        $this->assertSame('ok', $this->results($this->finalize($w->court, $w->officer))[$line]['result']);
+        $this->assertNotNull($this->r->recRow($kingdomSibling)['deleted_by']);
+    }
+
+    public function testTheSharedCloseRereadsEachRecommendationAndSkipsOneClosedMeanwhile(): void
+    {
+        $w = $this->w;
+        $first = $this->r->rec($w->recipient, $this->r->ladderKa, 3, 'First', 0, '2030-01-01');
+        $second = $this->r->rec($w->recipient, $this->r->ladderKa, 3, 'Second', 0, '2030-02-01');
+        $pdo = $this->pdo;
+        // A Player whose first close also closes the second recommendation behind the listing's back (a concurrent dismissal).
+        $player = new class ($pdo, $second, $w->officer) extends Player {
+            /** @var list<int> */
+            public array $closed = [];
+
+            public function __construct(private PDO $pdo, private int $other, private int $by)
+            {
+                parent::__construct();
+            }
+
+            public function DeleteAwardRecommendation($request)
+            {
+                $this->closed[] = (int) $request['RecommendationsId'];
+                if (count($this->closed) === 1) {
+                    $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'recommendations SET deleted_at = NOW(), deleted_by = ? WHERE recommendations_id = ?')->execute([$this->by, $this->other]);
+                }
+                return parent::DeleteAwardRecommendation($request);
+            }
+        };
+        $data = new class ($player) extends ApiDataRecommendations {
+            public function __construct(private Player $p)
+            {
+                parent::__construct();
+            }
+
+            protected function player(): Player
+            {
+                return $this->p;
+            }
+        };
+        $out = $data->close_granted_cluster($w->officer, $this->sessions->seedSession($w->officer), $w->recipient, $this->r->ladderKa, 3, self::COURT_DATE);
+        $this->assertSame([$first], $player->closed, 'the recommendation closed meanwhile is never closed (or announced) a second time');
+        $this->assertSame(1, $out['Resolved']);
+        $this->assertSame(0, $out['Remaining']);
+        $this->assertNotNull($this->r->recRow($first)['deleted_by']);
     }
 
     // ---- refusals ---------------------------------------------------------------------------------------------------
