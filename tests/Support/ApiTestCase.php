@@ -225,8 +225,11 @@ abstract class ApiTestCase extends TestCase
      * and a child id that does not belong to its parent is a 404 before any actor check. $body must be a VALID body
      * for the route; case 5 adds one unknown property to it. $query, when given, is a VALID query for the route
      * (required parameters filled in) and is merged into every case; case 4 adds the credential to it.
+     * $headers are extra request headers sent with every case (CL-P3A): an idempotency-required route passes its
+     * `Idempotency-Key` here, because Preconditions answers 400 idempotency_key_required before the policy's
+     * actor check (case 3). Every case is refused before Idempotency runs, so one key serves them all.
      */
-    protected function assertBoundary(string $operationId, array $pathParams, ?array $body = null, ?array $query = null): void
+    protected function assertBoundary(string $operationId, array $pathParams, ?array $body = null, ?array $query = null, array $headers = []): void
     {
         [$method, $path] = $this->operationPath($operationId, $pathParams);
         $route = $this->compiledRoute($operationId);
@@ -235,7 +238,7 @@ abstract class ApiTestCase extends TestCase
         $isPublic = $scope === 'public';
         // $query is a VALID query for the route (a route with a required parameter needs one, or every case is a 422);
         // it is merged into every case, and case 4 adds the credential to it.
-        $opts = ($body !== null ? ['body' => $body] : []) + ($query !== null ? ['query' => $query] : []);
+        $opts = ($body !== null ? ['body' => $body] : []) + ($query !== null ? ['query' => $query] : []) + ($headers !== [] ? ['headers' => $headers] : []);
         $withScope = ['key_type' => 'secret', 'scopes' => $scope === 'public' ? ['players:read'] : [$scope]];
 
         if (!$isPublic) {
@@ -250,7 +253,7 @@ abstract class ApiTestCase extends TestCase
         }
         $this->assertProblem($this->call($method, $path, ['key' => $withScope, 'query' => ($query ?? []) + ['key' => 'ork_sk_in_the_url']] + $opts), 400, 'credentials_in_query');
         if (is_array($route['body'] ?? null) && in_array('application/json', $route['body_types'] ?? [], true)) {
-            $r = $this->call($method, $path, ['key' => $withScope, 'body' => ($body ?? []) + ['zz_not_a_property' => 1]] + ($query !== null ? ['query' => $query] : []));
+            $r = $this->call($method, $path, ['key' => $withScope, 'body' => ($body ?? []) + ['zz_not_a_property' => 1]] + $opts);
             $this->assertProblem($r, 422, 'validation_failed');
             $this->assertContains('body.zz_not_a_property', array_column($this->json($r)['errors'] ?? [], 'field'), (string) $r->body);
         }

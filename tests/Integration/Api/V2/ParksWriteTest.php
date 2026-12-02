@@ -139,17 +139,8 @@ final class ParksWriteTest extends ApiTestCase
 
     public function testCreateParkBoundaryCases(): void
     {
-        // assertBoundary() sends no headers and this route requires an Idempotency-Key (checked before the key), so the
-        // generic cases are spelled out with the header.
-        $h = $this->idem();
-        $body = $this->newPark();
-        $this->assertProblem($this->call('POST', '/v2/parks', ['body' => $body, 'headers' => $h]), 401, 'key_required');
-        $this->assertProblem($this->call('POST', '/v2/parks', ['body' => $body, 'headers' => $h, 'key' => ['key_type' => 'secret', 'scopes' => ['org:write']]]), 403, 'insufficient_scope');
-        $this->assertProblem($this->call('POST', '/v2/parks', ['body' => $body, 'headers' => $h, 'key' => ['key_type' => 'secret', 'scopes' => ['admin:write']]]), 401, 'actor_required');
-        $this->assertProblem($this->call('POST', '/v2/parks', ['body' => $body, 'headers' => $h, 'query' => ['key' => 'ork_sk_in_the_url'], 'key' => ['key_type' => 'secret', 'scopes' => ['admin:write']]]), 400, 'credentials_in_query');
-        $r = $this->call('POST', '/v2/parks', ['body' => $body + ['zz_not_a_property' => 1], 'headers' => $h, 'key' => ['key_type' => 'secret', 'scopes' => ['admin:write']]]);
-        $this->assertProblem($r, 422, 'validation_failed');
-        $this->assertContains('body.zz_not_a_property', array_column($this->json($r)['errors'] ?? [], 'field'), (string) $r->body);
+        // The route requires an Idempotency-Key (checked before the policy's actor case), sent with every case.
+        $this->assertBoundary('createPark', [], $this->newPark(), null, $this->idem());
         $this->assertSame(0, $this->parksNamed("PWnew{$this->tag}"), 'no boundary case reached the domain');
     }
 

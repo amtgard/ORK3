@@ -18,6 +18,7 @@ final class ApiTestCaseBoundaryTest extends ApiTestCase
         'fxPublic' => '/v2/_t/ping',
         'fxKeyed' => '/v2/_t/keyed',
         'fxQueried' => '/v2/_t/queried',
+        'fxIdempotent' => '/v2/_t/idempotent',
     ];
 
     protected function setUp(): void
@@ -36,7 +37,7 @@ final class ApiTestCaseBoundaryTest extends ApiTestCase
         $query = ['type' => 'object', 'nullable' => false, 'properties' => ['from' => ['type' => 'string', 'nullable' => false, 'maxLength' => 10]], 'required' => ['from']];
         $routes = [
             'api_version' => '2.0.0',
-            'static' => ['GET /v2/_t/ping' => 2, 'GET /v2/_t/keyed' => 3, 'GET /v2/_t/queried' => 4],
+            'static' => ['GET /v2/_t/ping' => 2, 'GET /v2/_t/keyed' => 3, 'GET /v2/_t/queried' => 4, 'GET /v2/_t/idempotent' => 5],
             'dynamic' => ['GET' => [['#^/v2/_t/by-token/([^/]+)$#', ['token'], 0], ['#^/v2/_t/items/(\d+)$#', ['item_id'], 1]]],
             'ops' => [
                 0 => $op('fxLinkToken', ['policy' => ['name' => 'link_token', 'token' => 'path.token'], 'params' => $str]),
@@ -44,6 +45,7 @@ final class ApiTestCaseBoundaryTest extends ApiTestCase
                 2 => $op('fxPublic'),
                 3 => $op('fxKeyed', ['scope' => 'players:read', 'policy' => ['name' => 'key'], 'person_level' => false]),
                 4 => $op('fxQueried', ['scope' => 'players:read', 'policy' => ['name' => 'authenticated'], 'query' => $query]),
+                5 => $op('fxIdempotent', ['scope' => 'players:read', 'policy' => ['name' => 'authenticated'], 'idempotency' => 'required']),
             ],
         ];
         $schemas = ['FxThing' => ['type' => 'object', 'nullable' => false, 'required' => ['id'], 'additionalProperties' => false, 'properties' => [
@@ -86,5 +88,23 @@ final class ApiTestCaseBoundaryTest extends ApiTestCase
         $actorless = ['key' => ['key_type' => 'secret', 'scopes' => ['players:read']]];
         $this->assertProblem($this->call('GET', self::PATHS['fxQueried'], $actorless), 422, 'validation_failed'); // why the helper needs it
         $this->assertBoundary('fxQueried', [], null, ['from' => '2026-01-01']);
+    }
+
+    /**
+     * CL-P3A: $headers are sent with every case, so an idempotency-required route (whose missing key is a 400 before
+     * the policy's actor check) can use the helper. Without them, case 3 gets idempotency_key_required.
+     */
+    public function testHeadersAreSentWithEveryCase(): void
+    {
+        $actorless = ['key' => ['key_type' => 'secret', 'scopes' => ['players:read']]];
+        $this->assertProblem($this->call('GET', self::PATHS['fxIdempotent'], $actorless), 400, 'idempotency_key_required'); // why the helper needs it
+        $failed = false;
+        try {
+            $this->assertBoundary('fxIdempotent', []);
+        } catch (\PHPUnit\Framework\AssertionFailedError) {
+            $failed = true;
+        }
+        $this->assertTrue($failed, 'without the header the actor case is answered 400, not 401');
+        $this->assertBoundary('fxIdempotent', [], null, null, ['Idempotency-Key' => 'cl-p3a-boundary-1']);
     }
 }

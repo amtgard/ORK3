@@ -71,20 +71,13 @@ final class PlayerModerationTransfersWriteTest extends ApiTestCase
         $this->assertBoundary('movePlayer', ['player_id' => $this->w->target], ['park_id' => $this->w->parkA2]);
     }
 
-    /** assertBoundary sends no Idempotency-Key, which this route requires before its policy runs: the cases by hand. */
+    /** The generic cases carry the Idempotency-Key this route requires before its policy runs (CL-P3A headers option). */
     public function testMergeBoundaries(): void
     {
         $dup = $this->w->player($this->w->kA, $this->w->parkA);
         $path = '/v2/players/' . $this->w->target . '/merges';
-        $idem = ['Idempotency-Key' => 'w02-boundary-' . bin2hex(random_bytes(4))];
         $body = ['from_player_id' => $dup];
-        $this->assertProblem($this->call('POST', $path, ['body' => $body, 'headers' => $idem]), 401, 'key_required');
-        $this->assertProblem($this->call('POST', $path, ['body' => $body, 'headers' => $idem, 'key' => ['key_type' => 'secret', 'scopes' => ['players:read']]]), 403, 'insufficient_scope');
-        $this->assertProblem($this->call('POST', $path, ['body' => $body, 'headers' => $idem, 'key' => $this->key()]), 401, 'actor_required');
-        $this->assertProblem($this->call('POST', $path, ['body' => $body, 'headers' => $idem, 'key' => $this->key(), 'query' => ['key' => 'ork_sk_in_the_url']]), 400, 'credentials_in_query');
-        $r = $this->call('POST', $path, ['body' => $body + ['zz_not_a_property' => 1], 'headers' => $idem, 'key' => $this->key(), 'actor' => $this->w->parkEdit]);
-        $this->assertProblem($r, 422, 'validation_failed');
-        $this->assertContains('body.zz_not_a_property', array_column($this->json($r)['errors'], 'field'));
+        $this->assertBoundary('mergePlayer', ['player_id' => $this->w->target], $body, null, ['Idempotency-Key' => 'w02-boundary-' . bin2hex(random_bytes(4))]);
         $this->assertProblem($this->call('POST', $path, ['body' => $body, 'key' => $this->key(), 'actor' => $this->w->parkEdit]), 400, 'idempotency_key_required');
         $this->assertTrue($this->exists($dup), 'no merge through any boundary case');
     }

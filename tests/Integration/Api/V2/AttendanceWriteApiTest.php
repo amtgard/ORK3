@@ -69,26 +69,10 @@ final class AttendanceWriteApiTest extends ApiTestCase
     public function testBoundaryCases(): void
     {
         $row = $this->w->attend($this->w->attendee, $this->today);
-        $this->boundaryOfAnIdempotentCreate('/v2/attendance', $this->parkBody());
+        $this->assertBoundary('createAttendance', [], $this->parkBody(), null, ['Idempotency-Key' => 'w05-boundary-' . bin2hex(random_bytes(6))]);
         $this->assertBoundary('updateAttendance', ['attendance_id' => $row], ['class_id' => $this->w->classB]);
         $this->assertBoundary('deleteAttendance', ['attendance_id' => $row]);
         $this->assertBoundary('updateMyAttendance', ['attendance_id' => $row], ['class_id' => $this->w->classB]);
-    }
-
-    /**
-     * assertBoundary cannot send the Idempotency-Key header, and a missing key is answered before the key check, so the five generic
-     * cases of an idempotency-required create are asserted here with the header.
-     */
-    private function boundaryOfAnIdempotentCreate(string $path, array $body): void
-    {
-        $h = ['headers' => ['Idempotency-Key' => 'w05-boundary-' . bin2hex(random_bytes(6))], 'body' => $body];
-        $this->assertProblem($this->call('POST', $path, $h), 401, 'key_required');
-        $this->assertProblem($this->call('POST', $path, $h + ['key' => ['key_type' => 'secret', 'scopes' => ['players:read']]]), 403, 'insufficient_scope');
-        $this->assertProblem($this->call('POST', $path, $h + ['key' => self::KEY]), 401, 'actor_required');
-        $this->assertProblem($this->call('POST', $path, $h + ['key' => self::KEY, 'query' => ['key' => 'ork_sk_in_the_url']]), 400, 'credentials_in_query');
-        $bad = $this->call('POST', $path, ['body' => $body + ['zz_not_a_property' => 1]] + $h + ['key' => self::KEY]);
-        $this->assertProblem($bad, 422, 'validation_failed');
-        $this->assertContains('body.zz_not_a_property', array_column($this->json($bad)['errors'], 'field'));
     }
 
     // ---- POST /attendance ---------------------------------------------------------------------------------------------
