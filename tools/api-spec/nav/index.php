@@ -82,6 +82,7 @@ return [
         'section' => 'Heraldry and banners',
         'tags' => [
             'heraldry',
+            'banners',
         ],
     ],
     [
