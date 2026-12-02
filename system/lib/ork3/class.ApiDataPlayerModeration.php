@@ -127,6 +127,97 @@ class ApiDataPlayerModeration extends Ork3
         return $r;
     }
 
+    /**
+     * The player's reconciled credits, one row per class, in class order (a fresh bound read; the domain's
+     * `GetPlayerClasses` is GhettoCache'd).
+     *
+     * @return list<array{class_id: int, reconciled: int}>
+     */
+    public function reconciled_credits(int $player_id): array
+    {
+        $this->db->Clear();
+        $this->db->pid = $player_id;
+        $rs = $this->db->DataSet(
+            'SELECT class_id, reconciled FROM ' . DB_PREFIX . 'class_reconciliation WHERE mundane_id = :pid ORDER BY class_id'
+        );
+        $this->check($rs, 'reconciled_credits');
+        $out = [];
+        while ($rs && $rs->Next()) {
+            $out[] = ['class_id' => (int)$rs->class_id, 'reconciled' => (int)$rs->reconciled];
+        }
+        return $out;
+    }
+
+    /**
+     * `Player::SetPlayerReconciledCredits` for the given classes (P3-25f). Every class id must be in the list
+     * `GET /reference/attendance-classes` serves (`Attendance::GetClasses` with `Active = 1`): otherwise status 4 with
+     * `UnknownClassIds`, and nothing is written. The domain busts `Player.GetPlayerClasses`; the profile cache, which
+     * embeds the classes, is busted here.
+     *
+     * @param list<array{class_id: int, reconciled: int}> $rows validated (class ids unique, 0..9999)
+     */
+    public function set_reconciled_credits(int $player_id, array $rows, string $token): array
+    {
+        $classes = (new Attendance())->GetClasses(['Active' => 1]);
+        $known = [];
+        foreach ((array)($classes['Classes'] ?? []) as $c) {
+            $known[(int)$c['ClassId']] = true;
+        }
+        $unknown = [];
+        foreach ($rows as $i => $row) {
+            if (!isset($known[(int)$row['class_id']])) {
+                $unknown[$i] = (int)$row['class_id'];
+            }
+        }
+        if ($unknown !== []) {
+            return ['Status' => 4, 'Error' => 'Invalid parameter', 'Detail' => 'Unknown attendance class.', 'UnknownClassIds' => $unknown];
+        }
+        $reconcile = [];
+        foreach ($rows as $row) {
+            $reconcile[] = ['ClassId' => (int)$row['class_id'], 'Quantity' => (int)$row['reconciled']];
+        }
+        $r = self::flat((new Player())->SetPlayerReconciledCredits([
+            'Token' => $token,
+            'MundaneId' => $player_id,
+            'Reconcile' => $reconcile,
+        ]));
+        if ($r['Status'] === 0) {
+            (new Player())->bustPlayerProfileCaches($player_id);
+        }
+        return $r;
+    }
+
+    /**
+     * `Player::ResetWaivers` for exactly one scope (P3-13, P3-25b): the other scope id is sent as 0, so the domain
+     * checks authority on, and clears, the same org. `Reset` is the number of waivers the call clears (non-Legend
+     * players of the scope with a waiver), counted immediately before the domain's own update; a waiver set between the
+     * two statements is cleared but not counted. No roster bust, as on the website (rosters lag up to 20 minutes).
+     *
+     * @param string $scope 'kingdom' or 'park'
+     */
+    public function reset_waivers(string $scope, int $id, string $token): array
+    {
+        if ($scope !== 'kingdom' && $scope !== 'park') {
+            throw new \InvalidArgumentException('reset_waivers: scope must be kingdom or park');
+        }
+        $this->db->Clear();
+        $this->db->sid = $id;
+        $rs = $this->db->DataSet(
+            $scope === 'kingdom'
+                ? 'SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'mundane WHERE kingdom_id = :sid AND waivered = 1 AND is_legend = 0'
+                : 'SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'mundane WHERE park_id = :sid AND waivered = 1 AND is_legend = 0'
+        );
+        $this->check($rs, 'reset_waivers');
+        $count = $rs && $rs->Next() ? (int)$rs->n : 0;
+        $r = self::flat((new Player())->ResetWaivers([
+            'Token' => $token,
+            'KingdomId' => $scope === 'kingdom' ? $id : 0,
+            'ParkId' => $scope === 'park' ? $id : 0,
+        ]));
+        $r['Reset'] = $r['Status'] === 0 ? $count : 0;
+        return $r;
+    }
+
     /** Whether a Y-m-d date is before today by the database clock (the clock `_ClearSuspensions` compares with). */
     private function before_today(string $date): bool
     {

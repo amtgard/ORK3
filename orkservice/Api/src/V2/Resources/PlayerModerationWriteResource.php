@@ -12,6 +12,8 @@ use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
+use Ork\Api\V2\Support\Exists;
+use Ork\Api\V2\Support\PlayerModerationState;
 use Ork\Api\V2\Support\Values;
 
 /**
@@ -74,7 +76,7 @@ final class PlayerModerationWriteResource
             'Active' => $request->input['body']['active'] ? 1 : 0,
         ]))->orThrow();
 
-        return Result::ok(['active' => $this->state($ctx, $playerId)['active']], 'PlayerActiveState', Subject::player($playerId));
+        return Result::ok(['active' => PlayerModerationState::read($ctx, $playerId)['active']], 'PlayerActiveState', Subject::player($playerId));
     }
 
     #[OA\Put(
@@ -108,7 +110,7 @@ final class PlayerModerationWriteResource
             $ctx->token()
         ))->orThrow();
 
-        return Result::ok(['restricted' => $this->state($ctx, $playerId)['restricted']], 'PlayerRestrictionState', Subject::player($playerId));
+        return Result::ok(['restricted' => PlayerModerationState::read($ctx, $playerId)['restricted']], 'PlayerRestrictionState', Subject::player($playerId));
     }
 
     #[OA\Put(
@@ -156,7 +158,7 @@ final class PlayerModerationWriteResource
             'propagates' => $body['propagates'] ?? null,
         ], $ctx->actorId(), $ctx->token()))->orThrow();
 
-        $s = $this->state($ctx, $playerId);
+        $s = PlayerModerationState::read($ctx, $playerId);
         return Result::ok([
             'suspended' => $s['suspended'],
             'suspended_until' => $s['suspended'] ? Values::date($s['suspended_until']) : null,
@@ -190,23 +192,13 @@ final class PlayerModerationWriteResource
     {
         $playerId = $request->params['player_id'];
         // The admin policy reads no player: check existence here (404), so SetBan's InvalidParameter never stands for it.
-        $this->state($ctx, $playerId);
+        Exists::player($ctx, $playerId);
         DomainResult::flat($ctx->domain(\Player::class)->SetBan([
             'Token' => $ctx->token(),
             'MundaneId' => $playerId,
             'Banned' => $request->input['body']['banned'] ? 1 : 0,
         ]))->orThrow();
 
-        return Result::ok(['banned' => $this->state($ctx, $playerId)['banned']], 'PlayerBanState', Subject::player($playerId));
-    }
-
-    /** The player's moderation columns, read fresh; 404 when the player is gone. */
-    private function state(Context $ctx, int $playerId): array
-    {
-        $s = $ctx->domain(\ApiDataPlayerModeration::class)->moderation_state($playerId);
-        if ($s === null) {
-            throw new Problem(404, ErrorCodes::NOT_FOUND, 'Not found', 'No player with that id.');
-        }
-        return $s;
+        return Result::ok(['banned' => PlayerModerationState::read($ctx, $playerId)['banned']], 'PlayerBanState', Subject::player($playerId));
     }
 }
