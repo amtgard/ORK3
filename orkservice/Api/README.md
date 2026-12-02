@@ -230,8 +230,8 @@ body or the `Request`, and either return or throw the `Problem` shown. Field nam
 
 Rules the policy layer applies to every write (W-00.2); a handler does nothing to get them:
 
-- **Admin-only authority on writes (P3-22, U-P3-2).** On any method but GET and HEAD, authority that rests only on the
-  global-admin grant needs `admin:write` among the key's effective scopes, so it needs a secret key whose owner is an
+- **Admin-only authority on writes (P3-22, U-P3-2).** On any method but GET and HEAD (except the read-only POSTs
+  below), authority that rests only on the global-admin grant needs `admin:write` among the key's effective scopes, so it needs a secret key whose owner is an
   ORK admin (a publishable or acting key never holds it). Otherwise the answer is 403 `insufficient_scope`. An admin
   who also holds a real grant on the scope passes as before; reads are unchanged; non-admins are unaffected.
   `PolicyEngine::enforce` calls `PolicySupport::beginRequest` first: for such a request the global-admin grant is
@@ -242,6 +242,13 @@ Rules the policy layer applies to every write (W-00.2); a handler does nothing t
   route the refusal therefore comes from the domain (its own 403). Test with an
   admin who holds no grant over the fixture: a publishable key is 403 `insufficient_scope`, a secret key owned by an
   admin with `admin:write` passes (`tests/Integration/Api/AdminWriteGateTest.php` shows the key shapes).
+- **Read-only POSTs are reads.** `PolicySupport::READ_ONLY_OPERATIONS` lists, by operation id with the reason, the
+  operations that use POST only to carry a large body and change nothing: `createMyAuthorizationCheck`,
+  `queryReportsPopulation`, `createReportsPopulationExport`, `queryReportsAwards`. They are never masked, so an admin
+  reads through them exactly as through a GET. Every other non-GET operation is a write, including one you add. A new
+  read-only POST goes on the list only by deliberate decision, in the same PR, with its reason; it must be a POST with
+  no idempotency and policy `authenticated` (`AdminMaskGuardTest` fails otherwise). Never list an operation that
+  writes a row, even "only" a session or a cache entry.
 - **Draft events (P3-04).** `event` and `org` with type `event`, `event.cap` and `attendance.scope` on an event or
   occurrence answer 404 to a refused caller of a draft they may not see (`EventDraftRule`). Handler-level parts stay in
   the handler: the self RSVP routes call `EventVisibility::visibleOccurrence` (404); `POST /events` with `copy_from`

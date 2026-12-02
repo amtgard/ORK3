@@ -357,6 +357,30 @@ final class PolicyWriteRulesTest extends TestCase
         $this->assertFalse(PolicySupport::adminMasked());
     }
 
+    /** Ruling on concern 1: the read-only POSTs of PolicySupport::READ_ONLY_OPERATIONS are reads; any other id is a write. */
+    public function testReadOnlyPostOperationsAreNotMasked(): void
+    {
+        $park = ['name' => 'park', 'id' => $this->parkB, 'role' => 'edit'];
+        foreach (array_keys(PolicySupport::READ_ONLY_OPERATIONS) as $id) {
+            $r = $this->request('POST');
+            $r->route = ['id' => $id];
+            PolicySupport::useFacts(null);
+            $this->engine->enforce($park, $this->principal($this->admin, 'pub'), $r);
+            $this->assertFalse(PolicySupport::adminMasked(), $id);
+        }
+        foreach (['createPlayerNote', 'createSession', '', 'queryreportspopulation'] as $id) {
+            $r = $this->request('POST');
+            $r->route = $id === '' ? null : ['id' => $id];
+            PolicySupport::useFacts(null);
+            try {
+                $this->engine->enforce($park, $this->principal($this->admin, 'pub'), $r);
+                $this->fail("$id allowed");
+            } catch (Problem $e) {
+                $this->assertSame('insufficient_scope', $e->errorCode, $id);
+            }
+        }
+    }
+
     public function testARefusedMaskedWriteLeavesTheMaskOn(): void
     {
         $this->assertSame('403 insufficient_scope', $this->answer(['name' => 'park', 'id' => $this->parkB, 'role' => 'edit'], $this->admin, 'POST', 'pub'));

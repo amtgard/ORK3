@@ -47,6 +47,35 @@ final class AdminMaskGuardTest extends TestCase
         $this->assertSame([], $hits);
     }
 
+    /**
+     * Ruling on W-00.2 concern 1: reads stay unmasked, including the read-only POSTs. Every listed id must be a
+     * compiled POST (and only POST), take no idempotency key, and have a policy that grants no authority of its own,
+     * so a write route can never be slipped onto the list.
+     */
+    public function testReadOnlyOperationsAreCompiledPostsWithoutAuthorityOrSideEffectMarkers(): void
+    {
+        $routes = require dirname(__DIR__, 4) . '/orkservice/Api/generated/routes.v2.php';
+        $methods = [];
+        foreach ($routes['static'] as $key => $i) {
+            $methods[$routes['ops'][$i]['id']][] = strtok($key, ' ');
+        }
+        foreach ($routes['dynamic'] as $method => $list) {
+            foreach ($list as $entry) {
+                $methods[$routes['ops'][$entry[2]]['id']][] = $method;
+            }
+        }
+        $byId = array_column($routes['ops'], null, 'id');
+        $list = \Ork\Api\Policy\PolicySupport::READ_ONLY_OPERATIONS;
+        $this->assertSame(['createMyAuthorizationCheck', 'queryReportsPopulation', 'createReportsPopulationExport', 'queryReportsAwards'], array_keys($list), 'the reviewed list');
+        foreach ($list as $id => $why) {
+            $this->assertArrayHasKey($id, $byId, "$id is not a compiled operation");
+            $this->assertSame(['POST'], array_values(array_unique($methods[$id])), "$id must be a POST");
+            $this->assertSame('none', $byId[$id]['idempotency'], "$id declares idempotency, a write marker");
+            $this->assertSame(['name' => 'authenticated'], $byId[$id]['policy'], "$id: an authority-bearing policy cannot be exempt");
+            $this->assertGreaterThan(20, strlen($why), "$id needs its reason");
+        }
+    }
+
     public function testTheGuardPatternCatchesTheForms(): void
     {
         $re = '/new\s+\\\\?Authorization(Gate)?\s*\(|Lib->authorization(gate)?\s*=(?!=)|extends\s+\\\\?Authorization(Gate)?\b/i';

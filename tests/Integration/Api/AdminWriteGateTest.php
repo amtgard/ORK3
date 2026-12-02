@@ -193,22 +193,56 @@ final class AdminWriteGateTest extends ApiTestCase
         $this->assertSame('200 {"domain_sees":true}', $this->outcome('PATCH', $b, $this->secret(true), $this->admin));
     }
 
-    /** POST /me/authorization-checks (a handler asking AuthorizationGate directly) answers as a write is judged. */
-    public function testAHandlerAskingTheGateDirectlyIsMaskedToo(): void
+    private function realRoutes(): void
     {
         $this->useRoutes(require dirname(__DIR__, 3) . '/orkservice/Api/generated/routes.v2.php', require dirname(__DIR__, 3) . '/orkservice/Api/generated/schemas.v2.php');
         unset($this->kernelOverrides['handlerFactory']);
-        $ask = fn (array $key) => $this->json($this->call('POST', '/v2/me/authorization-checks', ['key' => $key, 'actor' => $this->admin,
-            'body' => ['type' => 'park', 'id' => $this->parkB, 'role' => 'edit']]))['data']['authorized'] ?? null;
-        $this->assertFalse($ask(['key_type' => 'publishable', 'scopes' => ['account'], 'owner_mundane_id' => $this->admin]));
-        $this->assertTrue($ask(['key_type' => 'secret', 'scopes' => ['account', 'admin:write'], 'owner_mundane_id' => $this->admin]));
+    }
+
+    /** Read-only POST (PolicySupport::READ_ONLY_OPERATIONS): authorization-checks answers for an admin exactly as before W-00.2. */
+    public function testAuthorizationChecksIsAReadAndUnmasked(): void
+    {
+        $this->realRoutes();
+        $ask = fn (array $key, array $b) => $this->json($this->call('POST', '/v2/me/authorization-checks', ['key' => $key, 'actor' => $this->admin, 'body' => $b]))['data']['authorized'] ?? null;
+        foreach ([['key_type' => 'publishable', 'scopes' => ['account'], 'owner_mundane_id' => $this->admin], $this->secret(false) + ['scopes' => ['account']]] as $key) {
+            $key['scopes'] = ['account'];
+            $this->assertTrue($ask($key, ['type' => 'park', 'id' => $this->parkB, 'role' => 'edit']), $key['key_type']);
+            $this->assertTrue($ask($key, ['type' => 'admin', 'role' => 'edit']), $key['key_type']);
+            $this->assertFalse(PolicySupport::adminMasked());
+        }
+    }
+
+    /** Read-only POSTs: the explorers give an admin without admin:write the officer-only data, exactly as before W-00.2. */
+    public function testExplorerQueriesAreReadsAndUnmasked(): void
+    {
+        $this->realRoutes();
+        $this->fx->player(['kingdom_id' => $this->kB, 'park_id' => $this->parkB, 'waivered' => 1, 'restricted' => 0, 'is_legend' => 0]);
+        $pub = ['key_type' => 'publishable', 'scopes' => ['explorers:run'], 'owner_mundane_id' => $this->admin];
+        $body = ['scope_type' => 'park', 'scope_id' => $this->parkB, 'columns' => ['waivered', 'dues_paid'],
+            'criteria' => [['node_id' => 1, 'parent_id' => null, 'kind' => 'leaf', 'field' => 'waivered', 'operator' => 'is', 'values' => ['yes']]]];
+        $r = $this->call('POST', '/v2/reports/population/query', ['key' => $pub, 'actor' => $this->admin, 'body' => $body]);
+        $this->assertSame(200, $r->status, 'officer-only criteria and columns stay open to an admin: ' . $r->body);
+        $this->assertFalse(PolicySupport::adminMasked());
+        $r = $this->call('POST', '/v2/reports/population/exports', ['key' => $pub, 'actor' => $this->admin, 'body' => $body]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        if (is_callable($r->emit ?? null)) {
+            ob_start();
+            ($r->emit)();
+            ob_end_clean();
+        }
+        $awards = ['criteria' => [['node_id' => 1, 'parent_id' => null, 'kind' => 'leaf', 'field' => 'kingdom', 'operator' => 'in', 'values' => [(string) $this->kB]]]];
+        $r = $this->call('POST', '/v2/reports/awards/query', ['key' => $pub, 'actor' => $this->admin, 'body' => $awards]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertFalse(PolicySupport::adminMasked());
+        // A plain player is still refused the officer data (nothing was opened up).
+        $r = $this->call('POST', '/v2/reports/population/query', ['key' => $pub, 'actor' => $this->plain, 'body' => $body]);
+        $this->assertSame(422, $r->status);
     }
 
     /** The one Phase 2 write route with an officer policy: `POST /players/{player_id}/notes` (player.officer). */
     public function testARealPhaseTwoWriteRoute(): void
     {
-        $this->useRoutes(require dirname(__DIR__, 3) . '/orkservice/Api/generated/routes.v2.php', require dirname(__DIR__, 3) . '/orkservice/Api/generated/schemas.v2.php');
-        unset($this->kernelOverrides['handlerFactory']);
+        $this->realRoutes();
         $path = '/v2/players/' . $this->plain . '/notes';
         $body = ['body' => ['title' => 'AW gate note', 'date' => '2026-12-01']];
         $pub = ['key_type' => 'publishable', 'scopes' => ['players:sensitive'], 'owner_mundane_id' => $this->admin];

@@ -10,7 +10,7 @@ namespace Ork\Api\Policy;
  * or a named domain method.
  *
  * Admin-only authority on writes (Phase 3 W-00.2, ruling P3-22, user decision U-P3-2). On a write (any method but
- * GET and HEAD), an allow that rests ONLY on the global-admin grant needs `admin:write` among the key's effective
+ * GET and HEAD, except the read-only operations listed in READ_ONLY_OPERATIONS), an allow that rests ONLY on the global-admin grant needs `admin:write` among the key's effective
  * scopes. PolicyEngine::enforce calls beginRequest() first on every request; when the request is a write, has an actor
  * who is a global admin, and the key lacks `admin:write`, the global-admin grant is MASKED for the rest of the request:
  *
@@ -36,6 +36,19 @@ final class PolicySupport
 
     /** The scope that lets a global admin's grant act on a write (U-P3-2). */
     public const ADMIN_WRITE_SCOPE = 'admin:write';
+
+    /**
+     * Read-only operations sent with a write method: never masked, because U-P3-2 leaves reads unchanged (W-00.2
+     * ruling on concern 1). Operation id => why it mutates nothing. A new entry is a deliberate, reviewed decision:
+     * only a POST that changes no row (audit and usage rows aside), whose policy carries no authority of its own.
+     * AdminMaskGuardTest checks every id is a compiled POST with such a policy and no idempotency.
+     */
+    public const READ_ONLY_OPERATIONS = [
+        'createMyAuthorizationCheck' => 'POST /me/authorization-checks answers whether the caller holds a role; nothing is created',
+        'queryReportsPopulation' => 'POST /reports/population/query runs a bounded read-only query (the body is too large for a query string)',
+        'createReportsPopulationExport' => 'POST /reports/population/exports streams the same query as .xlsx from a temp file it deletes',
+        'queryReportsAwards' => 'POST /reports/awards/query runs a bounded read-only query (the body is too large for a query string)',
+    ];
 
     private static ?object $facts = null;
 
@@ -76,6 +89,7 @@ final class PolicySupport
     {
         self::setMask(
             !in_array($request->method, self::READ_METHODS, true)
+            && !isset(self::READ_ONLY_OPERATIONS[(string)($request->route['id'] ?? '')])
             && $principal->hasActor()
             && !$principal->hasScope(self::ADMIN_WRITE_SCOPE)
             && self::globalAdmin($principal->actorId)
