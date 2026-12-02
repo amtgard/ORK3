@@ -218,6 +218,68 @@ class ApiDataPlayerModeration extends Ork3
         return $r;
     }
 
+    /**
+     * `Player::MergePlayer` of `$from_id` into `$to_id` (P3-25d). Before the domain runs:
+     *   - the source must still exist, else 3 (409; a retry after a merge that went through);
+     *   - the source must hold no `ork_authorization` row, unless the actor is a global admin, else 3 (409):
+     *     `MergePlayer` moves every grant of the source to the survivor and checks only the destination's scope, so
+     *     without this a park officer could merge a Monarch's account into another and inherit its grants.
+     *     **Stricter than the website.** The admin check is the masked `Ork3::$Lib->authorization` (U-P3-2): an admin
+     *     without `admin:write` counts as a non-admin here too.
+     * The domain's `ProcessingError` (3, "memories could not be moved") is an internal failure, mapped to 1 (500), not
+     * a conflict. No transaction: the domain rewrites about 30 tables in sequence (accepted, P3-25d). Rosters: the
+     * source's are busted before the merge (its row is deleted by it), the survivor's roster and profile after.
+     */
+    public function merge_player(int $to_id, int $from_id, int $actor_id, string $token): array
+    {
+        if ($this->moderation_state($from_id) === null) {
+            return ['Status' => 3, 'Error' => 'Conflict', 'Detail' => 'The source player no longer exists.'];
+        }
+        $this->db->Clear();
+        $this->db->mid = $from_id;
+        $rs = $this->db->DataSet('SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'authorization WHERE mundane_id = :mid');
+        $this->check($rs, 'merge_player');
+        $grants = $rs && $rs->Next() ? (int)$rs->n : 0;
+        if ($grants > 0 && !Ork3::$Lib->authorization->HasAuthority($actor_id, AUTH_ADMIN, 0, AUTH_ADMIN)) {
+            return ['Status' => 3, 'Error' => 'Conflict', 'Detail' => 'The source player holds authorization grants; only an ORK admin may merge them.'];
+        }
+        $player = new Player();
+        $player->bustRosterCachesForPlayer($from_id);
+        $r = self::flat($player->MergePlayer([
+            'Token' => $token,
+            'FromMundaneId' => $from_id,
+            'ToMundaneId' => $to_id,
+        ]));
+        if ($r['Status'] === 3) {
+            $r['Status'] = 1;
+        }
+        if ($r['Status'] === 0) {
+            $this->bust($to_id);
+        }
+        return $r;
+    }
+
+    /**
+     * `Player::MovePlayer` to `$park_id` with `Waivered` fixed to 0, as on the website (P3-12, H-02 RT-26), between the
+     * roster busts of the website's `move_player` (before: the source park's rosters, after: the destination's) and
+     * the profile bust.
+     */
+    public function move_player(int $player_id, int $park_id, string $token): array
+    {
+        $player = new Player();
+        $player->bustRosterCachesForPlayer($player_id);
+        $r = self::flat($player->MovePlayer([
+            'Token' => $token,
+            'MundaneId' => $player_id,
+            'ParkId' => $park_id,
+            'Waivered' => 0,
+        ]));
+        if ($r['Status'] === 0) {
+            $this->bust($player_id);
+        }
+        return $r;
+    }
+
     /** Whether a Y-m-d date is before today by the database clock (the clock `_ClearSuspensions` compares with). */
     private function before_today(string $date): bool
     {
