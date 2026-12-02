@@ -1,4 +1,13 @@
 {
+    "Attendance/AddAttendance": [
+        "createAttendance"
+    ],
+    "Attendance/CreateAttendanceLink": [
+        "createAttendanceLink"
+    ],
+    "Attendance/DeleteAttendanceLink": [
+        "deleteAttendanceLink"
+    ],
     "Attendance/GetAdjacentParkDates": [
         "getParkAttendanceAdjacentDates"
     ],
@@ -16,6 +25,18 @@
     ],
     "Attendance/GetPlayerLastClass": [
         "getMyLastAttendanceClass"
+    ],
+    "Attendance/RemoveAttendance": [
+        "deleteAttendance"
+    ],
+    "Attendance/SetAttendance": [
+        "updateAttendance"
+    ],
+    "Attendance/UpdateSelfSigninClass": [
+        "updateMyAttendance"
+    ],
+    "Attendance/UseAttendanceLink": [
+        "createAttendanceLinkSignIn"
     ],
     "Authorization/Authorize": [
         "createSession"

@@ -2900,6 +2900,23 @@ return [
             'active',
         ],
     ],
+    'AttendanceClassInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'class_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'class_id',
+        ],
+        'additionalProperties' => false,
+    ],
     'AttendanceDates' => [
         'type' => 'object',
         'nullable' => false,
@@ -3102,6 +3119,78 @@ return [
         ],
         'required' => [],
     ],
+    'AttendanceInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'occurrence_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'class_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'credits' => [
+                'type' => 'number',
+                'nullable' => false,
+                'minimum' => 0.01,
+                'maximum' => 99.99,
+            ],
+            'date' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date',
+            ],
+            'note' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 20,
+            ],
+            'persona' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 200,
+            ],
+            'online' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+        ],
+        'required' => [
+            'player_id',
+            'class_id',
+            'credits',
+        ],
+        'additionalProperties' => false,
+    ],
     'AttendanceLastClass' => [
         'type' => 'object',
         'nullable' => false,
@@ -3250,6 +3339,86 @@ return [
             'occurrence_id',
             'expires_at',
         ],
+    ],
+    'AttendanceLinkInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'scope_type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'park',
+                    'kingdom',
+                ],
+            ],
+            'scope_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'event_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'occurrence_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'credits' => [
+                'type' => 'number',
+                'nullable' => false,
+                'minimum' => 0.01,
+                'maximum' => 10,
+            ],
+            'hours' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 1,
+                'maximum' => 120,
+            ],
+            'online' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+        ],
+        'required' => [
+            'credits',
+        ],
+        'additionalProperties' => false,
+    ],
+    'AttendancePatchInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'class_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'credits' => [
+                'type' => 'number',
+                'nullable' => false,
+                'minimum' => 0.01,
+                'maximum' => 99.99,
+            ],
+            'date' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date',
+            ],
+        ],
+        'additionalProperties' => false,
     ],
     'AttendanceRecentAttendee' => [
         'type' => 'object',
@@ -19213,6 +19382,23 @@ return [
                 'visibility' => 'self',
             ],
         ],
+    ],
+    'SignInInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'class_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'class_id',
+        ],
+        'additionalProperties' => false,
     ],
     'StateOfAmtgardAwardCount' => [
         'type' => 'object',
