@@ -10,6 +10,7 @@ use Ork\Api\Kernel\DomainResult;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
+use Ork\Api\V2\Support\DuesMapping;
 
 /**
  * Players read II, the sensitive reads (catalog section 3, task R-09): revoked awards, reconciliation, officer
@@ -314,20 +315,7 @@ final class PlayerPrivateResource
         if (!self::isLegend($ctx, $playerId)) { // the profile hides dues for a Legend, for every viewer
             $rows = $ctx->domain(\ApiDataPlayerRecords::class)->dues_list($playerId, (bool) ($request->input['query']['include_revoked'] ?? false));
         }
-        $items = array_map(static fn (array $d): array => [
-            'dues_id' => (int) $d['dues_id'],
-            'kingdom_id' => self::id($d['kingdom_id'] ?? null),
-            'kingdom_name' => self::text($d['kingdom_name'] ?? null),
-            'park_id' => self::id($d['park_id'] ?? null),
-            'park_name' => self::text($d['park_name'] ?? null),
-            'dues_from' => self::text($d['dues_from'] ?? null), // the Presenter turns a zero date into null
-            'dues_until' => (int) $d['dues_for_life'] === 1 ? null : self::text($d['dues_until'] ?? null),
-            'terms' => (int) $d['terms'],
-            'dues_for_life' => (int) $d['dues_for_life'] === 1,
-            'revoked' => (int) $d['revoked'] === 1,
-            'revoked_on' => self::text($d['revoked_on'] ?? null),
-            'created_on' => self::text($d['created_on'] ?? null),
-        ], $rows);
+        $items = array_map(DuesMapping::entry(...), $rows);
         return Result::collection($items, 'PlayerDuesEntry', null, static fn (): Subject => Subject::player($playerId), ['count' => count($items)]);
     }
 
@@ -404,11 +392,6 @@ final class PlayerPrivateResource
     private static function isLegend(Context $ctx, int $playerId): bool
     {
         return (bool) ($ctx->playerScope($playerId)['is_legend'] ?? false);
-    }
-
-    private static function id(mixed $v): ?int
-    {
-        return is_numeric($v) && (int) $v > 0 ? (int) $v : null;
     }
 
     private static function slug(mixed $v): string

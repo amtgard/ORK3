@@ -77,31 +77,7 @@ final class AttendanceReadResource
                 $hidden[$eventId] = !EventVisibility::canView($ctx, $eventId);
             }
             $showEvent = $eventId > 0 && !$hidden[$eventId];
-            $items[] = [
-                'attendance_id' => (int) $x['AttendanceId'],
-                'player_id' => AttendanceMapping::id($x['MundaneId'] ?? null),
-                'persona' => AttendanceMapping::text($x['Persona'] ?? null),
-                'date' => AttendanceMapping::date($x['Date'] ?? null),
-                'class_id' => AttendanceMapping::id($x['ClassId'] ?? null),
-                'class_name' => AttendanceMapping::text($x['ClassName'] ?? null),
-                'flavor' => AttendanceMapping::text($x['Flavor'] ?? null),
-                'credits' => (float) ($x['Credits'] ?? 0),
-                'online' => (int) ($x['Online'] ?? 0) === 1,
-                'park_id' => AttendanceMapping::id($x['ParkId'] ?? null),
-                'park_name' => AttendanceMapping::text($x['ParkName'] ?? null),
-                'kingdom_id' => AttendanceMapping::id($x['KingdomId'] ?? null),
-                'kingdom_name' => AttendanceMapping::text($x['KingdomName'] ?? null),
-                'home_park_id' => AttendanceMapping::id($x['FromParkId'] ?? null),
-                'home_park_name' => AttendanceMapping::text($x['FromParkName'] ?? null),
-                'home_kingdom_id' => AttendanceMapping::id($x['FromKingdomId'] ?? null),
-                'home_kingdom_name' => AttendanceMapping::text($x['FromKingdomName'] ?? null),
-                'event_id' => $showEvent ? $eventId : null,
-                'event_name' => $showEvent ? AttendanceMapping::text($x['EventName'] ?? null) : null,
-                'occurrence_id' => $showEvent ? AttendanceMapping::id($x['EventCalendarDetailId'] ?? null) : null,
-                'note' => AttendanceMapping::text($x['Note'] ?? null),
-                'entered_by_id' => AttendanceMapping::id($x['EnteredById'] ?? null),
-                'entered_by' => AttendanceMapping::text($x['EnteredBy'] ?? null),
-            ];
+            $items[] = AttendanceMapping::entry($x, $showEvent);
         }
 
         return Result::collection(

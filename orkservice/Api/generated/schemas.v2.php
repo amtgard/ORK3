@@ -2900,6 +2900,23 @@ return [
             'active',
         ],
     ],
+    'AttendanceClassInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'class_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'class_id',
+        ],
+        'additionalProperties' => false,
+    ],
     'AttendanceDates' => [
         'type' => 'object',
         'nullable' => false,
@@ -3102,6 +3119,78 @@ return [
         ],
         'required' => [],
     ],
+    'AttendanceInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'occurrence_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'class_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'credits' => [
+                'type' => 'number',
+                'nullable' => false,
+                'minimum' => 0.01,
+                'maximum' => 99.99,
+            ],
+            'date' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date',
+            ],
+            'note' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 20,
+            ],
+            'persona' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 200,
+            ],
+            'online' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+        ],
+        'required' => [
+            'player_id',
+            'class_id',
+            'credits',
+        ],
+        'additionalProperties' => false,
+    ],
     'AttendanceLastClass' => [
         'type' => 'object',
         'nullable' => false,
@@ -3250,6 +3339,86 @@ return [
             'occurrence_id',
             'expires_at',
         ],
+    ],
+    'AttendanceLinkInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'scope_type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'park',
+                    'kingdom',
+                ],
+            ],
+            'scope_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'event_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'occurrence_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'credits' => [
+                'type' => 'number',
+                'nullable' => false,
+                'minimum' => 0.01,
+                'maximum' => 10,
+            ],
+            'hours' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 1,
+                'maximum' => 120,
+            ],
+            'online' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+        ],
+        'required' => [
+            'credits',
+        ],
+        'additionalProperties' => false,
+    ],
+    'AttendancePatchInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'class_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'credits' => [
+                'type' => 'number',
+                'nullable' => false,
+                'minimum' => 0.01,
+                'maximum' => 99.99,
+            ],
+            'date' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date',
+            ],
+        ],
+        'additionalProperties' => false,
     ],
     'AttendanceRecentAttendee' => [
         'type' => 'object',
@@ -3546,6 +3715,205 @@ return [
             'officer_role',
             'deprecated',
         ],
+    ],
+    'AwardGrantInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'kingdom_award_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'rank' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 99,
+            ],
+            'date' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date',
+            ],
+            'given_by_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'note' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 400,
+            ],
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'event_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'recommendation_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'court_action' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'leave',
+                    'remove',
+                ],
+            ],
+        ],
+        'required' => [
+            'kingdom_award_id',
+            'given_by_id',
+            'date',
+        ],
+        'additionalProperties' => false,
+    ],
+    'AwardReconciliationInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'kingdom_award_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'rank' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 99,
+            ],
+            'given_by_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'note' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 400,
+            ],
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'event_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
+    'AwardRevocationInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'revocation' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 50,
+            ],
+        ],
+        'required' => [
+            'revocation',
+        ],
+        'additionalProperties' => false,
+    ],
+    'AwardUpdateInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'rank' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 99,
+            ],
+            'date' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date',
+            ],
+            'given_by_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'note' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 400,
+            ],
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'event_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'additionalProperties' => false,
     ],
     'BatchItemResult' => [
         'type' => 'object',
@@ -8522,6 +8890,20 @@ return [
             'configuration',
         ],
     ],
+    'KingdomActiveInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'active' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+        ],
+        'required' => [
+            'active',
+        ],
+        'additionalProperties' => false,
+    ],
     'KingdomAward' => [
         'type' => 'object',
         'nullable' => false,
@@ -8597,6 +8979,56 @@ return [
             'officer_role',
             'peerage',
         ],
+    ],
+    'KingdomAwardInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 1,
+                'maxLength' => 100,
+            ],
+            'award_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'reign_limit' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 127,
+                'default' => 0,
+            ],
+            'month_limit' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 127,
+                'default' => 0,
+            ],
+            'is_title' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+            'title_class' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 1000,
+                'default' => 0,
+            ],
+        ],
+        'required' => [
+            'name',
+            'award_id',
+        ],
+        'additionalProperties' => false,
     ],
     'KingdomAwardOptionGroup' => [
         'type' => 'object',
@@ -8700,6 +9132,41 @@ return [
             'items',
         ],
     ],
+    'KingdomAwardPatch' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 1,
+                'maxLength' => 100,
+            ],
+            'reign_limit' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 127,
+            ],
+            'month_limit' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 127,
+            ],
+            'is_title' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'title_class' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 1000,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
     'KingdomConfiguration' => [
         'type' => 'object',
         'nullable' => false,
@@ -8711,7 +9178,7 @@ return [
             ],
             'value_type' => [
                 'type' => 'string',
-                'nullable' => false,
+                'nullable' => true,
                 'enum' => [
                     'string',
                     'fixed',
@@ -8719,6 +9186,7 @@ return [
                     'number',
                     'date',
                     'color',
+                    null,
                 ],
                 'visibility' => 'public',
             ],
@@ -8745,6 +9213,144 @@ return [
             'user_setting',
             'allowed_values',
         ],
+    ],
+    'KingdomConfigurationPatch' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'AveragePeriod' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'month',
+                            'week',
+                        ],
+                    ],
+                    'period' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 52,
+                    ],
+                ],
+                'required' => [
+                    'type',
+                    'period',
+                ],
+                'additionalProperties' => false,
+            ],
+            'AttendanceWeeklyMinimum' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'minimum' => 0,
+                'maximum' => 1000000,
+            ],
+            'AttendanceDailyMinimum' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'minimum' => 0,
+                'maximum' => 1000000,
+            ],
+            'AttendanceCreditMinimum' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'minimum' => 0,
+                'maximum' => 1000000,
+            ],
+            'MonthlyCreditMaximum' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'minimum' => 0,
+                'maximum' => 1000000,
+            ],
+            'DuesPeriod' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'month',
+                            'week',
+                        ],
+                    ],
+                    'period' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 52,
+                    ],
+                ],
+                'required' => [
+                    'type',
+                    'period',
+                ],
+                'additionalProperties' => false,
+            ],
+            'DuesAmount' => [
+                'type' => 'number',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 1000000,
+            ],
+            'KingdomDuesTake' => [
+                'type' => 'number',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 1000000,
+            ],
+            'AtlasColor' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^[0-9a-fA-F]{6}$',
+            ],
+            'AwardRecsPublic' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'enum' => [
+                    0,
+                    1,
+                ],
+            ],
+            'IncludePrincipalityInStatistics' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'enum' => [
+                    0,
+                    1,
+                ],
+            ],
+            'CountOnlineAttendance' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'enum' => [
+                    0,
+                    1,
+                ],
+            ],
+            'QualTestReeveEnabled' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'enum' => [
+                    0,
+                    1,
+                ],
+            ],
+            'QualTestCorporaEnabled' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'enum' => [
+                    0,
+                    1,
+                ],
+            ],
+        ],
+        'additionalProperties' => false,
     ],
     'KingdomConfigurationPublic' => [
         'type' => 'object',
@@ -8818,6 +9424,139 @@ return [
             'qual_test_corpora_enabled',
         ],
     ],
+    'KingdomInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 1,
+                'maxLength' => 100,
+            ],
+            'abbreviation' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^[A-Za-z0-9]{1,3}$',
+            ],
+            'parent_kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'attendance_period_type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'week',
+                    'month',
+                ],
+                'default' => 'week',
+            ],
+            'attendance_period' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 1,
+                'maximum' => 52,
+                'default' => 26,
+            ],
+            'attendance_weekly_minimum' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'minimum' => 0,
+                'maximum' => 1000000,
+            ],
+            'attendance_daily_minimum' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'minimum' => 0,
+                'maximum' => 1000000,
+            ],
+            'attendance_credit_minimum' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'minimum' => 0,
+                'maximum' => 1000000,
+            ],
+            'monthly_credit_maximum' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'minimum' => 0,
+                'maximum' => 1000000,
+            ],
+            'dues_period_type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'week',
+                    'month',
+                ],
+                'default' => 'month',
+            ],
+            'dues_period' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 1,
+                'maximum' => 52,
+                'default' => 6,
+            ],
+            'dues_amount' => [
+                'type' => 'number',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 1000000,
+                'default' => 6,
+            ],
+            'kingdom_dues_take' => [
+                'type' => 'number',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 1000000,
+                'default' => 1,
+            ],
+        ],
+        'required' => [
+            'name',
+            'abbreviation',
+        ],
+        'additionalProperties' => false,
+    ],
+    'KingdomOfficerInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'player_id',
+        ],
+        'additionalProperties' => false,
+    ],
+    'KingdomParentInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'parent_kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'parent_kingdom_id',
+        ],
+        'additionalProperties' => false,
+    ],
     'KingdomParkTitle' => [
         'type' => 'object',
         'nullable' => false,
@@ -8872,6 +9611,209 @@ return [
             'period',
             'period_length',
         ],
+    ],
+    'KingdomParkTitleInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'park_title_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'title' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 1,
+                'maxLength' => 50,
+            ],
+            'class' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 1000,
+            ],
+            'minimum_attendance' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 100000,
+            ],
+            'minimum_cutoff' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 100000,
+            ],
+            'period' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'month',
+                    'week',
+                ],
+            ],
+            'period_length' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 1,
+                'maximum' => 520,
+            ],
+        ],
+        'required' => [
+            'title',
+            'class',
+            'minimum_attendance',
+            'minimum_cutoff',
+            'period',
+            'period_length',
+        ],
+        'additionalProperties' => false,
+    ],
+    'KingdomParkTitlesInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'park_titles' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 100,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'park_title_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'minimum' => 1,
+                            'maximum' => 4294967295,
+                        ],
+                        'title' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'minLength' => 1,
+                            'maxLength' => 50,
+                        ],
+                        'class' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'minimum' => 0,
+                            'maximum' => 1000,
+                        ],
+                        'minimum_attendance' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'minimum' => 0,
+                            'maximum' => 100000,
+                        ],
+                        'minimum_cutoff' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'minimum' => 0,
+                            'maximum' => 100000,
+                        ],
+                        'period' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'month',
+                                'week',
+                            ],
+                        ],
+                        'period_length' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'minimum' => 1,
+                            'maximum' => 520,
+                        ],
+                    ],
+                    'required' => [
+                        'title',
+                        'class',
+                        'minimum_attendance',
+                        'minimum_cutoff',
+                        'period',
+                        'period_length',
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+        ],
+        'required' => [
+            'park_titles',
+        ],
+        'additionalProperties' => false,
+    ],
+    'KingdomPatch' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 1,
+                'maxLength' => 100,
+            ],
+            'abbreviation' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^[A-Za-z0-9]{1,3}$',
+            ],
+            'description' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 10000,
+            ],
+            'url' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'uri',
+                'maxLength' => 512,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
+    'KingdomPeriodInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'month',
+                    'week',
+                ],
+            ],
+            'period' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 1,
+                'maximum' => 52,
+            ],
+        ],
+        'required' => [
+            'type',
+            'period',
+        ],
+        'additionalProperties' => false,
+    ],
+    'KingdomRecommendationVisibilityInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'public' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+        ],
+        'required' => [
+            'public',
+        ],
+        'additionalProperties' => false,
     ],
     'KingdomSummary' => [
         'type' => 'object',
@@ -9559,6 +10501,29 @@ return [
             'persona',
         ],
     ],
+    'MyEmailInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'email' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'email',
+                'maxLength' => 165,
+            ],
+            'current_password' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 1,
+                'maxLength' => 128,
+            ],
+        ],
+        'required' => [
+            'email',
+            'current_password',
+        ],
+        'additionalProperties' => false,
+    ],
     'Notification' => [
         'type' => 'object',
         'nullable' => false,
@@ -9905,6 +10870,20 @@ return [
             'description',
         ],
     ],
+    'ParkActiveInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'active' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+        ],
+        'required' => [
+            'active',
+        ],
+        'additionalProperties' => false,
+    ],
     'ParkAverages' => [
         'type' => 'object',
         'nullable' => false,
@@ -10085,6 +11064,238 @@ return [
             'longitude',
         ],
     ],
+    'ParkDayInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'recurrence' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'weekly',
+                    'monthly',
+                    'week_of_month',
+                    'every_x_weeks',
+                ],
+            ],
+            'week_day' => [
+                'type' => 'string',
+                'nullable' => true,
+                'enum' => [
+                    'monday',
+                    'tuesday',
+                    'wednesday',
+                    'thursday',
+                    'friday',
+                    'saturday',
+                    'sunday',
+                    null,
+                ],
+            ],
+            'week_of_month' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'minimum' => 1,
+                'maximum' => 5,
+            ],
+            'month_day' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'minimum' => 1,
+                'maximum' => 31,
+            ],
+            'week_interval' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'minimum' => 1,
+                'maximum' => 52,
+            ],
+            'start_date' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+            ],
+            'time' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^([01][0-9]|2[0-3]):[0-5][0-9]$',
+            ],
+            'purpose' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'park_day',
+                    'fighter_practice',
+                    'arts_day',
+                    'other',
+                ],
+            ],
+            'description' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 200,
+            ],
+            'online' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'alternate_location' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'address' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 255,
+            ],
+            'city' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 50,
+            ],
+            'province' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 35,
+            ],
+            'postal_code' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 10,
+            ],
+            'map_url' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'uri',
+                'maxLength' => 2000,
+            ],
+            'location_url' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'uri',
+                'maxLength' => 255,
+            ],
+        ],
+        'required' => [
+            'recurrence',
+            'time',
+        ],
+        'additionalProperties' => false,
+    ],
+    'ParkDayPatch' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'recurrence' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'weekly',
+                    'monthly',
+                    'week_of_month',
+                    'every_x_weeks',
+                ],
+            ],
+            'week_day' => [
+                'type' => 'string',
+                'nullable' => true,
+                'enum' => [
+                    'monday',
+                    'tuesday',
+                    'wednesday',
+                    'thursday',
+                    'friday',
+                    'saturday',
+                    'sunday',
+                    null,
+                ],
+            ],
+            'week_of_month' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'minimum' => 1,
+                'maximum' => 5,
+            ],
+            'month_day' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'minimum' => 1,
+                'maximum' => 31,
+            ],
+            'week_interval' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'minimum' => 1,
+                'maximum' => 52,
+            ],
+            'start_date' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+            ],
+            'time' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^([01][0-9]|2[0-3]):[0-5][0-9]$',
+            ],
+            'purpose' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'park_day',
+                    'fighter_practice',
+                    'arts_day',
+                    'other',
+                ],
+            ],
+            'description' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 200,
+            ],
+            'online' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'alternate_location' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'address' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 255,
+            ],
+            'city' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 50,
+            ],
+            'province' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 35,
+            ],
+            'postal_code' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 10,
+            ],
+            'map_url' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'uri',
+                'maxLength' => 2000,
+            ],
+            'location_url' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'uri',
+                'maxLength' => 255,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
     'ParkDayType' => [
         'type' => 'object',
         'nullable' => false,
@@ -10118,6 +11329,47 @@ return [
         'required' => [
             'count',
         ],
+    ],
+    'ParkInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 96,
+            ],
+            'abbreviation' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^[A-Za-z0-9]{1,3}$',
+                'minLength' => 1,
+                'maxLength' => 3,
+            ],
+            'park_title_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'kingdom_id',
+            'name',
+            'abbreviation',
+            'park_title_id',
+        ],
+        'additionalProperties' => false,
     ],
     'ParkMapLocation' => [
         'type' => 'object',
@@ -10189,6 +11441,58 @@ return [
             'latitude',
             'longitude',
         ],
+    ],
+    'ParkMerge' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'from_park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'into_park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'into_kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'players_moved' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'from_park_id',
+            'into_park_id',
+            'into_kingdom_id',
+            'players_moved',
+        ],
+    ],
+    'ParkMergeInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'into_park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'into_park_id',
+        ],
+        'additionalProperties' => false,
     ],
     'ParkNearbyDay' => [
         'type' => 'object',
@@ -10287,6 +11591,93 @@ return [
             'distance_km',
         ],
     ],
+    'ParkOfficerInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'player_id',
+        ],
+        'additionalProperties' => false,
+    ],
+    'ParkPatch' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 96,
+            ],
+            'abbreviation' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^[A-Za-z0-9]{1,3}$',
+                'minLength' => 1,
+                'maxLength' => 3,
+            ],
+            'park_title_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'website_url' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'uri',
+                'maxLength' => 255,
+            ],
+            'address' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 255,
+            ],
+            'city' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 50,
+            ],
+            'province' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 35,
+            ],
+            'postal_code' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 10,
+            ],
+            'map_url' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'uri',
+                'maxLength' => 2000,
+            ],
+            'directions' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 10000,
+            ],
+            'description' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 10000,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
     'ParkSummary' => [
         'type' => 'object',
         'nullable' => false,
@@ -10332,6 +11723,30 @@ return [
             'kingdom_name',
             'active',
         ],
+    ],
+    'ParkTransferInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'abbreviation' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^[A-Za-z0-9]{1,3}$',
+                'minLength' => 1,
+                'maxLength' => 3,
+            ],
+        ],
+        'required' => [
+            'kingdom_id',
+        ],
+        'additionalProperties' => false,
     ],
     'Ping' => [
         'type' => 'object',
@@ -10499,6 +11914,34 @@ return [
             'about_story',
             'heraldry_url',
             'image_url',
+        ],
+    ],
+    'PlayerActiveInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'active' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+        ],
+        'required' => [
+            'active',
+        ],
+        'additionalProperties' => false,
+    ],
+    'PlayerActiveState' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'active' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'active',
         ],
     ],
     'PlayerAttendanceEntry' => [
@@ -10796,6 +12239,232 @@ return [
             'peerage',
         ],
     ],
+    'PlayerAwardGrant' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'award' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_award_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'public',
+                    ],
+                    'award_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'visibility' => 'public',
+                    ],
+                    'kingdom_award_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'visibility' => 'public',
+                    ],
+                    'name' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'rank' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'date' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'date',
+                        'visibility' => 'public',
+                    ],
+                    'given_by_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'visibility' => 'public',
+                    ],
+                    'given_by' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'entered_by_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'visibility' => 'public',
+                    ],
+                    'entered_by' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'note' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'visibility' => 'public',
+                    ],
+                    'park_name' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'visibility' => 'public',
+                    ],
+                    'kingdom_name' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'visibility' => 'public',
+                    ],
+                    'event_name' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'is_ladder' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'is_title' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'title_class' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'officer_role' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'none',
+                            'kingdom',
+                            'park',
+                            'principality',
+                            'bod',
+                            'other_officer',
+                        ],
+                        'visibility' => 'public',
+                    ],
+                    'peerage' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'none',
+                            'knight',
+                            'squire',
+                            'man_at_arms',
+                            'page',
+                            'lords_page',
+                            'master',
+                            'paragon',
+                            'apprentice',
+                            'kingdom_level_award',
+                        ],
+                        'visibility' => 'public',
+                    ],
+                ],
+                'required' => [
+                    'player_award_id',
+                    'award_id',
+                    'kingdom_award_id',
+                    'name',
+                    'rank',
+                    'date',
+                    'given_by_id',
+                    'given_by',
+                    'entered_by_id',
+                    'entered_by',
+                    'note',
+                    'park_id',
+                    'park_name',
+                    'kingdom_id',
+                    'kingdom_name',
+                    'event_id',
+                    'event_name',
+                    'is_ladder',
+                    'is_title',
+                    'title_class',
+                    'officer_role',
+                    'peerage',
+                ],
+                'visibility' => 'public',
+            ],
+            'duplicate_warning' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'note_withheld' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'court_action' => [
+                'type' => 'string',
+                'nullable' => true,
+                'enum' => [
+                    'leave',
+                    'remove',
+                    null,
+                ],
+                'visibility' => 'public',
+            ],
+            'court_lines' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'court_warning' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'recommendations_resolved' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'cluster_warning' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'award',
+            'duplicate_warning',
+            'note_withheld',
+            'court_action',
+            'court_lines',
+            'court_warning',
+            'recommendations_resolved',
+            'cluster_warning',
+        ],
+    ],
     'PlayerAwardReconciliation' => [
         'type' => 'object',
         'nullable' => false,
@@ -10902,6 +12571,45 @@ return [
             ],
         ],
         'required' => [],
+    ],
+    'PlayerAwardRevocations' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'revoked' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'revoked',
+        ],
+    ],
+    'PlayerBanInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'banned' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+        ],
+        'required' => [
+            'banned',
+        ],
+        'additionalProperties' => false,
+    ],
+    'PlayerBanState' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'banned' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'officer',
+            ],
+        ],
     ],
     'PlayerBeltline' => [
         'type' => 'object',
@@ -11208,6 +12916,273 @@ return [
             'reconciled_credits',
         ],
     ],
+    'PlayerCreateInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'username' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^[^ \\t\\r\\n]([^\\t\\r\\n]*[^ \\t\\r\\n])?$',
+                'minLength' => 4,
+                'maxLength' => 190,
+            ],
+            'persona' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 1,
+                'maxLength' => 100,
+            ],
+            'password' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 10,
+                'maxLength' => 128,
+            ],
+            'given_name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 50,
+            ],
+            'surname' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 50,
+            ],
+            'other_name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 50,
+            ],
+            'email' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'email',
+                'maxLength' => 165,
+            ],
+            'pronoun_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'pronoun_custom' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 255,
+            ],
+            'waivered' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+            'active' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => true,
+            ],
+        ],
+        'required' => [
+            'park_id',
+            'username',
+            'persona',
+            'password',
+        ],
+        'additionalProperties' => false,
+    ],
+    'PlayerCreated' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'public',
+                    ],
+                    'persona' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'visibility' => 'public',
+                    ],
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'visibility' => 'public',
+                    ],
+                    'active' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'suspended' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'is_legend' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'legend_year' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'pronouns' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'park_member_since' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'date',
+                        'visibility' => 'public',
+                    ],
+                    'about_persona' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'about_story' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'heraldry_url' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'image_url' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'given_name' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'player.given_name',
+                    ],
+                    'surname' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'player.surname',
+                    ],
+                    'email' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'player.email',
+                    ],
+                    'other_name' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'player.self_or_officer',
+                    ],
+                    'waivered' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'visibility' => 'player.self_or_officer',
+                    ],
+                    'restricted' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'visibility' => 'player.self_or_officer',
+                    ],
+                    'suspended_at' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'date',
+                        'visibility' => 'player.self_or_officer',
+                    ],
+                    'suspended_until' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'date',
+                        'visibility' => 'public',
+                    ],
+                    'suspension_reason' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'player.self_or_officer',
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                    'persona',
+                    'park_id',
+                    'kingdom_id',
+                    'active',
+                    'suspended',
+                    'suspended_until',
+                    'is_legend',
+                    'legend_year',
+                    'pronouns',
+                    'park_member_since',
+                    'about_persona',
+                    'about_story',
+                    'heraldry_url',
+                    'image_url',
+                ],
+                'visibility' => 'public',
+            ],
+            'username' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'officer',
+            ],
+        ],
+        'required' => [
+            'player',
+        ],
+    ],
+    'PlayerCredentialsInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'username' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^[^ \\t\\r\\n]([^\\t\\r\\n]*[^ \\t\\r\\n])?$',
+                'minLength' => 4,
+                'maxLength' => 190,
+            ],
+            'password' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 10,
+                'maxLength' => 128,
+            ],
+            'current_password' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 1,
+                'maxLength' => 128,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
     'PlayerDietaryPreferences' => [
         'type' => 'object',
         'nullable' => false,
@@ -11465,6 +13440,233 @@ return [
         ],
         'required' => [],
     ],
+    'PlayerDietaryPreferencesInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'is_anonymous' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'no_restrictions' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'diet_vegetarian' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'diet_vegan' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'diet_halal' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'diet_kosher' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'diet_keto' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'diet_paleo' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'restrict_dairy' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'restrict_eggs' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'restrict_fish' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'restrict_honey' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'restrict_poultry' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'restrict_beef' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'restrict_pork' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'restrict_shellfish' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'allergen_milk' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'mild',
+                    'severe',
+                ],
+            ],
+            'allergen_eggs' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'mild',
+                    'severe',
+                ],
+            ],
+            'allergen_fish' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'mild',
+                    'severe',
+                ],
+            ],
+            'allergen_shellfish' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'mild',
+                    'severe',
+                ],
+            ],
+            'allergen_treenuts' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'mild',
+                    'severe',
+                ],
+            ],
+            'allergen_peanuts' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'mild',
+                    'severe',
+                ],
+            ],
+            'allergen_wheat' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'mild',
+                    'severe',
+                ],
+            ],
+            'allergen_soy' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'mild',
+                    'severe',
+                ],
+            ],
+            'allergen_sesame' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'mild',
+                    'severe',
+                ],
+            ],
+            'allergen_garlic' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'mild',
+                    'severe',
+                ],
+            ],
+            'allergen_gluten' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'mild',
+                    'severe',
+                ],
+            ],
+            'allergen_onion' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'mild',
+                    'severe',
+                ],
+            ],
+            'allergen_mushroom' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'mild',
+                    'severe',
+                ],
+            ],
+            'allergen_corn' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'mild',
+                    'severe',
+                ],
+            ],
+            'allergen_coconut' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'mild',
+                    'severe',
+                ],
+            ],
+            'allergen_cocoa' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'mild',
+                    'severe',
+                ],
+            ],
+            'allergen_nightshades' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'mild',
+                    'severe',
+                ],
+            ],
+        ],
+        'required' => [
+            'is_anonymous',
+        ],
+        'additionalProperties' => false,
+    ],
     'PlayerDuesEntry' => [
         'type' => 'object',
         'nullable' => false,
@@ -11538,6 +13740,38 @@ return [
             ],
         ],
         'required' => [],
+    ],
+    'PlayerDuesInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'dues_from' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date',
+            ],
+            'terms' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 1,
+                'maximum' => 24,
+            ],
+            'months' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 1,
+                'maximum' => 60,
+            ],
+            'dues_for_life' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+        ],
+        'required' => [
+            'dues_from',
+        ],
+        'additionalProperties' => false,
     ],
     'PlayerDuesStanding' => [
         'type' => 'object',
@@ -11624,6 +13858,45 @@ return [
             'player_award_ids',
         ],
     ],
+    'PlayerMergeInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'from_player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'from_player_id',
+        ],
+        'additionalProperties' => false,
+    ],
+    'PlayerMergeOutcome' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'merged_player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'player_id',
+            'merged_player_id',
+        ],
+    ],
     'PlayerMilestone' => [
         'type' => 'object',
         'nullable' => false,
@@ -11673,6 +13946,110 @@ return [
             'icon',
             'description',
             'milestone_id',
+        ],
+    ],
+    'PlayerMilestoneInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'description' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 1,
+                'maxLength' => 500,
+            ],
+            'milestone_date' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date',
+            ],
+            'icon' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^fa-[a-z0-9-]+$',
+                'maxLength' => 50,
+                'default' => 'fa-star',
+            ],
+        ],
+        'required' => [
+            'description',
+            'milestone_date',
+        ],
+        'additionalProperties' => false,
+    ],
+    'PlayerMilestonePatch' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'description' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 1,
+                'maxLength' => 500,
+            ],
+            'milestone_date' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date',
+            ],
+            'icon' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^fa-[a-z0-9-]+$',
+                'maxLength' => 50,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
+    'PlayerMoveInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'park_id',
+        ],
+        'additionalProperties' => false,
+    ],
+    'PlayerMoveOutcome' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'waivered' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'player.self_or_officer',
+            ],
+        ],
+        'required' => [
+            'player_id',
+            'park_id',
+            'kingdom_id',
         ],
     ],
     'PlayerNote' => [
@@ -11795,6 +14172,343 @@ return [
             ],
         ],
         'required' => [],
+    ],
+    'PlayerProfileInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'persona' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 1,
+                'maxLength' => 100,
+            ],
+            'pronoun_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'pronoun_custom' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 255,
+            ],
+            'about_persona' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 20000,
+            ],
+            'about_story' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 20000,
+            ],
+            'color_primary' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^#[0-9a-fA-F]{6}$',
+            ],
+            'color_accent' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^#[0-9a-fA-F]{6}$',
+            ],
+            'color_secondary' => [
+                'type' => 'string',
+                'nullable' => true,
+                'pattern' => '^#[0-9a-fA-F]{6}$',
+            ],
+            'hero_gradient' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 32,
+            ],
+            'hero_overlay' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'low',
+                    'med',
+                    'high',
+                    'vignette',
+                ],
+            ],
+            'name_prefix' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 100,
+            ],
+            'name_suffix' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 100,
+            ],
+            'suffix_comma' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'name_font' => [
+                'type' => 'string',
+                'nullable' => true,
+                'enum' => [
+                    'cinzel',
+                    'cinzel_decorative',
+                    'im_fell_english',
+                    'unifraktur_maguntia',
+                    'metamorphous',
+                    'uncial_antiqua',
+                    'pirata_one',
+                    'almendra',
+                    'pinyon_script',
+                    'great_vibes',
+                    null,
+                ],
+            ],
+            'name_shadow' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'pronunciation_guide' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 200,
+            ],
+            'photo_focus_x' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 100,
+            ],
+            'photo_focus_y' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 100,
+            ],
+            'photo_focus_size' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 15,
+                'maximum' => 255,
+            ],
+            'show_beltline' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'show_feast_prefs' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'belt_display' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'white',
+                    'own',
+                    'none',
+                ],
+            ],
+            'show_mundane_first' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'show_mundane_last' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'show_email' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'milestone_config' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'first_signin' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'knight' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'master' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'paragon' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'title' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'officer' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'became_associate' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'took_associate' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'custom' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'basic_fonts' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'dyslexia_fonts' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'given_name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 50,
+            ],
+            'surname' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 50,
+            ],
+            'other_name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 50,
+            ],
+            'email' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'email',
+                'maxLength' => 165,
+            ],
+            'active' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'park_member_since' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date',
+            ],
+            'reeve_qualified' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'reeve_qualified_until' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date',
+            ],
+            'corpora_qualified' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'corpora_qualified_until' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date',
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
+    'PlayerReconciledCredit' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'class_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'reconciled_credits' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'class_id',
+            'reconciled_credits',
+        ],
+    ],
+    'PlayerReconciledCreditsInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'credits' => [
+                'type' => 'array',
+                'nullable' => false,
+                'minItems' => 1,
+                'maxItems' => 50,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'class_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'minimum' => 1,
+                            'maximum' => 4294967295,
+                        ],
+                        'reconciled_credits' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'minimum' => 0,
+                            'maximum' => 9999,
+                        ],
+                    ],
+                    'required' => [
+                        'class_id',
+                        'reconciled_credits',
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+        ],
+        'required' => [
+            'credits',
+        ],
+        'additionalProperties' => false,
+    ],
+    'PlayerRestrictionInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'restricted' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+        ],
+        'required' => [
+            'restricted',
+        ],
+        'additionalProperties' => false,
+    ],
+    'PlayerRestrictionState' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'restricted' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'player.self_or_officer',
+            ],
+        ],
     ],
     'PlayerRevokedAward' => [
         'type' => 'object',
@@ -11920,6 +14634,71 @@ return [
             'is_legend',
         ],
     ],
+    'PlayerSuspensionInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'suspended' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'suspended_until' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+            ],
+            'reason' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 100,
+            ],
+            'propagates' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+        ],
+        'required' => [
+            'suspended',
+        ],
+        'additionalProperties' => false,
+    ],
+    'PlayerSuspensionState' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'suspended' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'suspended_until' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+                'visibility' => 'public',
+            ],
+            'suspended_at' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+                'visibility' => 'player.self_or_officer',
+            ],
+            'suspension_reason' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'player.self_or_officer',
+            ],
+            'propagates' => [
+                'type' => 'boolean',
+                'nullable' => true,
+                'visibility' => 'player.self_or_officer',
+            ],
+        ],
+        'required' => [
+            'suspended',
+            'suspended_until',
+        ],
+    ],
     'PlayerVotingEligibility' => [
         'type' => 'object',
         'nullable' => false,
@@ -11975,6 +14754,42 @@ return [
             'active_knight',
             'active_member',
             'exclude_online',
+        ],
+    ],
+    'PlayerWaiverInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'waivered' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
+    'PlayerWaiverReset' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'waivers_reset' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'waivers_reset',
+        ],
+    ],
+    'PlayerWaiverState' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'waivered' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'player.self_or_officer',
+            ],
         ],
     ],
     'PrideFlag' => [
@@ -19181,6 +21996,23 @@ return [
                 'visibility' => 'self',
             ],
         ],
+    ],
+    'SignInInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'class_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'class_id',
+        ],
+        'additionalProperties' => false,
     ],
     'StateOfAmtgardAwardCount' => [
         'type' => 'object',

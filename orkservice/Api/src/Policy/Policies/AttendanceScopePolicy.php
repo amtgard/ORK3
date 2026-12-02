@@ -7,6 +7,7 @@ namespace Ork\Api\Policy\Policies;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Policy\ActorPolicy;
 use Ork\Api\Policy\Decision;
+use Ork\Api\Policy\EventDraftRule;
 use Ork\Api\Policy\PolicySupport;
 
 /**
@@ -14,6 +15,9 @@ use Ork\Api\Policy\PolicySupport;
  * an existing row (`attendance`), else the first of `occurrence`, `event`, `park`,
  * `kingdom` that names a scope. An event scope takes edit authority on the event or a staff
  * entry with can_attendance (EventPlanning::CanManageEventDetail 'attendance').
+ *
+ * Draft rule (W-00.2, P3-04): a refusal on an event scope whose event is a DRAFT the actor may not see is 404, as
+ * EventCapPolicy answers (EventDraftRule). Attendance staff of a draft occurrence are allowed, as before.
  */
 final class AttendanceScopePolicy extends ActorPolicy
 {
@@ -45,13 +49,14 @@ final class AttendanceScopePolicy extends ActorPolicy
             if ($o === null) {
                 return Decision::notFound();
             }
-            return $this->eventScope($actor, $o['event_id'], $row['occurrence']);
+            return $this->eventScope($actor, $o['event_id'], $row['occurrence'], $o);
         }
         if ($row['event'] > 0) {
-            if ($facts->event_scope($row['event']) === null) {
+            $e = $facts->event_scope($row['event']);
+            if ($e === null) {
                 return Decision::notFound();
             }
-            return $this->eventScope($actor, $row['event'], $rowDetail);
+            return $this->eventScope($actor, $row['event'], $rowDetail, $e);
         }
         if ($row['park'] > 0) {
             return $facts->park_scope($row['park']) === null
@@ -66,11 +71,18 @@ final class AttendanceScopePolicy extends ActorPolicy
         return Decision::notFound();
     }
 
-    private function eventScope(int $actor, int $eventId, int $occurrence): Decision
+    /** @param array $scope ApiFacts::event_scope / occurrence_scope of the event (status, owner_player_id) */
+    private function eventScope(int $actor, int $eventId, int $occurrence, array $scope): Decision
     {
-        return self::allowIf(
+        if (
             PolicySupport::gate($actor, 'Event', $eventId, 'edit')
             || \Ork3::$Lib->eventplanning->CanManageEventDetail($actor, $eventId, $occurrence, 'attendance')
-        );
+        ) {
+            return Decision::allow();
+        }
+        if (!EventDraftRule::isPublished($scope['status'] ?? null) && !EventDraftRule::draftVisibleTo($actor, $eventId, $scope)) {
+            return Decision::notFound();
+        }
+        return Decision::deny();
     }
 }

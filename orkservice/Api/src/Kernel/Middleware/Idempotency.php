@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Ork\Api\Kernel\Middleware;
 
+use Ork\Api\Kernel\Env;
 use Ork\Api\Kernel\ErrorCodes;
 use Ork\Api\Kernel\Middleware as MiddlewareContract;
+use Ork\Api\Kernel\Multipart;
 use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Response;
+use Ork\Api\Kernel\SensitiveName;
 
 /**
  * Idempotency (plan 3.10 position 17). Wraps CacheHeaders, Present and the handler, so
@@ -16,6 +19,13 @@ use Ork\Api\Kernel\Response;
  *
  * Stored outcomes are the handler's own: 2xx, and a 409/410/422 Problem it raised. Anything
  * else (5xx, 429, other exceptions, streams) deletes the record so the same key can retry.
+ *
+ * CL-IDEM: nothing stored in `ork_api_idempotency` may serve as an offline oracle for a credential. The request hash
+ * is an HMAC-SHA256 under ORK_API_IDEMPOTENCY_SECRET over a canonical body whose credential-named fields
+ * (`SensitiveName::matches`) were first replaced by a keyed digest; a response or Problem body that carries a
+ * credential (`SensitiveName::isCredential`, non-empty string value) is stored without its body, like an oversize
+ * one (status, Location and ETag only), so a retry still replays instead of repeating the write. Outside DEV/TEST an
+ * empty, short or dev-default secret makes every keyed request answer 503 `unavailable` (logged once).
  */
 final class Idempotency implements MiddlewareContract
 {
@@ -36,6 +46,13 @@ final class Idempotency implements MiddlewareContract
         'confirmApiKey',
         'revealApiKey',
     ];
+
+    /** Shortest secret accepted outside DEV/TEST (the plan 3.12 rule shared with the pepper and the cursor secret). */
+    private const MIN_SECRET_BYTES = 32;
+
+    /** Test seam, as Cursor's: when non-null, replaces the ORK_API_IDEMPOTENCY_SECRET constant. */
+    private static ?string $secretOverride = null;
+    private static bool $secretLogged = false;
 
     /** @var object|null ApiIdempotency or a fake with the same four methods */
     private ?object $store;
@@ -66,12 +83,13 @@ final class Idempotency implements MiddlewareContract
             return $next($request); // Preconditions already refused a missing key on `required` routes
         }
 
+        $requestHash = $this->requestHash($request); // 503 before anything is stored when the secret is unusable
         $operation = (string) ($route['id'] ?? '');
         $keyId = $request->principal !== null ? $request->principal->keyId() : 0;
         $actorId = $request->principal !== null ? $request->principal->actorId : 0;
         $store = $this->store ??= new \ApiIdempotency();
 
-        $rec = $store->begin_request($keyId, $actorId, $operation, $idemKey, $this->requestHash($request));
+        $rec = $store->begin_request($keyId, $actorId, $operation, $idemKey, $requestHash);
         switch ($rec['state']) {
             case 'replay':
                 return $this->replay($rec);
@@ -119,19 +137,140 @@ final class Idempotency implements MiddlewareContract
         return $response;
     }
 
-    /** SHA-256 over method, matched path and the canonical body (raw bytes for multipart). */
+    /**
+     * HMAC-SHA256 (hex, so it still fits `request_hash CHAR(64)`) under ORK_API_IDEMPOTENCY_SECRET over `hashInput()`.
+     * Throws 503 `unavailable` when the secret is unusable (see `secret()`).
+     */
     public function requestHash(Request $request): string
+    {
+        $secret = self::secret();
+        return hash_hmac('sha256', self::canonicalInput($request, $secret), $secret);
+    }
+
+    /**
+     * The text `requestHash()` signs: method, matched path and the canonical body, every credential-named field's
+     * value replaced by a keyed digest. Public so tests can prove no plaintext secret reaches the hash input.
+     *
+     * JSON: the validated body with sorted keys. Multipart (W-00.1, P3-02): the sorted field names and values and
+     * the sha256 of each file part's bytes, so the hash ignores the boundary, part order and the client's
+     * filename and part type, and is the same whether PHP parsed a POST (`$form`/`$files`, `rawBody` is '') or
+     * `Multipart` parses a PUT/PATCH body. A raw body `Multipart` refuses hashes as its keyed digest (the handler
+     * refuses it anyway).
+     */
+    public function hashInput(Request $request): string
+    {
+        return self::canonicalInput($request, self::secret());
+    }
+
+    private static function canonicalInput(Request $request, string $secret): string
     {
         $contentType = strtolower((string) ($request->header('content-type') ?? ''));
         if (strncmp($contentType, 'multipart/', 10) === 0) {
-            $body = $request->rawBody;
+            $body = self::multipartCanonical($request, $contentType, $secret);
         } else {
             $body = json_encode(
-                self::canonical($request->input['body'] ?? []),
+                self::canonical(self::redact($request->input['body'] ?? [], $secret)),
                 JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION
             );
         }
-        return hash('sha256', $request->method . "\n" . $request->path . "\n" . $body);
+        return $request->method . "\n" . $request->path . "\n" . $body;
+    }
+
+    /**
+     * Replaces the value of every credential-named key (at any depth) with a keyed digest of it. The digest key is
+     * derived from the secret and separate from the outer HMAC's; equal values still give equal digests, so a
+     * reused Idempotency-Key with a different password is still a mismatch (422).
+     */
+    private static function redact(mixed $value, string $secret): mixed
+    {
+        if (!is_array($value)) {
+            return $value;
+        }
+        $out = [];
+        foreach ($value as $k => $v) {
+            $out[$k] = is_string($k) && SensitiveName::matches($k) ? self::fieldDigest($v, $secret) : self::redact($v, $secret);
+        }
+        return $out;
+    }
+
+    private static function fieldDigest(mixed $value, string $secret): string
+    {
+        // serialize(): binary-safe and type-exact (1 and "1" differ), like the canonical bodies
+        return 'redacted:' . hash_hmac('sha256', serialize($value), hash_hmac('sha256', 'ork-api-idempotency-field', $secret, true));
+    }
+
+    /**
+     * ORK_API_IDEMPOTENCY_SECRET. Outside DEV/TEST an empty value, one under 32 bytes or the development default is
+     * refused (fail closed, plan 3.12): 503 `unavailable`, logged once per process. In DEV/TEST the dev default is
+     * accepted; an empty value is refused everywhere.
+     */
+    private static function secret(): string
+    {
+        $secret = self::$secretOverride ?? (defined('ORK_API_IDEMPOTENCY_SECRET') ? (string) ORK_API_IDEMPOTENCY_SECRET : '');
+        $isDev = defined('ORK_API_DEV_IDEMPOTENCY_SECRET') && hash_equals((string) ORK_API_DEV_IDEMPOTENCY_SECRET, $secret);
+        $weak = $secret === '' || strlen($secret) < self::MIN_SECRET_BYTES || $isDev;
+        if ($secret === '' || ($weak && !Env::isDevOrTest())) {
+            if (!self::$secretLogged) {
+                self::$secretLogged = true;
+                error_log('ORK API: ORK_API_IDEMPOTENCY_SECRET is empty, shorter than 32 bytes or the development default; idempotent writes are refused.');
+            }
+            throw new Problem(503, ErrorCodes::UNAVAILABLE, 'Service unavailable', 'Idempotent writes are unavailable.');
+        }
+        return $secret;
+    }
+
+    private static function multipartCanonical(Request $request, string $contentType, string $secret): string
+    {
+        $fields = [];
+        $files = [];
+        if ($request->rawBody !== '') {
+            try {
+                $parts = Multipart::parse($contentType, $request->rawBody);
+            } catch (Problem $e) {
+                return 'raw:' . hash_hmac('sha256', $request->rawBody, $secret); // keyed: the raw bytes may hold a password
+            }
+            foreach ($parts as $part) {
+                if (!$part['is_file']) { // a file part carries `filename` or `filename*` (Multipart)
+                    $fields[$part['name']] = $part['body'];
+                } else {
+                    $files[$part['name']] = hash('sha256', $part['body']);
+                }
+            }
+        } else {
+            $fields = $request->form;
+            foreach ($request->files as $name => $file) {
+                $files[(string) $name] = self::uploadedFileDigest($file);
+            }
+        }
+        ksort($files, SORT_STRING);
+        // serialize(), not json_encode(): binary-safe, so field values that are not valid UTF-8 never collide
+        return 'multipart:' . serialize(['fields' => self::canonical(self::redact($fields, $secret)), 'files' => $files]);
+    }
+
+    /** sha256 of one `$_FILES` entry's bytes (recursing into `name[]` arrays); the upload error code otherwise. */
+    private static function uploadedFileDigest(mixed $file): mixed
+    {
+        if (!is_array($file)) {
+            return 'invalid';
+        }
+        $tmp = $file['tmp_name'] ?? null;
+        if (is_array($tmp)) {
+            $out = [];
+            foreach ($tmp as $i => $_) {
+                $out[(string) $i] = self::uploadedFileDigest([
+                    'tmp_name' => $tmp[$i],
+                    'error' => is_array($file['error'] ?? null) ? ($file['error'][$i] ?? null) : null,
+                ]);
+            }
+            ksort($out, SORT_STRING);
+            return $out;
+        }
+        $error = (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE);
+        if ($error !== UPLOAD_ERR_OK || !is_string($tmp) || $tmp === '' || !is_file($tmp)) {
+            return 'error:' . $error;
+        }
+        $digest = hash_file('sha256', $tmp);
+        return $digest === false ? 'error:unreadable' : $digest;
     }
 
     /** Sorts the keys of every associative array, recursively; lists keep their order. */
@@ -179,11 +318,37 @@ final class Idempotency implements MiddlewareContract
                 $keep[(string) $name] = (string) $value;
             }
         }
+        if (self::carriesCredential($body)) {
+            $body = ''; // stored like an oversize body: status and headers only, so a retry still replays
+        }
         try {
             $store->complete_request($id, $status, $body, $keep);
         } catch (\Throwable $e) {
             $this->abandon($store, $id);
         }
+    }
+
+    /** True when a JSON body has a credential-named key (`SensitiveName::isCredential`) with a non-empty string value. */
+    private static function carriesCredential(string $body): bool
+    {
+        if ($body === '') {
+            return false;
+        }
+        $data = json_decode($body, true);
+        return is_array($data) && self::hasCredential($data, 0);
+    }
+
+    private static function hasCredential(array $data, int $depth): bool
+    {
+        foreach ($data as $k => $v) {
+            if (is_string($k) && is_string($v) && $v !== '' && SensitiveName::isCredential($k)) {
+                return true;
+            }
+            if (is_array($v) && ($depth >= 32 || self::hasCredential($v, $depth + 1))) {
+                return true; // deeper than any v2 schema: treat as unsafe rather than store it
+            }
+        }
+        return false;
     }
 
     private function abandon(object $store, int $id): void

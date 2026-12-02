@@ -201,7 +201,7 @@ final class DeploySandboxTest extends TestCase
         );
 
         $result = $deploy->run(['yes' => true, 'skip_use_dev' => true]);
-        putenv('ENVIRONMENT');
+        putenv('ENVIRONMENT=TEST'); // restore the suite's value (unsetting it broke later TEST-only seams)
         $this->removeTree($toolRoot);
 
         $output = implode("\n", $result['lines']);
@@ -241,7 +241,7 @@ final class DeploySandboxTest extends TestCase
         putenv('ENVIRONMENT=DEV');
         $deploy = $this->makeDeploySandbox(toolRoot: $toolRoot, pdo: $pdo);
         $result = $deploy->run();
-        putenv('ENVIRONMENT');
+        putenv('ENVIRONMENT=TEST'); // restore the suite's value (unsetting it broke later TEST-only seams)
         $this->removeTree($toolRoot);
 
         $this->assertSame(2, $result['exit_code']);
@@ -315,7 +315,7 @@ final class DeploySandboxTest extends TestCase
         );
 
         $result = $deploy->run(['yes' => true, 'skip_use_dev' => true]);
-        putenv('ENVIRONMENT');
+        putenv('ENVIRONMENT=TEST'); // restore the suite's value (unsetting it broke later TEST-only seams)
         $this->removeTree($toolRoot);
 
         $output = implode("\n", $result['lines']);
@@ -369,7 +369,7 @@ final class DeploySandboxTest extends TestCase
         );
 
         $result = $deploy->run(['yes' => true, 'force_refresh' => true, 'skip_use_dev' => true]);
-        putenv('ENVIRONMENT');
+        putenv('ENVIRONMENT=TEST'); // restore the suite's value (unsetting it broke later TEST-only seams)
         $this->removeTree($toolRoot);
 
         $output = implode("\n", $result['lines']);

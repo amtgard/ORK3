@@ -154,13 +154,15 @@ final class Context
         return (string) ($this->principal->sessionToken ?? '');
     }
 
-    /** new $class() for a system/lib/ork3 class. */
+    /** new $class() for a system/lib/ork3 class (the masked Authorization or AuthorizationGate on a masked write, U-P3-2). */
     public function domain(string $class): object
     {
         if ($class === '' || str_contains($class, '\\') || !class_exists($class)) {
             throw new \InvalidArgumentException('not a system/lib/ork3 class: ' . $class);
         }
-        return new $class();
+        // A write whose global-admin grant is masked (U-P3-2) gets the masked Authorization / AuthorizationGate, whose
+        // own methods (AddAuthorization, RemoveAuthorization, check) would otherwise consult the grant through $this.
+        return PolicySupport::maskedDomain($class) ?? new $class();
     }
 
     /** ApiFacts::player_scope for the player, memoised for the request. */
