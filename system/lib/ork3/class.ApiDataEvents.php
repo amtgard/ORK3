@@ -507,7 +507,8 @@ class ApiDataEvents extends Ork3
      * Event::DeleteEvent plus the clean-up the domain leaves out: it deletes only the event row, so the grants held on the event
      * (`ork_authorization.event_id`) stayed behind, could not be revoked through the API (their event is gone, 404) and kept
      * blocking merges and credential cover (W-10 fix round 2, review minor 1). Both happen in ONE transaction opened at READ
-     * COMMITTED (the domain opens none of its own; the level is the wave 3B pattern for wrapping domain statements), so a refusal
+     * COMMITTED (the domain opens none of its own; the level is the wave 3B pattern for wrapping domain statements), and one DangerAudit row per
+     * removed grant is written as RemoveAuthorization writes it (fix round 3), so a refusal
      * or a failed statement leaves every grant in place. The domain refuses an event with occurrences, and staff rows hang off
      * occurrences, so none remain to delete. Returns the domain's flat result.
      *
@@ -531,10 +532,22 @@ class ApiDataEvents extends Ork3
             }
             $this->db->Clear();
             $this->db->eid = $event_id;
+            $rs = $this->db->DataSet('SELECT authorization_id, mundane_id, park_id, kingdom_id, event_id, unit_id, role FROM ' . DB_PREFIX . 'authorization WHERE event_id = :eid');
+            $grants = $this->rows($rs, 'delete_event');
+            $this->db->Clear();
+            $this->db->eid = $event_id;
             if (!$this->db->ExecuteChecked('DELETE FROM ' . DB_PREFIX . 'authorization WHERE event_id = :eid')) {
                 $this->db->RollbackTrans();
 
                 return ProcessingError('The event could not be deleted.');
+            }
+            // One audit row per removed grant, the shape Authorization::RemoveAuthorization writes (anchored to the grantee).
+            foreach ($grants as $g) {
+                $prior = [
+                    'authorization_id' => (int)$g['authorization_id'], 'mundane_id' => (int)$g['mundane_id'], 'park_id' => (int)$g['park_id'],
+                    'kingdom_id' => (int)$g['kingdom_id'], 'event_id' => (int)$g['event_id'], 'unit_id' => (int)$g['unit_id'], 'role' => $g['role'],
+                ];
+                Ork3::$Lib->dangeraudit->audit('Authorization::RemoveAuthorization', ['AuthorizationId' => $prior['authorization_id']], 'Player', $prior['mundane_id'], $prior, null);
             }
         } catch (\Throwable $e) {
             while ($this->db->InTrans() && $this->db->RollbackTrans()) {

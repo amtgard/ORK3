@@ -59,15 +59,28 @@ final class EventMapping
     }
 
     /**
-     * User decision (2026-12-02): events belong to a kingdom or a park. A legacy event owned by a player or a unit has neither,
-     * and the API neither extends it nor records attendance at it: 409 telling the caller to manage it on the website.
-     * Reads, rename, delete and status stay as they are.
+     * User decision (2026-12-02), widened in fix round 3 (review R-1): events belong to a kingdom or a park. A legacy event owned by
+     * a player or a unit has neither, and the API neither extends it nor records attendance credit at it, by ANY route: the one
+     * place that rule lives is here. Every route that writes attendance, a sign-in link or an occurrence for an event calls one of
+     * these three (by event id, by occurrence id, or by the link's event id): 409 telling the caller to manage it on the website,
+     * before anything is written. An unknown id is left to the caller's own 404. Reads, rename, status and delete stay as they are.
      *
      * @throws Problem 409 `conflict`
      */
     public static function requireOrgOwned(Context $ctx, int $eventId): void
     {
-        $scope = $ctx->domain(\ApiFacts::class)->event_scope($eventId);
+        self::refuseLegacy($eventId > 0 ? $ctx->domain(\ApiFacts::class)->event_scope($eventId) : null);
+    }
+
+    /** As requireOrgOwned, from an occurrence id (the occurrence's event decides). */
+    public static function requireOrgOwnedOccurrence(Context $ctx, int $occurrenceId): void
+    {
+        self::refuseLegacy($occurrenceId > 0 ? $ctx->domain(\ApiFacts::class)->occurrence_scope($occurrenceId) : null);
+    }
+
+    /** @param array<string,mixed>|null $scope an ApiFacts event or occurrence scope; null (unknown) is not refused here */
+    private static function refuseLegacy(?array $scope): void
+    {
         if ($scope === null || (int) $scope['kingdom_id'] > 0 || (int) $scope['park_id'] > 0) {
             return;
         }
