@@ -6,8 +6,8 @@
 return [
     'api_version' => '2.0.0',
     'static' => [
-        'DELETE /v2/me/sessions' => 118,
-        'DELETE /v2/me/sessions/current' => 119,
+        'DELETE /v2/me/sessions' => 130,
+        'DELETE /v2/me/sessions/current' => 131,
         'GET /v2' => 0,
         'GET /v2/admin/api-audit' => 1,
         'GET /v2/admin/api-usage' => 2,
@@ -34,95 +34,95 @@ return [
         'GET /v2/events' => 45,
         'GET /v2/events/copy-sources' => 47,
         'GET /v2/events/nearby' => 48,
-        'GET /v2/kingdoms' => 67,
-        'GET /v2/live/recent' => 105,
-        'GET /v2/live/stats' => 106,
-        'GET /v2/map/parks' => 107,
-        'GET /v2/me' => 108,
-        'GET /v2/me/attendance/last-class' => 109,
-        'GET /v2/me/authorizations' => 112,
-        'GET /v2/me/dues-notice' => 113,
-        'GET /v2/me/notifications' => 115,
-        'GET /v2/me/rsvps' => 116,
-        'GET /v2/me/sessions' => 117,
-        'GET /v2/me/surveys/available' => 121,
-        'GET /v2/occurrences/rsvp-counts' => 122,
-        'GET /v2/openapi.json' => 124,
-        'GET /v2/parks' => 125,
-        'GET /v2/parks/nearby' => 127,
-        'GET /v2/ping' => 154,
-        'GET /v2/players' => 155,
-        'GET /v2/recap/trends' => 208,
-        'GET /v2/recap/weeks' => 209,
-        'GET /v2/recommendations' => 213,
-        'GET /v2/recommendations/count' => 214,
-        'GET /v2/recommendations/deleted' => 215,
-        'GET /v2/recommendations/export.csv' => 216,
-        'GET /v2/recommendations/peers' => 217,
-        'GET /v2/reference/attendance-classes' => 220,
-        'GET /v2/reference/class-levels' => 221,
-        'GET /v2/reference/pride-flags' => 222,
-        'GET /v2/reference/pronouns' => 223,
-        'GET /v2/reference/schedule-categories' => 224,
-        'GET /v2/reference/survey-question-types' => 225,
-        'GET /v2/reference/voting-rules' => 226,
-        'GET /v2/reports/active-kingdoms' => 227,
-        'GET /v2/reports/active-players' => 228,
-        'GET /v2/reports/attendance-summary' => 229,
-        'GET /v2/reports/awards/registry' => 231,
-        'GET /v2/reports/beltline' => 232,
-        'GET /v2/reports/class-masters' => 233,
-        'GET /v2/reports/closest-parks' => 234,
-        'GET /v2/reports/corpora-qualified' => 235,
-        'GET /v2/reports/crown-qualified' => 236,
-        'GET /v2/reports/custom-awards' => 237,
-        'GET /v2/reports/distinct-player-stats' => 238,
-        'GET /v2/reports/event-attendance' => 239,
-        'GET /v2/reports/guilds' => 240,
-        'GET /v2/reports/heraldry' => 241,
-        'GET /v2/reports/ladder-grid' => 245,
-        'GET /v2/reports/monthly-chart' => 246,
-        'GET /v2/reports/new-player-attendance' => 247,
-        'GET /v2/reports/officer-directory' => 248,
-        'GET /v2/reports/park-attendance' => 249,
-        'GET /v2/reports/park-distance-matrix' => 250,
-        'GET /v2/reports/player-awards' => 251,
-        'GET /v2/reports/player-status-reconciliation' => 252,
-        'GET /v2/reports/population/registry' => 255,
-        'GET /v2/reports/reeve-qualified' => 256,
-        'GET /v2/reports/rosters/authorizations' => 257,
-        'GET /v2/reports/rosters/dues-paid' => 258,
-        'GET /v2/reports/state-of-amtgard/bootstrap' => 259,
-        'GET /v2/reports/top-parks' => 261,
-        'GET /v2/reports/tournaments' => 262,
-        'GET /v2/reports/unit-summary' => 263,
-        'GET /v2/reports/voting-eligible' => 264,
-        'GET /v2/search' => 265,
-        'GET /v2/search/locations' => 266,
-        'GET /v2/survey-scopes' => 268,
-        'GET /v2/surveys' => 269,
-        'GET /v2/units' => 281,
-        'GET /v2/units/activity' => 282,
-        'GET /v2/weather/archive' => 286,
-        'GET /v2/weather/freshness' => 287,
-        'GET /v2/weather/play' => 288,
-        'GET /v2/weather/severities' => 289,
-        'GET /v2/weather/summary' => 290,
-        'GET /v2/weather/upcoming-events' => 291,
+        'GET /v2/kingdoms' => 73,
+        'GET /v2/live/recent' => 117,
+        'GET /v2/live/stats' => 118,
+        'GET /v2/map/parks' => 119,
+        'GET /v2/me' => 120,
+        'GET /v2/me/attendance/last-class' => 121,
+        'GET /v2/me/authorizations' => 124,
+        'GET /v2/me/dues-notice' => 125,
+        'GET /v2/me/notifications' => 127,
+        'GET /v2/me/rsvps' => 128,
+        'GET /v2/me/sessions' => 129,
+        'GET /v2/me/surveys/available' => 133,
+        'GET /v2/occurrences/rsvp-counts' => 134,
+        'GET /v2/openapi.json' => 136,
+        'GET /v2/parks' => 137,
+        'GET /v2/parks/nearby' => 139,
+        'GET /v2/ping' => 172,
+        'GET /v2/players' => 173,
+        'GET /v2/recap/trends' => 234,
+        'GET /v2/recap/weeks' => 235,
+        'GET /v2/recommendations' => 239,
+        'GET /v2/recommendations/count' => 240,
+        'GET /v2/recommendations/deleted' => 241,
+        'GET /v2/recommendations/export.csv' => 242,
+        'GET /v2/recommendations/peers' => 243,
+        'GET /v2/reference/attendance-classes' => 246,
+        'GET /v2/reference/class-levels' => 247,
+        'GET /v2/reference/pride-flags' => 248,
+        'GET /v2/reference/pronouns' => 249,
+        'GET /v2/reference/schedule-categories' => 250,
+        'GET /v2/reference/survey-question-types' => 251,
+        'GET /v2/reference/voting-rules' => 252,
+        'GET /v2/reports/active-kingdoms' => 253,
+        'GET /v2/reports/active-players' => 254,
+        'GET /v2/reports/attendance-summary' => 255,
+        'GET /v2/reports/awards/registry' => 257,
+        'GET /v2/reports/beltline' => 258,
+        'GET /v2/reports/class-masters' => 259,
+        'GET /v2/reports/closest-parks' => 260,
+        'GET /v2/reports/corpora-qualified' => 261,
+        'GET /v2/reports/crown-qualified' => 262,
+        'GET /v2/reports/custom-awards' => 263,
+        'GET /v2/reports/distinct-player-stats' => 264,
+        'GET /v2/reports/event-attendance' => 265,
+        'GET /v2/reports/guilds' => 266,
+        'GET /v2/reports/heraldry' => 267,
+        'GET /v2/reports/ladder-grid' => 271,
+        'GET /v2/reports/monthly-chart' => 272,
+        'GET /v2/reports/new-player-attendance' => 273,
+        'GET /v2/reports/officer-directory' => 274,
+        'GET /v2/reports/park-attendance' => 275,
+        'GET /v2/reports/park-distance-matrix' => 276,
+        'GET /v2/reports/player-awards' => 277,
+        'GET /v2/reports/player-status-reconciliation' => 278,
+        'GET /v2/reports/population/registry' => 281,
+        'GET /v2/reports/reeve-qualified' => 282,
+        'GET /v2/reports/rosters/authorizations' => 283,
+        'GET /v2/reports/rosters/dues-paid' => 284,
+        'GET /v2/reports/state-of-amtgard/bootstrap' => 285,
+        'GET /v2/reports/top-parks' => 287,
+        'GET /v2/reports/tournaments' => 288,
+        'GET /v2/reports/unit-summary' => 289,
+        'GET /v2/reports/voting-eligible' => 290,
+        'GET /v2/search' => 291,
+        'GET /v2/search/locations' => 292,
+        'GET /v2/survey-scopes' => 294,
+        'GET /v2/surveys' => 295,
+        'GET /v2/units' => 307,
+        'GET /v2/units/activity' => 308,
+        'GET /v2/weather/archive' => 318,
+        'GET /v2/weather/freshness' => 319,
+        'GET /v2/weather/play' => 320,
+        'GET /v2/weather/severities' => 321,
+        'GET /v2/weather/summary' => 322,
+        'GET /v2/weather/upcoming-events' => 323,
         'POST /v2/attendance' => 14,
         'POST /v2/attendance-links' => 16,
         'POST /v2/calendar-items' => 29,
         'POST /v2/events' => 46,
-        'POST /v2/kingdoms' => 68,
-        'POST /v2/me/authorization-checks' => 111,
-        'POST /v2/me/sessions/current/rotate' => 120,
-        'POST /v2/parks' => 126,
-        'POST /v2/players' => 156,
-        'POST /v2/reports/awards/query' => 230,
-        'POST /v2/reports/population/exports' => 253,
-        'POST /v2/reports/population/query' => 254,
-        'POST /v2/sessions' => 267,
-        'PUT /v2/me/email' => 114,
+        'POST /v2/kingdoms' => 74,
+        'POST /v2/me/authorization-checks' => 123,
+        'POST /v2/me/sessions/current/rotate' => 132,
+        'POST /v2/parks' => 138,
+        'POST /v2/players' => 174,
+        'POST /v2/reports/awards/query' => 256,
+        'POST /v2/reports/population/exports' => 279,
+        'POST /v2/reports/population/query' => 280,
+        'POST /v2/sessions' => 293,
+        'PUT /v2/me/email' => 126,
     ],
     'dynamic' => [
         'DELETE' => [
@@ -155,11 +155,88 @@ return [
                 50,
             ],
             [
+                '#^/v2/events/(\\d+)/banner$#D',
+                [
+                    'event_id',
+                ],
+                53,
+            ],
+            [
+                '#^/v2/events/(\\d+)/heraldry$#D',
+                [
+                    'event_id',
+                ],
+                59,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/banner$#D',
+                [
+                    'kingdom_id',
+                ],
+                84,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/heraldry$#D',
+                [
+                    'kingdom_id',
+                ],
+                97,
+            ],
+            [
+                '#^/v2/parks/(\\d+)/banner$#D',
+                [
+                    'park_id',
+                ],
+                150,
+            ],
+            [
+                '#^/v2/parks/(\\d+)/heraldry$#D',
+                [
+                    'park_id',
+                ],
+                162,
+            ],
+            [
+                '#^/v2/players/(\\d+)/banner$#D',
+                [
+                    'player_id',
+                ],
+                192,
+            ],
+            [
+                '#^/v2/players/(\\d+)/heraldry$#D',
+                [
+                    'player_id',
+                ],
+                208,
+            ],
+            [
+                '#^/v2/players/(\\d+)/image$#D',
+                [
+                    'player_id',
+                ],
+                210,
+            ],
+            [
                 '#^/v2/players/(\\d+)/notes$#D',
                 [
                     'player_id',
                 ],
-                194,
+                220,
+            ],
+            [
+                '#^/v2/units/(\\d+)/banner$#D',
+                [
+                    'unit_id',
+                ],
+                311,
+            ],
+            [
+                '#^/v2/units/(\\d+)/heraldry$#D',
+                [
+                    'unit_id',
+                ],
+                316,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)$#D',
@@ -167,7 +244,7 @@ return [
                     'event_id',
                     'occurrence_id',
                 ],
-                57,
+                63,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/awards/(\\d+)$#D',
@@ -175,7 +252,7 @@ return [
                     'kingdom_id',
                     'kingdom_award_id',
                 ],
-                75,
+                81,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/officers/([^/]+)$#D',
@@ -183,7 +260,7 @@ return [
                     'kingdom_id',
                     'role',
                 ],
-                88,
+                100,
             ],
             [
                 '#^/v2/parks/(\\d+)/days/(\\d+)$#D',
@@ -191,7 +268,7 @@ return [
                     'park_id',
                     'park_day_id',
                 ],
-                141,
+                157,
             ],
             [
                 '#^/v2/parks/(\\d+)/officers/([^/]+)$#D',
@@ -199,7 +276,7 @@ return [
                     'park_id',
                     'role',
                 ],
-                148,
+                166,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/(\\d+)$#D',
@@ -207,7 +284,7 @@ return [
                     'player_id',
                     'player_award_id',
                 ],
-                167,
+                185,
             ],
             [
                 '#^/v2/players/(\\d+)/milestones/(\\d+)$#D',
@@ -215,7 +292,7 @@ return [
                     'player_id',
                     'milestone_id',
                 ],
-                189,
+                215,
             ],
             [
                 '#^/v2/players/(\\d+)/notes/(\\d+)$#D',
@@ -223,7 +300,7 @@ return [
                     'player_id',
                     'note_id',
                 ],
-                195,
+                221,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/(\\d+)/revocation$#D',
@@ -231,7 +308,7 @@ return [
                     'player_id',
                     'player_award_id',
                 ],
-                171,
+                189,
             ],
         ],
         'GET' => [
@@ -261,35 +338,35 @@ return [
                 [
                     'section',
                 ],
-                260,
+                286,
             ],
             [
                 '#^/v2/reports/kingdoms/(\\d+)/extended\\-park\\-averages$#D',
                 [
                     'kingdom_id',
                 ],
-                242,
+                268,
             ],
             [
                 '#^/v2/reports/kingdoms/(\\d+)/park\\-averages$#D',
                 [
                     'kingdom_id',
                 ],
-                243,
+                269,
             ],
             [
                 '#^/v2/reports/kingdoms/(\\d+)/park\\-monthly\\-averages$#D',
                 [
                     'kingdom_id',
                 ],
-                244,
+                270,
             ],
             [
                 '#^/v2/surveys/by\\-slug/([^/]+)/preview$#D',
                 [
                     'slug',
                 ],
-                270,
+                296,
             ],
             [
                 '#^/v2/attendance\\-links/by\\-token/([^/]+)/sign\\-ins/me$#D',
@@ -331,70 +408,70 @@ return [
                 [
                     'kingdom_id',
                 ],
-                69,
+                75,
             ],
             [
                 '#^/v2/occurrences/(\\d+)$#D',
                 [
                     'occurrence_id',
                 ],
-                123,
+                135,
             ],
             [
                 '#^/v2/parks/(\\d+)$#D',
                 [
                     'park_id',
                 ],
-                128,
+                140,
             ],
             [
                 '#^/v2/players/(\\d+)$#D',
                 [
                     'player_id',
                 ],
-                157,
+                175,
             ],
             [
                 '#^/v2/qual\\-attempts/(\\d+)$#D',
                 [
                     'qual_attempt_id',
                 ],
-                204,
+                230,
             ],
             [
                 '#^/v2/qual\\-questions/(\\d+)$#D',
                 [
                     'qual_question_id',
                 ],
-                205,
+                231,
             ],
             [
                 '#^/v2/recap/([^/]+)$#D',
                 [
                     'week_start',
                 ],
-                210,
+                236,
             ],
             [
                 '#^/v2/recommendations/(\\d+)$#D',
                 [
                     'recommendation_id',
                 ],
-                218,
+                244,
             ],
             [
                 '#^/v2/surveys/(\\d+)$#D',
                 [
                     'survey_id',
                 ],
-                271,
+                297,
             ],
             [
                 '#^/v2/units/(\\d+)$#D',
                 [
                     'unit_id',
                 ],
-                283,
+                309,
             ],
             [
                 '#^/v2/bonus\\-credit\\-categories/(\\d+)/adoptions$#D',
@@ -443,476 +520,476 @@ return [
                 [
                     'event_id',
                 ],
-                52,
+                56,
             ],
             [
                 '#^/v2/events/(\\d+)/heraldry$#D',
                 [
                     'event_id',
                 ],
-                53,
+                57,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences$#D',
                 [
                     'event_id',
                 ],
-                54,
+                60,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/award\\-options$#D',
                 [
                     'kingdom_id',
                 ],
-                72,
+                78,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/awards$#D',
                 [
                     'kingdom_id',
                 ],
-                73,
+                79,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/bonus\\-credit\\-granters$#D',
                 [
                     'kingdom_id',
                 ],
-                77,
+                87,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/bonus\\-credit\\-outside\\-setting$#D',
                 [
                     'kingdom_id',
                 ],
-                78,
+                88,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/calendar$#D',
                 [
                     'kingdom_id',
                 ],
-                79,
+                89,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/configuration$#D',
                 [
                     'kingdom_id',
                 ],
-                80,
+                90,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/event\\-templates$#D',
                 [
                     'kingdom_id',
                 ],
-                82,
+                92,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/events$#D',
                 [
                     'kingdom_id',
                 ],
-                83,
+                93,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/events\\.ics$#D',
                 [
                     'kingdom_id',
                 ],
-                84,
+                94,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/heraldry$#D',
                 [
                     'kingdom_id',
                 ],
-                85,
+                95,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/officers$#D',
                 [
                     'kingdom_id',
                 ],
-                86,
+                98,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/park\\-titles$#D',
                 [
                     'kingdom_id',
                 ],
-                90,
+                102,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/parks$#D',
                 [
                     'kingdom_id',
                 ],
-                92,
+                104,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/players$#D',
                 [
                     'kingdom_id',
                 ],
-                93,
+                105,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/principalities$#D',
                 [
                     'kingdom_id',
                 ],
-                94,
+                106,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/voting\\-rules$#D',
                 [
                     'kingdom_id',
                 ],
-                103,
+                115,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance$#D',
                 [
                     'park_id',
                 ],
-                131,
+                143,
             ],
             [
                 '#^/v2/parks/(\\d+)/calendar$#D',
                 [
                     'park_id',
                 ],
-                137,
+                153,
             ],
             [
                 '#^/v2/parks/(\\d+)/day\\-type$#D',
                 [
                     'park_id',
                 ],
-                138,
+                154,
             ],
             [
                 '#^/v2/parks/(\\d+)/days$#D',
                 [
                     'park_id',
                 ],
-                139,
+                155,
             ],
             [
                 '#^/v2/parks/(\\d+)/events$#D',
                 [
                     'park_id',
                 ],
-                143,
+                159,
             ],
             [
                 '#^/v2/parks/(\\d+)/heraldry$#D',
                 [
                     'park_id',
                 ],
-                144,
+                160,
             ],
             [
                 '#^/v2/parks/(\\d+)/officers$#D',
                 [
                     'park_id',
                 ],
-                146,
+                164,
             ],
             [
                 '#^/v2/parks/(\\d+)/players$#D',
                 [
                     'park_id',
                 ],
-                149,
+                167,
             ],
             [
                 '#^/v2/parks/(\\d+)/weather$#D',
                 [
                     'park_id',
                 ],
-                152,
+                170,
             ],
             [
                 '#^/v2/players/(\\d+)/attendance$#D',
                 [
                     'player_id',
                 ],
-                160,
+                178,
             ],
             [
                 '#^/v2/players/(\\d+)/authorizations$#D',
                 [
                     'player_id',
                 ],
-                161,
+                179,
             ],
             [
                 '#^/v2/players/(\\d+)/awards$#D',
                 [
                     'player_id',
                 ],
-                162,
+                180,
             ],
             [
                 '#^/v2/players/(\\d+)/beltline$#D',
                 [
                     'player_id',
                 ],
-                173,
+                195,
             ],
             [
                 '#^/v2/players/(\\d+)/bonus\\-credits$#D',
                 [
                     'player_id',
                 ],
-                174,
+                196,
             ],
             [
                 '#^/v2/players/(\\d+)/classes$#D',
                 [
                     'player_id',
                 ],
-                175,
+                197,
             ],
             [
                 '#^/v2/players/(\\d+)/dietary\\-preferences$#D',
                 [
                     'player_id',
                 ],
-                178,
+                200,
             ],
             [
                 '#^/v2/players/(\\d+)/dues$#D',
                 [
                     'player_id',
                 ],
-                180,
+                202,
             ],
             [
                 '#^/v2/players/(\\d+)/heraldry$#D',
                 [
                     'player_id',
                 ],
-                184,
+                206,
             ],
             [
                 '#^/v2/players/(\\d+)/ladder\\-progress$#D',
                 [
                     'player_id',
                 ],
-                185,
+                211,
             ],
             [
                 '#^/v2/players/(\\d+)/milestones$#D',
                 [
                     'player_id',
                 ],
-                187,
+                213,
             ],
             [
                 '#^/v2/players/(\\d+)/notes$#D',
                 [
                     'player_id',
                 ],
-                192,
+                218,
             ],
             [
                 '#^/v2/players/(\\d+)/officer\\-roles$#D',
                 [
                     'player_id',
                 ],
-                197,
+                223,
             ],
             [
                 '#^/v2/players/(\\d+)/qual\\-attempts$#D',
                 [
                     'player_id',
                 ],
-                198,
+                224,
             ],
             [
                 '#^/v2/players/(\\d+)/qual\\-results$#D',
                 [
                     'player_id',
                 ],
-                199,
+                225,
             ],
             [
                 '#^/v2/players/(\\d+)/voting\\-eligibility$#D',
                 [
                     'player_id',
                 ],
-                202,
+                228,
             ],
             [
                 '#^/v2/qual\\-questions/(\\d+)/reports$#D',
                 [
                     'qual_question_id',
                 ],
-                206,
+                232,
             ],
             [
                 '#^/v2/qual\\-sets/(\\d+)/export\\.txt$#D',
                 [
                     'qual_set_id',
                 ],
-                207,
+                233,
             ],
             [
                 '#^/v2/recap/([^/]+)/kingdoms$#D',
                 [
                     'week_start',
                 ],
-                211,
+                237,
             ],
             [
                 '#^/v2/recommendations/(\\d+)/seconds$#D',
                 [
                     'recommendation_id',
                 ],
-                219,
+                245,
             ],
             [
                 '#^/v2/surveys/(\\d+)/activity$#D',
                 [
                     'survey_id',
                 ],
-                272,
+                298,
             ],
             [
                 '#^/v2/surveys/(\\d+)/credit$#D',
                 [
                     'survey_id',
                 ],
-                273,
+                299,
             ],
             [
                 '#^/v2/surveys/(\\d+)/definition$#D',
                 [
                     'survey_id',
                 ],
-                274,
+                300,
             ],
             [
                 '#^/v2/surveys/(\\d+)/eligibility$#D',
                 [
                     'survey_id',
                 ],
-                275,
+                301,
             ],
             [
                 '#^/v2/surveys/(\\d+)/event\\-options$#D',
                 [
                     'survey_id',
                 ],
-                276,
+                302,
             ],
             [
                 '#^/v2/surveys/(\\d+)/export\\.csv$#D',
                 [
                     'survey_id',
                 ],
-                277,
+                303,
             ],
             [
                 '#^/v2/surveys/(\\d+)/responses$#D',
                 [
                     'survey_id',
                 ],
-                278,
+                304,
             ],
             [
                 '#^/v2/surveys/(\\d+)/results$#D',
                 [
                     'survey_id',
                 ],
-                279,
+                305,
             ],
             [
                 '#^/v2/units/(\\d+)/heraldry$#D',
                 [
                     'unit_id',
                 ],
-                284,
+                314,
             ],
             [
                 '#^/v2/units/(\\d+)/members$#D',
                 [
                     'unit_id',
                 ],
-                285,
+                317,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/adjacent\\-dates$#D',
                 [
                     'park_id',
                 ],
-                132,
+                144,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/averages$#D',
                 [
                     'park_id',
                 ],
-                133,
+                145,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/dates$#D',
                 [
                     'park_id',
                 ],
-                134,
+                146,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/field\\-count$#D',
                 [
                     'park_id',
                 ],
-                135,
+                147,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/recent\\-attendees$#D',
                 [
                     'park_id',
                 ],
-                136,
+                148,
             ],
             [
                 '#^/v2/parks/(\\d+)/weather/archive$#D',
                 [
                     'park_id',
                 ],
-                153,
+                171,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/reconciliation$#D',
                 [
                     'player_id',
                 ],
-                164,
+                182,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/revoked$#D',
                 [
                     'player_id',
                 ],
-                166,
+                184,
             ],
             [
                 '#^/v2/players/(\\d+)/dues/standing$#D',
                 [
                     'player_id',
                 ],
-                182,
+                204,
             ],
             [
                 '#^/v2/surveys/(\\d+)/results/kingdoms$#D',
                 [
                     'survey_id',
                 ],
-                280,
+                306,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)$#D',
@@ -920,7 +997,7 @@ return [
                     'event_id',
                     'occurrence_id',
                 ],
-                56,
+                62,
             ],
             [
                 '#^/v2/recap/([^/]+)/kingdoms/(\\d+)$#D',
@@ -928,7 +1005,7 @@ return [
                     'week_start',
                     'kingdom_id',
                 ],
-                212,
+                238,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)/attendance$#D',
@@ -936,7 +1013,7 @@ return [
                     'event_id',
                     'occurrence_id',
                 ],
-                59,
+                65,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)/dietary\\-summary$#D',
@@ -944,7 +1021,7 @@ return [
                     'event_id',
                     'occurrence_id',
                 ],
-                61,
+                67,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)/rsvps$#D',
@@ -952,7 +1029,7 @@ return [
                     'event_id',
                     'occurrence_id',
                 ],
-                62,
+                68,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)/schedule$#D',
@@ -960,7 +1037,7 @@ return [
                     'event_id',
                     'occurrence_id',
                 ],
-                63,
+                69,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)/staff$#D',
@@ -968,7 +1045,7 @@ return [
                     'event_id',
                     'occurrence_id',
                 ],
-                65,
+                71,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/config$#D',
@@ -976,7 +1053,7 @@ return [
                     'kingdom_id',
                     'type',
                 ],
-                95,
+                107,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/library$#D',
@@ -984,7 +1061,7 @@ return [
                     'kingdom_id',
                     'type',
                 ],
-                96,
+                108,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/managers$#D',
@@ -992,7 +1069,7 @@ return [
                     'kingdom_id',
                     'type',
                 ],
-                97,
+                109,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/preview$#D',
@@ -1000,7 +1077,7 @@ return [
                     'kingdom_id',
                     'type',
                 ],
-                98,
+                110,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/questions$#D',
@@ -1008,7 +1085,7 @@ return [
                     'kingdom_id',
                     'type',
                 ],
-                99,
+                111,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/results$#D',
@@ -1016,7 +1093,7 @@ return [
                     'kingdom_id',
                     'type',
                 ],
-                100,
+                112,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/sets$#D',
@@ -1024,7 +1101,7 @@ return [
                     'kingdom_id',
                     'type',
                 ],
-                101,
+                113,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)/schedule/copy\\-sources$#D',
@@ -1032,7 +1109,7 @@ return [
                     'event_id',
                     'occurrence_id',
                 ],
-                64,
+                70,
             ],
         ],
         'PATCH' => [
@@ -1041,7 +1118,7 @@ return [
                 [
                     'attendance_id',
                 ],
-                110,
+                122,
             ],
             [
                 '#^/v2/attendance/(\\d+)$#D',
@@ -1069,28 +1146,63 @@ return [
                 [
                     'kingdom_id',
                 ],
-                70,
+                76,
             ],
             [
                 '#^/v2/parks/(\\d+)$#D',
                 [
                     'park_id',
                 ],
-                129,
+                141,
             ],
             [
                 '#^/v2/players/(\\d+)$#D',
                 [
                     'player_id',
                 ],
-                158,
+                176,
+            ],
+            [
+                '#^/v2/events/(\\d+)/banner$#D',
+                [
+                    'event_id',
+                ],
+                54,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/banner$#D',
+                [
+                    'kingdom_id',
+                ],
+                85,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/configuration$#D',
                 [
                     'kingdom_id',
                 ],
-                81,
+                91,
+            ],
+            [
+                '#^/v2/parks/(\\d+)/banner$#D',
+                [
+                    'park_id',
+                ],
+                151,
+            ],
+            [
+                '#^/v2/players/(\\d+)/banner$#D',
+                [
+                    'player_id',
+                ],
+                193,
+            ],
+            [
+                '#^/v2/units/(\\d+)/banner$#D',
+                [
+                    'unit_id',
+                ],
+                312,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)$#D',
@@ -1098,7 +1210,7 @@ return [
                     'event_id',
                     'occurrence_id',
                 ],
-                58,
+                64,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/awards/(\\d+)$#D',
@@ -1106,7 +1218,7 @@ return [
                     'kingdom_id',
                     'kingdom_award_id',
                 ],
-                76,
+                82,
             ],
             [
                 '#^/v2/parks/(\\d+)/days/(\\d+)$#D',
@@ -1114,7 +1226,7 @@ return [
                     'park_id',
                     'park_day_id',
                 ],
-                142,
+                158,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/(\\d+)$#D',
@@ -1122,7 +1234,7 @@ return [
                     'player_id',
                     'player_award_id',
                 ],
-                168,
+                186,
             ],
             [
                 '#^/v2/players/(\\d+)/milestones/(\\d+)$#D',
@@ -1130,7 +1242,7 @@ return [
                     'player_id',
                     'milestone_id',
                 ],
-                190,
+                216,
             ],
             [
                 '#^/v2/players/(\\d+)/notes/(\\d+)$#D',
@@ -1138,7 +1250,7 @@ return [
                     'player_id',
                     'note_id',
                 ],
-                196,
+                222,
             ],
         ],
         'POST' => [
@@ -1154,198 +1266,310 @@ return [
                 [
                     'event_id',
                 ],
-                55,
+                61,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/awards$#D',
                 [
                     'kingdom_id',
                 ],
-                74,
+                80,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/waiver\\-resets$#D',
                 [
                     'kingdom_id',
                 ],
-                104,
+                116,
             ],
             [
                 '#^/v2/parks/(\\d+)/days$#D',
                 [
                     'park_id',
                 ],
-                140,
+                156,
             ],
             [
                 '#^/v2/parks/(\\d+)/merges$#D',
                 [
                     'park_id',
                 ],
-                145,
+                163,
             ],
             [
                 '#^/v2/parks/(\\d+)/transfers$#D',
                 [
                     'park_id',
                 ],
-                150,
+                168,
             ],
             [
                 '#^/v2/parks/(\\d+)/waiver\\-resets$#D',
                 [
                     'park_id',
                 ],
-                151,
+                169,
             ],
             [
                 '#^/v2/players/(\\d+)/awards$#D',
                 [
                     'player_id',
                 ],
-                163,
+                181,
             ],
             [
                 '#^/v2/players/(\\d+)/dues$#D',
                 [
                     'player_id',
                 ],
-                181,
+                203,
             ],
             [
                 '#^/v2/players/(\\d+)/merges$#D',
                 [
                     'player_id',
                 ],
-                186,
+                212,
             ],
             [
                 '#^/v2/players/(\\d+)/milestones$#D',
                 [
                     'player_id',
                 ],
-                188,
+                214,
             ],
             [
                 '#^/v2/players/(\\d+)/moves$#D',
                 [
                     'player_id',
                 ],
-                191,
+                217,
             ],
             [
                 '#^/v2/players/(\\d+)/notes$#D',
                 [
                     'player_id',
                 ],
-                193,
+                219,
+            ],
+            [
+                '#^/v2/events/(\\d+)/banner/copies$#D',
+                [
+                    'event_id',
+                ],
+                55,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/banner/copies$#D',
+                [
+                    'kingdom_id',
+                ],
+                86,
+            ],
+            [
+                '#^/v2/parks/(\\d+)/banner/copies$#D',
+                [
+                    'park_id',
+                ],
+                152,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/revocations$#D',
                 [
                     'player_id',
                 ],
-                165,
+                183,
+            ],
+            [
+                '#^/v2/players/(\\d+)/banner/copies$#D',
+                [
+                    'player_id',
+                ],
+                194,
+            ],
+            [
+                '#^/v2/units/(\\d+)/banner/copies$#D',
+                [
+                    'unit_id',
+                ],
+                313,
             ],
         ],
         'PUT' => [
+            [
+                '#^/v2/events/(\\d+)/banner$#D',
+                [
+                    'event_id',
+                ],
+                52,
+            ],
+            [
+                '#^/v2/events/(\\d+)/heraldry$#D',
+                [
+                    'event_id',
+                ],
+                58,
+            ],
             [
                 '#^/v2/events/(\\d+)/status$#D',
                 [
                     'event_id',
                 ],
-                66,
+                72,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/active$#D',
                 [
                     'kingdom_id',
                 ],
-                71,
+                77,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/banner$#D',
+                [
+                    'kingdom_id',
+                ],
+                83,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/heraldry$#D',
+                [
+                    'kingdom_id',
+                ],
+                96,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/parent$#D',
                 [
                     'kingdom_id',
                 ],
-                89,
+                101,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/park\\-titles$#D',
                 [
                     'kingdom_id',
                 ],
-                91,
+                103,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/recommendation\\-visibility$#D',
                 [
                     'kingdom_id',
                 ],
-                102,
+                114,
             ],
             [
                 '#^/v2/parks/(\\d+)/active$#D',
                 [
                     'park_id',
                 ],
-                130,
+                142,
+            ],
+            [
+                '#^/v2/parks/(\\d+)/banner$#D',
+                [
+                    'park_id',
+                ],
+                149,
+            ],
+            [
+                '#^/v2/parks/(\\d+)/heraldry$#D',
+                [
+                    'park_id',
+                ],
+                161,
             ],
             [
                 '#^/v2/players/(\\d+)/active$#D',
                 [
                     'player_id',
                 ],
-                159,
+                177,
             ],
             [
                 '#^/v2/players/(\\d+)/ban$#D',
                 [
                     'player_id',
                 ],
-                172,
+                190,
+            ],
+            [
+                '#^/v2/players/(\\d+)/banner$#D',
+                [
+                    'player_id',
+                ],
+                191,
             ],
             [
                 '#^/v2/players/(\\d+)/credentials$#D',
                 [
                     'player_id',
                 ],
-                177,
+                199,
             ],
             [
                 '#^/v2/players/(\\d+)/dietary\\-preferences$#D',
                 [
                     'player_id',
                 ],
-                179,
+                201,
+            ],
+            [
+                '#^/v2/players/(\\d+)/heraldry$#D',
+                [
+                    'player_id',
+                ],
+                207,
+            ],
+            [
+                '#^/v2/players/(\\d+)/image$#D',
+                [
+                    'player_id',
+                ],
+                209,
             ],
             [
                 '#^/v2/players/(\\d+)/restriction$#D',
                 [
                     'player_id',
                 ],
-                200,
+                226,
             ],
             [
                 '#^/v2/players/(\\d+)/suspension$#D',
                 [
                     'player_id',
                 ],
-                201,
+                227,
             ],
             [
                 '#^/v2/players/(\\d+)/waiver$#D',
                 [
                     'player_id',
                 ],
-                203,
+                229,
+            ],
+            [
+                '#^/v2/units/(\\d+)/banner$#D',
+                [
+                    'unit_id',
+                ],
+                310,
+            ],
+            [
+                '#^/v2/units/(\\d+)/heraldry$#D',
+                [
+                    'unit_id',
+                ],
+                315,
             ],
             [
                 '#^/v2/players/(\\d+)/classes/reconciled\\-credits$#D',
                 [
                     'player_id',
                 ],
-                176,
+                198,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/officers/([^/]+)$#D',
@@ -1353,7 +1577,7 @@ return [
                     'kingdom_id',
                     'role',
                 ],
-                87,
+                99,
             ],
             [
                 '#^/v2/parks/(\\d+)/officers/([^/]+)$#D',
@@ -1361,7 +1585,7 @@ return [
                     'park_id',
                     'role',
                 ],
-                147,
+                165,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)/current$#D',
@@ -1369,7 +1593,7 @@ return [
                     'event_id',
                     'occurrence_id',
                 ],
-                60,
+                66,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/(\\d+)/reconciliation$#D',
@@ -1377,7 +1601,7 @@ return [
                     'player_id',
                     'player_award_id',
                 ],
-                169,
+                187,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/(\\d+)/revocation$#D',
@@ -1385,7 +1609,7 @@ return [
                     'player_id',
                     'player_award_id',
                 ],
-                170,
+                188,
             ],
             [
                 '#^/v2/players/(\\d+)/dues/(\\d+)/revocation$#D',
@@ -1393,7 +1617,7 @@ return [
                     'player_id',
                     'dues_id',
                 ],
-                183,
+                205,
             ],
         ],
     ],
@@ -4645,6 +4869,290 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'setEventBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerUploadWriteResource',
+                'setBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'any' => [
+                    [
+                        'name' => 'event',
+                        'id' => 'path.event_id',
+                        'role' => 'edit',
+                    ],
+                    [
+                        'name' => 'event.cap',
+                        'event' => 'path.event_id',
+                        'cap' => 'manage',
+                    ],
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 1064960,
+            'body_types' => [
+                'multipart/form-data',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'Banner',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/SetBanner',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteEventBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerRemoveWriteResource',
+                'deleteBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'any' => [
+                    [
+                        'name' => 'event',
+                        'id' => 'path.event_id',
+                        'role' => 'edit',
+                    ],
+                    [
+                        'name' => 'event.cap',
+                        'event' => 'path.event_id',
+                        'cap' => 'manage',
+                    ],
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/RemoveBanner',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'updateEventBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerSettingsWriteResource',
+                'updateBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'any' => [
+                    [
+                        'name' => 'event',
+                        'id' => 'path.event_id',
+                        'role' => 'edit',
+                    ],
+                    [
+                        'name' => 'event.cap',
+                        'event' => 'path.event_id',
+                        'cap' => 'manage',
+                    ],
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'show_logo' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'vignette' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'offset_x' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 100,
+                    ],
+                    'offset_y' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 100,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Banner',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/UpdateBannerConfig',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'copyEventBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerCopyWriteResource',
+                'copyBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'any' => [
+                    [
+                        'name' => 'event',
+                        'id' => 'path.event_id',
+                        'role' => 'edit',
+                    ],
+                    [
+                        'name' => 'event.cap',
+                        'event' => 'path.event_id',
+                        'cap' => 'manage',
+                    ],
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'source_event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'source_event_id',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Banner',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/CopyBanner',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'getEventEmbed',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\EventScheduleResource',
@@ -4734,6 +5242,108 @@ return [
             ],
             'replaces' => [
                 'Heraldry/GetHeraldryUrl',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setEventHeraldry',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaHeraldryUploadWriteResource',
+                'setHeraldry',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'event',
+                'id' => 'path.event_id',
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 364384,
+            'body_types' => [
+                'multipart/form-data',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'HeraldryInfo',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Heraldry/SetEventHeraldry',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteEventHeraldry',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaHeraldryRemoveWriteResource',
+                'deleteHeraldry',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'event',
+                'id' => 'path.event_id',
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Heraldry/RemoveEventHeraldry',
             ],
             'deprecated' => false,
             'sunset' => null,
@@ -6583,6 +7193,254 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'setKingdomBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerUploadWriteResource',
+                'setBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'kingdom',
+                'id' => 'path.kingdom_id',
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 1064960,
+            'body_types' => [
+                'multipart/form-data',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'Banner',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/SetBanner',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteKingdomBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerRemoveWriteResource',
+                'deleteBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'kingdom',
+                'id' => 'path.kingdom_id',
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/RemoveBanner',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'updateKingdomBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerSettingsWriteResource',
+                'updateBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'kingdom',
+                'id' => 'path.kingdom_id',
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'show_logo' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'vignette' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'offset_x' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 100,
+                    ],
+                    'offset_y' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 100,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Banner',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/UpdateBannerConfig',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'copyKingdomBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerCopyWriteResource',
+                'copyBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'kingdom',
+                'id' => 'path.kingdom_id',
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'source_kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'source_kingdom_id',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Banner',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/CopyBanner',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'listKingdomBonusCreditGranters',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\BonusCreditsOrgReadResource',
@@ -7199,6 +8057,108 @@ return [
             ],
             'replaces' => [
                 'Heraldry/GetHeraldryUrl',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setKingdomHeraldry',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaHeraldryUploadWriteResource',
+                'setHeraldry',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'kingdom',
+                'id' => 'path.kingdom_id',
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 364384,
+            'body_types' => [
+                'multipart/form-data',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'HeraldryInfo',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Heraldry/SetKingdomHeraldry',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteKingdomHeraldry',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaHeraldryRemoveWriteResource',
+                'deleteHeraldry',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'kingdom',
+                'id' => 'path.kingdom_id',
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Heraldry/RemoveKingdomHeraldry',
             ],
             'deprecated' => false,
             'sunset' => null,
@@ -10073,6 +11033,254 @@ return [
             'person_level' => true,
         ],
         [
+            'id' => 'setParkBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerUploadWriteResource',
+                'setBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'park',
+                'id' => 'path.park_id',
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 1064960,
+            'body_types' => [
+                'multipart/form-data',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'Banner',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/SetBanner',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteParkBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerRemoveWriteResource',
+                'deleteBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'park',
+                'id' => 'path.park_id',
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/RemoveBanner',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'updateParkBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerSettingsWriteResource',
+                'updateBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'park',
+                'id' => 'path.park_id',
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'show_logo' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'vignette' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'offset_x' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 100,
+                    ],
+                    'offset_y' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 100,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Banner',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/UpdateBannerConfig',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'copyParkBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerCopyWriteResource',
+                'copyBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'park',
+                'id' => 'path.park_id',
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'source_park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'source_park_id',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Banner',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/CopyBanner',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'listParkCalendar',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\CalendarResource',
@@ -10769,6 +11977,108 @@ return [
             ],
             'replaces' => [
                 'Heraldry/GetHeraldryUrl',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setParkHeraldry',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaHeraldryUploadWriteResource',
+                'setHeraldry',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'park',
+                'id' => 'path.park_id',
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 364384,
+            'body_types' => [
+                'multipart/form-data',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'HeraldryInfo',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Heraldry/SetParkHeraldry',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteParkHeraldry',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaHeraldryRemoveWriteResource',
+                'deleteHeraldry',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'park',
+                'id' => 'path.park_id',
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Heraldry/RemoveParkHeraldry',
             ],
             'deprecated' => false,
             'sunset' => null,
@@ -12999,6 +14309,286 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'setPlayerBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerUploadWriteResource',
+                'setBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'any' => [
+                    [
+                        'name' => 'self',
+                        'player' => 'path.player_id',
+                    ],
+                    [
+                        'name' => 'player.officer',
+                        'player' => 'path.player_id',
+                        'role' => 'edit',
+                    ],
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 1064960,
+            'body_types' => [
+                'multipart/form-data',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'Banner',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/SetBanner',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deletePlayerBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerRemoveWriteResource',
+                'deleteBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'any' => [
+                    [
+                        'name' => 'self',
+                        'player' => 'path.player_id',
+                    ],
+                    [
+                        'name' => 'player.officer',
+                        'player' => 'path.player_id',
+                        'role' => 'edit',
+                    ],
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/RemoveBanner',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'updatePlayerBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerSettingsWriteResource',
+                'updateBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'any' => [
+                    [
+                        'name' => 'self',
+                        'player' => 'path.player_id',
+                    ],
+                    [
+                        'name' => 'player.officer',
+                        'player' => 'path.player_id',
+                        'role' => 'edit',
+                    ],
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'show_logo' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'vignette' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'offset_x' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 100,
+                    ],
+                    'offset_y' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 100,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Banner',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/UpdateBannerConfig',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'copyPlayerBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerCopyWriteResource',
+                'copyBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'any' => [
+                    [
+                        'name' => 'self',
+                        'player' => 'path.player_id',
+                    ],
+                    [
+                        'name' => 'player.officer',
+                        'player' => 'path.player_id',
+                        'role' => 'edit',
+                    ],
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'source_player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'source_player_id',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Banner',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/CopyBanner',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'getPlayerBeltline',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\PlayerPrivateResource',
@@ -13936,6 +15526,242 @@ return [
             ],
             'replaces' => [
                 'Heraldry/GetHeraldryUrl',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setPlayerHeraldry',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaHeraldryUploadWriteResource',
+                'setHeraldry',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'any' => [
+                    [
+                        'name' => 'self',
+                        'player' => 'path.player_id',
+                    ],
+                    [
+                        'name' => 'player.officer',
+                        'player' => 'path.player_id',
+                        'role' => 'edit',
+                    ],
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 364384,
+            'body_types' => [
+                'multipart/form-data',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'HeraldryInfo',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/SetHeraldry',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deletePlayerHeraldry',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaHeraldryRemoveWriteResource',
+                'deleteHeraldry',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'any' => [
+                    [
+                        'name' => 'self',
+                        'player' => 'path.player_id',
+                    ],
+                    [
+                        'name' => 'player.officer',
+                        'player' => 'path.player_id',
+                        'role' => 'edit',
+                    ],
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/RemoveHeraldry',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setPlayerImage',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaImageWriteResource',
+                'setImage',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'any' => [
+                    [
+                        'name' => 'self',
+                        'player' => 'path.player_id',
+                    ],
+                    [
+                        'name' => 'player.officer',
+                        'player' => 'path.player_id',
+                        'role' => 'edit',
+                    ],
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 1016384,
+            'body_types' => [
+                'multipart/form-data',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'PlayerImage',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/SetImage',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deletePlayerImage',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaImageWriteResource',
+                'deleteImage',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'any' => [
+                    [
+                        'name' => 'self',
+                        'player' => 'path.player_id',
+                    ],
+                    [
+                        'name' => 'player.officer',
+                        'player' => 'path.player_id',
+                        'role' => 'edit',
+                    ],
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/RemoveImage',
             ],
             'deprecated' => false,
             'sunset' => null,
@@ -20314,6 +22140,254 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'setUnitBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerUploadWriteResource',
+                'setBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'unit',
+                'id' => 'path.unit_id',
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 1064960,
+            'body_types' => [
+                'multipart/form-data',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'unit_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'Banner',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/SetBanner',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteUnitBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerRemoveWriteResource',
+                'deleteBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'unit',
+                'id' => 'path.unit_id',
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'unit_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/RemoveBanner',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'updateUnitBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerSettingsWriteResource',
+                'updateBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'unit',
+                'id' => 'path.unit_id',
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'unit_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'show_logo' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'vignette' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'offset_x' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 100,
+                    ],
+                    'offset_y' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 100,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Banner',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/UpdateBannerConfig',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'copyUnitBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerCopyWriteResource',
+                'copyBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'unit',
+                'id' => 'path.unit_id',
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'unit_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'source_unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'source_unit_id',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Banner',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/CopyBanner',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'getUnitHeraldry',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\MediaReadResource',
@@ -20357,6 +22431,108 @@ return [
             ],
             'replaces' => [
                 'Heraldry/GetHeraldryUrl',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setUnitHeraldry',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaHeraldryUploadWriteResource',
+                'setHeraldry',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'unit',
+                'id' => 'path.unit_id',
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 364384,
+            'body_types' => [
+                'multipart/form-data',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'unit_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'HeraldryInfo',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Heraldry/SetUnitHeraldry',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteUnitHeraldry',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaHeraldryRemoveWriteResource',
+                'deleteHeraldry',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'unit',
+                'id' => 'path.unit_id',
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'unit_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Heraldry/RemoveUnitHeraldry',
             ],
             'deprecated' => false,
             'sunset' => null,

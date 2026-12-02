@@ -142,7 +142,11 @@
         },
         {
             "name": "Heraldry",
-            "description": "Heraldry of players, kingdoms, parks, units and events. Each read says whether heraldry exists and gives its URL: [player](#heraldry--get-player-heraldry), [kingdom](#heraldry--get-kingdom-heraldry), [park](#heraldry--get-park-heraldry), [unit](#heraldry--get-unit-heraldry), [event](#heraldry--get-event-heraldry). [The heraldry list](#heraldry--list-reports-heraldry) returns many at once.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+            "description": "Heraldry of players, kingdoms, parks, units and events. Each read says whether heraldry exists and gives its URL: [player](#heraldry--get-player-heraldry), [kingdom](#heraldry--get-kingdom-heraldry), [park](#heraldry--get-park-heraldry), [unit](#heraldry--get-unit-heraldry), [event](#heraldry--get-event-heraldry). Officers with edit authority upload an image as a file ([player](#heraldry--set-player-heraldry), [kingdom](#heraldry--set-kingdom-heraldry), [park](#heraldry--set-park-heraldry), [unit](#heraldry--set-unit-heraldry), [event](#heraldry--set-event-heraldry)) and remove it ([player](#heraldry--delete-player-heraldry), [kingdom](#heraldry--delete-kingdom-heraldry), [park](#heraldry--delete-park-heraldry), [unit](#heraldry--delete-unit-heraldry), [event](#heraldry--delete-event-heraldry)); the API never fetches an image from an address. A player's profile photo is uploaded the same way ([upload](#heraldry--set-player-image), [remove](#heraldry--delete-player-image)). [The heraldry list](#heraldry--list-reports-heraldry) returns many at once.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+        },
+        {
+            "name": "Banners",
+            "description": "Profile banners of players, kingdoms, parks, units and events. Officers with edit authority upload the image as a file ([player](#banners--set-player-banner), [kingdom](#banners--set-kingdom-banner), [park](#banners--set-park-banner), [unit](#banners--set-unit-banner), [event](#banners--set-event-banner)); the same path changes the display settings alone ([player](#banners--update-player-banner), [kingdom](#banners--update-kingdom-banner), [park](#banners--update-park-banner), [unit](#banners--update-unit-banner), [event](#banners--update-event-banner)). Officers remove a banner, which puts its settings back to their defaults ([player](#banners--delete-player-banner), [kingdom](#banners--delete-kingdom-banner), [park](#banners--delete-park-banner), [unit](#banners--delete-unit-banner), [event](#banners--delete-event-banner)), or copy another one's banner onto it, for example to reuse an event banner ([player](#banners--copy-player-banner), [kingdom](#banners--copy-kingdom-banner), [park](#banners--copy-park-banner), [unit](#banners--copy-unit-banner), [event](#banners--copy-event-banner)). The API never fetches an image from an address.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         },
         {
             "name": "Recap and trends",
@@ -239,7 +243,8 @@
         {
             "name": "Heraldry and banners",
             "tags": [
-                "Heraldry"
+                "Heraldry",
+                "Banners"
             ]
         },
         {
@@ -16730,6 +16735,306 @@
                 "tags": [
                     "Heraldry"
                 ]
+            },
+            "put": {
+                "summary": "Upload a player's heraldry",
+                "description": "Replaces the heraldry image with the uploaded file. Send `multipart/form-data` with one part named `file` (a JPEG, PNG, GIF or WebP image of at most 348,000 bytes). The server checks the real type, re-encodes the image (metadata such as EXIF and GPS is dropped; SVG and other types are 415; a transparent PNG, GIF or WebP stays PNG) and answers 413 when the file or its re-encoded form is too large. The API takes no image address: only an uploaded file. Allowed for the player, an officer with edit authority over the player's home park or kingdom, or an ORK admin acting through a secret key with `admin:write`; a Legend's record is refused (403).\n\nAccess: scope `media:write`; policy any of: the player themself (player `path.player_id`); or officer with edit authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`); cost 1; body at most 364384 bytes.",
+                "operationId": "setPlayerHeraldry",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "required": [
+                                    "file"
+                                ],
+                                "properties": {
+                                    "file": {
+                                        "description": "The heraldry image: a JPEG, PNG, GIF or WebP file of at most 348,000 bytes. Its type is read from the bytes, not from the name or the part type.",
+                                        "type": "string",
+                                        "format": "binary"
+                                    }
+                                },
+                                "type": "object",
+                                "additionalProperties": false
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The heraldry after the upload.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HeraldryInfoEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "413": {
+                        "$ref": "#/components/responses/Problem413"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/Problem415"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "media:write",
+                "x-ork-policy": {
+                    "any": [
+                        {
+                            "name": "self",
+                            "player": "path.player_id"
+                        },
+                        {
+                            "name": "player.officer",
+                            "player": "path.player_id",
+                            "role": "edit"
+                        }
+                    ]
+                },
+                "x-ork-cost": 1,
+                "x-ork-max-body": 364384,
+                "x-ork-replaces": [
+                    "Player/SetHeraldry"
+                ],
+                "tags": [
+                    "Heraldry"
+                ]
+            },
+            "delete": {
+                "summary": "Remove a player's heraldry",
+                "description": "Deletes the heraldry image. Removing heraldry that is not there succeeds. A player's heraldry of either format (JPEG or PNG) is deleted. Allowed for the player, an officer with edit authority over the player's home park or kingdom, or an ORK admin acting through a secret key with `admin:write`; a Legend's record is refused (403).\n\nAccess: scope `media:write`; policy any of: the player themself (player `path.player_id`); or officer with edit authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`); cost 1.",
+                "operationId": "deletePlayerHeraldry",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The heraldry is removed."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "media:write",
+                "x-ork-policy": {
+                    "any": [
+                        {
+                            "name": "self",
+                            "player": "path.player_id"
+                        },
+                        {
+                            "name": "player.officer",
+                            "player": "path.player_id",
+                            "role": "edit"
+                        }
+                    ]
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/RemoveHeraldry"
+                ],
+                "tags": [
+                    "Heraldry"
+                ]
+            }
+        },
+        "/v2/players/{player_id}/image": {
+            "put": {
+                "summary": "Upload a player's photo",
+                "description": "Replaces the player's profile photo with the uploaded file. Send `multipart/form-data` with one part named `file` (a JPEG, PNG, GIF or WebP image of at most 1,000,000 bytes). The server checks the real type, re-encodes the image (metadata such as EXIF and GPS is dropped; SVG and other types are 415) and answers 413 when the file or its re-encoded form is too large. The API takes no image address: only an uploaded file. Allowed for the player, an officer with edit authority over the player's home park or kingdom, or an ORK admin acting through a secret key with `admin:write`; a Legend's record is refused (403).\n\nAccess: scope `media:write`; policy any of: the player themself (player `path.player_id`); or officer with edit authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`); cost 1; body at most 1016384 bytes.",
+                "operationId": "setPlayerImage",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "required": [
+                                    "file"
+                                ],
+                                "properties": {
+                                    "file": {
+                                        "description": "The photo: a JPEG, PNG, GIF or WebP file of at most 1,000,000 bytes. Its type is read from the bytes, not from the name or the part type.",
+                                        "type": "string",
+                                        "format": "binary"
+                                    }
+                                },
+                                "type": "object",
+                                "additionalProperties": false
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The photo after the upload.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerImageEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "413": {
+                        "$ref": "#/components/responses/Problem413"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/Problem415"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "media:write",
+                "x-ork-policy": {
+                    "any": [
+                        {
+                            "name": "self",
+                            "player": "path.player_id"
+                        },
+                        {
+                            "name": "player.officer",
+                            "player": "path.player_id",
+                            "role": "edit"
+                        }
+                    ]
+                },
+                "x-ork-cost": 1,
+                "x-ork-max-body": 1016384,
+                "x-ork-replaces": [
+                    "Player/SetImage"
+                ],
+                "tags": [
+                    "Heraldry"
+                ]
+            },
+            "delete": {
+                "summary": "Remove a player's photo",
+                "description": "Deletes the player's profile photo (of either format, JPEG or PNG). Removing a photo that is not there succeeds. Allowed for the player, an officer with edit authority over the player's home park or kingdom, or an ORK admin acting through a secret key with `admin:write`; a Legend's record is refused (403).\n\nAccess: scope `media:write`; policy any of: the player themself (player `path.player_id`); or officer with edit authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`); cost 1.",
+                "operationId": "deletePlayerImage",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The photo is removed."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "media:write",
+                "x-ork-policy": {
+                    "any": [
+                        {
+                            "name": "self",
+                            "player": "path.player_id"
+                        },
+                        {
+                            "name": "player.officer",
+                            "player": "path.player_id",
+                            "role": "edit"
+                        }
+                    ]
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/RemoveImage"
+                ],
+                "tags": [
+                    "Heraldry"
+                ]
             }
         },
         "/v2/kingdoms/{kingdom_id}/heraldry": {
@@ -16774,6 +17079,139 @@
                 "x-ork-cache": 300,
                 "x-ork-replaces": [
                     "Heraldry/GetHeraldryUrl"
+                ],
+                "tags": [
+                    "Heraldry"
+                ]
+            },
+            "put": {
+                "summary": "Upload a kingdom's or principality's heraldry",
+                "description": "Replaces the heraldry image with the uploaded file. Send `multipart/form-data` with one part named `file` (a JPEG, PNG, GIF or WebP image of at most 348,000 bytes). The server checks the real type, re-encodes the image (metadata such as EXIF and GPS is dropped; SVG and other types are 415; a transparent PNG, GIF or WebP stays PNG) and answers 413 when the file or its re-encoded form is too large. The API takes no image address: only an uploaded file. Allowed for officers with edit authority over the kingdom or principality.\n\nAccess: scope `media:write`; policy edit authority over the kingdom (id `path.kingdom_id`); cost 1; body at most 364384 bytes.",
+                "operationId": "setKingdomHeraldry",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "required": [
+                                    "file"
+                                ],
+                                "properties": {
+                                    "file": {
+                                        "description": "The heraldry image: a JPEG, PNG, GIF or WebP file of at most 348,000 bytes. Its type is read from the bytes, not from the name or the part type.",
+                                        "type": "string",
+                                        "format": "binary"
+                                    }
+                                },
+                                "type": "object",
+                                "additionalProperties": false
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The heraldry after the upload.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HeraldryInfoEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "413": {
+                        "$ref": "#/components/responses/Problem413"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/Problem415"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "media:write",
+                "x-ork-policy": {
+                    "name": "kingdom",
+                    "id": "path.kingdom_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-max-body": 364384,
+                "x-ork-replaces": [
+                    "Heraldry/SetKingdomHeraldry"
+                ],
+                "tags": [
+                    "Heraldry"
+                ]
+            },
+            "delete": {
+                "summary": "Remove a kingdom's or principality's heraldry",
+                "description": "Deletes the heraldry image. Removing heraldry that is not there succeeds. A player's heraldry of either format (JPEG or PNG) is deleted. Allowed for officers with edit authority over the kingdom or principality.\n\nAccess: scope `media:write`; policy edit authority over the kingdom (id `path.kingdom_id`); cost 1.",
+                "operationId": "deleteKingdomHeraldry",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The heraldry is removed."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "media:write",
+                "x-ork-policy": {
+                    "name": "kingdom",
+                    "id": "path.kingdom_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Heraldry/RemoveKingdomHeraldry"
                 ],
                 "tags": [
                     "Heraldry"
@@ -16826,6 +17264,139 @@
                 "tags": [
                     "Heraldry"
                 ]
+            },
+            "put": {
+                "summary": "Upload a park's heraldry",
+                "description": "Replaces the heraldry image with the uploaded file. Send `multipart/form-data` with one part named `file` (a JPEG, PNG, GIF or WebP image of at most 348,000 bytes). The server checks the real type, re-encodes the image (metadata such as EXIF and GPS is dropped; SVG and other types are 415; a transparent PNG, GIF or WebP stays PNG) and answers 413 when the file or its re-encoded form is too large. The API takes no image address: only an uploaded file. Allowed for officers with edit authority over the park.\n\nAccess: scope `media:write`; policy edit authority over the park (id `path.park_id`); cost 1; body at most 364384 bytes.",
+                "operationId": "setParkHeraldry",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ParkId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "required": [
+                                    "file"
+                                ],
+                                "properties": {
+                                    "file": {
+                                        "description": "The heraldry image: a JPEG, PNG, GIF or WebP file of at most 348,000 bytes. Its type is read from the bytes, not from the name or the part type.",
+                                        "type": "string",
+                                        "format": "binary"
+                                    }
+                                },
+                                "type": "object",
+                                "additionalProperties": false
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The heraldry after the upload.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HeraldryInfoEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "413": {
+                        "$ref": "#/components/responses/Problem413"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/Problem415"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "media:write",
+                "x-ork-policy": {
+                    "name": "park",
+                    "id": "path.park_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-max-body": 364384,
+                "x-ork-replaces": [
+                    "Heraldry/SetParkHeraldry"
+                ],
+                "tags": [
+                    "Heraldry"
+                ]
+            },
+            "delete": {
+                "summary": "Remove a park's heraldry",
+                "description": "Deletes the heraldry image. Removing heraldry that is not there succeeds. A player's heraldry of either format (JPEG or PNG) is deleted. Allowed for officers with edit authority over the park.\n\nAccess: scope `media:write`; policy edit authority over the park (id `path.park_id`); cost 1.",
+                "operationId": "deleteParkHeraldry",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ParkId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The heraldry is removed."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "media:write",
+                "x-ork-policy": {
+                    "name": "park",
+                    "id": "path.park_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Heraldry/RemoveParkHeraldry"
+                ],
+                "tags": [
+                    "Heraldry"
+                ]
             }
         },
         "/v2/units/{unit_id}/heraldry": {
@@ -16870,6 +17441,139 @@
                 "x-ork-cache": 300,
                 "x-ork-replaces": [
                     "Heraldry/GetHeraldryUrl"
+                ],
+                "tags": [
+                    "Heraldry"
+                ]
+            },
+            "put": {
+                "summary": "Upload a unit's heraldry",
+                "description": "Replaces the heraldry image with the uploaded file. Send `multipart/form-data` with one part named `file` (a JPEG, PNG, GIF or WebP image of at most 348,000 bytes). The server checks the real type, re-encodes the image (metadata such as EXIF and GPS is dropped; SVG and other types are 415; a transparent PNG, GIF or WebP stays PNG) and answers 413 when the file or its re-encoded form is too large. The API takes no image address: only an uploaded file. Allowed for officers with create authority over the unit.\n\nAccess: scope `media:write`; policy create authority over the unit (id `path.unit_id`); cost 1; body at most 364384 bytes.",
+                "operationId": "setUnitHeraldry",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/UnitId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "required": [
+                                    "file"
+                                ],
+                                "properties": {
+                                    "file": {
+                                        "description": "The heraldry image: a JPEG, PNG, GIF or WebP file of at most 348,000 bytes. Its type is read from the bytes, not from the name or the part type.",
+                                        "type": "string",
+                                        "format": "binary"
+                                    }
+                                },
+                                "type": "object",
+                                "additionalProperties": false
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The heraldry after the upload.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HeraldryInfoEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "413": {
+                        "$ref": "#/components/responses/Problem413"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/Problem415"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "media:write",
+                "x-ork-policy": {
+                    "name": "unit",
+                    "id": "path.unit_id",
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-max-body": 364384,
+                "x-ork-replaces": [
+                    "Heraldry/SetUnitHeraldry"
+                ],
+                "tags": [
+                    "Heraldry"
+                ]
+            },
+            "delete": {
+                "summary": "Remove a unit's heraldry",
+                "description": "Deletes the heraldry image. Removing heraldry that is not there succeeds. A player's heraldry of either format (JPEG or PNG) is deleted. Allowed for officers with create authority over the unit.\n\nAccess: scope `media:write`; policy create authority over the unit (id `path.unit_id`); cost 1.",
+                "operationId": "deleteUnitHeraldry",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/UnitId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The heraldry is removed."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "media:write",
+                "x-ork-policy": {
+                    "name": "unit",
+                    "id": "path.unit_id",
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Heraldry/RemoveUnitHeraldry"
                 ],
                 "tags": [
                     "Heraldry"
@@ -16923,6 +17627,139 @@
                 "x-ork-actor-adds": "the heraldry of a draft event, when the caller may see that draft (its creator, managers, staff and admins)",
                 "x-ork-replaces": [
                     "Heraldry/GetHeraldryUrl"
+                ],
+                "tags": [
+                    "Heraldry"
+                ]
+            },
+            "put": {
+                "summary": "Upload an event's heraldry",
+                "description": "Replaces the heraldry image with the uploaded file. Send `multipart/form-data` with one part named `file` (a JPEG, PNG, GIF or WebP image of at most 348,000 bytes). The server checks the real type, re-encodes the image (metadata such as EXIF and GPS is dropped; SVG and other types are 415; a transparent PNG, GIF or WebP stays PNG) and answers 413 when the file or its re-encoded form is too large. The API takes no image address: only an uploaded file. Allowed for officers with edit authority over the event (a draft event the caller may not see answers 404).\n\nAccess: scope `media:write`; policy edit authority over the event (id `path.event_id`); cost 1; body at most 364384 bytes.",
+                "operationId": "setEventHeraldry",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "required": [
+                                    "file"
+                                ],
+                                "properties": {
+                                    "file": {
+                                        "description": "The heraldry image: a JPEG, PNG, GIF or WebP file of at most 348,000 bytes. Its type is read from the bytes, not from the name or the part type.",
+                                        "type": "string",
+                                        "format": "binary"
+                                    }
+                                },
+                                "type": "object",
+                                "additionalProperties": false
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The heraldry after the upload.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HeraldryInfoEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "413": {
+                        "$ref": "#/components/responses/Problem413"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/Problem415"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "media:write",
+                "x-ork-policy": {
+                    "name": "event",
+                    "id": "path.event_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-max-body": 364384,
+                "x-ork-replaces": [
+                    "Heraldry/SetEventHeraldry"
+                ],
+                "tags": [
+                    "Heraldry"
+                ]
+            },
+            "delete": {
+                "summary": "Remove an event's heraldry",
+                "description": "Deletes the heraldry image. Removing heraldry that is not there succeeds. A player's heraldry of either format (JPEG or PNG) is deleted. Allowed for officers with edit authority over the event (a draft event the caller may not see answers 404).\n\nAccess: scope `media:write`; policy edit authority over the event (id `path.event_id`); cost 1.",
+                "operationId": "deleteEventHeraldry",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The heraldry is removed."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "media:write",
+                "x-ork-policy": {
+                    "name": "event",
+                    "id": "path.event_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Heraldry/RemoveEventHeraldry"
                 ],
                 "tags": [
                     "Heraldry"
@@ -17069,6 +17906,1654 @@
                 ],
                 "tags": [
                     "Heraldry"
+                ]
+            }
+        },
+        "/v2/players/{player_id}/banner": {
+            "put": {
+                "summary": "Upload a player's banner",
+                "description": "Replaces the banner image and its display settings. Send `multipart/form-data` with one part named `file` (a JPEG, PNG, GIF or WebP image of at most 1,048,576 bytes) and, optionally, the text parts `show_logo`, `vignette`, `offset_x` and `offset_y`; settings not sent take their defaults. The server checks the real type and re-encodes the image as JPEG or PNG (metadata such as EXIF and GPS is dropped; SVG and other types are 415) and answers 413 when the file or its re-encoded form is too large. The API takes no image address: only an uploaded file. Allowed for the player, an officer with edit authority over the player's home park or kingdom, or an ORK admin acting through a secret key with `admin:write`; a Legend's record is refused (403).\n\nAccess: scope `media:write`; policy any of: the player themself (player `path.player_id`); or officer with edit authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`); cost 1; body at most 1040 KiB.",
+                "operationId": "setPlayerBanner",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "required": [
+                                    "file"
+                                ],
+                                "properties": {
+                                    "file": {
+                                        "description": "The banner image: a JPEG, PNG, GIF or WebP file of at most 1,048,576 bytes. Its type is read from the bytes, not from the name or the part type.",
+                                        "type": "string",
+                                        "format": "binary"
+                                    },
+                                    "show_logo": {
+                                        "description": "Draw the heraldry over the banner: `true` (the default) or `false`.",
+                                        "type": "string",
+                                        "enum": [
+                                            "true",
+                                            "false"
+                                        ]
+                                    },
+                                    "vignette": {
+                                        "description": "Darken the banner edges: `true` (the default) or `false`.",
+                                        "type": "string",
+                                        "enum": [
+                                            "true",
+                                            "false"
+                                        ]
+                                    },
+                                    "offset_x": {
+                                        "description": "Horizontal position of the visible part of the image, a whole number from 0 to 100 (default 50, centred).",
+                                        "type": "string",
+                                        "pattern": "^(100|[1-9]?[0-9])$"
+                                    },
+                                    "offset_y": {
+                                        "description": "Vertical position of the visible part of the image, a whole number from 0 to 100 (default 50, centred).",
+                                        "type": "string",
+                                        "pattern": "^(100|[1-9]?[0-9])$"
+                                    }
+                                },
+                                "type": "object",
+                                "additionalProperties": false
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The banner after the upload.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BannerEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "413": {
+                        "$ref": "#/components/responses/Problem413"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/Problem415"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "media:write",
+                "x-ork-policy": {
+                    "any": [
+                        {
+                            "name": "self",
+                            "player": "path.player_id"
+                        },
+                        {
+                            "name": "player.officer",
+                            "player": "path.player_id",
+                            "role": "edit"
+                        }
+                    ]
+                },
+                "x-ork-cost": 1,
+                "x-ork-max-body": 1064960,
+                "x-ork-replaces": [
+                    "Banner/SetBanner"
+                ],
+                "tags": [
+                    "Banners"
+                ]
+            },
+            "delete": {
+                "summary": "Remove a player's banner",
+                "description": "Deletes the banner image and puts the display settings back to their defaults. Removing a banner that is not there succeeds. Allowed for the player, an officer with edit authority over the player's home park or kingdom, or an ORK admin acting through a secret key with `admin:write`; a Legend's record is refused (403).\n\nAccess: scope `media:write`; policy any of: the player themself (player `path.player_id`); or officer with edit authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`); cost 1.",
+                "operationId": "deletePlayerBanner",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The banner is removed."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "media:write",
+                "x-ork-policy": {
+                    "any": [
+                        {
+                            "name": "self",
+                            "player": "path.player_id"
+                        },
+                        {
+                            "name": "player.officer",
+                            "player": "path.player_id",
+                            "role": "edit"
+                        }
+                    ]
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Banner/RemoveBanner"
+                ],
+                "tags": [
+                    "Banners"
+                ]
+            },
+            "patch": {
+                "summary": "Change a player's banner settings",
+                "description": "Changes the banner's display settings and leaves the image alone. Send only the settings to change; the others keep their value. A banner must be on file (409 otherwise). Allowed for the player, an officer with edit authority over the player's home park or kingdom, or an ORK admin acting through a secret key with `admin:write`; a Legend's record is refused (403).\n\nAccess: scope `media:write`; policy any of: the player themself (player `path.player_id`); or officer with edit authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`); cost 1.",
+                "operationId": "updatePlayerBanner",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/BannerSettingsInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The banner after the change.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BannerEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/Problem415"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "media:write",
+                "x-ork-policy": {
+                    "any": [
+                        {
+                            "name": "self",
+                            "player": "path.player_id"
+                        },
+                        {
+                            "name": "player.officer",
+                            "player": "path.player_id",
+                            "role": "edit"
+                        }
+                    ]
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Banner/UpdateBannerConfig"
+                ],
+                "tags": [
+                    "Banners"
+                ]
+            }
+        },
+        "/v2/players/{player_id}/banner/copies": {
+            "post": {
+                "summary": "Copy a banner onto a player's banner",
+                "description": "Copies the banner image and settings of another player onto this one, replacing its banner. The source must have a banner (409 otherwise), be a different player, and be one the caller may also edit (403). The path names the target. Allowed on the target for the player, an officer with edit authority over the player's home park or kingdom, or an ORK admin acting through a secret key with `admin:write`; a Legend's record is refused (403).\n\nAccess: scope `media:write`; policy any of: the player themself (player `path.player_id`); or officer with edit authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`); cost 1.",
+                "operationId": "copyPlayerBanner",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PlayerBannerCopyInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The target's banner after the copy.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BannerEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/Problem415"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "media:write",
+                "x-ork-policy": {
+                    "any": [
+                        {
+                            "name": "self",
+                            "player": "path.player_id"
+                        },
+                        {
+                            "name": "player.officer",
+                            "player": "path.player_id",
+                            "role": "edit"
+                        }
+                    ]
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Banner/CopyBanner"
+                ],
+                "tags": [
+                    "Banners"
+                ]
+            }
+        },
+        "/v2/kingdoms/{kingdom_id}/banner": {
+            "put": {
+                "summary": "Upload a kingdom's or principality's banner",
+                "description": "Replaces the banner image and its display settings. Send `multipart/form-data` with one part named `file` (a JPEG, PNG, GIF or WebP image of at most 1,048,576 bytes) and, optionally, the text parts `show_logo`, `vignette`, `offset_x` and `offset_y`; settings not sent take their defaults. The server checks the real type and re-encodes the image as JPEG or PNG (metadata such as EXIF and GPS is dropped; SVG and other types are 415) and answers 413 when the file or its re-encoded form is too large. The API takes no image address: only an uploaded file. Allowed for officers with edit authority over the kingdom or principality.\n\nAccess: scope `media:write`; policy edit authority over the kingdom (id `path.kingdom_id`); cost 1; body at most 1040 KiB.",
+                "operationId": "setKingdomBanner",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "required": [
+                                    "file"
+                                ],
+                                "properties": {
+                                    "file": {
+                                        "description": "The banner image: a JPEG, PNG, GIF or WebP file of at most 1,048,576 bytes. Its type is read from the bytes, not from the name or the part type.",
+                                        "type": "string",
+                                        "format": "binary"
+                                    },
+                                    "show_logo": {
+                                        "description": "Draw the heraldry over the banner: `true` (the default) or `false`.",
+                                        "type": "string",
+                                        "enum": [
+                                            "true",
+                                            "false"
+                                        ]
+                                    },
+                                    "vignette": {
+                                        "description": "Darken the banner edges: `true` (the default) or `false`.",
+                                        "type": "string",
+                                        "enum": [
+                                            "true",
+                                            "false"
+                                        ]
+                                    },
+                                    "offset_x": {
+                                        "description": "Horizontal position of the visible part of the image, a whole number from 0 to 100 (default 50, centred).",
+                                        "type": "string",
+                                        "pattern": "^(100|[1-9]?[0-9])$"
+                                    },
+                                    "offset_y": {
+                                        "description": "Vertical position of the visible part of the image, a whole number from 0 to 100 (default 50, centred).",
+                                        "type": "string",
+                                        "pattern": "^(100|[1-9]?[0-9])$"
+                                    }
+                                },
+                                "type": "object",
+                                "additionalProperties": false
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The banner after the upload.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BannerEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "413": {
+                        "$ref": "#/components/responses/Problem413"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/Problem415"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "media:write",
+                "x-ork-policy": {
+                    "name": "kingdom",
+                    "id": "path.kingdom_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-max-body": 1064960,
+                "x-ork-replaces": [
+                    "Banner/SetBanner"
+                ],
+                "tags": [
+                    "Banners"
+                ]
+            },
+            "delete": {
+                "summary": "Remove a kingdom's or principality's banner",
+                "description": "Deletes the banner image and puts the display settings back to their defaults. Removing a banner that is not there succeeds. Allowed for officers with edit authority over the kingdom or principality.\n\nAccess: scope `media:write`; policy edit authority over the kingdom (id `path.kingdom_id`); cost 1.",
+                "operationId": "deleteKingdomBanner",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The banner is removed."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "media:write",
+                "x-ork-policy": {
+                    "name": "kingdom",
+                    "id": "path.kingdom_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Banner/RemoveBanner"
+                ],
+                "tags": [
+                    "Banners"
+                ]
+            },
+            "patch": {
+                "summary": "Change a kingdom's or principality's banner settings",
+                "description": "Changes the banner's display settings and leaves the image alone. Send only the settings to change; the others keep their value. A banner must be on file (409 otherwise). Allowed for officers with edit authority over the kingdom or principality.\n\nAccess: scope `media:write`; policy edit authority over the kingdom (id `path.kingdom_id`); cost 1.",
+                "operationId": "updateKingdomBanner",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/BannerSettingsInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The banner after the change.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BannerEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/Problem415"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "media:write",
+                "x-ork-policy": {
+                    "name": "kingdom",
+                    "id": "path.kingdom_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Banner/UpdateBannerConfig"
+                ],
+                "tags": [
+                    "Banners"
+                ]
+            }
+        },
+        "/v2/kingdoms/{kingdom_id}/banner/copies": {
+            "post": {
+                "summary": "Copy a banner onto a kingdom's or principality's banner",
+                "description": "Copies the banner image and settings of another kingdom onto this one, replacing its banner. The source must have a banner (409 otherwise), be a different kingdom, and be one the caller may also edit (403). The path names the target. Allowed on the target for officers with edit authority over the kingdom or principality.\n\nAccess: scope `media:write`; policy edit authority over the kingdom (id `path.kingdom_id`); cost 1.",
+                "operationId": "copyKingdomBanner",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/KingdomBannerCopyInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The target's banner after the copy.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BannerEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/Problem415"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "media:write",
+                "x-ork-policy": {
+                    "name": "kingdom",
+                    "id": "path.kingdom_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Banner/CopyBanner"
+                ],
+                "tags": [
+                    "Banners"
+                ]
+            }
+        },
+        "/v2/parks/{park_id}/banner": {
+            "put": {
+                "summary": "Upload a park's banner",
+                "description": "Replaces the banner image and its display settings. Send `multipart/form-data` with one part named `file` (a JPEG, PNG, GIF or WebP image of at most 1,048,576 bytes) and, optionally, the text parts `show_logo`, `vignette`, `offset_x` and `offset_y`; settings not sent take their defaults. The server checks the real type and re-encodes the image as JPEG or PNG (metadata such as EXIF and GPS is dropped; SVG and other types are 415) and answers 413 when the file or its re-encoded form is too large. The API takes no image address: only an uploaded file. Allowed for officers with edit authority over the park; a retired park is refused (409).\n\nAccess: scope `media:write`; policy edit authority over the park (id `path.park_id`); cost 1; body at most 1040 KiB.",
+                "operationId": "setParkBanner",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ParkId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "required": [
+                                    "file"
+                                ],
+                                "properties": {
+                                    "file": {
+                                        "description": "The banner image: a JPEG, PNG, GIF or WebP file of at most 1,048,576 bytes. Its type is read from the bytes, not from the name or the part type.",
+                                        "type": "string",
+                                        "format": "binary"
+                                    },
+                                    "show_logo": {
+                                        "description": "Draw the heraldry over the banner: `true` (the default) or `false`.",
+                                        "type": "string",
+                                        "enum": [
+                                            "true",
+                                            "false"
+                                        ]
+                                    },
+                                    "vignette": {
+                                        "description": "Darken the banner edges: `true` (the default) or `false`.",
+                                        "type": "string",
+                                        "enum": [
+                                            "true",
+                                            "false"
+                                        ]
+                                    },
+                                    "offset_x": {
+                                        "description": "Horizontal position of the visible part of the image, a whole number from 0 to 100 (default 50, centred).",
+                                        "type": "string",
+                                        "pattern": "^(100|[1-9]?[0-9])$"
+                                    },
+                                    "offset_y": {
+                                        "description": "Vertical position of the visible part of the image, a whole number from 0 to 100 (default 50, centred).",
+                                        "type": "string",
+                                        "pattern": "^(100|[1-9]?[0-9])$"
+                                    }
+                                },
+                                "type": "object",
+                                "additionalProperties": false
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The banner after the upload.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BannerEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "413": {
+                        "$ref": "#/components/responses/Problem413"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/Problem415"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "media:write",
+                "x-ork-policy": {
+                    "name": "park",
+                    "id": "path.park_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-max-body": 1064960,
+                "x-ork-replaces": [
+                    "Banner/SetBanner"
+                ],
+                "tags": [
+                    "Banners"
+                ]
+            },
+            "delete": {
+                "summary": "Remove a park's banner",
+                "description": "Deletes the banner image and puts the display settings back to their defaults. Removing a banner that is not there succeeds. Allowed for officers with edit authority over the park; a retired park is refused (409).\n\nAccess: scope `media:write`; policy edit authority over the park (id `path.park_id`); cost 1.",
+                "operationId": "deleteParkBanner",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ParkId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The banner is removed."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "media:write",
+                "x-ork-policy": {
+                    "name": "park",
+                    "id": "path.park_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Banner/RemoveBanner"
+                ],
+                "tags": [
+                    "Banners"
+                ]
+            },
+            "patch": {
+                "summary": "Change a park's banner settings",
+                "description": "Changes the banner's display settings and leaves the image alone. Send only the settings to change; the others keep their value. A banner must be on file (409 otherwise). Allowed for officers with edit authority over the park; a retired park is refused (409).\n\nAccess: scope `media:write`; policy edit authority over the park (id `path.park_id`); cost 1.",
+                "operationId": "updateParkBanner",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ParkId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/BannerSettingsInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The banner after the change.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BannerEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/Problem415"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "media:write",
+                "x-ork-policy": {
+                    "name": "park",
+                    "id": "path.park_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Banner/UpdateBannerConfig"
+                ],
+                "tags": [
+                    "Banners"
+                ]
+            }
+        },
+        "/v2/parks/{park_id}/banner/copies": {
+            "post": {
+                "summary": "Copy a banner onto a park's banner",
+                "description": "Copies the banner image and settings of another park onto this one, replacing its banner. The source must have a banner (409 otherwise), be a different park, and be one the caller may also edit (403). The path names the target. Allowed on the target for officers with edit authority over the park; a retired park is refused (409).\n\nAccess: scope `media:write`; policy edit authority over the park (id `path.park_id`); cost 1.",
+                "operationId": "copyParkBanner",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ParkId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ParkBannerCopyInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The target's banner after the copy.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BannerEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/Problem415"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "media:write",
+                "x-ork-policy": {
+                    "name": "park",
+                    "id": "path.park_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Banner/CopyBanner"
+                ],
+                "tags": [
+                    "Banners"
+                ]
+            }
+        },
+        "/v2/units/{unit_id}/banner": {
+            "put": {
+                "summary": "Upload a unit's banner",
+                "description": "Replaces the banner image and its display settings. Send `multipart/form-data` with one part named `file` (a JPEG, PNG, GIF or WebP image of at most 1,048,576 bytes) and, optionally, the text parts `show_logo`, `vignette`, `offset_x` and `offset_y`; settings not sent take their defaults. The server checks the real type and re-encodes the image as JPEG or PNG (metadata such as EXIF and GPS is dropped; SVG and other types are 415) and answers 413 when the file or its re-encoded form is too large. The API takes no image address: only an uploaded file. Allowed for officers with create authority over the unit.\n\nAccess: scope `media:write`; policy create authority over the unit (id `path.unit_id`); cost 1; body at most 1040 KiB.",
+                "operationId": "setUnitBanner",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/UnitId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "required": [
+                                    "file"
+                                ],
+                                "properties": {
+                                    "file": {
+                                        "description": "The banner image: a JPEG, PNG, GIF or WebP file of at most 1,048,576 bytes. Its type is read from the bytes, not from the name or the part type.",
+                                        "type": "string",
+                                        "format": "binary"
+                                    },
+                                    "show_logo": {
+                                        "description": "Draw the heraldry over the banner: `true` (the default) or `false`.",
+                                        "type": "string",
+                                        "enum": [
+                                            "true",
+                                            "false"
+                                        ]
+                                    },
+                                    "vignette": {
+                                        "description": "Darken the banner edges: `true` (the default) or `false`.",
+                                        "type": "string",
+                                        "enum": [
+                                            "true",
+                                            "false"
+                                        ]
+                                    },
+                                    "offset_x": {
+                                        "description": "Horizontal position of the visible part of the image, a whole number from 0 to 100 (default 50, centred).",
+                                        "type": "string",
+                                        "pattern": "^(100|[1-9]?[0-9])$"
+                                    },
+                                    "offset_y": {
+                                        "description": "Vertical position of the visible part of the image, a whole number from 0 to 100 (default 50, centred).",
+                                        "type": "string",
+                                        "pattern": "^(100|[1-9]?[0-9])$"
+                                    }
+                                },
+                                "type": "object",
+                                "additionalProperties": false
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The banner after the upload.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BannerEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "413": {
+                        "$ref": "#/components/responses/Problem413"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/Problem415"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "media:write",
+                "x-ork-policy": {
+                    "name": "unit",
+                    "id": "path.unit_id",
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-max-body": 1064960,
+                "x-ork-replaces": [
+                    "Banner/SetBanner"
+                ],
+                "tags": [
+                    "Banners"
+                ]
+            },
+            "delete": {
+                "summary": "Remove a unit's banner",
+                "description": "Deletes the banner image and puts the display settings back to their defaults. Removing a banner that is not there succeeds. Allowed for officers with create authority over the unit.\n\nAccess: scope `media:write`; policy create authority over the unit (id `path.unit_id`); cost 1.",
+                "operationId": "deleteUnitBanner",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/UnitId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The banner is removed."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "media:write",
+                "x-ork-policy": {
+                    "name": "unit",
+                    "id": "path.unit_id",
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Banner/RemoveBanner"
+                ],
+                "tags": [
+                    "Banners"
+                ]
+            },
+            "patch": {
+                "summary": "Change a unit's banner settings",
+                "description": "Changes the banner's display settings and leaves the image alone. Send only the settings to change; the others keep their value. A banner must be on file (409 otherwise). Allowed for officers with create authority over the unit.\n\nAccess: scope `media:write`; policy create authority over the unit (id `path.unit_id`); cost 1.",
+                "operationId": "updateUnitBanner",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/UnitId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/BannerSettingsInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The banner after the change.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BannerEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/Problem415"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "media:write",
+                "x-ork-policy": {
+                    "name": "unit",
+                    "id": "path.unit_id",
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Banner/UpdateBannerConfig"
+                ],
+                "tags": [
+                    "Banners"
+                ]
+            }
+        },
+        "/v2/units/{unit_id}/banner/copies": {
+            "post": {
+                "summary": "Copy a banner onto a unit's banner",
+                "description": "Copies the banner image and settings of another unit onto this one, replacing its banner. The source must have a banner (409 otherwise), be a different unit, and be one the caller may also edit (403). The path names the target. Allowed on the target for officers with create authority over the unit.\n\nAccess: scope `media:write`; policy create authority over the unit (id `path.unit_id`); cost 1.",
+                "operationId": "copyUnitBanner",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/UnitId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UnitBannerCopyInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The target's banner after the copy.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BannerEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/Problem415"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "media:write",
+                "x-ork-policy": {
+                    "name": "unit",
+                    "id": "path.unit_id",
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Banner/CopyBanner"
+                ],
+                "tags": [
+                    "Banners"
+                ]
+            }
+        },
+        "/v2/events/{event_id}/banner": {
+            "put": {
+                "summary": "Upload an event's banner",
+                "description": "Replaces the banner image and its display settings. Send `multipart/form-data` with one part named `file` (a JPEG, PNG, GIF or WebP image of at most 1,048,576 bytes) and, optionally, the text parts `show_logo`, `vignette`, `offset_x` and `offset_y`; settings not sent take their defaults. The server checks the real type and re-encodes the image as JPEG or PNG (metadata such as EXIF and GPS is dropped; SVG and other types are 415) and answers 413 when the file or its re-encoded form is too large. The API takes no image address: only an uploaded file. Allowed for officers with edit authority over the event, and event staff who can manage it (a draft event the caller may not see answers 404).\n\nAccess: scope `media:write`; policy any of: edit authority over the event (id `path.event_id`); or an event planning capability on the event or occurrence (event `path.event_id`, cap manage); cost 1; body at most 1040 KiB.",
+                "operationId": "setEventBanner",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "required": [
+                                    "file"
+                                ],
+                                "properties": {
+                                    "file": {
+                                        "description": "The banner image: a JPEG, PNG, GIF or WebP file of at most 1,048,576 bytes. Its type is read from the bytes, not from the name or the part type.",
+                                        "type": "string",
+                                        "format": "binary"
+                                    },
+                                    "show_logo": {
+                                        "description": "Draw the heraldry over the banner: `true` (the default) or `false`.",
+                                        "type": "string",
+                                        "enum": [
+                                            "true",
+                                            "false"
+                                        ]
+                                    },
+                                    "vignette": {
+                                        "description": "Darken the banner edges: `true` (the default) or `false`.",
+                                        "type": "string",
+                                        "enum": [
+                                            "true",
+                                            "false"
+                                        ]
+                                    },
+                                    "offset_x": {
+                                        "description": "Horizontal position of the visible part of the image, a whole number from 0 to 100 (default 50, centred).",
+                                        "type": "string",
+                                        "pattern": "^(100|[1-9]?[0-9])$"
+                                    },
+                                    "offset_y": {
+                                        "description": "Vertical position of the visible part of the image, a whole number from 0 to 100 (default 50, centred).",
+                                        "type": "string",
+                                        "pattern": "^(100|[1-9]?[0-9])$"
+                                    }
+                                },
+                                "type": "object",
+                                "additionalProperties": false
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The banner after the upload.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BannerEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "413": {
+                        "$ref": "#/components/responses/Problem413"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/Problem415"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "media:write",
+                "x-ork-policy": {
+                    "any": [
+                        {
+                            "name": "event",
+                            "id": "path.event_id",
+                            "role": "edit"
+                        },
+                        {
+                            "name": "event.cap",
+                            "event": "path.event_id",
+                            "cap": "manage"
+                        }
+                    ]
+                },
+                "x-ork-cost": 1,
+                "x-ork-max-body": 1064960,
+                "x-ork-replaces": [
+                    "Banner/SetBanner"
+                ],
+                "tags": [
+                    "Banners"
+                ]
+            },
+            "delete": {
+                "summary": "Remove an event's banner",
+                "description": "Deletes the banner image and puts the display settings back to their defaults. Removing a banner that is not there succeeds. Allowed for officers with edit authority over the event, and event staff who can manage it (a draft event the caller may not see answers 404).\n\nAccess: scope `media:write`; policy any of: edit authority over the event (id `path.event_id`); or an event planning capability on the event or occurrence (event `path.event_id`, cap manage); cost 1.",
+                "operationId": "deleteEventBanner",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The banner is removed."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "media:write",
+                "x-ork-policy": {
+                    "any": [
+                        {
+                            "name": "event",
+                            "id": "path.event_id",
+                            "role": "edit"
+                        },
+                        {
+                            "name": "event.cap",
+                            "event": "path.event_id",
+                            "cap": "manage"
+                        }
+                    ]
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Banner/RemoveBanner"
+                ],
+                "tags": [
+                    "Banners"
+                ]
+            },
+            "patch": {
+                "summary": "Change an event's banner settings",
+                "description": "Changes the banner's display settings and leaves the image alone. Send only the settings to change; the others keep their value. A banner must be on file (409 otherwise). Allowed for officers with edit authority over the event, and event staff who can manage it (a draft event the caller may not see answers 404).\n\nAccess: scope `media:write`; policy any of: edit authority over the event (id `path.event_id`); or an event planning capability on the event or occurrence (event `path.event_id`, cap manage); cost 1.",
+                "operationId": "updateEventBanner",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/BannerSettingsInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The banner after the change.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BannerEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/Problem415"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "media:write",
+                "x-ork-policy": {
+                    "any": [
+                        {
+                            "name": "event",
+                            "id": "path.event_id",
+                            "role": "edit"
+                        },
+                        {
+                            "name": "event.cap",
+                            "event": "path.event_id",
+                            "cap": "manage"
+                        }
+                    ]
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Banner/UpdateBannerConfig"
+                ],
+                "tags": [
+                    "Banners"
+                ]
+            }
+        },
+        "/v2/events/{event_id}/banner/copies": {
+            "post": {
+                "summary": "Copy a banner onto an event's banner",
+                "description": "Copies the banner image and settings of another event onto this one, replacing its banner. The source must have a banner (409 otherwise), be a different event, and be one the caller may also edit (403). The path names the target. Allowed on the target for officers with edit authority over the event, and event staff who can manage it (a draft event the caller may not see answers 404).\n\nAccess: scope `media:write`; policy any of: edit authority over the event (id `path.event_id`); or an event planning capability on the event or occurrence (event `path.event_id`, cap manage); cost 1.",
+                "operationId": "copyEventBanner",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/EventId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/EventBannerCopyInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The target's banner after the copy.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BannerEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/Problem415"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "media:write",
+                "x-ork-policy": {
+                    "any": [
+                        {
+                            "name": "event",
+                            "id": "path.event_id",
+                            "role": "edit"
+                        },
+                        {
+                            "name": "event.cap",
+                            "event": "path.event_id",
+                            "cap": "manage"
+                        }
+                    ]
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Banner/CopyBanner"
+                ],
+                "tags": [
+                    "Banners"
                 ]
             }
         },
@@ -26070,6 +28555,117 @@
                 },
                 "additionalProperties": false
             },
+            "Banner": {
+                "description": "Whether a player, park, kingdom, unit or event has a banner image, and how it is shown on the profile. The image address is not part of it: banners are served with the profile page.",
+                "required": [
+                    "has_banner",
+                    "show_logo",
+                    "vignette",
+                    "offset_x",
+                    "offset_y"
+                ],
+                "properties": {
+                    "has_banner": {
+                        "description": "True when a banner image is on file.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    },
+                    "show_logo": {
+                        "description": "Whether the heraldry is drawn over the banner.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    },
+                    "vignette": {
+                        "description": "Whether the banner edges are darkened.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    },
+                    "offset_x": {
+                        "description": "Horizontal position of the visible part of the image, as a percentage (50 is centred).",
+                        "type": "integer",
+                        "maximum": 100,
+                        "minimum": 0,
+                        "example": 50,
+                        "x-ork-visibility": "public"
+                    },
+                    "offset_y": {
+                        "description": "Vertical position of the visible part of the image, as a percentage (50 is centred).",
+                        "type": "integer",
+                        "maximum": 100,
+                        "minimum": 0,
+                        "example": 50,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "BannerEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `Banner`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/Banner"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "BannerSettingsInput": {
+                "description": "Banner display settings to change. Settings not sent keep their value. At least one is required.",
+                "properties": {
+                    "show_logo": {
+                        "description": "Draw the heraldry over the banner.",
+                        "type": "boolean"
+                    },
+                    "vignette": {
+                        "description": "Darken the banner edges.",
+                        "type": "boolean"
+                    },
+                    "offset_x": {
+                        "description": "Horizontal position of the visible part of the image, as a percentage.",
+                        "type": "integer",
+                        "maximum": 100,
+                        "minimum": 0
+                    },
+                    "offset_y": {
+                        "description": "Vertical position of the visible part of the image, as a percentage.",
+                        "type": "integer",
+                        "maximum": 100,
+                        "minimum": 0
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "show_logo": true,
+                    "vignette": false,
+                    "offset_x": 40,
+                    "offset_y": 30
+                },
+                "additionalProperties": false
+            },
             "BatchItemResult": {
                 "description": "Outcome of one item of a batch (recommendation batches, court finalize, question imports, schedule batches).",
                 "required": [
@@ -29727,6 +32323,27 @@
                     }
                 },
                 "type": "object"
+            },
+            "EventBannerCopyInput": {
+                "description": "The event whose banner (image and display settings) is copied onto the event named in the path.",
+                "required": [
+                    "source_event_id"
+                ],
+                "properties": {
+                    "source_event_id": {
+                        "description": "The event to copy from. It must have a banner, differ from the target, and be one the caller may also edit.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 12
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "source_event_id": 12
+                },
+                "additionalProperties": false
             },
             "EventCopyFrom": {
                 "description": "The earlier event to copy and the dates of the new occurrence.",
@@ -33587,6 +36204,27 @@
                 },
                 "additionalProperties": false
             },
+            "KingdomBannerCopyInput": {
+                "description": "The kingdom or principality whose banner (image and display settings) is copied onto the kingdom or principality named in the path.",
+                "required": [
+                    "source_kingdom_id"
+                ],
+                "properties": {
+                    "source_kingdom_id": {
+                        "description": "The kingdom or principality to copy from. It must have a banner, differ from the target, and be one the caller may also edit.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 12
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "source_kingdom_id": 12
+                },
+                "additionalProperties": false
+            },
             "KingdomConfiguration": {
                 "description": "One configuration setting of a kingdom: its key, kind, current value and the values it may take. Officer view; dues money is included.",
                 "required": [
@@ -36465,6 +39103,27 @@
                     }
                 }
             },
+            "ParkBannerCopyInput": {
+                "description": "The park whose banner (image and display settings) is copied onto the park named in the path.",
+                "required": [
+                    "source_park_id"
+                ],
+                "properties": {
+                    "source_park_id": {
+                        "description": "The park to copy from. It must have a banner, differ from the target, and be one the caller may also edit.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 12
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "source_park_id": 12
+                },
+                "additionalProperties": false
+            },
             "ParkDay": {
                 "description": "A recurring park day (meeting) of a park.",
                 "required": [
@@ -39286,6 +41945,27 @@
                     }
                 }
             },
+            "PlayerBannerCopyInput": {
+                "description": "The player whose banner (image and display settings) is copied onto the player named in the path.",
+                "required": [
+                    "source_player_id"
+                ],
+                "properties": {
+                    "source_player_id": {
+                        "description": "The player to copy from. It must have a banner, differ from the target, and be one the caller may also edit.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 12
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "source_player_id": 12
+                },
+                "additionalProperties": false
+            },
             "PlayerBeltline": {
                 "description": "A player's beltline (GET /v2/players/{player_id}/beltline): who they are a squire, page or person-at-arms to, who they have taken, and the titles they hold.",
                 "required": [],
@@ -40662,6 +43342,52 @@
                 "properties": {
                     "data": {
                         "$ref": "#/components/schemas/Player"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "PlayerImage": {
+                "description": "Whether a player has a profile photo. The image address is not part of it: the photo is served with the profile page.",
+                "required": [
+                    "has_image"
+                ],
+                "properties": {
+                    "has_image": {
+                        "description": "True when a photo is on file.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "PlayerImageEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `PlayerImage`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/PlayerImage"
                     },
                     "meta": {
                         "type": "object",
@@ -57693,6 +60419,27 @@
                         }
                     }
                 }
+            },
+            "UnitBannerCopyInput": {
+                "description": "The unit whose banner (image and display settings) is copied onto the unit named in the path.",
+                "required": [
+                    "source_unit_id"
+                ],
+                "properties": {
+                    "source_unit_id": {
+                        "description": "The unit to copy from. It must have a banner, differ from the target, and be one the caller may also edit.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 12
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "source_unit_id": 12
+                },
+                "additionalProperties": false
             },
             "UnitEnvelope": {
                 "type": "object",

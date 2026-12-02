@@ -3915,6 +3915,75 @@ return [
         ],
         'additionalProperties' => false,
     ],
+    'Banner' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'has_banner' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'show_logo' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'vignette' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'offset_x' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 100,
+                'visibility' => 'public',
+            ],
+            'offset_y' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 100,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'has_banner',
+            'show_logo',
+            'vignette',
+            'offset_x',
+            'offset_y',
+        ],
+    ],
+    'BannerSettingsInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'show_logo' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'vignette' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'offset_x' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 100,
+            ],
+            'offset_y' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 100,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
     'BatchItemResult' => [
         'type' => 'object',
         'nullable' => false,
@@ -6308,6 +6377,23 @@ return [
             'unit_name',
             'heraldry_url',
         ],
+    ],
+    'EventBannerCopyInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'source_event_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'source_event_id',
+        ],
+        'additionalProperties' => false,
     ],
     'EventCopyFrom' => [
         'type' => 'object',
@@ -9565,6 +9651,23 @@ return [
         ],
         'additionalProperties' => false,
     ],
+    'KingdomBannerCopyInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'source_kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'source_kingdom_id',
+        ],
+        'additionalProperties' => false,
+    ],
     'KingdomConfiguration' => [
         'type' => 'object',
         'nullable' => false,
@@ -11665,6 +11768,23 @@ return [
             'monthly_average',
         ],
     ],
+    'ParkBannerCopyInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'source_park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'source_park_id',
+        ],
+        'additionalProperties' => false,
+    ],
     'ParkDay' => [
         'type' => 'object',
         'nullable' => false,
@@ -13372,6 +13492,23 @@ return [
             ],
         ],
     ],
+    'PlayerBannerCopyInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'source_player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'source_player_id',
+        ],
+        'additionalProperties' => false,
+    ],
     'PlayerBeltline' => [
         'type' => 'object',
         'nullable' => false,
@@ -14556,6 +14693,20 @@ return [
             ],
         ],
         'required' => [],
+    ],
+    'PlayerImage' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'has_image' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'has_image',
+        ],
     ],
     'PlayerLadderProgress' => [
         'type' => 'object',
@@ -33475,6 +33626,23 @@ return [
             'unit_id',
             'active_member_count',
         ],
+    ],
+    'UnitBannerCopyInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'source_unit_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'source_unit_id',
+        ],
+        'additionalProperties' => false,
     ],
     'UnitMember' => [
         'type' => 'object',

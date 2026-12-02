@@ -66,6 +66,34 @@
     "Award/GetAwardOptionGroups": [
         "listKingdomAwardOptions"
     ],
+    "Banner/CopyBanner": [
+        "copyEventBanner",
+        "copyKingdomBanner",
+        "copyParkBanner",
+        "copyPlayerBanner",
+        "copyUnitBanner"
+    ],
+    "Banner/RemoveBanner": [
+        "deleteEventBanner",
+        "deleteKingdomBanner",
+        "deleteParkBanner",
+        "deletePlayerBanner",
+        "deleteUnitBanner"
+    ],
+    "Banner/SetBanner": [
+        "setEventBanner",
+        "setKingdomBanner",
+        "setParkBanner",
+        "setPlayerBanner",
+        "setUnitBanner"
+    ],
+    "Banner/UpdateBannerConfig": [
+        "updateEventBanner",
+        "updateKingdomBanner",
+        "updateParkBanner",
+        "updatePlayerBanner",
+        "updateUnitBanner"
+    ],
     "Calendar/Next": [
         "listCalendar"
     ],
@@ -174,6 +202,30 @@
         "getParkHeraldry",
         "getPlayerHeraldry",
         "getUnitHeraldry"
+    ],
+    "Heraldry/RemoveEventHeraldry": [
+        "deleteEventHeraldry"
+    ],
+    "Heraldry/RemoveKingdomHeraldry": [
+        "deleteKingdomHeraldry"
+    ],
+    "Heraldry/RemoveParkHeraldry": [
+        "deleteParkHeraldry"
+    ],
+    "Heraldry/RemoveUnitHeraldry": [
+        "deleteUnitHeraldry"
+    ],
+    "Heraldry/SetEventHeraldry": [
+        "setEventHeraldry"
+    ],
+    "Heraldry/SetKingdomHeraldry": [
+        "setKingdomHeraldry"
+    ],
+    "Heraldry/SetParkHeraldry": [
+        "setParkHeraldry"
+    ],
+    "Heraldry/SetUnitHeraldry": [
+        "setUnitHeraldry"
     ],
     "Kingdom/CreateAward": [
         "createKingdomAward"
@@ -386,6 +438,12 @@
     "Player/RemoveAward": [
         "deletePlayerAward"
     ],
+    "Player/RemoveHeraldry": [
+        "deletePlayerHeraldry"
+    ],
+    "Player/RemoveImage": [
+        "deletePlayerImage"
+    ],
     "Player/RemoveNote": [
         "deletePlayerNote"
     ],
@@ -407,6 +465,12 @@
     ],
     "Player/SetBan": [
         "setPlayerBan"
+    ],
+    "Player/SetHeraldry": [
+        "setPlayerHeraldry"
+    ],
+    "Player/SetImage": [
+        "setPlayerImage"
     ],
     "Player/SetPlayerReconciledCredits": [
         "setPlayerClassesReconciledCredits"
