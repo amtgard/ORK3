@@ -256,6 +256,215 @@ class ApiDataQualTests extends Ork3
         return self::ok(null);
     }
 
+    /**
+     * Clones a question inside its own kingdom through `QualTest::duplicateQuestion`, which drops the answer mode and the
+     * author: a bound follow-up sets both (the mode of the source, the actor as author). The clone is active and in no
+     * version, as on the website. The new id is in `Detail`. Unknown question -1; a question with fewer than two stored
+     * answers cannot be cloned (3).
+     *
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function duplicate_question(int $actor, int $question_id): array
+    {
+        $q = $this->question_row($question_id);
+        if ($q === null) {
+            return self::fail(-1, 'Question not found');
+        }
+        $new = (new QualTest())->duplicateQuestion($question_id, (int)$q['kingdom_id']);
+        if ($new <= 0) {
+            return self::fail(3, 'This question cannot be duplicated: it has fewer than two answers.');
+        }
+        $this->stamp_question($new, (string)$q['answer_mode'], $actor);
+        return self::ok($new);
+    }
+
+    /**
+     * Archives or reactivates a set of questions in one call through `QualTest::setQuestionStatusBatch`. The domain checks only
+     * the kingdom; every id must also be a question of THIS test type, or the call changes nothing and answers 4 on
+     * `body.qual_question_ids` (one answer for a missing question and another kingdom's, so an id is no oracle). `Detail`
+     * is the list of ids changed.
+     *
+     * @param list<int> $ids
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function set_question_statuses(int $kingdom_id, string $type, array $ids, string $status): array
+    {
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+        if ($ids === [] || count($ids) > self::MAX_STATUS_IDS) {
+            return self::invalid('body.qual_question_ids', 'Give between 1 and ' . self::MAX_STATUS_IDS . ' questions.');
+        }
+        $list = [];
+        foreach ($ids as $id) {
+            $list[] = (int)$id;
+        }
+        $found = $this->fetch_rows(
+            'SELECT qual_question_id FROM ' . DB_PREFIX . 'qual_question WHERE kingdom_id = :k AND test_type = :t AND qual_question_id IN (' . implode(',', $list) . ')',
+            ['k' => $kingdom_id, 't' => $type],
+            'question_ids'
+        );
+        if (count($found) !== count($ids)) {
+            return self::invalid('body.qual_question_ids', 'Every question must belong to this kingdom\'s question bank for this test.');
+        }
+        $done = (new QualTest())->setQuestionStatusBatch($kingdom_id, $ids, $status);
+        if ($done === false) {
+            return self::invalid('body.qual_question_ids', 'Every question must belong to this kingdom\'s question bank for this test.');
+        }
+        return self::ok($ids);
+    }
+
+    /**
+     * Imports up to 200 questions through `QualTest::saveQuestionBatch`. Each element is checked first by the same rules as a single
+     * question (so the reason is exact, and a malformed element can never reach the domain, where a non-string answer text raises
+     * a TypeError); an invalid element is rejected by its position and the rest are imported. `qual_set_id` is checked as for a
+     * single question. `Detail` is `['imported' => int, 'rejected' => list<['index' => int, 'message' => string]>]`.
+     *
+     * @param list<array<string,mixed>> $questions
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function import_questions(int $actor, int $kingdom_id, string $type, array $questions, int $set_id): array
+    {
+        if ($questions === [] || count($questions) > self::MAX_IMPORT) {
+            return self::invalid('body.questions', 'Give between 1 and ' . self::MAX_IMPORT . ' questions.');
+        }
+        $set = $this->target_set($set_id, $kingdom_id, $type);
+        if ($set !== null) {
+            return $set;
+        }
+        $send = [];
+        $origin = [];
+        $rejected = [];
+        foreach (array_values($questions) as $i => $q) {
+            if (!is_array($q) || !is_string($q['question_text'] ?? null) || !is_array($q['answers'] ?? null)) {
+                $rejected[] = ['index' => $i, 'message' => 'The question needs text and a list of answers.'];
+                continue;
+            }
+            $mode = (string)($q['answer_mode'] ?? 'single');
+            $problem = $this->question_problem((string)$q['question_text'], $mode, array_values((array)$q['answers']));
+            if ($problem !== null) {
+                $rejected[] = ['index' => $i, 'message' => $problem['message']];
+                continue;
+            }
+            $origin[] = $i;
+            $send[] = [
+                'QuestionText' => trim((string)$q['question_text']),
+                'AnswerMode' => $mode,
+                'Answers' => self::domain_answers((array)$q['answers']),
+            ];
+        }
+        $imported = 0;
+        if ($send !== []) {
+            $r = (new QualTest())->saveQuestionBatch($kingdom_id, $type, $send, $actor, $set_id);
+            $imported = (int)($r['imported'] ?? 0);
+            foreach ((array)($r['errors'] ?? []) as $e) {
+                $rejected[] = ['index' => $origin[(int)$e['index']] ?? (int)$e['index'], 'message' => 'The question could not be saved.'];
+            }
+        }
+        usort($rejected, static fn (array $a, array $b): int => $a['index'] <=> $b['index']);
+        return self::ok(['imported' => $imported, 'rejected' => $rejected]);
+    }
+
+    /**
+     * Clears the success-rate counters of one question through `QualTest::resetQuestionStats`. Unknown question -1.
+     *
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function reset_question_stats(int $question_id): array
+    {
+        if ($this->question_row($question_id) === null) {
+            return self::fail(-1, 'Question not found');
+        }
+        (new QualTest())->resetQuestionStats($question_id);
+        return self::ok(null);
+    }
+
+    /**
+     * Copies a question from the Global Question Library into the kingdom through `QualTest::copyQuestionToKingdom`.
+     *
+     * The website copies any question id it is given; the library only OFFERS live, active Reeve questions of kingdoms that
+     * share, so those are the only ones copied here: the source must be a `reeve` question, active, of ANOTHER kingdom whose
+     * Reeve settings share questions, and a member of that kingdom's PUBLISHED version. Anything else, and an unknown id, is
+     * -1 with one message, so a private or draft-only question of another kingdom cannot be told from no question. The
+     * destination must itself share (403, as the library listing requires), must not already hold the question (same source
+     * or same text among its active questions: 3, as the listing hides them) and an own question cannot be copied (3).
+     * `qual_set_id` is checked as for a new question. The copy drops the answer mode; a bound follow-up restores it.
+     * The new id is in `Detail`.
+     *
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function copy_from_library(int $actor, int $kingdom_id, int $source_question_id, int $set_id): array
+    {
+        $qt = new QualTest();
+        if (empty($qt->getConfig($kingdom_id, 'reeve')['ShareQuestions'])) {
+            return self::fail(5, 'This kingdom has not opted in to the Global Question Library; turn on question sharing in the test settings first.');
+        }
+        $src = $this->question_row($source_question_id);
+        $offered = $src !== null && $src['test_type'] === 'reeve' && $src['status'] === 'active'
+            && (int)$src['kingdom_id'] !== $kingdom_id
+            && !empty($qt->getConfig((int)$src['kingdom_id'], 'reeve')['ShareQuestions'])
+            && $this->in_published_set($source_question_id, (int)$src['kingdom_id']);
+        if (!$offered) {
+            if ($src !== null && (int)$src['kingdom_id'] === $kingdom_id) {
+                return self::fail(3, 'That question already belongs to this kingdom.');
+            }
+            return self::fail(-1, 'Question not found');
+        }
+        $held = $this->fetch_rows(
+            'SELECT qual_question_id FROM ' . DB_PREFIX . 'qual_question WHERE kingdom_id = :k AND test_type = \'reeve\' AND status = \'active\''
+            . ' AND (source_question_id = :src OR question_text = :txt) LIMIT 1',
+            ['k' => $kingdom_id, 'src' => $source_question_id, 'txt' => (string)$src['question_text']],
+            'copy_held'
+        );
+        if ($held !== []) {
+            return self::fail(3, 'This kingdom already has that question.');
+        }
+        $set = $this->target_set($set_id, $kingdom_id, 'reeve');
+        if ($set !== null) {
+            return $set;
+        }
+        $new = $qt->copyQuestionToKingdom($source_question_id, $kingdom_id, $actor, $set_id);
+        if ($new <= 0) {
+            return self::fail(3, 'That question could not be copied.');
+        }
+        $this->stamp_question($new, (string)$src['answer_mode'], $actor);
+        return self::ok($new);
+    }
+
+    /** True when the question belongs to its kingdom's published (live) Reeve version. */
+    private function in_published_set(int $question_id, int $kingdom_id): bool
+    {
+        return $this->fetch_rows(
+            'SELECT sq.qual_question_id FROM ' . DB_PREFIX . 'qual_set_question sq JOIN ' . DB_PREFIX . 'qual_question_set s ON s.qual_question_set_id = sq.qual_question_set_id'
+            . ' WHERE sq.qual_question_id = :qid AND s.kingdom_id = :k AND s.test_type = \'reeve\' AND s.status = \'published\' LIMIT 1',
+            ['qid' => $question_id, 'k' => $kingdom_id],
+            'in_published_set'
+        ) !== [];
+    }
+
+    /** The copy and clone methods of the domain drop the answer mode and the author: set both on the new question. */
+    private function stamp_question(int $question_id, string $mode, int $actor): void
+    {
+        $this->db->Clear();
+        $this->db->am = $mode === 'multi' ? 'multi' : 'single';
+        $this->db->cb = $actor;
+        $this->db->qid = $question_id;
+        $this->db->Execute('UPDATE ' . DB_PREFIX . 'qual_question SET answer_mode = :am, created_by = :cb WHERE qual_question_id = :qid');
+    }
+
+    /**
+     * The counters of a question (`times_answered`, `times_correct`), zero when it has no counter row.
+     *
+     * @return array{times_answered:int,times_correct:int}
+     */
+    public function question_stats(int $question_id): array
+    {
+        $r = $this->fetch_rows(
+            'SELECT times_answered, times_correct FROM ' . DB_PREFIX . 'qual_question_stat WHERE qual_question_id = :qid',
+            ['qid' => $question_id],
+            'question_stats'
+        );
+        return ['times_answered' => (int)($r[0]['times_answered'] ?? 0), 'times_correct' => (int)($r[0]['times_correct'] ?? 0)];
+    }
+
     // ---------------------------------------------------------------- versions (checks shared by the question writes)
 
     /**

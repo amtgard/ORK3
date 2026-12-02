@@ -26,8 +26,13 @@ use Ork\Api\V2\Support\QualTestMapping;
  *   create_question  QualTest::saveQuestion(0, ...) (new id, or 0): 0 -> 201 with the re-read question; 4 (a rule the wrapper
  *                    recomputes: text, answer count, a correct answer, mode, version) -> 422 naming the field; 3 (retired version) -> 409.
  *   update_question  QualTest::saveQuestion(id, ...) or a bound write of the text and mode alone: 0 -> 200; -1 -> 404; 4 -> 422.
+ *   duplicate_question  QualTest::duplicateQuestion (new id, or 0): 0 -> 201 with the re-read clone; -1 -> 404; 3 (fewer than two stored answers) -> 409.
+ *                    The clone's mode and author are set by a bound follow-up (the domain drops both).
+ *   set_question_statuses  QualTest::setQuestionStatusBatch (count, or false): 0 -> 200 with the outcome; 4 (an id that is not this
+ *                    kingdom's question of this test, checked by the wrapper because the domain checks only the kingdom) -> 422.
  * Domain request keys sent (P3-12): saveQuestion `KingdomId` and `TestType` (path, or the question's own row), `QuestionText`,
- * `AnswerMode`, `Answers[].AnswerText`/`IsCorrect`, `CreatedBy` (the actor, never an input) and `SetId`.
+ * `AnswerMode`, `Answers[].AnswerText`/`IsCorrect`, `CreatedBy` (the actor, never an input) and `SetId`;
+ * duplicateQuestion `question_id`, `kingdom_id` (the question's own row); setQuestionStatusBatch `kingdom_id` (path), `question_ids`, `status`.
  */
 final class QualQuestionsWriteResource
 {
@@ -128,6 +133,74 @@ final class QualQuestionsWriteResource
         QualTestMapping::result($ctx->domain(\ApiDataQualTests::class)->update_question($id, $changes));
 
         return Result::ok($this->readBack($ctx, $id), 'QualQuestionWithKey');
+    }
+
+    #[OA\Post(
+        path: '/v2/qual-questions/{qual_question_id}/duplicate',
+        operationId: 'createQualQuestionDuplicate',
+        summary: 'Duplicate a test question',
+        description: 'Copies a question and its options inside the same kingdom and returns the copy with its answer key. The copy\'s text starts "Copy of ", '
+            . 'it keeps the answer mode, is active even when the original is archived, is credited to the caller, and is in no version: add it to one '
+            . 'from the version routes, or edit it first. Only managers of the kingdom that owns the question may call it; anyone else, and an unknown id, '
+            . 'gets 404. ' . self::MANAGE_DOC,
+        security: [['orkKey' => [], 'bearer' => []]],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/QualQuestionId')],
+        responses: [
+            new OA\Response(
+                response: 201,
+                description: 'The copy was created.',
+                headers: [new OA\Header(header: 'Location', description: 'Path of the new question.', schema: new OA\Schema(type: 'string'))],
+                content: new OA\JsonContent(ref: '#/components/schemas/QualQuestionWithKeyEnvelope')
+            ),
+            new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
+            new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
+            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
+            new OA\Response(response: 409, ref: '#/components/responses/Problem409'),
+            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+        ],
+        x: ['ork-scope' => 'qualtests:manage', 'ork-policy' => self::QUESTION_POLICY, 'ork-cost' => 1, 'ork-replaces' => ['QualTest/duplicateQuestion']]
+    )]
+    public function duplicate(Request $request, Context $ctx): Result
+    {
+        $created = QualTestMapping::result($ctx->domain(\ApiDataQualTests::class)->duplicate_question($ctx->actorId(), $request->params['qual_question_id']));
+        $id = (int) $created->detail();
+
+        return Result::created($this->readBack($ctx, $id), 'QualQuestionWithKey', "/api/v2/qual-questions/$id");
+    }
+
+    #[OA\Patch(
+        path: '/v2/kingdoms/{kingdom_id}/qual-tests/{type}/questions/status',
+        operationId: 'updateKingdomQualTestQuestionStatuses',
+        summary: 'Archive or restore test questions',
+        description: 'Sets the status of up to 200 of the kingdom\'s questions at once: `archived` takes them out of every draw, in every version, and `active` '
+            . 'puts them back. Archiving does not remove a question from a version, so a version can end up with fewer active questions than the test draws. '
+            . 'Every question must belong to this kingdom\'s question bank for this test: if any does not (or does not exist), nothing changes and the answer is '
+            . '422. Setting a question to the status it already has is fine. ' . self::MANAGE_DOC,
+        security: [['orkKey' => [], 'bearer' => []]],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId'), new OA\Parameter(ref: '#/components/parameters/Type')],
+        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/QualQuestionStatusInput')),
+        responses: [
+            new OA\Response(response: 200, description: 'The questions were set.', content: new OA\JsonContent(ref: '#/components/schemas/QualQuestionStatusChangeEnvelope')),
+            new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
+            new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
+            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
+            new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
+            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+        ],
+        x: ['ork-scope' => 'qualtests:manage', 'ork-policy' => self::KINGDOM_POLICY, 'ork-cost' => 1, 'ork-replaces' => ['QualTest/setQuestionStatusBatch']]
+    )]
+    public function setStatuses(Request $request, Context $ctx): Result
+    {
+        $in = $request->input['body'];
+        $done = QualTestMapping::result($ctx->domain(\ApiDataQualTests::class)->set_question_statuses(
+            $request->params['kingdom_id'],
+            (string) $request->params['type'],
+            $in['qual_question_ids'],
+            (string) $in['status']
+        ));
+        $ids = array_map('intval', (array) $done->detail());
+
+        return Result::ok(['status' => (string) $in['status'], 'updated' => count($ids), 'qual_question_ids' => $ids], 'QualQuestionStatusChange');
     }
 
     /**

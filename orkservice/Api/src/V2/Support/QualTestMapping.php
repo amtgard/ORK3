@@ -81,7 +81,7 @@ final class QualTestMapping
     /**
      * An `ApiDataQualTests` write result as a DomainResult, or the Problem it stands for. Status 4 with a `Detail` that names its
      * input (`['field' => 'body.answers', 'message' => ...]`) is a 422 carrying that field error; every other status maps through
-     * the standard flat vocabulary (-1 404, 3 409, 4 422, 5 403). Never `from`, `select`, `insert`, `update` or `where` followed
+     * the standard flat vocabulary (-1 404, 3 409, 4 422, 5 403, with its message when it has one). Never `from`, `select`, `insert`, `update` or `where` followed
      * by a space in a message: DomainResult drops such text as SQL.
      *
      * @param array{Status:int,Error:string,Detail:mixed} $r
@@ -93,6 +93,9 @@ final class QualTestMapping
             throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Validation failed', null, [
                 ['field' => (string) $d['field'], 'code' => 'invalid', 'message' => (string) $d['message']],
             ]);
+        }
+        if ((int) ($r['Status'] ?? 1) === 5 && trim((string) ($r['Error'] ?? '')) !== '') {
+            throw new Problem(403, ErrorCodes::FORBIDDEN, 'Forbidden', DomainResult::sanitise((string) $r['Error']));
         }
         return DomainResult::flat($r)->orThrow();
     }
