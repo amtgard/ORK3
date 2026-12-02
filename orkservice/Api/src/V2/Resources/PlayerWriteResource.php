@@ -67,7 +67,6 @@ final class PlayerWriteResource
         'surname' => [Tier::OFFICER, 'Surname'],
         'other_name' => [Tier::OFFICER, 'OtherName'],
         'email' => [Tier::OFFICER, 'Email'],
-        'active' => [Tier::OFFICER, 'Active'],
         'park_member_since' => [Tier::OFFICER, 'ParkMemberSince'],
         'reeve_qualified' => [Tier::OFFICER, 'ReeveQualified'],
         'reeve_qualified_until' => [Tier::OFFICER, 'ReeveQualifiedUntil'],
@@ -172,7 +171,9 @@ final class PlayerWriteResource
         description: 'Changes the profile properties sent and leaves the others as they are, then returns the profile as GET /v2/players/{player_id} '
             . 'shows it to the caller. Who may change what is declared per property (`x-ork-writable`): the player (or an ORK admin) changes persona, '
             . 'pronouns, about texts, profile design, name display, visibility opt-ins and fonts; an officer with edit authority over the player\'s home '
-            . 'park or kingdom (or an admin) changes real names, email, active, park membership date and the Reeve and Corpora qualifications. Your own '
+            . 'park or kingdom (or an admin) changes real names, email, park membership date and the Reeve and Corpora qualifications; on another '
+            . 'player those officer fields also need authority covering every officer grant and seat that player holds (403 otherwise, nothing '
+            . 'changes). Retiring a player is PUT …/active, not this route. Your own '
             . 'email changes only through PUT /v2/me/email (it asks for your password); another player\'s email needs authority covering every '
             . 'officer grant they hold, and a key that acts as its owner may not change it. Sending '
             . 'a property above your tier is 403 naming it, and nothing is changed. Only an ORK admin may change another ORK admin. An admin acting only '
@@ -215,6 +216,15 @@ final class PlayerWriteResource
         $tiers = $ctx->tierFor(Subject::player($playerId));
         WriteSupport::fieldTiers($in, array_map(static fn (array $f): string => $f[0], self::PROFILE), static fn (string $t): bool => in_array($t, $tiers, true));
         PlayerWriteGuard::refuseAdminTarget($ctx, $playerId);
+        // Wave 3A fix: officer-tier fields on ANOTHER player need the lenient cover moderation uses, so a park officer
+        // cannot rename or requalify a Monarch (or a park create holder) homed in their park. Self PATCH is unchanged.
+        if ($ctx->actorId() !== $playerId) {
+            $officerFields = array_keys(array_filter(self::PROFILE, static fn (array $f): bool => $f[0] === Tier::OFFICER));
+            $sent = array_values(array_intersect($officerFields, array_keys($in)));
+            if ($sent !== [] && !$ctx->domain(\ApiDataPlayerModeration::class)->authority_covered($ctx->actorId(), $playerId)) {
+                PlayerWriteGuard::forbidden($sent[0], 'This player holds officer authority you do not hold or cover, so only someone who does (or an ORK admin) may change their officer fields.');
+            }
+        }
         if (array_key_exists('email', $in)) {
             PlayerWriteGuard::refuseUncoveredGrants($ctx, $playerId, 'email');
         }

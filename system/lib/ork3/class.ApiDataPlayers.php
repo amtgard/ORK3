@@ -82,14 +82,14 @@ class ApiDataPlayers extends Ork3
     /**
      * The profile keys of Player::UpdatePlayer the API may send (P3-23a, P3-12). Everything else the method reads is
      * fixed by call_update(): the login fields only through update_credentials(), the media and fetch-by-URL keys
-     * empty, Restricted / DuesDate / Waivered never set.
+     * empty, Restricted / DuesDate / Waivered / Active never set (retiring is PUT …/active, W-02's set_active).
      */
     public const PROFILE_KEYS = [
         'Persona', 'PronounId', 'PronounCustom', 'AboutPersona', 'AboutStory', 'ColorPrimary', 'ColorAccent', 'ColorSecondary',
         'HeroGradient', 'HeroOverlay', 'NamePrefix', 'NameSuffix', 'SuffixComma', 'PhotoFocusX', 'PhotoFocusY', 'PhotoFocusSize',
         'ShowBeltline', 'ShowFeastPrefs', 'BeltDisplay', 'PronunciationGuide', 'ShowMundaneFirst', 'ShowMundaneLast', 'ShowEmail',
         'MilestoneConfig', 'NameFont', 'NameShadow', 'BasicFonts', 'DyslexiaFonts',
-        'GivenName', 'Surname', 'OtherName', 'Email', 'Active', 'ParkMemberSince',
+        'GivenName', 'Surname', 'OtherName', 'Email', 'ParkMemberSince',
         'ReeveQualified', 'ReeveQualifiedUntil', 'CorporaQualified', 'CorporaQualifiedUntil',
     ];
 
@@ -256,6 +256,30 @@ class ApiDataPlayers extends Ork3
         ];
     }
 
+    /**
+     * PUT …/credentials, the whole write (wave 3A review, minor 3): update_credentials(), then the session purge that is
+     * part of the change: for a self change every OTHER session of the caller (DestroySessionsForUser with KeepCurrent on
+     * $token), for an officer change every session of the player (end_all_sessions). Flat standard status as
+     * update_credentials returns it; on success `SessionsEnded` says whether the purge worked (false: the caller must
+     * answer 500, never success).
+     *
+     * @return array{Status:int,Error:string,Detail:mixed,Field?:string,SessionsEnded?:bool}
+     */
+    public function change_credentials(string $token, int $actor_id, int $player_id, ?string $username, string $password): array
+    {
+        $r = $this->update_credentials($token, $actor_id, $player_id, $username, $password);
+        if ((int)($r['Status'] ?? 1) !== 0) {
+            return $r;
+        }
+        if ($actor_id === $player_id) {
+            $d = Ork3::$Lib->authorization->DestroySessionsForUser(['Token' => $token, 'KeepCurrent' => true]);
+            $ended = is_array($d) && !is_array($d['Status'] ?? null) && (int)($d['Status'] ?? 1) === 0;
+        } else {
+            $ended = $this->end_all_sessions($player_id) !== null;
+        }
+        return $r + ['SessionsEnded' => $ended];
+    }
+
     /** The current username of a player, or null (the credentials route keys the login throttle on it). */
     public function username_of(int $player_id): ?string
     {
@@ -286,7 +310,7 @@ class ApiDataPlayers extends Ork3
             return NoAuthorization('Only an ORK admin may change an ORK admin.');
         }
         $request = array_fill_keys(array_merge(self::PROFILE_KEYS, [
-            'UserName', 'Password', 'Restricted', 'DuesDate', 'DuesSemesters', 'RemoveDues',
+            'UserName', 'Password', 'Restricted', 'DuesDate', 'DuesSemesters', 'RemoveDues', 'Active',
         ]), null); // no 'Waivered' key at all: UpdatePlayer runs set_waiver whenever it is present
         foreach (['Image', 'ImageMimeType', 'ImageUrl', 'Heraldry', 'HeraldryMimeType', 'HeraldryUrl', 'Waiver', 'WaiverMimeType', 'WaiverUrl'] as $media) {
             $request[$media] = ''; // never a file, never a URL to fetch (overview 6.3)
