@@ -102,7 +102,7 @@ class ApiDataMedia extends Ork3
     /**
      * PATCH of banner settings: reads the current settings, overlays the keys that were sent and writes the whole set
      * through `Banner::UpdateBannerConfig` (which would otherwise turn a missing key into 0 or 50).
-     * A banner must exist (409 otherwise). `$changes` holds any of show_logo (bool), vignette (bool), offset_x and
+     * A banner must exist and a park must be active (409 otherwise, after the domain's own authority check). `$changes` holds any of show_logo (bool), vignette (bool), offset_x and
      * offset_y (int 0..100).
      *
      * @param array<string,bool|int> $changes
@@ -114,12 +114,6 @@ class ApiDataMedia extends Ork3
         if ($type === '' || $s === null) {
             return ['Status' => -1, 'Error' => 'Not found', 'Detail' => ''];
         }
-        if (!$s['has_banner']) {
-            return ['Status' => 3, 'Error' => 'Conflict', 'Detail' => 'There is no banner to change. Upload one first.'];
-        }
-        if ($entity === 'park' && !$s['active']) {
-            return ['Status' => 3, 'Error' => 'Conflict', 'Detail' => 'This park is retired. Restore the park before changing its banner.'];
-        }
         $merged = [
             'show_logo' => (bool)($changes['show_logo'] ?? $s['banner_show_logo']),
             'vignette' => (bool)($changes['vignette'] ?? $s['banner_vignette']),
@@ -127,7 +121,9 @@ class ApiDataMedia extends Ork3
             'offset_y' => (int)($changes['offset_y'] ?? $s['banner_offset_y']),
         ];
 
-        return (new \Banner())->UpdateBannerConfig([
+        // The domain checks authority first and only then refuses a missing banner or a retired park (both as 4), so a caller it
+        // refuses is 403 whatever the row's state; once it has answered, those two refusals are state conflicts (3 -> 409).
+        $r = (new \Banner())->UpdateBannerConfig([
             'Token' => $token,
             'Type' => $type,
             'Id' => $id,
@@ -136,6 +132,13 @@ class ApiDataMedia extends Ork3
             'OffsetX' => $merged['offset_x'],
             'OffsetY' => $merged['offset_y'],
         ]);
+        if ((int)($r['Status'] ?? 1) === 4 && (!$s['has_banner'] || ($entity === 'park' && !$s['active']))) {
+            return ['Status' => 3, 'Error' => 'Conflict', 'Detail' => ($entity === 'park' && !$s['active'])
+                ? 'This park is retired. Restore the park before changing its banner.'
+                : 'There is no banner to change. Upload one first.'];
+        }
+
+        return $r;
     }
 
     /**

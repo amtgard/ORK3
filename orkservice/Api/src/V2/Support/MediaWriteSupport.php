@@ -83,4 +83,63 @@ final class MediaWriteSupport
 
         return $state;
     }
+
+    /** The `Banner` response of a state row (`ApiDataMedia::media_state`). @return array<string,bool|int> */
+    public static function banner(array $state): array
+    {
+        return [
+            'has_banner' => $state['has_banner'],
+            'show_logo' => $state['banner_show_logo'],
+            'vignette' => $state['banner_vignette'],
+            'offset_x' => $state['banner_offset_x'],
+            'offset_y' => $state['banner_offset_y'],
+        ];
+    }
+
+    /**
+     * The optional banner settings of a multipart upload, as the domain wants them: `show_logo` and `vignette` are `true` or
+     * `false` text, `offset_x` and `offset_y` whole numbers 0 to 100. A setting not sent takes the default a freshly removed
+     * banner has (logo on, vignette on, centred), so a PUT is the same whatever banner it replaces. Any other value is 422.
+     *
+     * @param array<string,string> $fields `UploadReader::read(...)['fields']`
+     * @return array{show_logo: bool, vignette: bool, offset_x: int, offset_y: int}
+     */
+    public static function bannerFields(array $fields): array
+    {
+        $out = ['show_logo' => true, 'vignette' => true, 'offset_x' => 50, 'offset_y' => 50];
+        $errors = [];
+        foreach (['show_logo', 'vignette'] as $name) {
+            if (!isset($fields[$name])) {
+                continue;
+            }
+            if ($fields[$name] === 'true' || $fields[$name] === 'false') {
+                $out[$name] = $fields[$name] === 'true';
+            } else {
+                $errors[] = ['field' => 'body.' . $name, 'code' => 'invalid', 'message' => 'Send `true` or `false`.'];
+            }
+        }
+        foreach (['offset_x', 'offset_y'] as $name) {
+            if (!isset($fields[$name])) {
+                continue;
+            }
+            if (preg_match('/^(100|[1-9]?[0-9])$/D', $fields[$name]) === 1) {
+                $out[$name] = (int) $fields[$name];
+            } else {
+                $errors[] = ['field' => 'body.' . $name, 'code' => 'invalid', 'message' => 'Send a whole number from 0 to 100.'];
+            }
+        }
+        if ($errors !== []) {
+            throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Validation failed', count($errors) . ' field' . (count($errors) === 1 ? '' : 's') . ' failed validation.', $errors);
+        }
+
+        return $out;
+    }
+
+    /** 409 for a retired park: the domain refuses a banner change on one (`SetBanner`, `UpdateBannerConfig`). */
+    public static function refuseRetiredPark(string $entity, array $state): void
+    {
+        if ($entity === 'park' && !$state['active']) {
+            throw new Problem(409, ErrorCodes::CONFLICT, 'Conflict', 'This park is retired. Restore the park before changing its banner.');
+        }
+    }
 }
