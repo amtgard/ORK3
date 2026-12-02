@@ -465,6 +465,81 @@ class ApiDataQualTests extends Ork3
         return ['times_answered' => (int)($r[0]['times_answered'] ?? 0), 'times_correct' => (int)($r[0]['times_correct'] ?? 0)];
     }
 
+    // ---------------------------------------------------------------- reports and retakes
+
+    /**
+     * Clears every player report on a question through `QualTest::clearReports` (the website's "clear flags" after a fix). Unknown
+     * question -1. The route's policy resolves the question's own kingdom, so the confused-deputy gap of the website's `clearreports`
+     * (which authorizes on a kingdom id the caller supplies) does not exist here.
+     *
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function clear_reports(int $question_id): array
+    {
+        if ($this->question_row($question_id) === null) {
+            return self::fail(-1, 'Question not found');
+        }
+        (new QualTest())->clearReports($question_id);
+        return self::ok(null);
+    }
+
+    /**
+     * Resets every player's retake counter for the kingdom's test through `QualTest::resetAllRetakes`. The caller has confirmed.
+     *
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function reset_all_retakes(int $kingdom_id, string $type): array
+    {
+        if ($type !== 'reeve' && $type !== 'corpora') {
+            return self::fail(-1, 'Not found');
+        }
+        (new QualTest())->resetAllRetakes($kingdom_id, $type);
+        return self::ok(null);
+    }
+
+    /**
+     * Resets one player's retake counter through `QualTest::resetPlayerRetakes`. The player's HOME kingdom must be in the test
+     * kingdom's family (the kingdom, its parent when it is a principality, and every principality of the top kingdom, as
+     * `kingdom_family` reads it); the website demands the exact kingdom. A player who is outside it, or unknown, is -1 with one message.
+     *
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function reset_player_retakes(int $kingdom_id, string $type, int $player_id): array
+    {
+        if ($type !== 'reeve' && $type !== 'corpora') {
+            return self::fail(-1, 'Not found');
+        }
+        $home = $this->fetch_rows('SELECT kingdom_id FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = :pid', ['pid' => $player_id], 'player_home');
+        if ($home === [] || !in_array((int)$home[0]['kingdom_id'], $this->kingdom_family($kingdom_id), true)) {
+            return self::fail(-1, 'Player not found');
+        }
+        (new QualTest())->resetPlayerRetakes($player_id, $kingdom_id, $type);
+        return self::ok(null);
+    }
+
+    /**
+     * A kingdom's family: its top kingdom (itself, or its parent when it is a principality) and every principality of that top.
+     * The rule a qualification test uses to decide whose home kingdom it may act on (retake resets here; W-21's qualification sync
+     * calls this too, so the two cannot drift). Empty for an unknown kingdom.
+     *
+     * @return list<int>
+     */
+    public function kingdom_family(int $kingdom_id): array
+    {
+        $own = $this->fetch_rows('SELECT parent_kingdom_id FROM ' . DB_PREFIX . 'kingdom WHERE kingdom_id = :kid', ['kid' => $kingdom_id], 'kingdom_family');
+        if ($own === []) {
+            return [];
+        }
+        $parent = (int)$own[0]['parent_kingdom_id'];
+        $top = $parent > 0 ? $parent : $kingdom_id;
+        $rows = $this->fetch_rows(
+            'SELECT kingdom_id FROM ' . DB_PREFIX . 'kingdom WHERE kingdom_id = :top OR parent_kingdom_id = :top2',
+            ['top' => $top, 'top2' => $top],
+            'kingdom_family'
+        );
+        return array_map(static fn (array $r): int => (int)$r['kingdom_id'], $rows);
+    }
+
     // ---------------------------------------------------------------- versions (sets)
 
     /** Longest version name and rules edition; matches qual_question_set.name and rules_version. */

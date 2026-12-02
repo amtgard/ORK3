@@ -207,6 +207,35 @@ final class QualSetsWriteResource
         return Result::noContent();
     }
 
+    #[OA\Post(
+        path: '/v2/qual-sets/{qual_set_id}/publish',
+        operationId: 'publishQualSet',
+        summary: 'Publish a draft test version',
+        description: 'Makes the draft the live version of the test and retires the one it replaces, in one step, then returns it. From that moment players are drawn '
+            . 'questions from it. It refuses (409, with the reason) when the version is not a draft, when it has fewer active questions than the test draws, or when '
+            . 'an active question in it lacks answers or a correct answer, and with 422 when its rules edition is blank. Publishing also copies the rules edition to the '
+            . 'test settings. Only managers of the kingdom that owns the version may call it; anyone else, and an unknown id, gets 404. ' . self::MANAGE_DOC,
+        security: [['orkKey' => [], 'bearer' => []]],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/QualSetId')],
+        responses: [
+            new OA\Response(response: 200, description: 'The version, now published.', content: new OA\JsonContent(ref: '#/components/schemas/QualSetEnvelope')),
+            new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
+            new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
+            new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
+            new OA\Response(response: 409, ref: '#/components/responses/Problem409'),
+            new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
+            new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+        ],
+        x: ['ork-scope' => 'qualtests:manage', 'ork-policy' => self::SET_POLICY, 'ork-cost' => 1, 'ork-replaces' => ['QualTest/publishSet']]
+    )]
+    public function publish(Request $request, Context $ctx): Result
+    {
+        $id = $request->params['qual_set_id'];
+        QualTestMapping::result($ctx->domain(\ApiDataQualTests::class)->publish_set($id));
+
+        return Result::ok($this->readBack($ctx, $id), 'QualSet');
+    }
+
     /**
      * The version as `GET .../sets` presents it, through the uncached domain reader (never `cached()`; P3-14).
      *

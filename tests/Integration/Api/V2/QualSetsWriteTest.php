@@ -5,7 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 3) . '/Support/W20QualWriteFixture.php';
 
 /**
- * W-20.3 and W-20.4 (test versions: create, edit, discard, membership, publish; retake and report clears live in
+ * W-20.3 and W-20.4 (test versions: create, edit, discard, membership, publish; the retake and report clears live in
  * QualTestsResetsWriteTest). Run `php tools/api-spec/build.php` first. The world is W20QualWriteFixture; counts are scoped
  * to its kingdoms or its own version and question ids.
  */
@@ -62,6 +62,7 @@ final class QualSetsWriteTest extends ApiTestCase
         $this->assertBoundary('deleteQualSet', ['qual_set_id' => $w->draft]);
         $this->assertBoundary('setQualSetQuestion', ['qual_set_id' => $w->draft, 'qual_question_id' => $w->q2]);
         $this->assertBoundary('deleteQualSetQuestion', ['qual_set_id' => $w->draft, 'qual_question_id' => $w->q1]);
+        $this->assertBoundary('publishQualSet', ['qual_set_id' => $w->draft]);
     }
 
     // ---- create -----------------------------------------------------------------------------------------------------
@@ -275,6 +276,75 @@ final class QualSetsWriteTest extends ApiTestCase
             $this->assertProblem($this->send('DELETE', "/v2/qual-sets/{$w->draft}/questions/{$w->q1}", $actor), 404, 'not_found');
         }
         $this->assertSame([$w->q1], $w->members($w->draft));
+    }
+
+    // ---- publish ----------------------------------------------------------------------------------------------------
+
+    public function testPublishingTheDraftMakesItLiveAndRetiresTheOldOne(): void
+    {
+        $w = $this->w;
+        $this->assertSame(204, $this->send('PUT', "/v2/qual-sets/{$w->draft}/questions/{$w->q2}", $w->mgr)->status);
+        $r = $this->send('POST', "/v2/qual-sets/{$w->draft}/publish", $w->mgr);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'QualSet');
+        $d = $this->json($r)['data'];
+        $this->assertSame('published', $d['status']);
+        $this->assertNotNull($d['published_at']);
+        $this->assertSame(2, $d['member_count']);
+        $this->assertSame('published', $this->setRow($w->draft)['status']);
+        $this->assertSame('retired', $this->setRow($w->live)['status'], 'the previous live version is retired');
+        $this->assertSame([$w->q1, $w->q2], $w->members($w->live), 'a retired version keeps its questions');
+        $this->assertSame("RV2{$w->tag}", $this->pdo->query('SELECT rules_version FROM ' . DB_PREFIX . "qual_config WHERE kingdom_id = {$w->k} AND test_type = 'reeve'")->fetchColumn(), 'publishing syncs the settings label');
+        $list = $this->json($this->send('GET', $this->base() . '/sets', $w->mgr))['data'];
+        $this->assertSame($d, array_values(array_filter($list, static fn (array $s): bool => $s['qual_set_id'] === $d['qual_set_id']))[0]);
+        $this->assertSame('published', $list[0]['status']);
+        // Publishing again is refused: it is no longer a draft. The retired version cannot be published either.
+        $this->assertProblem($this->send('POST', "/v2/qual-sets/{$w->draft}/publish", $w->mgr), 409, 'conflict');
+        $this->assertProblem($this->send('POST', "/v2/qual-sets/{$w->live}/publish", $w->mgr), 409, 'conflict');
+        // Another kingdom's versions are untouched.
+        $this->assertSame('published', $this->setRow($w->k2live)['status']);
+    }
+
+    public function testPublishRefusesADraftThatCannotMakeAValidTest(): void
+    {
+        $w = $this->w;
+        // The test draws 2 questions and the draft has 1 active one.
+        $r = $this->send('POST', "/v2/qual-sets/{$w->draft}/publish", $w->mgr);
+        $this->assertProblem($r, 409, 'conflict');
+        $this->assertStringContainsString('more', (string) $this->json($r)['detail']);
+        $this->assertSame('draft', $this->setRow($w->draft)['status']);
+        $this->assertSame('published', $this->setRow($w->live)['status']);
+        // A member question with a single answer cannot be drawn: refused.
+        $broken = $w->question($w->k, 'reeve', "Broken {$w->tag}", 'single', 'active', ["Only {$w->tag}" => true]);
+        $this->assertSame(204, $this->send('PUT', "/v2/qual-sets/{$w->draft}/questions/$broken", $w->mgr)->status);
+        $this->assertProblem($this->send('POST', "/v2/qual-sets/{$w->draft}/publish", $w->mgr), 409, 'conflict');
+        $this->assertSame('draft', $this->setRow($w->draft)['status']);
+        $this->assertSame('published', $this->setRow($w->live)['status']);
+    }
+
+    public function testPublishNeedsARulesEdition(): void
+    {
+        $w = $this->w;
+        $this->assertSame(204, $this->send('PUT', "/v2/qual-sets/{$w->draft}/questions/{$w->q2}", $w->mgr)->status);
+        $this->assertSame(200, $this->send('PATCH', "/v2/qual-sets/{$w->draft}", $w->mgr, ['rules_version' => ''])->status);
+        $this->assertProblem($this->send('POST', "/v2/qual-sets/{$w->draft}/publish", $w->mgr), 422, 'validation_failed');
+        $this->assertSame('draft', $this->setRow($w->draft)['status']);
+        $this->assertSame('published', $this->setRow($w->live)['status']);
+    }
+
+    public function testPublishRefusesOutsidersWith404AndChangesNothing(): void
+    {
+        $w = $this->w;
+        $this->assertSame(204, $this->send('PUT', "/v2/qual-sets/{$w->draft}/questions/{$w->q2}", $w->mgr)->status);
+        foreach ([$w->stranger, $w->farMgr, null] as $actor) {
+            $r = $actor === null ? $this->send('POST', "/v2/qual-sets/{$w->draft}/publish", null) : $this->send('POST', "/v2/qual-sets/{$w->draft}/publish", $actor);
+            $this->assertContains($r->status, [401, 404], (string) $r->body);
+        }
+        $this->assertProblem($this->send('POST', "/v2/qual-sets/{$w->k2draft}/publish", $w->mgr), 404, 'not_found');
+        $this->assertProblem($this->send('POST', '/v2/qual-sets/2147000000/publish', $w->mgr), 404, 'not_found');
+        $this->assertSame('draft', $this->setRow($w->draft)['status']);
+        $this->assertSame('draft', $this->setRow($w->k2draft)['status']);
+        $this->assertSame('published', $this->setRow($w->live)['status']);
     }
 
     // ---- keys -------------------------------------------------------------------------------------------------------
