@@ -12,7 +12,8 @@ return [
         . '[list who holds grants over a kingdom](op:listKingdomAuthorizations), [grant `edit` or `create`](op:createKingdomAuthorization) to a player, and '
         . '[revoke a grant](op:deleteKingdomAuthorization); parks, [events](op:listEventAuthorizations) and [units](op:listUnitAuthorizations) have the same three calls. Each needs `create` over the scope, '
         . 'a grant that backs an office is revoked by vacating the office, and a unit grant also puts the player on the unit\'s roster. '
-        . '[The officer directory](op:listReportsOfficerDirectory) lists officers across kingdoms and parks, and [the grants roster](op:listReportsRostersAuthorizations) shows every authorization grant over a park, kingdom, event or unit.',
+        . '[The officer directory](op:listReportsOfficerDirectory) lists officers across kingdoms and parks, and [the grants roster](op:listReportsRostersAuthorizations) shows every authorization grant over a park, kingdom, event or unit. '
+        . 'ORK admins also [list the global admins](op:listAdminGlobalAdmins) and [any one scope\'s grants](op:listAdminPermissions); granting and revoking global admin is done in the Admin UI only.',
     'operations' => [
         'listKingdomOfficers',
         'setKingdomOfficer',
@@ -34,5 +35,7 @@ return [
         'deleteUnitAuthorization',
         'listReportsOfficerDirectory',
         'listReportsRostersAuthorizations',
+        'listAdminGlobalAdmins',
+        'listAdminPermissions',
     ],
 ];
