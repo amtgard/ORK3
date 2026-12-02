@@ -10074,6 +10074,20 @@ return [
             'description',
         ],
     ],
+    'ParkActiveInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'active' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+        ],
+        'required' => [
+            'active',
+        ],
+        'additionalProperties' => false,
+    ],
     'ParkAverages' => [
         'type' => 'object',
         'nullable' => false,
@@ -10254,6 +10268,238 @@ return [
             'longitude',
         ],
     ],
+    'ParkDayInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'recurrence' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'weekly',
+                    'monthly',
+                    'week_of_month',
+                    'every_x_weeks',
+                ],
+            ],
+            'week_day' => [
+                'type' => 'string',
+                'nullable' => true,
+                'enum' => [
+                    'monday',
+                    'tuesday',
+                    'wednesday',
+                    'thursday',
+                    'friday',
+                    'saturday',
+                    'sunday',
+                    null,
+                ],
+            ],
+            'week_of_month' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'minimum' => 1,
+                'maximum' => 5,
+            ],
+            'month_day' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'minimum' => 1,
+                'maximum' => 31,
+            ],
+            'week_interval' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'minimum' => 1,
+                'maximum' => 52,
+            ],
+            'start_date' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+            ],
+            'time' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^([01][0-9]|2[0-3]):[0-5][0-9]$',
+            ],
+            'purpose' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'park_day',
+                    'fighter_practice',
+                    'arts_day',
+                    'other',
+                ],
+            ],
+            'description' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 200,
+            ],
+            'online' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'alternate_location' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'address' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 255,
+            ],
+            'city' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 50,
+            ],
+            'province' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 35,
+            ],
+            'postal_code' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 10,
+            ],
+            'map_url' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'uri',
+                'maxLength' => 2000,
+            ],
+            'location_url' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'uri',
+                'maxLength' => 255,
+            ],
+        ],
+        'required' => [
+            'recurrence',
+            'time',
+        ],
+        'additionalProperties' => false,
+    ],
+    'ParkDayPatch' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'recurrence' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'weekly',
+                    'monthly',
+                    'week_of_month',
+                    'every_x_weeks',
+                ],
+            ],
+            'week_day' => [
+                'type' => 'string',
+                'nullable' => true,
+                'enum' => [
+                    'monday',
+                    'tuesday',
+                    'wednesday',
+                    'thursday',
+                    'friday',
+                    'saturday',
+                    'sunday',
+                    null,
+                ],
+            ],
+            'week_of_month' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'minimum' => 1,
+                'maximum' => 5,
+            ],
+            'month_day' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'minimum' => 1,
+                'maximum' => 31,
+            ],
+            'week_interval' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'minimum' => 1,
+                'maximum' => 52,
+            ],
+            'start_date' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+            ],
+            'time' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^([01][0-9]|2[0-3]):[0-5][0-9]$',
+            ],
+            'purpose' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'park_day',
+                    'fighter_practice',
+                    'arts_day',
+                    'other',
+                ],
+            ],
+            'description' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 200,
+            ],
+            'online' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'alternate_location' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'address' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 255,
+            ],
+            'city' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 50,
+            ],
+            'province' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 35,
+            ],
+            'postal_code' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 10,
+            ],
+            'map_url' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'uri',
+                'maxLength' => 2000,
+            ],
+            'location_url' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'uri',
+                'maxLength' => 255,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
     'ParkDayType' => [
         'type' => 'object',
         'nullable' => false,
@@ -10287,6 +10533,47 @@ return [
         'required' => [
             'count',
         ],
+    ],
+    'ParkInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 96,
+            ],
+            'abbreviation' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^[A-Za-z0-9]{1,3}$',
+                'minLength' => 1,
+                'maxLength' => 3,
+            ],
+            'park_title_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'kingdom_id',
+            'name',
+            'abbreviation',
+            'park_title_id',
+        ],
+        'additionalProperties' => false,
     ],
     'ParkMapLocation' => [
         'type' => 'object',
@@ -10358,6 +10645,58 @@ return [
             'latitude',
             'longitude',
         ],
+    ],
+    'ParkMerge' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'from_park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'into_park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'into_kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'players_moved' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'from_park_id',
+            'into_park_id',
+            'into_kingdom_id',
+            'players_moved',
+        ],
+    ],
+    'ParkMergeInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'into_park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'into_park_id',
+        ],
+        'additionalProperties' => false,
     ],
     'ParkNearbyDay' => [
         'type' => 'object',
@@ -10456,6 +10795,93 @@ return [
             'distance_km',
         ],
     ],
+    'ParkOfficerInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'player_id',
+        ],
+        'additionalProperties' => false,
+    ],
+    'ParkPatch' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 96,
+            ],
+            'abbreviation' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^[A-Za-z0-9]{1,3}$',
+                'minLength' => 1,
+                'maxLength' => 3,
+            ],
+            'park_title_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'website_url' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'uri',
+                'maxLength' => 255,
+            ],
+            'address' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 255,
+            ],
+            'city' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 50,
+            ],
+            'province' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 35,
+            ],
+            'postal_code' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 10,
+            ],
+            'map_url' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'uri',
+                'maxLength' => 2000,
+            ],
+            'directions' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 10000,
+            ],
+            'description' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 10000,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
     'ParkSummary' => [
         'type' => 'object',
         'nullable' => false,
@@ -10501,6 +10927,30 @@ return [
             'kingdom_name',
             'active',
         ],
+    ],
+    'ParkTransferInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'abbreviation' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^[A-Za-z0-9]{1,3}$',
+                'minLength' => 1,
+                'maxLength' => 3,
+            ],
+        ],
+        'required' => [
+            'kingdom_id',
+        ],
+        'additionalProperties' => false,
     ],
     'Ping' => [
         'type' => 'object',

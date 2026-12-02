@@ -171,6 +171,12 @@
     "Map/GetParkLocations": [
         "listMapParks"
     ],
+    "Park/AddParkDay": [
+        "createParkDay"
+    ],
+    "Park/EditParkDay": [
+        "updateParkDay"
+    ],
     "Park/GetOfficers": [
         "listParkOfficers"
     ],
@@ -186,8 +192,32 @@
     "Park/GetParkShortInfo": [
         "getPark"
     ],
+    "Park/MergeParks": [
+        "createParkMerge"
+    ],
     "Park/PlayAmtgard": [
         "listParksNearby"
+    ],
+    "Park/RemoveParkDay": [
+        "deleteParkDay"
+    ],
+    "Park/RestorePark": [
+        "setParkActive"
+    ],
+    "Park/RetirePark": [
+        "setParkActive"
+    ],
+    "Park/SetOfficer": [
+        "setParkOfficer"
+    ],
+    "Park/SetParkDetails": [
+        "updatePark"
+    ],
+    "Park/TransferPark": [
+        "createParkTransfer"
+    ],
+    "Park/VacateOfficer": [
+        "vacateParkOfficer"
     ],
     "ParkProfile/GetParkAttendanceAverages": [
         "getParkAttendanceAverages"

@@ -49,74 +49,75 @@ return [
         'GET /v2/occurrences/rsvp-counts' => 97,
         'GET /v2/openapi.json' => 99,
         'GET /v2/parks' => 100,
-        'GET /v2/parks/nearby' => 101,
-        'GET /v2/ping' => 118,
-        'GET /v2/players' => 119,
-        'GET /v2/recap/trends' => 150,
-        'GET /v2/recap/weeks' => 151,
-        'GET /v2/recommendations' => 155,
-        'GET /v2/recommendations/count' => 156,
-        'GET /v2/recommendations/deleted' => 157,
-        'GET /v2/recommendations/export.csv' => 158,
-        'GET /v2/recommendations/peers' => 159,
-        'GET /v2/reference/attendance-classes' => 162,
-        'GET /v2/reference/class-levels' => 163,
-        'GET /v2/reference/pride-flags' => 164,
-        'GET /v2/reference/pronouns' => 165,
-        'GET /v2/reference/schedule-categories' => 166,
-        'GET /v2/reference/survey-question-types' => 167,
-        'GET /v2/reference/voting-rules' => 168,
-        'GET /v2/reports/active-kingdoms' => 169,
-        'GET /v2/reports/active-players' => 170,
-        'GET /v2/reports/attendance-summary' => 171,
-        'GET /v2/reports/awards/registry' => 173,
-        'GET /v2/reports/beltline' => 174,
-        'GET /v2/reports/class-masters' => 175,
-        'GET /v2/reports/closest-parks' => 176,
-        'GET /v2/reports/corpora-qualified' => 177,
-        'GET /v2/reports/crown-qualified' => 178,
-        'GET /v2/reports/custom-awards' => 179,
-        'GET /v2/reports/distinct-player-stats' => 180,
-        'GET /v2/reports/event-attendance' => 181,
-        'GET /v2/reports/guilds' => 182,
-        'GET /v2/reports/heraldry' => 183,
-        'GET /v2/reports/ladder-grid' => 187,
-        'GET /v2/reports/monthly-chart' => 188,
-        'GET /v2/reports/new-player-attendance' => 189,
-        'GET /v2/reports/officer-directory' => 190,
-        'GET /v2/reports/park-attendance' => 191,
-        'GET /v2/reports/park-distance-matrix' => 192,
-        'GET /v2/reports/player-awards' => 193,
-        'GET /v2/reports/player-status-reconciliation' => 194,
-        'GET /v2/reports/population/registry' => 197,
-        'GET /v2/reports/reeve-qualified' => 198,
-        'GET /v2/reports/rosters/authorizations' => 199,
-        'GET /v2/reports/rosters/dues-paid' => 200,
-        'GET /v2/reports/state-of-amtgard/bootstrap' => 201,
-        'GET /v2/reports/top-parks' => 203,
-        'GET /v2/reports/tournaments' => 204,
-        'GET /v2/reports/unit-summary' => 205,
-        'GET /v2/reports/voting-eligible' => 206,
-        'GET /v2/search' => 207,
-        'GET /v2/search/locations' => 208,
-        'GET /v2/survey-scopes' => 210,
-        'GET /v2/surveys' => 211,
-        'GET /v2/units' => 223,
-        'GET /v2/units/activity' => 224,
-        'GET /v2/weather/archive' => 228,
-        'GET /v2/weather/freshness' => 229,
-        'GET /v2/weather/play' => 230,
-        'GET /v2/weather/severities' => 231,
-        'GET /v2/weather/summary' => 232,
-        'GET /v2/weather/upcoming-events' => 233,
+        'GET /v2/parks/nearby' => 102,
+        'GET /v2/ping' => 128,
+        'GET /v2/players' => 129,
+        'GET /v2/recap/trends' => 160,
+        'GET /v2/recap/weeks' => 161,
+        'GET /v2/recommendations' => 165,
+        'GET /v2/recommendations/count' => 166,
+        'GET /v2/recommendations/deleted' => 167,
+        'GET /v2/recommendations/export.csv' => 168,
+        'GET /v2/recommendations/peers' => 169,
+        'GET /v2/reference/attendance-classes' => 172,
+        'GET /v2/reference/class-levels' => 173,
+        'GET /v2/reference/pride-flags' => 174,
+        'GET /v2/reference/pronouns' => 175,
+        'GET /v2/reference/schedule-categories' => 176,
+        'GET /v2/reference/survey-question-types' => 177,
+        'GET /v2/reference/voting-rules' => 178,
+        'GET /v2/reports/active-kingdoms' => 179,
+        'GET /v2/reports/active-players' => 180,
+        'GET /v2/reports/attendance-summary' => 181,
+        'GET /v2/reports/awards/registry' => 183,
+        'GET /v2/reports/beltline' => 184,
+        'GET /v2/reports/class-masters' => 185,
+        'GET /v2/reports/closest-parks' => 186,
+        'GET /v2/reports/corpora-qualified' => 187,
+        'GET /v2/reports/crown-qualified' => 188,
+        'GET /v2/reports/custom-awards' => 189,
+        'GET /v2/reports/distinct-player-stats' => 190,
+        'GET /v2/reports/event-attendance' => 191,
+        'GET /v2/reports/guilds' => 192,
+        'GET /v2/reports/heraldry' => 193,
+        'GET /v2/reports/ladder-grid' => 197,
+        'GET /v2/reports/monthly-chart' => 198,
+        'GET /v2/reports/new-player-attendance' => 199,
+        'GET /v2/reports/officer-directory' => 200,
+        'GET /v2/reports/park-attendance' => 201,
+        'GET /v2/reports/park-distance-matrix' => 202,
+        'GET /v2/reports/player-awards' => 203,
+        'GET /v2/reports/player-status-reconciliation' => 204,
+        'GET /v2/reports/population/registry' => 207,
+        'GET /v2/reports/reeve-qualified' => 208,
+        'GET /v2/reports/rosters/authorizations' => 209,
+        'GET /v2/reports/rosters/dues-paid' => 210,
+        'GET /v2/reports/state-of-amtgard/bootstrap' => 211,
+        'GET /v2/reports/top-parks' => 213,
+        'GET /v2/reports/tournaments' => 214,
+        'GET /v2/reports/unit-summary' => 215,
+        'GET /v2/reports/voting-eligible' => 216,
+        'GET /v2/search' => 217,
+        'GET /v2/search/locations' => 218,
+        'GET /v2/survey-scopes' => 220,
+        'GET /v2/surveys' => 221,
+        'GET /v2/units' => 233,
+        'GET /v2/units/activity' => 234,
+        'GET /v2/weather/archive' => 238,
+        'GET /v2/weather/freshness' => 239,
+        'GET /v2/weather/play' => 240,
+        'GET /v2/weather/severities' => 241,
+        'GET /v2/weather/summary' => 242,
+        'GET /v2/weather/upcoming-events' => 243,
         'POST /v2/attendance' => 14,
         'POST /v2/attendance-links' => 16,
         'POST /v2/me/authorization-checks' => 87,
         'POST /v2/me/sessions/current/rotate' => 95,
-        'POST /v2/reports/awards/query' => 172,
-        'POST /v2/reports/population/exports' => 195,
-        'POST /v2/reports/population/query' => 196,
-        'POST /v2/sessions' => 209,
+        'POST /v2/parks' => 101,
+        'POST /v2/reports/awards/query' => 182,
+        'POST /v2/reports/population/exports' => 205,
+        'POST /v2/reports/population/query' => 206,
+        'POST /v2/sessions' => 219,
     ],
     'dynamic' => [
         'DELETE' => [
@@ -139,7 +140,23 @@ return [
                 [
                     'player_id',
                 ],
-                139,
+                149,
+            ],
+            [
+                '#^/v2/parks/(\\d+)/days/(\\d+)$#D',
+                [
+                    'park_id',
+                    'park_day_id',
+                ],
+                116,
+            ],
+            [
+                '#^/v2/parks/(\\d+)/officers/([^/]+)$#D',
+                [
+                    'park_id',
+                    'role',
+                ],
+                123,
             ],
             [
                 '#^/v2/players/(\\d+)/notes/(\\d+)$#D',
@@ -147,7 +164,7 @@ return [
                     'player_id',
                     'note_id',
                 ],
-                140,
+                150,
             ],
         ],
         'GET' => [
@@ -177,35 +194,35 @@ return [
                 [
                     'section',
                 ],
-                202,
+                212,
             ],
             [
                 '#^/v2/reports/kingdoms/(\\d+)/extended\\-park\\-averages$#D',
                 [
                     'kingdom_id',
                 ],
-                184,
+                194,
             ],
             [
                 '#^/v2/reports/kingdoms/(\\d+)/park\\-averages$#D',
                 [
                     'kingdom_id',
                 ],
-                185,
+                195,
             ],
             [
                 '#^/v2/reports/kingdoms/(\\d+)/park\\-monthly\\-averages$#D',
                 [
                     'kingdom_id',
                 ],
-                186,
+                196,
             ],
             [
                 '#^/v2/surveys/by\\-slug/([^/]+)/preview$#D',
                 [
                     'slug',
                 ],
-                212,
+                222,
             ],
             [
                 '#^/v2/attendance\\-links/by\\-token/([^/]+)/sign\\-ins/me$#D',
@@ -261,56 +278,56 @@ return [
                 [
                     'park_id',
                 ],
-                102,
+                103,
             ],
             [
                 '#^/v2/players/(\\d+)$#D',
                 [
                     'player_id',
                 ],
-                120,
+                130,
             ],
             [
                 '#^/v2/qual\\-attempts/(\\d+)$#D',
                 [
                     'qual_attempt_id',
                 ],
-                146,
+                156,
             ],
             [
                 '#^/v2/qual\\-questions/(\\d+)$#D',
                 [
                     'qual_question_id',
                 ],
-                147,
+                157,
             ],
             [
                 '#^/v2/recap/([^/]+)$#D',
                 [
                     'week_start',
                 ],
-                152,
+                162,
             ],
             [
                 '#^/v2/recommendations/(\\d+)$#D',
                 [
                     'recommendation_id',
                 ],
-                160,
+                170,
             ],
             [
                 '#^/v2/surveys/(\\d+)$#D',
                 [
                     'survey_id',
                 ],
-                213,
+                223,
             ],
             [
                 '#^/v2/units/(\\d+)$#D',
                 [
                     'unit_id',
                 ],
-                225,
+                235,
             ],
             [
                 '#^/v2/bonus\\-credit\\-categories/(\\d+)/adoptions$#D',
@@ -492,343 +509,343 @@ return [
                 [
                     'park_id',
                 ],
-                103,
+                106,
             ],
             [
                 '#^/v2/parks/(\\d+)/calendar$#D',
                 [
                     'park_id',
                 ],
-                109,
+                112,
             ],
             [
                 '#^/v2/parks/(\\d+)/day\\-type$#D',
                 [
                     'park_id',
                 ],
-                110,
+                113,
             ],
             [
                 '#^/v2/parks/(\\d+)/days$#D',
                 [
                     'park_id',
                 ],
-                111,
+                114,
             ],
             [
                 '#^/v2/parks/(\\d+)/events$#D',
                 [
                     'park_id',
                 ],
-                112,
+                118,
             ],
             [
                 '#^/v2/parks/(\\d+)/heraldry$#D',
                 [
                     'park_id',
                 ],
-                113,
+                119,
             ],
             [
                 '#^/v2/parks/(\\d+)/officers$#D',
                 [
                     'park_id',
                 ],
-                114,
+                121,
             ],
             [
                 '#^/v2/parks/(\\d+)/players$#D',
                 [
                     'park_id',
                 ],
-                115,
+                124,
             ],
             [
                 '#^/v2/parks/(\\d+)/weather$#D',
                 [
                     'park_id',
                 ],
-                116,
+                126,
             ],
             [
                 '#^/v2/players/(\\d+)/attendance$#D',
                 [
                     'player_id',
                 ],
-                121,
+                131,
             ],
             [
                 '#^/v2/players/(\\d+)/authorizations$#D',
                 [
                     'player_id',
                 ],
-                122,
+                132,
             ],
             [
                 '#^/v2/players/(\\d+)/awards$#D',
                 [
                     'player_id',
                 ],
-                123,
+                133,
             ],
             [
                 '#^/v2/players/(\\d+)/beltline$#D',
                 [
                     'player_id',
                 ],
-                126,
+                136,
             ],
             [
                 '#^/v2/players/(\\d+)/bonus\\-credits$#D',
                 [
                     'player_id',
                 ],
-                127,
+                137,
             ],
             [
                 '#^/v2/players/(\\d+)/classes$#D',
                 [
                     'player_id',
                 ],
-                128,
+                138,
             ],
             [
                 '#^/v2/players/(\\d+)/dietary\\-preferences$#D',
                 [
                     'player_id',
                 ],
-                129,
+                139,
             ],
             [
                 '#^/v2/players/(\\d+)/dues$#D',
                 [
                     'player_id',
                 ],
-                130,
+                140,
             ],
             [
                 '#^/v2/players/(\\d+)/heraldry$#D',
                 [
                     'player_id',
                 ],
-                134,
+                144,
             ],
             [
                 '#^/v2/players/(\\d+)/ladder\\-progress$#D',
                 [
                     'player_id',
                 ],
-                135,
+                145,
             ],
             [
                 '#^/v2/players/(\\d+)/milestones$#D',
                 [
                     'player_id',
                 ],
-                136,
+                146,
             ],
             [
                 '#^/v2/players/(\\d+)/notes$#D',
                 [
                     'player_id',
                 ],
-                137,
+                147,
             ],
             [
                 '#^/v2/players/(\\d+)/officer\\-roles$#D',
                 [
                     'player_id',
                 ],
-                142,
+                152,
             ],
             [
                 '#^/v2/players/(\\d+)/qual\\-attempts$#D',
                 [
                     'player_id',
                 ],
-                143,
+                153,
             ],
             [
                 '#^/v2/players/(\\d+)/qual\\-results$#D',
                 [
                     'player_id',
                 ],
-                144,
+                154,
             ],
             [
                 '#^/v2/players/(\\d+)/voting\\-eligibility$#D',
                 [
                     'player_id',
                 ],
-                145,
+                155,
             ],
             [
                 '#^/v2/qual\\-questions/(\\d+)/reports$#D',
                 [
                     'qual_question_id',
                 ],
-                148,
+                158,
             ],
             [
                 '#^/v2/qual\\-sets/(\\d+)/export\\.txt$#D',
                 [
                     'qual_set_id',
                 ],
-                149,
+                159,
             ],
             [
                 '#^/v2/recap/([^/]+)/kingdoms$#D',
                 [
                     'week_start',
                 ],
-                153,
+                163,
             ],
             [
                 '#^/v2/recommendations/(\\d+)/seconds$#D',
                 [
                     'recommendation_id',
                 ],
-                161,
+                171,
             ],
             [
                 '#^/v2/surveys/(\\d+)/activity$#D',
                 [
                     'survey_id',
                 ],
-                214,
+                224,
             ],
             [
                 '#^/v2/surveys/(\\d+)/credit$#D',
                 [
                     'survey_id',
                 ],
-                215,
+                225,
             ],
             [
                 '#^/v2/surveys/(\\d+)/definition$#D',
                 [
                     'survey_id',
                 ],
-                216,
+                226,
             ],
             [
                 '#^/v2/surveys/(\\d+)/eligibility$#D',
                 [
                     'survey_id',
                 ],
-                217,
+                227,
             ],
             [
                 '#^/v2/surveys/(\\d+)/event\\-options$#D',
                 [
                     'survey_id',
                 ],
-                218,
+                228,
             ],
             [
                 '#^/v2/surveys/(\\d+)/export\\.csv$#D',
                 [
                     'survey_id',
                 ],
-                219,
+                229,
             ],
             [
                 '#^/v2/surveys/(\\d+)/responses$#D',
                 [
                     'survey_id',
                 ],
-                220,
+                230,
             ],
             [
                 '#^/v2/surveys/(\\d+)/results$#D',
                 [
                     'survey_id',
                 ],
-                221,
+                231,
             ],
             [
                 '#^/v2/units/(\\d+)/heraldry$#D',
                 [
                     'unit_id',
                 ],
-                226,
+                236,
             ],
             [
                 '#^/v2/units/(\\d+)/members$#D',
                 [
                     'unit_id',
                 ],
-                227,
+                237,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/adjacent\\-dates$#D',
                 [
                     'park_id',
                 ],
-                104,
+                107,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/averages$#D',
                 [
                     'park_id',
                 ],
-                105,
+                108,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/dates$#D',
                 [
                     'park_id',
                 ],
-                106,
+                109,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/field\\-count$#D',
                 [
                     'park_id',
                 ],
-                107,
+                110,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/recent\\-attendees$#D',
                 [
                     'park_id',
                 ],
-                108,
+                111,
             ],
             [
                 '#^/v2/parks/(\\d+)/weather/archive$#D',
                 [
                     'park_id',
                 ],
-                117,
+                127,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/reconciliation$#D',
                 [
                     'player_id',
                 ],
-                124,
+                134,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/revoked$#D',
                 [
                     'player_id',
                 ],
-                125,
+                135,
             ],
             [
                 '#^/v2/players/(\\d+)/dues/standing$#D',
                 [
                     'player_id',
                 ],
-                132,
+                142,
             ],
             [
                 '#^/v2/surveys/(\\d+)/results/kingdoms$#D',
                 [
                     'survey_id',
                 ],
-                222,
+                232,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)$#D',
@@ -844,7 +861,7 @@ return [
                     'week_start',
                     'kingdom_id',
                 ],
-                154,
+                164,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)/attendance$#D',
@@ -967,12 +984,27 @@ return [
                 22,
             ],
             [
+                '#^/v2/parks/(\\d+)$#D',
+                [
+                    'park_id',
+                ],
+                104,
+            ],
+            [
+                '#^/v2/parks/(\\d+)/days/(\\d+)$#D',
+                [
+                    'park_id',
+                    'park_day_id',
+                ],
+                117,
+            ],
+            [
                 '#^/v2/players/(\\d+)/notes/(\\d+)$#D',
                 [
                     'player_id',
                     'note_id',
                 ],
-                141,
+                151,
             ],
         ],
         'POST' => [
@@ -984,28 +1016,64 @@ return [
                 18,
             ],
             [
+                '#^/v2/parks/(\\d+)/days$#D',
+                [
+                    'park_id',
+                ],
+                115,
+            ],
+            [
+                '#^/v2/parks/(\\d+)/merges$#D',
+                [
+                    'park_id',
+                ],
+                120,
+            ],
+            [
+                '#^/v2/parks/(\\d+)/transfers$#D',
+                [
+                    'park_id',
+                ],
+                125,
+            ],
+            [
                 '#^/v2/players/(\\d+)/dues$#D',
                 [
                     'player_id',
                 ],
-                131,
+                141,
             ],
             [
                 '#^/v2/players/(\\d+)/notes$#D',
                 [
                     'player_id',
                 ],
-                138,
+                148,
             ],
         ],
         'PUT' => [
+            [
+                '#^/v2/parks/(\\d+)/active$#D',
+                [
+                    'park_id',
+                ],
+                105,
+            ],
+            [
+                '#^/v2/parks/(\\d+)/officers/([^/]+)$#D',
+                [
+                    'park_id',
+                    'role',
+                ],
+                122,
+            ],
             [
                 '#^/v2/players/(\\d+)/dues/(\\d+)/revocation$#D',
                 [
                     'player_id',
                     'dues_id',
                 ],
-                133,
+                143,
             ],
         ],
     ],
@@ -6558,6 +6626,83 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'createPark',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\ParksWriteResource',
+                'create',
+            ],
+            'scope' => 'admin:write',
+            'policy' => [
+                'name' => 'admin',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'required',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'name' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '[^ \\t\\r\\n]',
+                        'minLength' => 1,
+                        'maxLength' => 96,
+                    ],
+                    'abbreviation' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '^[A-Za-z0-9]{1,3}$',
+                        'minLength' => 1,
+                        'maxLength' => 3,
+                    ],
+                    'park_title_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                    'name',
+                    'abbreviation',
+                    'park_title_id',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Park',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'listParksNearby',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\ParksNearbyResource',
@@ -6682,6 +6827,197 @@ return [
             'replaces' => [
                 'Park/GetParkShortInfo',
                 'Park/GetParkDetails',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'updatePark',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\ParksWriteResource',
+                'update',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'name' => 'park',
+                'id' => 'path.park_id',
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'name' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '[^ \\t\\r\\n]',
+                        'minLength' => 1,
+                        'maxLength' => 96,
+                    ],
+                    'abbreviation' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '^[A-Za-z0-9]{1,3}$',
+                        'minLength' => 1,
+                        'maxLength' => 3,
+                    ],
+                    'park_title_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'website_url' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'uri',
+                        'maxLength' => 255,
+                    ],
+                    'address' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 255,
+                    ],
+                    'city' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 50,
+                    ],
+                    'province' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 35,
+                    ],
+                    'postal_code' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 10,
+                    ],
+                    'map_url' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'uri',
+                        'maxLength' => 2000,
+                    ],
+                    'directions' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 10000,
+                    ],
+                    'description' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 10000,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Park',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Park/SetParkDetails',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setParkActive',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\ParksWriteResource',
+                'setActive',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'name' => 'kingdom',
+                'id' => [
+                    'fact' => 'park',
+                    'id' => 'path.park_id',
+                    'field' => 'kingdom_id',
+                ],
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'active' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                ],
+                'required' => [
+                    'active',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Park',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Park/RetirePark',
+                'Park/RestorePark',
             ],
             'deprecated' => false,
             'sunset' => null,
@@ -7182,6 +7518,416 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'createParkDay',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\ParksDaysWriteResource',
+                'create',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'name' => 'park',
+                'id' => 'path.park_id',
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'recurrence' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'weekly',
+                            'monthly',
+                            'week_of_month',
+                            'every_x_weeks',
+                        ],
+                    ],
+                    'week_day' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'enum' => [
+                            'monday',
+                            'tuesday',
+                            'wednesday',
+                            'thursday',
+                            'friday',
+                            'saturday',
+                            'sunday',
+                            null,
+                        ],
+                    ],
+                    'week_of_month' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'minimum' => 1,
+                        'maximum' => 5,
+                    ],
+                    'month_day' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'minimum' => 1,
+                        'maximum' => 31,
+                    ],
+                    'week_interval' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'minimum' => 1,
+                        'maximum' => 52,
+                    ],
+                    'start_date' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'date',
+                    ],
+                    'time' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '^([01][0-9]|2[0-3]):[0-5][0-9]$',
+                    ],
+                    'purpose' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'park_day',
+                            'fighter_practice',
+                            'arts_day',
+                            'other',
+                        ],
+                    ],
+                    'description' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 200,
+                    ],
+                    'online' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'alternate_location' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'address' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 255,
+                    ],
+                    'city' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 50,
+                    ],
+                    'province' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 35,
+                    ],
+                    'postal_code' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 10,
+                    ],
+                    'map_url' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'uri',
+                        'maxLength' => 2000,
+                    ],
+                    'location_url' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'uri',
+                        'maxLength' => 255,
+                    ],
+                ],
+                'required' => [
+                    'recurrence',
+                    'time',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'ParkDay',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Park/AddParkDay',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteParkDay',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\ParksDaysWriteResource',
+                'delete',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'name' => 'park',
+                'id' => [
+                    'fact' => 'park_day',
+                    'id' => 'path.park_day_id',
+                    'field' => 'park_id',
+                    'parent' => 'path.park_id',
+                ],
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'park_day_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                    'park_day_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Park/RemoveParkDay',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'updateParkDay',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\ParksDaysWriteResource',
+                'update',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'name' => 'park',
+                'id' => [
+                    'fact' => 'park_day',
+                    'id' => 'path.park_day_id',
+                    'field' => 'park_id',
+                    'parent' => 'path.park_id',
+                ],
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'park_day_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                    'park_day_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'recurrence' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'weekly',
+                            'monthly',
+                            'week_of_month',
+                            'every_x_weeks',
+                        ],
+                    ],
+                    'week_day' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'enum' => [
+                            'monday',
+                            'tuesday',
+                            'wednesday',
+                            'thursday',
+                            'friday',
+                            'saturday',
+                            'sunday',
+                            null,
+                        ],
+                    ],
+                    'week_of_month' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'minimum' => 1,
+                        'maximum' => 5,
+                    ],
+                    'month_day' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'minimum' => 1,
+                        'maximum' => 31,
+                    ],
+                    'week_interval' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'minimum' => 1,
+                        'maximum' => 52,
+                    ],
+                    'start_date' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'date',
+                    ],
+                    'time' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '^([01][0-9]|2[0-3]):[0-5][0-9]$',
+                    ],
+                    'purpose' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'park_day',
+                            'fighter_practice',
+                            'arts_day',
+                            'other',
+                        ],
+                    ],
+                    'description' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 200,
+                    ],
+                    'online' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'alternate_location' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'address' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 255,
+                    ],
+                    'city' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 50,
+                    ],
+                    'province' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 35,
+                    ],
+                    'postal_code' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 10,
+                    ],
+                    'map_url' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'uri',
+                        'maxLength' => 2000,
+                    ],
+                    'location_url' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'uri',
+                        'maxLength' => 255,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'ParkDay',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Park/EditParkDay',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'listParkEvents',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\EventsResource',
@@ -7301,6 +8047,72 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'createParkMerge',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\ParksAdminWriteResource',
+                'merge',
+            ],
+            'scope' => 'admin:write',
+            'policy' => [
+                'name' => 'admin',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'required',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'into_park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'into_park_id',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'ParkMerge',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Park/MergeParks',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'listParkOfficers',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\ParksResource',
@@ -7344,6 +8156,148 @@ return [
             ],
             'replaces' => [
                 'Park/GetOfficers',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setParkOfficer',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\ParksOfficersWriteResource',
+                'set',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'name' => 'park',
+                'id' => 'path.park_id',
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'role' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'monarch',
+                            'regent',
+                            'prime_minister',
+                            'champion',
+                            'gmr',
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                    'role',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Officer',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Park/SetOfficer',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'vacateParkOfficer',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\ParksOfficersWriteResource',
+                'vacate',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'name' => 'park',
+                'id' => 'path.park_id',
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'role' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'monarch',
+                            'regent',
+                            'prime_minister',
+                            'champion',
+                            'gmr',
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                    'role',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Park/VacateOfficer',
             ],
             'deprecated' => false,
             'sunset' => null,
@@ -7421,6 +8375,79 @@ return [
             'deprecated' => false,
             'sunset' => null,
             'person_level' => true,
+        ],
+        [
+            'id' => 'createParkTransfer',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\ParksAdminWriteResource',
+                'transfer',
+            ],
+            'scope' => 'admin:write',
+            'policy' => [
+                'name' => 'admin',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'abbreviation' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '^[A-Za-z0-9]{1,3}$',
+                        'minLength' => 1,
+                        'maxLength' => 3,
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Park',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Park/TransferPark',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
         ],
         [
             'id' => 'getParkWeather',

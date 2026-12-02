@@ -7327,6 +7327,85 @@
                 "x-ork-replaces": [
                     "Search/Park"
                 ]
+            },
+            "post": {
+                "tags": [
+                    "Parks"
+                ],
+                "summary": "Create a park",
+                "description": "Creates a park in a kingdom, with its five officer seats (vacant) and the kingdom's standard events, and returns it. Only ORK administrators may create parks (as on the website, where kingdom officers cannot): the key must be a secret key that holds `admin:write` and the caller an ORK admin. The kingdom must exist, the park title must belong to it and the abbreviation must be unused in the kingdom. A name that a park of the same kingdom already uses is 409 `park_name_taken`; a name used in another kingdom gets a short suffix (website behaviour), so read the name from the response. An `Idempotency-Key` is required, so a retry never creates a second park. The meeting place, website and heraldry are set afterwards.\n\nAccess: scope `admin:write`; policy an ORK admin; cost 1; `Idempotency-Key` required.",
+                "operationId": "createPark",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ParkInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The park was created.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the new park.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Idempotent-Replayed": {
+                                "description": "The string `true`, present only when this response is a replay of an earlier request with the same Idempotency-Key.",
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true"
+                                    ]
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ParkEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "admin:write",
+                "x-ork-policy": {
+                    "name": "admin"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "required"
             }
         },
         "/v2/parks/nearby": {
@@ -7497,6 +7576,145 @@
                 "x-ork-replaces": [
                     "Park/GetParkShortInfo",
                     "Park/GetParkDetails"
+                ]
+            },
+            "patch": {
+                "tags": [
+                    "Parks"
+                ],
+                "summary": "Change a park's details",
+                "description": "Changes the properties sent and leaves the others as they are (`null` clears a nullable one); returns the park. Park officers with edit authority may change the website, meeting place, directions and description; changing the name, abbreviation or park title needs edit authority over the park's kingdom, and a caller without it gets 403 naming the field (the website silently ignores such a change). A changed address is looked up on the map, which sets the coordinates. A park is moved to another kingdom with `POST /parks/{park_id}/transfers`, retired with `PUT /parks/{park_id}/active`, and its heraldry is a separate upload.\n\nAccess: scope `org:write`; policy edit authority over the park (id `path.park_id`); cost 1.",
+                "operationId": "updatePark",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ParkId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ParkPatch"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The changed park.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ParkEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "org:write",
+                "x-ork-policy": {
+                    "name": "park",
+                    "id": "path.park_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Park/SetParkDetails"
+                ]
+            }
+        },
+        "/v2/parks/{park_id}/active": {
+            "put": {
+                "tags": [
+                    "Parks"
+                ],
+                "summary": "Retire or restore a park",
+                "description": "Sets whether the park is active and returns it: `active: false` retires it, `active: true` restores it. A retired park stays readable and keeps its players, days and history. Needs edit authority over the park's kingdom; a caller without it gets 404, because the kingdom is derived from the park. Repeating the call is harmless.\n\nAccess: scope `org:write`; policy edit authority over the kingdom (id park.kingdom_id of `path.park_id`); cost 1.",
+                "operationId": "setParkActive",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ParkId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ParkActiveInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The park, with its new state.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ParkEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "org:write",
+                "x-ork-policy": {
+                    "name": "kingdom",
+                    "id": {
+                        "fact": "park",
+                        "id": "path.park_id",
+                        "field": "kingdom_id"
+                    },
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Park/RetirePark",
+                    "Park/RestorePark"
                 ]
             }
         },
@@ -8048,6 +8266,216 @@
                 "x-ork-replaces": [
                     "Park/GetParkDays"
                 ]
+            },
+            "post": {
+                "tags": [
+                    "Parks"
+                ],
+                "summary": "Add a recurring park day",
+                "description": "Adds a recurring meeting day to the park and returns it. The recurrence decides which properties are required: weekly needs `week_day`, week-of-month needs `week_of_month` and `week_day`, monthly needs `month_day`, every-x-weeks needs `week_interval` and `start_date`; properties the recurrence does not use are cleared. The time is the park's wall-clock `HH:MM`. A day that meets at the park uses the park's own address; an alternate location is looked up on the map. A park may not have two days with the same weekday, month day, purpose and description (409). Needs edit authority over the park.\n\nAccess: scope `org:write`; policy edit authority over the park (id `path.park_id`); cost 1.",
+                "operationId": "createParkDay",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ParkId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ParkDayInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The day was added.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the new park day.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ParkDayEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "org:write",
+                "x-ork-policy": {
+                    "name": "park",
+                    "id": "path.park_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Park/AddParkDay"
+                ]
+            }
+        },
+        "/v2/parks/{park_id}/days/{park_day_id}": {
+            "delete": {
+                "tags": [
+                    "Parks"
+                ],
+                "summary": "Remove a recurring park day",
+                "description": "Removes one recurring day from the park; the removal is recorded in the ORK audit trail. A day that does not belong to this park is 404. Needs edit authority over the park.\n\nAccess: scope `org:write`; policy edit authority over the park (id park_day.park_id of `path.park_day_id`, which must match `path.park_id`); cost 1.",
+                "operationId": "deleteParkDay",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ParkId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/ParkDayId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The day was removed."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "org:write",
+                "x-ork-policy": {
+                    "name": "park",
+                    "id": {
+                        "fact": "park_day",
+                        "id": "path.park_day_id",
+                        "field": "park_id",
+                        "parent": "path.park_id"
+                    },
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Park/RemoveParkDay"
+                ]
+            },
+            "patch": {
+                "tags": [
+                    "Parks"
+                ],
+                "summary": "Change a recurring park day",
+                "description": "Changes the properties sent and leaves the others as they are (`null` clears a nullable one); returns the day. The day as changed must still be valid for its recurrence: changing the recurrence needs the properties the new rule uses. Without `If-Match` the change is read, merged and written in one request, so two simultaneous changes to the same day can overwrite each other. A day that does not belong to this park is 404; two days of a park may not share weekday, month day, purpose and description (409). Needs edit authority over the park.\n\nAccess: scope `org:write`; policy edit authority over the park (id park_day.park_id of `path.park_day_id`, which must match `path.park_id`); cost 1.",
+                "operationId": "updateParkDay",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ParkId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/ParkDayId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ParkDayPatch"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The changed day.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ParkDayEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "org:write",
+                "x-ork-policy": {
+                    "name": "park",
+                    "id": {
+                        "fact": "park_day",
+                        "id": "path.park_day_id",
+                        "field": "park_id",
+                        "parent": "path.park_id"
+                    },
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Park/EditParkDay"
+                ]
             }
         },
         "/v2/parks/{park_id}/events": {
@@ -8178,6 +8606,79 @@
                 ]
             }
         },
+        "/v2/parks/{park_id}/merges": {
+            "post": {
+                "tags": [
+                    "Parks"
+                ],
+                "summary": "Merge a park into another park",
+                "description": "Moves every player of the park in the path to the destination park (and its kingdom), removes the merged park's officers and grants, and returns the outcome. The merged park itself stays, empty; retire it with `PUT /parks/{park_id}/active`. The domain records what it removes in the audit log. Only ORK administrators may merge parks: the key must be a secret key that holds `admin:write`. An `Idempotency-Key` is required, so a retry never merges twice. The merge is not undone by anything except a restore from the audit snapshot.\n\nAccess: scope `admin:write`; policy an ORK admin; cost 1; `Idempotency-Key` required.",
+                "operationId": "createParkMerge",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ParkId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ParkMergeInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The parks were merged.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ParkMergeEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "admin:write",
+                "x-ork-policy": {
+                    "name": "admin"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "required",
+                "x-ork-replaces": [
+                    "Park/MergeParks"
+                ]
+            }
+        },
         "/v2/parks/{park_id}/officers": {
             "get": {
                 "tags": [
@@ -8229,6 +8730,129 @@
                     "Park/GetOfficers"
                 ],
                 "x-ork-actor-adds": "the officers' real given names and surnames when the caller holds officer authority over them"
+            }
+        },
+        "/v2/parks/{park_id}/officers/{role}": {
+            "put": {
+                "tags": [
+                    "Parks"
+                ],
+                "summary": "Seat a park officer",
+                "description": "Makes the player the holder of the office (monarch, regent, prime minister, champion or GMR) and returns the officer. For monarch, regent and prime minister the office's `create` grant moves to the new holder. Needs `create` authority over the park, which is stricter than the website. The player must exist, must not be a Legend and must belong to the park's kingdom (or its parent kingdom or one of its principalities); a park whose office seat is missing answers 409.\n\nAccess: scope `org:write`; policy create authority over the park (id `path.park_id`); cost 1.",
+                "operationId": "setParkOfficer",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ParkId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Role"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ParkOfficerInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The officer now holding the office.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OfficerEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "org:write",
+                "x-ork-policy": {
+                    "name": "park",
+                    "id": "path.park_id",
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Park/SetOfficer"
+                ]
+            },
+            "delete": {
+                "tags": [
+                    "Parks"
+                ],
+                "summary": "Vacate a park office",
+                "description": "Empties the office (monarch, regent, prime minister, champion or GMR). For monarch, regent and prime minister the seat's `create` grant is released with it. Vacating an office that is already empty succeeds. Needs `create` authority over the park, which is stricter than the website.\n\nAccess: scope `org:write`; policy create authority over the park (id `path.park_id`); cost 1.",
+                "operationId": "vacateParkOfficer",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ParkId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Role"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The office is vacant."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "org:write",
+                "x-ork-policy": {
+                    "name": "park",
+                    "id": "path.park_id",
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Park/VacateOfficer"
+                ]
             }
         },
         "/v2/parks/{park_id}/players": {
@@ -8327,6 +8951,75 @@
                 "x-ork-person-level": true,
                 "x-ork-replaces": [
                     "Report/GetPlayerRoster"
+                ]
+            }
+        },
+        "/v2/parks/{park_id}/transfers": {
+            "post": {
+                "tags": [
+                    "Parks"
+                ],
+                "summary": "Move a park to another kingdom",
+                "description": "Moves the park, its players and its officer seats to the destination kingdom and returns the park. The abbreviation may change at the same time; it (or the current one, when none is sent) must be unused in the destination kingdom, and the destination must not already have a park of the same name. The park keeps its current park title, which belongs to the old kingdom: set one of the new kingdom's titles afterwards with `PATCH /parks/{park_id}`. Only ORK administrators may move a park: the key must be a secret key that holds `admin:write`. The move is not wrapped in a transaction.\n\nAccess: scope `admin:write`; policy an ORK admin; cost 1.",
+                "operationId": "createParkTransfer",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ParkId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ParkTransferInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The park, in its new kingdom.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ParkEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "admin:write",
+                "x-ork-policy": {
+                    "name": "admin"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Park/TransferPark"
                 ]
             }
         },
@@ -30191,6 +30884,37 @@
                     }
                 }
             },
+            "OfficerEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `Officer`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/Officer"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
             "OfficerListEnvelope": {
                 "type": "object",
                 "description": "Envelope of a list of `Officer`.",
@@ -30435,6 +31159,23 @@
                     }
                 },
                 "type": "object"
+            },
+            "ParkActiveInput": {
+                "description": "Whether the park is active.",
+                "required": [
+                    "active"
+                ],
+                "properties": {
+                    "active": {
+                        "description": "False retires the park; true restores a retired park.",
+                        "type": "boolean"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "active": false
+                },
+                "additionalProperties": false
             },
             "ParkAverages": {
                 "description": "A park's average attendance over the recent past.",
@@ -30715,6 +31456,215 @@
                 },
                 "type": "object"
             },
+            "ParkDayEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `ParkDay`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/ParkDay"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "ParkDayInput": {
+                "description": "A new recurring park day.",
+                "required": [
+                    "recurrence",
+                    "time"
+                ],
+                "properties": {
+                    "recurrence": {
+                        "description": "How the day repeats. Weekly and week-of-month days need `week_day`; week-of-month also `week_of_month`; monthly needs `month_day`; every-x-weeks needs `week_interval` and `start_date` (its weekday is the start date's). Properties the recurrence does not use are cleared.",
+                        "type": "string",
+                        "enum": [
+                            "weekly",
+                            "monthly",
+                            "week_of_month",
+                            "every_x_weeks"
+                        ],
+                        "example": "weekly"
+                    },
+                    "week_day": {
+                        "description": "Day of the week for weekly and week-of-month days.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "enum": [
+                            "monday",
+                            "tuesday",
+                            "wednesday",
+                            "thursday",
+                            "friday",
+                            "saturday",
+                            "sunday",
+                            null
+                        ],
+                        "example": "saturday"
+                    },
+                    "week_of_month": {
+                        "description": "Which week of the month (1 to 5) for a week-of-month day.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "maximum": 5,
+                        "minimum": 1,
+                        "example": 2
+                    },
+                    "month_day": {
+                        "description": "Day of the month (1 to 31) for a monthly day.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "maximum": 31,
+                        "minimum": 1,
+                        "example": 15
+                    },
+                    "week_interval": {
+                        "description": "Weeks between meetings for an every-x-weeks day.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "maximum": 52,
+                        "minimum": 1,
+                        "example": 2
+                    },
+                    "start_date": {
+                        "description": "First date of an every-x-weeks cycle.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-01-03"
+                    },
+                    "time": {
+                        "description": "Wall-clock start time at the park, 24-hour HH:MM, never converted to another time zone.",
+                        "type": "string",
+                        "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                        "example": "13:00"
+                    },
+                    "purpose": {
+                        "description": "What the day is for. Defaults to `other` when a day is created.",
+                        "type": "string",
+                        "enum": [
+                            "park_day",
+                            "fighter_practice",
+                            "arts_day",
+                            "other"
+                        ],
+                        "example": "park_day"
+                    },
+                    "description": {
+                        "description": "Free text about this day, or null for none. With the weekday, month day and purpose it must be unique within the park.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 200,
+                        "example": "Bring a lawn chair."
+                    },
+                    "online": {
+                        "description": "True for an online day: it has no physical location and the address fields are cleared.",
+                        "type": "boolean",
+                        "example": false
+                    },
+                    "alternate_location": {
+                        "description": "True when the day meets somewhere other than the park's usual place; the address fields then apply and need an address or a city. False for an online day.",
+                        "type": "boolean",
+                        "example": false
+                    },
+                    "address": {
+                        "description": "Street address of the alternate location. A new alternate address is looked up on the map, which sets the coordinates.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255,
+                        "example": "500 Elm Avenue"
+                    },
+                    "city": {
+                        "description": "City of the alternate location.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 50,
+                        "example": "Springfield"
+                    },
+                    "province": {
+                        "description": "State or province of the alternate location.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 35,
+                        "example": "IL"
+                    },
+                    "postal_code": {
+                        "description": "Postal code of the alternate location.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 10,
+                        "example": "62701"
+                    },
+                    "map_url": {
+                        "description": "Map link for the alternate location.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uri",
+                        "maxLength": 2000,
+                        "example": "https://maps.example.org/elm"
+                    },
+                    "location_url": {
+                        "description": "Link with more about the location (an online meeting, for example).",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uri",
+                        "maxLength": 255,
+                        "example": "https://meet.example.org/dragonspire"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "recurrence": "weekly",
+                    "week_day": "saturday",
+                    "time": "13:00",
+                    "purpose": "park_day",
+                    "description": "Bring a lawn chair."
+                },
+                "additionalProperties": false
+            },
             "ParkDayListEnvelope": {
                 "type": "object",
                 "description": "Envelope of a list of `ParkDay`.",
@@ -30778,6 +31728,177 @@
                         }
                     }
                 }
+            },
+            "ParkDayPatch": {
+                "description": "Changes to a park day; absent properties are left unchanged.",
+                "properties": {
+                    "recurrence": {
+                        "description": "How the day repeats. Weekly and week-of-month days need `week_day`; week-of-month also `week_of_month`; monthly needs `month_day`; every-x-weeks needs `week_interval` and `start_date` (its weekday is the start date's). Properties the recurrence does not use are cleared.",
+                        "type": "string",
+                        "enum": [
+                            "weekly",
+                            "monthly",
+                            "week_of_month",
+                            "every_x_weeks"
+                        ],
+                        "example": "weekly"
+                    },
+                    "week_day": {
+                        "description": "Day of the week for weekly and week-of-month days.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "enum": [
+                            "monday",
+                            "tuesday",
+                            "wednesday",
+                            "thursday",
+                            "friday",
+                            "saturday",
+                            "sunday",
+                            null
+                        ],
+                        "example": "saturday"
+                    },
+                    "week_of_month": {
+                        "description": "Which week of the month (1 to 5) for a week-of-month day.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "maximum": 5,
+                        "minimum": 1,
+                        "example": 2
+                    },
+                    "month_day": {
+                        "description": "Day of the month (1 to 31) for a monthly day.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "maximum": 31,
+                        "minimum": 1,
+                        "example": 15
+                    },
+                    "week_interval": {
+                        "description": "Weeks between meetings for an every-x-weeks day.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "maximum": 52,
+                        "minimum": 1,
+                        "example": 2
+                    },
+                    "start_date": {
+                        "description": "First date of an every-x-weeks cycle.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-01-03"
+                    },
+                    "time": {
+                        "description": "Wall-clock start time at the park, 24-hour HH:MM, never converted to another time zone.",
+                        "type": "string",
+                        "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                        "example": "13:00"
+                    },
+                    "purpose": {
+                        "description": "What the day is for. Defaults to `other` when a day is created.",
+                        "type": "string",
+                        "enum": [
+                            "park_day",
+                            "fighter_practice",
+                            "arts_day",
+                            "other"
+                        ],
+                        "example": "park_day"
+                    },
+                    "description": {
+                        "description": "Free text about this day, or null for none. With the weekday, month day and purpose it must be unique within the park.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 200,
+                        "example": "Bring a lawn chair."
+                    },
+                    "online": {
+                        "description": "True for an online day: it has no physical location and the address fields are cleared.",
+                        "type": "boolean",
+                        "example": false
+                    },
+                    "alternate_location": {
+                        "description": "True when the day meets somewhere other than the park's usual place; the address fields then apply and need an address or a city. False for an online day.",
+                        "type": "boolean",
+                        "example": false
+                    },
+                    "address": {
+                        "description": "Street address of the alternate location. A new alternate address is looked up on the map, which sets the coordinates.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255,
+                        "example": "500 Elm Avenue"
+                    },
+                    "city": {
+                        "description": "City of the alternate location.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 50,
+                        "example": "Springfield"
+                    },
+                    "province": {
+                        "description": "State or province of the alternate location.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 35,
+                        "example": "IL"
+                    },
+                    "postal_code": {
+                        "description": "Postal code of the alternate location.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 10,
+                        "example": "62701"
+                    },
+                    "map_url": {
+                        "description": "Map link for the alternate location.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uri",
+                        "maxLength": 2000,
+                        "example": "https://maps.example.org/elm"
+                    },
+                    "location_url": {
+                        "description": "Link with more about the location (an online meeting, for example).",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uri",
+                        "maxLength": 255,
+                        "example": "https://meet.example.org/dragonspire"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "time": "14:00",
+                    "description": null
+                },
+                "additionalProperties": false
             },
             "ParkDayType": {
                 "description": "Which kinds of park day fall on a date for a park.",
@@ -30908,6 +32029,53 @@
                         }
                     }
                 }
+            },
+            "ParkInput": {
+                "description": "A new park.",
+                "required": [
+                    "kingdom_id",
+                    "name",
+                    "abbreviation",
+                    "park_title_id"
+                ],
+                "properties": {
+                    "kingdom_id": {
+                        "description": "Kingdom the park belongs to. The kingdom must exist.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1
+                    },
+                    "name": {
+                        "description": "Park name, 1 to 96 non-blank characters. A name a park of the kingdom already uses is 409; one used in another kingdom gets a short suffix, as on the website: read the name from the response.",
+                        "type": "string",
+                        "maxLength": 96,
+                        "minLength": 1,
+                        "pattern": "[^ \\t\\r\\n]"
+                    },
+                    "abbreviation": {
+                        "description": "Park abbreviation: 1 to 3 letters or digits, stored in capitals. It must be unused in the kingdom.",
+                        "type": "string",
+                        "maxLength": 3,
+                        "minLength": 1,
+                        "pattern": "^[A-Za-z0-9]{1,3}$"
+                    },
+                    "park_title_id": {
+                        "description": "The park title (Outpost, Shire, Barony, ...), from the kingdom's park titles. It must belong to the kingdom given.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "kingdom_id": 3,
+                    "name": "Dragonspire",
+                    "abbreviation": "DS",
+                    "park_title_id": 41
+                },
+                "additionalProperties": false
             },
             "ParkMapLocation": {
                 "description": "The place of an active park on the map.",
@@ -31077,6 +32245,96 @@
                         }
                     }
                 }
+            },
+            "ParkMerge": {
+                "description": "The outcome of merging one park into another.",
+                "required": [
+                    "from_park_id",
+                    "into_park_id",
+                    "into_kingdom_id",
+                    "players_moved"
+                ],
+                "properties": {
+                    "from_park_id": {
+                        "description": "The park that was merged away; it stays, with no players, officers or grants.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "into_park_id": {
+                        "description": "The park that took over its players.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 8,
+                        "x-ork-visibility": "public"
+                    },
+                    "into_kingdom_id": {
+                        "description": "The kingdom of the destination park, which the moved players now belong to.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "players_moved": {
+                        "description": "How many players had the merged park as their home park when the merge began.",
+                        "type": "integer",
+                        "example": 42,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "ParkMergeEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `ParkMerge`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/ParkMerge"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "ParkMergeInput": {
+                "description": "The park that takes over the players of the park in the path.",
+                "required": [
+                    "into_park_id"
+                ],
+                "properties": {
+                    "into_park_id": {
+                        "description": "The destination park. It must exist and differ from the park in the path.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "into_park_id": 8
+                },
+                "additionalProperties": false
             },
             "ParkNearbyDay": {
                 "description": "One upcoming meeting of a park near a point: a recurring park day expanded onto a date.",
@@ -31263,6 +32521,133 @@
                     }
                 }
             },
+            "ParkOfficerInput": {
+                "description": "The player who takes the office.",
+                "required": [
+                    "player_id"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "The new holder. The player must exist, must not be a Legend and must belong to the park's kingdom (or its parent or principality).",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "player_id": 12
+                },
+                "additionalProperties": false
+            },
+            "ParkPatch": {
+                "description": "Changes to a park; absent properties are left unchanged. Name, abbreviation and title are kingdom-officer fields.",
+                "properties": {
+                    "name": {
+                        "description": "Park name. Kingdom officers only. It must not be used by another park.",
+                        "type": "string",
+                        "maxLength": 96,
+                        "minLength": 1,
+                        "pattern": "[^ \\t\\r\\n]",
+                        "example": "Dragonspire"
+                    },
+                    "abbreviation": {
+                        "description": "Park abbreviation: 1 to 3 letters or digits, stored in capitals. Kingdom officers only. It must be unused in the kingdom.",
+                        "type": "string",
+                        "maxLength": 3,
+                        "minLength": 1,
+                        "pattern": "^[A-Za-z0-9]{1,3}$",
+                        "example": "DS"
+                    },
+                    "park_title_id": {
+                        "description": "The park title, from the park's kingdom. Kingdom officers only.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 41
+                    },
+                    "website_url": {
+                        "description": "The park's own website, or null to clear it.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uri",
+                        "maxLength": 255
+                    },
+                    "address": {
+                        "description": "Meeting place street address, or null to clear it. A changed address is looked up on the map, which sets the coordinates.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255,
+                        "example": "12 Oak Street"
+                    },
+                    "city": {
+                        "description": "Meeting place city, or null to clear it.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 50,
+                        "example": "Springfield"
+                    },
+                    "province": {
+                        "description": "Meeting place state or province, or null to clear it.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 35,
+                        "example": "IL"
+                    },
+                    "postal_code": {
+                        "description": "Meeting place postal code, or null to clear it.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 10,
+                        "example": "62701"
+                    },
+                    "map_url": {
+                        "description": "Link to a map of the meeting place, or null to clear it.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uri",
+                        "maxLength": 2000,
+                        "example": "https://maps.example.org/dragonspire"
+                    },
+                    "directions": {
+                        "description": "Directions to the meeting place as plain text, or null to clear them.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 10000
+                    },
+                    "description": {
+                        "description": "About the park as plain text, or null to clear it.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 10000,
+                        "example": "A friendly chapter that meets weekly."
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "website_url": "https://dragonspire.example.org",
+                    "directions": "Enter by the north gate."
+                },
+                "additionalProperties": false
+            },
             "ParkSummary": {
                 "description": "A park as another item embeds or lists it.",
                 "required": [
@@ -31387,6 +32772,34 @@
                         }
                     }
                 }
+            },
+            "ParkTransferInput": {
+                "description": "The kingdom that takes the park over, and optionally its new abbreviation there.",
+                "required": [
+                    "kingdom_id"
+                ],
+                "properties": {
+                    "kingdom_id": {
+                        "description": "The destination kingdom. It must exist and differ from the park's current kingdom.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1
+                    },
+                    "abbreviation": {
+                        "description": "The park's abbreviation in the destination kingdom: 1 to 3 letters or digits. Omit it to keep the current one, which must then be unused there.",
+                        "type": "string",
+                        "maxLength": 3,
+                        "minLength": 1,
+                        "pattern": "^[A-Za-z0-9]{1,3}$"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "kingdom_id": 5,
+                    "abbreviation": "DS"
+                },
+                "additionalProperties": false
             },
             "Ping": {
                 "description": "Liveness answer. It touches no database, so it says only that the API process is up.",
