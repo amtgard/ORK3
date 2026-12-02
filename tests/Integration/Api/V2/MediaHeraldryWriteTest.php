@@ -113,21 +113,29 @@ final class MediaHeraldryWriteTest extends W14MediaTestCase
         $this->assertSame([], $this->w->files('heraldry', 'unit', $id));
     }
 
-    public function testAnImageThatShrinksOverTheCapOnlyAfterReencodingIsRefused(): void
+    /** A noisy JPEG saved at a low quality: well under the input cap, but the server's re-encode is larger than the cap. */
+    private static function noisyLowQualityJpeg(int $side, int $quality): string
     {
-        // noise does not compress: a large noisy image is over 348,000 bytes whether or not its upload was under the cap
-        $im = imagecreatetruecolor(420, 420);
-        for ($y = 0; $y < 420; $y++) {
-            for ($x = 0; $x < 420; $x++) {
+        $im = imagecreatetruecolor($side, $side);
+        for ($y = 0; $y < $side; $y++) {
+            for ($x = 0; $x < $side; $x++) {
                 imagesetpixel($im, $x, $y, imagecolorallocate($im, random_int(0, 255), random_int(0, 255), random_int(0, 255)));
             }
         }
         ob_start();
-        imagepng($im, null, 9);
-        $png = (string) ob_get_clean();
-        $this->assertGreaterThan(348000, strlen($png));
-        $this->assertProblem($this->put('event', $this->w->event, $png, $this->w->eventEdit), 413, 'payload_too_large');
+        imagejpeg($im, null, $quality);
+        return (string) ob_get_clean();
+    }
+
+    public function testTheCapAppliesToTheReencodedOutputNotOnlyTheUpload(): void
+    {
+        $jpeg = self::noisyLowQualityJpeg(1100, 10);
+        $this->assertLessThan(348000, strlen($jpeg), 'the upload itself is under the cap');
+        $r = $this->put('event', $this->w->event, $jpeg, $this->w->eventEdit, [], 'image/jpeg');
+        $this->assertProblem($r, 413, 'payload_too_large');
+        $this->assertStringContainsString('too large after re-encoding', (string) $this->json($r)['detail']);
         $this->assertSame([], $this->w->files('heraldry', 'event', $this->w->event));
+        $this->assertSame(0, (int) $this->w->column('event', $this->w->event, 'has_heraldry'));
     }
 
     public function testAPolyglotKeepsNoPayloadAndExifIsDropped(): void
