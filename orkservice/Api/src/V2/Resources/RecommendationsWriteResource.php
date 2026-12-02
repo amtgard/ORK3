@@ -142,7 +142,7 @@ final class RecommendationsWriteResource extends RecommendationMapping
     {
         $recId = (int) $request->params['recommendation_id'];
         self::requireVisible($ctx, $recId);
-        RecommendationWriteSupport::unwrap($ctx->domain(\ApiDataRecommendations::class)->dismiss($ctx->token(), $recId));
+        RecommendationWriteSupport::unwrap($ctx->domain(\ApiDataRecommendations::class)->dismiss_rec($ctx->token(), $recId));
         return Result::noContent();
     }
 
@@ -169,7 +169,7 @@ final class RecommendationsWriteResource extends RecommendationMapping
     {
         $recId = (int) $request->params['recommendation_id'];
         $rec = self::requireVisible($ctx, $recId, 'path.recommendation_id', true);
-        RecommendationWriteSupport::unwrap($ctx->domain(\ApiDataRecommendations::class)->restore($ctx->token(), $recId, (bool) $rec['Deleted']));
+        RecommendationWriteSupport::unwrap($ctx->domain(\ApiDataRecommendations::class)->restore_rec($ctx->token(), $recId, (bool) $rec['Deleted']));
         [$data, $subject] = self::readBack($ctx, $recId);
         return Result::ok($data, 'Recommendation', $subject);
     }

@@ -11,8 +11,8 @@
  * refuse after that gate is an authority or state refusal, which they report as InvalidParameter (4); each wrapper
  * remaps it (the per-method map is in each docblock).
  *
- * Request keys are built one by one (P3-12): `FromProfile` (the Legend bypass) and `Granted` (the "granted"
- * notification) are never sent.
+ * Request keys are built one by one (P3-12): `FromProfile` (the Legend bypass) is never sent, and `Granted` (the
+ * "granted" notification) only by resolve_cluster, fixed here after its own checks, never from a request.
  *
  * `ork_recommendations` is MyISAM: row locks and rollback do not exist for it, so the writes that must not run twice
  * at once take a named lock (ApiNamedLock).
@@ -110,22 +110,6 @@ class ApiDataRecommendations extends Ork3
         return in_array($recipient_kingdom, $ids, true);
     }
 
-    /** Live recommendations of one (recipient, kingdom award, rank) cluster (Player::LiveRecommendationClause). */
-    public function live_cluster_count(int $player_id, int $ka_id, int $rank): int
-    {
-        $this->db->Clear();
-        $this->db->pid = $player_id;
-        $this->db->ka = $ka_id;
-        $this->db->rk = $rank;
-        // sql-gate: ok - Player::LiveRecommendationClause() is a fixed literal fragment for the literal alias 'recs' (the one liveness rule)
-        $rs = $this->db->DataSet(
-            'SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'recommendations recs WHERE recs.mundane_id = :pid AND recs.kingdomaward_id = :ka'
-            . ' AND recs.rank = :rk AND ' . \Player::LiveRecommendationClause('recs')
-        );
-        $this->check($rs, 'live_cluster_count');
-        return $rs && $rs->Next() ? (int)$rs->CurrentFieldSet()['n'] : 0;
-    }
-
     // ---- recommendations ---------------------------------------------------------------------------------------
 
     /**
@@ -153,7 +137,7 @@ class ApiDataRecommendations extends Ork3
         if ($who === null) {
             return self::invalid('player_id', 'No such player.');
         }
-        $ka = $this->kingdom_award($kaId, $who['root']);
+        $ka = $this->kingdom_award($kaId, $who);
         if ($ka === null || !$ka['in_family']) {
             return self::invalid('kingdom_award_id', "No such award in this player's kingdom.");
         }
@@ -221,7 +205,7 @@ class ApiDataRecommendations extends Ork3
      * and officers with create over the recipient's park may (RT-23). Domain map: 0 -> 0; 4 (after the read gate the
      * only one left is the authority refusal) -> 5; 5 -> 5.
      */
-    public function dismiss(string $token, int $rec_id): array
+    public function dismiss_rec(string $token, int $rec_id): array
     {
         $r = $this->player()->DeleteAwardRecommendation(['Token' => $token, 'RecommendationsId' => $rec_id]);
         return self::plain($r, [4 => 5]);
@@ -233,7 +217,7 @@ class ApiDataRecommendations extends Ork3
      * recommendation, where it is -1: dismissed recommendations are listed to officers only, so a refused caller must
      * not tell a dismissed one from a missing one.
      */
-    public function restore(string $token, int $rec_id, bool $dismissed): array
+    public function restore_rec(string $token, int $rec_id, bool $dismissed): array
     {
         $r = $this->player()->RestoreAwardRecommendation(['Token' => $token, 'RecommendationsId' => $rec_id]);
         return self::plain($r, $dismissed ? [4 => -1, 5 => -1] : [4 => -1]);
@@ -245,7 +229,7 @@ class ApiDataRecommendations extends Ork3
      * with edit over the recipient's park (the domain's rule). Domain map: 0 -> 0; 5 -> 5; 4 naming the scope -> 422
      * on the field sent; any other 4 (no Monarch or Regent recorded, so the snooze could never lift) -> 3.
      */
-    public function snooze(string $token, int $rec_id, int $kingdom_id, int $park_id): array
+    public function snooze_rec(string $token, int $rec_id, int $kingdom_id, int $park_id): array
     {
         $req = ['Token' => $token, 'RecommendationsId' => $rec_id];
         if ($kingdom_id > 0) {
@@ -266,7 +250,7 @@ class ApiDataRecommendations extends Ork3
     }
 
     /** DELETE /recommendations/{id}/snooze. Officers with edit over the recipient's park. Domain map: 0 -> 0; 5 -> 5; 4 -> -1. */
-    public function unsnooze(string $token, int $rec_id): array
+    public function unsnooze_rec(string $token, int $rec_id): array
     {
         $r = $this->player()->UnsnoozeAwardRecommendation(['Token' => $token, 'RecommendationsId' => $rec_id]);
         return self::plain($r, [4 => -1]);
@@ -374,23 +358,28 @@ class ApiDataRecommendations extends Ork3
     // ---- cluster resolution ------------------------------------------------------------------------------------
 
     /**
-     * POST /recommendations/cluster-resolutions: close every live recommendation of a (recipient, kingdom award, rank)
-     * cluster as granted (each one's advocates are notified), after the honor was granted without naming a
-     * recommendation. Checks: the kingdom award belongs to the recipient's kingdom family (422), and the recipient
-     * holds the honor, not revoked (409: no "granted" notice for an honor nobody granted). Runs under the honor's
-     * grant lock (ApiDataAwards::grant_lock_name), so it serialises with grants of the same honor. Player::
-     * ResolveRecommendationCluster checks no token itself: each member goes through DeleteAwardRecommendation with the
-     * caller's token, which skips the Monarchy Only members the caller may not see.
+     * POST /recommendations/cluster-resolutions: close, as granted (each one's advocates are notified), the live
+     * recommendations of a (recipient, kingdom award, rank) cluster that an award granted without naming them has
+     * fulfilled. Checks: the kingdom award is the recipient's (422); under the honor's grant lock
+     * (ApiDataAwards::grant_lock_name, so it serialises with grants of the same honor), the recipient holds an unrevoked
+     * grant of the honor dated on or after the oldest live recommendation the caller may see (409 otherwise: no
+     * "granted" notice for an old instance of a repeatable award, fix round 1 I-2). Only the recommendations the caller
+     * may see (Monarchy Only; the handler has already refused a private kingdom's recommendations to a caller without
+     * kingdom create, I-3) and made on or before that grant are closed, each through DeleteAwardRecommendation with the
+     * caller's token, as Player::ResolveRecommendationCluster does it, and with its `Granted` flag set here, never taken
+     * from the request (P3-12). ResolveRecommendationCluster itself is not called: it closes every live member whatever
+     * its date.
      *
-     * @return array flat status; on success Resolved (closed now) and Remaining (live members left: hidden ones)
+     * @return array flat status; on success Resolved (closed now) and Remaining (live members the caller may see, left
+     *               open because they are newer than the grant)
      */
-    public function resolve_cluster(string $token, int $player_id, int $ka_id, int $rank): array
+    public function resolve_cluster(int $actor_id, string $token, int $player_id, int $ka_id, int $rank): array
     {
         $who = $this->recipient($player_id);
         if ($who === null) {
             return ['Status' => -1];
         }
-        $ka = $this->kingdom_award($ka_id, $who['root']);
+        $ka = $this->kingdom_award($ka_id, $who);
         if ($ka === null || !$ka['in_family']) {
             return self::invalid('kingdom_award_id', "No such award in this player's kingdom.");
         }
@@ -400,16 +389,25 @@ class ApiDataRecommendations extends Ork3
             return self::busy();
         }
         try {
-            if (!$this->holds($player_id, $ka_id, $rank)) {
-                return ['Status' => 3, 'Detail' => 'The player does not hold this award at this rank; grant it first.'];
+            $live = $this->live_cluster($actor_id, $player_id, $ka_id, $rank);
+            if ($live === []) {
+                return ['Status' => 0, 'Resolved' => 0, 'Remaining' => 0];
             }
-            $r = $this->player()->ResolveRecommendationCluster([
-                'Token' => $token, 'MundaneId' => $player_id, 'KingdomAwardId' => $ka_id, 'Rank' => $rank,
-            ]);
-            if (self::statusOf($r) !== 0) {
-                return ['Status' => 1];
+            $granted = $this->latest_grant_date($player_id, $ka_id, $rank);
+            if ($granted === null || strcmp($granted, (string)reset($live)) < 0) {
+                return ['Status' => 3, 'Detail' => 'The player holds no grant of this award and rank given on or after its open recommendations; grant it first.'];
             }
-            return ['Status' => 0, 'Resolved' => (int)($r['Resolved'] ?? 0), 'Remaining' => $this->live_cluster_count($player_id, $ka_id, $rank)];
+            $resolved = 0;
+            foreach ($live as $id => $date) {
+                if (strcmp($date, $granted) > 0) {
+                    continue;
+                }
+                $r = $this->player()->DeleteAwardRecommendation(['Token' => $token, 'RecommendationsId' => $id, 'Granted' => 1]);
+                if (self::statusOf($r) === 0) {
+                    $resolved++;
+                }
+            }
+            return ['Status' => 0, 'Resolved' => $resolved, 'Remaining' => count($this->live_cluster($actor_id, $player_id, $ka_id, $rank))];
         } finally {
             $locks->release_all([$lock]);
         }
@@ -423,7 +421,7 @@ class ApiDataRecommendations extends Ork3
         return new Player();
     }
 
-    /** The recipient's family root (home kingdom, or its parent for a principality); null when unknown or suspended. */
+    /** The recipient's home kingdom and its parent (0 for a kingdom); null when unknown or suspended. */
     private function recipient(int $player_id): ?array
     {
         if ($player_id <= 0) {
@@ -432,7 +430,7 @@ class ApiDataRecommendations extends Ork3
         $this->db->Clear();
         $this->db->pid = $player_id;
         $rs = $this->db->DataSet(
-            'SELECT m.mundane_id, m.suspended, COALESCE(NULLIF(k.parent_kingdom_id, 0), k.kingdom_id, 0) AS root FROM ' . DB_PREFIX . 'mundane m'
+            'SELECT m.mundane_id, m.suspended, m.kingdom_id, COALESCE(k.parent_kingdom_id, 0) AS parent_kingdom_id FROM ' . DB_PREFIX . 'mundane m'
             . ' LEFT JOIN ' . DB_PREFIX . 'kingdom k ON k.kingdom_id = m.kingdom_id WHERE m.mundane_id = :pid'
         );
         $this->check($rs, 'recipient');
@@ -443,11 +441,15 @@ class ApiDataRecommendations extends Ork3
         if ((int)$r['suspended'] === 1) {
             return null;
         }
-        return ['root' => (int)$r['root']];
+        return ['kingdom_id' => (int)$r['kingdom_id'], 'parent_kingdom_id' => (int)$r['parent_kingdom_id']];
     }
 
-    /** The kingdom award: whether it is in the family `$root`, and its top rank (0 for an unranked award). */
-    private function kingdom_award(int $ka_id, int $root): ?array
+    /**
+     * The kingdom award: whether it is the recipient's (an award of their own home kingdom, or of its parent kingdom when
+     * the home is a principality; never a child or sibling principality's, fix round 1 M-2), and its top rank (0 for an
+     * unranked award).
+     */
+    private function kingdom_award(int $ka_id, array $who): ?array
     {
         if ($ka_id <= 0) {
             return null;
@@ -455,10 +457,8 @@ class ApiDataRecommendations extends Ork3
         $this->db->Clear();
         $this->db->ka = $ka_id;
         $rs = $this->db->DataSet(
-            'SELECT ka.kingdomaward_id, ka.award_id, ka.is_ladder AS ka_ladder, a.is_ladder AS a_ladder,'
-            . ' COALESCE(NULLIF(kk.parent_kingdom_id, 0), ka.kingdom_id) AS award_root'
+            'SELECT ka.kingdomaward_id, ka.kingdom_id, ka.award_id, ka.is_ladder AS ka_ladder, a.is_ladder AS a_ladder'
             . ' FROM ' . DB_PREFIX . 'kingdomaward ka'
-            . ' LEFT JOIN ' . DB_PREFIX . 'kingdom kk ON kk.kingdom_id = ka.kingdom_id'
             . ' LEFT JOIN ' . DB_PREFIX . 'award a ON a.award_id = ka.award_id'
             . ' WHERE ka.kingdomaward_id = :ka'
         );
@@ -472,7 +472,9 @@ class ApiDataRecommendations extends Ork3
             $map = \Award::GetLadderMasterMap();
             $max = (int)($map[(int)$r['award_id']]['MaxRank'] ?? self::DEFAULT_LADDER_MAX);
         }
-        return ['in_family' => $root > 0 && (int)$r['award_root'] === $root, 'max_rank' => $max];
+        $kid = (int)$r['kingdom_id'];
+        $mine = $kid > 0 && ($kid === $who['kingdom_id'] || ($who['parent_kingdom_id'] > 0 && $kid === $who['parent_kingdom_id']));
+        return ['in_family' => $mine, 'max_rank' => $max];
     }
 
     /** The newest live recommendation of this (author, recipient, kingdom award, rank); 0 when none. */
@@ -493,18 +495,59 @@ class ApiDataRecommendations extends Ork3
         return $rs && $rs->Next() ? (int)$rs->CurrentFieldSet()['id'] : 0;
     }
 
-    /** Does the player hold this honor (kingdom award and rank), not revoked? */
-    private function holds(int $player_id, int $ka_id, int $rank): bool
+    /**
+     * The conferral date (`awards.date`, Y-m-d) of the newest unrevoked grant of this honor; null when none. `date` is
+     * the date the award was given and is set on 98.5% of rows; `entered_at` is missing on 40% (every legacy row) and
+     * trails `date` by over 30 days on 17% of recent rows, so it says when a grant was typed in, not when it was given.
+     */
+    private function latest_grant_date(int $player_id, int $ka_id, int $rank): ?string
     {
         $this->db->Clear();
         $this->db->pid = $player_id;
         $this->db->ka = $ka_id;
         $this->db->rk = $rank;
         $rs = $this->db->DataSet(
-            'SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'awards WHERE mundane_id = :pid AND kingdomaward_id = :ka AND rank = :rk AND revoked = 0'
+            'SELECT MAX(date) AS d FROM ' . DB_PREFIX . "awards WHERE mundane_id = :pid AND kingdomaward_id = :ka AND COALESCE(rank, 0) = :rk AND revoked = 0 AND date > '0000-00-00'"
         );
-        $this->check($rs, 'holds');
-        return $rs && $rs->Next() && (int)$rs->CurrentFieldSet()['n'] > 0;
+        $this->check($rs, 'latest_grant_date');
+        $d = $rs && $rs->Next() ? (string)($rs->CurrentFieldSet()['d'] ?? '') : '';
+        return $d === '' ? null : substr($d, 0, 10);
+    }
+
+    /**
+     * The live recommendations of one (recipient, kingdom award, rank) cluster that `$actor` may see
+     * (RecommendationVisibility::canSee, the gate requireVisible starts with; the private-kingdom gate is the handler's),
+     * oldest first: [recommendation id => date recommended (Y-m-d, '' when none)]. Rank as the domain reads it,
+     * COALESCE(rank, 0) (fix round 1 M-1).
+     */
+    private function live_cluster(int $actor_id, int $player_id, int $ka_id, int $rank): array
+    {
+        $this->db->Clear();
+        $this->db->pid = $player_id;
+        $this->db->ka = $ka_id;
+        $this->db->rk = $rank;
+        // sql-gate: ok - Player::LiveRecommendationClause() is a fixed literal fragment for the literal alias 'recs' (the one liveness rule)
+        $rs = $this->db->DataSet(
+            'SELECT recs.recommendations_id, recs.date_recommended FROM ' . DB_PREFIX . 'recommendations recs WHERE recs.mundane_id = :pid'
+            . ' AND recs.kingdomaward_id = :ka AND COALESCE(recs.rank, 0) = :rk AND ' . \Player::LiveRecommendationClause('recs')
+            . ' ORDER BY recs.date_recommended, recs.recommendations_id'
+        );
+        $this->check($rs, 'live_cluster');
+        $rows = [];
+        while ($rs && $rs->Next()) {
+            $r = $rs->CurrentFieldSet();
+            $date = substr(trim((string)$r['date_recommended']), 0, 10);
+            $rows[(int)$r['recommendations_id']] = $date === '0000-00-00' ? '' : $date;
+        }
+        $vis = Ork3::$Lib->recommendationvisibility;
+        $out = [];
+        foreach ($rows as $id => $date) {
+            $rec = $vis->loadRec($id);
+            if ($rec !== null && $vis->canSee($actor_id, $rec)) {
+                $out[$id] = $date;
+            }
+        }
+        return $out;
     }
 
     /** A flat Player result in the standard vocabulary; `$remap` maps a domain status to another (e.g. 4 => 5). */

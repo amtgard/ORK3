@@ -59,7 +59,7 @@ final class RecommendationsStateWriteResource extends RecommendationMapping
             $which === 'kingdom_id' ? $kingdomId = (int) $in['kingdom_id'] : $parkId = (int) $in['park_id'];
         }
         self::requireVisible($ctx, $recId);
-        RecommendationWriteSupport::unwrap($ctx->domain(\ApiDataRecommendations::class)->snooze($ctx->token(), $recId, $kingdomId, $parkId));
+        RecommendationWriteSupport::unwrap($ctx->domain(\ApiDataRecommendations::class)->snooze_rec($ctx->token(), $recId, $kingdomId, $parkId));
         return Result::noContent();
     }
 
@@ -86,7 +86,7 @@ final class RecommendationsStateWriteResource extends RecommendationMapping
     {
         $recId = (int) $request->params['recommendation_id'];
         self::requireVisible($ctx, $recId);
-        RecommendationWriteSupport::unwrap($ctx->domain(\ApiDataRecommendations::class)->unsnooze($ctx->token(), $recId));
+        RecommendationWriteSupport::unwrap($ctx->domain(\ApiDataRecommendations::class)->unsnooze_rec($ctx->token(), $recId));
         return Result::noContent();
     }
 

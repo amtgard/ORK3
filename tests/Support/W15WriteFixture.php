@@ -44,6 +44,8 @@ final class W15WriteFixture
     public int $ladder;         // kingdomaward of $kingdom: Order of the Rose (ladder, top rank 10)
     public int $custom;         // kingdomaward of $kingdom: a repeatable award (no ranks)
     public int $princeAward;    // kingdomaward of $principality (same family as $kingdom)
+    public int $sibling;        // a second principality of $kingdom
+    public int $siblingAward;   // kingdomaward of $sibling
     public int $privAward;      // kingdomaward of $privKingdom
     public int $farAward;       // kingdomaward of $farKingdom
     public int $roseAwardId;
@@ -60,6 +62,7 @@ final class W15WriteFixture
         $k = fn (string $name, int $parent): int => $this->fx->insert('kingdom', ['name' => $name, 'abbreviation' => 'W5', 'parent_kingdom_id' => $parent, 'active' => 'Active']);
         $this->kingdom = $k("W15K$tag", 0);
         $this->principality = $k("W15P$tag", $this->kingdom);
+        $this->sibling = $k("W15S$tag", $this->kingdom);
         $this->privKingdom = $k("W15Q$tag", 0);
         $this->farKingdom = $k("W15F$tag", 0);
         $this->fx->insert('configuration', ['type' => 'Kingdom', 'id' => $this->privKingdom, 'key' => 'AwardRecsPublic', 'value' => json_encode('0'), 'var_type' => 'fixed', 'user_setting' => 1, 'allowed_values' => 'null']);
@@ -109,6 +112,7 @@ final class W15WriteFixture
         $this->ladder = $ka($this->kingdom, $this->roseAwardId, "W15Rose$tag", 1);
         $this->custom = $ka($this->kingdom, $this->customAwardId, "W15Custom$tag", 0);
         $this->princeAward = $ka($this->principality, $this->roseAwardId, "W15PRose$tag", 1);
+        $this->siblingAward = $ka($this->sibling, $this->roseAwardId, "W15SRose$tag", 1);
         $this->privAward = $ka($this->privKingdom, $this->roseAwardId, "W15QRose$tag", 1);
         $this->farAward = $ka($this->farKingdom, $this->roseAwardId, "W15FRose$tag", 1);
     }

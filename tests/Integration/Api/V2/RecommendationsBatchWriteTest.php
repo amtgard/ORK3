@@ -194,7 +194,7 @@ final class RecommendationsBatchWriteTest extends ApiTestCase
         $r = $this->resolve($this->w->parkOfficer, ['player_id' => $this->w->recipient, 'kingdom_award_id' => $this->w->ladder, 'rank' => 3]);
         $this->assertSame(200, $r->status, (string) $r->body);
         $this->assertMatchesSchema($r, 'RecommendationClusterResolution');
-        $this->assertSame(['player_id' => $this->w->recipient, 'kingdom_award_id' => $this->w->ladder, 'rank' => 3, 'resolved' => 2, 'remaining' => 1], $this->json($r)['data']);
+        $this->assertSame(['player_id' => $this->w->recipient, 'kingdom_award_id' => $this->w->ladder, 'rank' => 3, 'resolved' => 2, 'remaining' => 0], $this->json($r)['data'], 'remaining counts only what the caller can see (fix round 1, I-3)');
         $this->assertSame($this->w->parkOfficer, $this->dismissedBy($mine));
         $this->assertSame($this->w->parkOfficer, $this->dismissedBy($theirs));
         $this->assertNull($this->dismissedBy($hidden), 'a kingdom-level hide is the kingdom\'s to close');
@@ -230,7 +230,9 @@ final class RecommendationsBatchWriteTest extends ApiTestCase
         $this->assertSame(['body.kingdom_award_id'], array_column($this->json($r)['errors'], 'field'));
 
         $this->w->fx->insert('awards', ['mundane_id' => $this->w->recipient2, 'kingdomaward_id' => $this->w->ladder, 'award_id' => $this->w->roseAwardId, 'rank' => 2, 'date' => '2026-02-01', 'given_by_id' => 0, 'by_whom_id' => 0, 'note' => '', 'at_park_id' => 0, 'at_kingdom_id' => 0, 'at_event_id' => 0, 'custom_name' => '', 'entered_at' => '2026-02-01 10:00:00', 'revoked' => 1, 'revocation' => 'x', 'revoked_by_id' => 0]);
+        $rec2 = $this->w->recommendation($this->w->recipient2, $this->w->ladder, 2, $this->w->author);
         $this->assertProblem($this->resolve($this->w->kingdomOfficer, ['player_id' => $this->w->recipient2, 'kingdom_award_id' => $this->w->ladder, 'rank' => 2]), 409, 'conflict');
+        $this->assertNull($this->dismissedBy($rec2), 'a revoked grant fulfils nothing');
         $this->assertNull($this->dismissedBy($rec));
     }
 
@@ -253,5 +255,82 @@ final class RecommendationsBatchWriteTest extends ApiTestCase
         $this->assertSame(1, (int) $other->query("SELECT GET_LOCK('$name', 0)")->fetchColumn(), 'the API released the lock');
         $other->query("SELECT RELEASE_LOCK('$name')")->fetchColumn();
         unset($other);
+    }
+
+    // ---- fix round 1 ----------------------------------------------------------------------------------------------
+
+    /** I-2: an old instance of a repeatable award fulfils nothing recommended after it; a new grant (W-03, no recommendation) does. */
+    public function testClusterResolutionNeedsAGrantNoOlderThanTheRecommendation(): void
+    {
+        $this->w->award($this->w->recipient, $this->w->custom, 0, ['award_id' => $this->w->customAwardId, 'date' => '2020-05-01', 'entered_at' => '2020-05-01 10:00:00']);
+        $rec = $this->w->recommendation($this->w->recipient, $this->w->custom, 0, $this->w->author2, ['date_recommended' => '2026-01-05']);
+        $body = ['player_id' => $this->w->recipient, 'kingdom_award_id' => $this->w->custom, 'rank' => 0];
+        $this->assertProblem($this->resolve($this->w->parkOfficer, $body), 409, 'conflict');
+        $this->assertNull($this->dismissedBy($rec));
+        $this->assertSame(0, $this->w->grantedNotices($this->w->author2), 'no "granted" notice without a new grant');
+
+        // the W-03 flow: a second instance granted without naming the recommendation, then closed here
+        $grant = $this->call('POST', "/v2/players/{$this->w->recipient}/awards", [
+            'key' => ['key_type' => 'secret', 'scopes' => ['awards:write']], 'actor' => $this->w->parkOfficer,
+            'headers' => ['Idempotency-Key' => $this->w->idempotencyKey()],
+            'body' => ['kingdom_award_id' => $this->w->custom, 'rank' => 0, 'date' => $this->dbDate(), 'given_by_id' => $this->w->parkOfficer, 'park_id' => $this->w->park],
+        ]);
+        $this->assertSame(201, $grant->status, (string) $grant->body);
+        $this->assertNull($this->dismissedBy($rec), 'a grant without recommendation_id leaves the recommendation open');
+        $r = $this->resolve($this->w->parkOfficer, $body);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame([1, 0], [$this->json($r)['data']['resolved'], $this->json($r)['data']['remaining']]);
+        $this->assertSame($this->w->parkOfficer, $this->dismissedBy($rec));
+        $this->assertGreaterThan(0, $this->w->grantedNotices($this->w->author2));
+    }
+
+    /** I-2: only recommendations made on or before the grant are fulfilled by it. */
+    public function testClusterResolutionLeavesRecommendationsNewerThanTheGrant(): void
+    {
+        $this->w->award($this->w->recipient, $this->w->ladder, 3, ['date' => '2026-02-01']);
+        $before = $this->w->recommendation($this->w->recipient, $this->w->ladder, 3, $this->w->author, ['date_recommended' => '2026-01-05']);
+        $sameDay = $this->w->recommendation($this->w->recipient, $this->w->ladder, 3, $this->w->author2, ['date_recommended' => '2026-02-01']);
+        $after = $this->w->recommendation($this->w->recipient, $this->w->ladder, 3, $this->w->plain, ['date_recommended' => '2026-03-01']);
+        $r = $this->resolve($this->w->kingdomOfficer, ['player_id' => $this->w->recipient, 'kingdom_award_id' => $this->w->ladder, 'rank' => 3]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame([2, 1], [$this->json($r)['data']['resolved'], $this->json($r)['data']['remaining']]);
+        $this->assertSame($this->w->kingdomOfficer, $this->dismissedBy($before));
+        $this->assertSame($this->w->kingdomOfficer, $this->dismissedBy($sameDay));
+        $this->assertNull($this->dismissedBy($after));
+        $this->assertSame(0, $this->w->grantedNotices($this->w->plain));
+
+        // only newer recommendations left: the grant fulfils none of them
+        $only = $this->w->recommendation($this->w->recipient2, $this->w->ladder, 2, $this->w->author, ['date_recommended' => '2026-03-01']);
+        $this->w->award($this->w->recipient2, $this->w->ladder, 2, ['date' => '2026-02-01']);
+        $this->assertProblem($this->resolve($this->w->kingdomOfficer, ['player_id' => $this->w->recipient2, 'kingdom_award_id' => $this->w->ladder, 'rank' => 2]), 409, 'conflict');
+        $this->assertNull($this->dismissedBy($only));
+    }
+
+    /** I-3: a private kingdom's recommendations are closed only by callers who may see them (404 for the whole call). */
+    public function testClusterResolutionHonoursThePrivateKingdomGate(): void
+    {
+        $privParkOfficer = $this->w->player(['kingdom_id' => $this->w->privKingdom, 'park_id' => $this->w->privPark]);
+        $this->w->grant($privParkOfficer, ['park_id' => $this->w->privPark], 'create');
+        $this->w->award($this->w->privRecipient, $this->w->privAward, 2, ['date' => '2026-02-01']);
+        $rec = $this->w->recommendation($this->w->privRecipient, $this->w->privAward, 2, $this->w->privAuthor, ['date_recommended' => '2026-01-05']);
+        $body = ['player_id' => $this->w->privRecipient, 'kingdom_award_id' => $this->w->privAward, 'rank' => 2];
+        $read = ['key_type' => 'secret', 'scopes' => ['recommendations:read']];
+        $this->assertProblem($this->call('GET', "/v2/recommendations/$rec", ['key' => $read, 'actor' => $privParkOfficer]), 404, 'not_found');
+        $this->assertProblem($this->resolve($privParkOfficer, $body), 404, 'not_found');
+        $this->assertNull($this->dismissedBy($rec));
+        $this->assertSame(0, $this->w->grantedNotices($this->w->privAuthor));
+
+        $r = $this->resolve($this->w->privOfficer, $body);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame(1, $this->json($r)['data']['resolved']);
+    }
+
+    /** M-2: a sibling principality's award is not the player's. */
+    public function testClusterResolutionRefusesASiblingPrincipalitysAward(): void
+    {
+        $this->w->award($this->w->princeRecipient, $this->w->siblingAward, 2, ['date' => '2026-02-01']);
+        $r = $this->resolve($this->w->kingdomOfficer, ['player_id' => $this->w->princeRecipient, 'kingdom_award_id' => $this->w->siblingAward, 'rank' => 2]);
+        $this->assertProblem($r, 422, 'validation_failed');
+        $this->assertSame(['body.kingdom_award_id'], array_column($this->json($r)['errors'], 'field'));
     }
 }

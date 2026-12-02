@@ -124,14 +124,29 @@ final class RecommendationsWriteTest extends ApiTestCase
         $this->assertSame([], $this->w->recsAbout($suspended));
     }
 
-    public function testCreateAcceptsTheParentFamilyAndAnUnrankedAward(): void
+    public function testCreateAcceptsTheOwnOrParentKingdomsAwardAndAnUnrankedAward(): void
     {
-        $this->assertSame(201, $this->create($this->w->author, $this->body(['kingdom_award_id' => $this->w->princeAward]))->status);
         $r = $this->create($this->w->author, $this->body(['player_id' => $this->w->princeRecipient, 'kingdom_award_id' => $this->w->ladder]));
         $this->assertSame(201, $r->status, 'a principality player takes the parent kingdom\'s award: ' . $r->body);
+        $r = $this->create($this->w->author, $this->body(['player_id' => $this->w->princeRecipient, 'kingdom_award_id' => $this->w->princeAward]));
+        $this->assertSame(201, $r->status, 'and their own principality\'s: ' . $r->body);
         $r = $this->create($this->w->author, $this->body(['kingdom_award_id' => $this->w->custom, 'rank' => 0]));
         $this->assertSame(201, $r->status, (string) $r->body);
         $this->assertNull($this->json($r)['data']['rank']);
+    }
+
+    /** Fix round 1, M-2: the award is of the recipient's own kingdom or its parent; never a child or a sibling principality. */
+    public function testCreateRefusesAChildOrSiblingPrincipalitysAward(): void
+    {
+        foreach ([
+            'a kingdom player, a principality award' => [$this->w->recipient, $this->w->princeAward],
+            'a principality player, a sibling principality award' => [$this->w->princeRecipient, $this->w->siblingAward],
+        ] as $name => [$player, $award]) {
+            $r = $this->create($this->w->author, $this->body(['player_id' => $player, 'kingdom_award_id' => $award]));
+            $this->assertProblem($r, 422, 'validation_failed');
+            $this->assertSame(['body.kingdom_award_id'], $this->fieldErrors($r), $name);
+            $this->assertSame([], $this->w->recsAbout($player), $name);
+        }
     }
 
     public function testCreateRefusalsTheDomainDecides(): void

@@ -16,7 +16,7 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'kingdom_award_id', type: 'integer', format: 'int64', description: 'The kingdom award.', example: 512, x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'rank', type: 'integer', description: 'The rank; 0 for an award without ranks.', example: 4, x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'resolved', type: 'integer', description: 'Recommendations closed as granted now (their recommenders and seconds are notified).', example: 3, x: ['ork-visibility' => 'public']),
-        new OA\Property(property: 'remaining', type: 'integer', description: 'Open recommendations for this honor still left: Monarchy Only ones above your level, which their own officers close.', example: 0, x: ['ork-visibility' => 'public']),
+        new OA\Property(property: 'remaining', type: 'integer', description: 'Open recommendations for this honor that you can see and that are still left, because they were made after the newest grant.', example: 0, x: ['ork-visibility' => 'public']),
     ]
 )]
 final class RecommendationClusterResolution
