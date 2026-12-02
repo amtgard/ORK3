@@ -205,19 +205,41 @@ final class PlayerModerationTransfersWriteTest extends ApiTestCase
         $this->assertSame($this->w->kB, (int) $this->w->column($this->w->target, 'kingdom_id'));
     }
 
-    public function testMoveNeedsBothEnds(): void
+    public function testAnOfficerOfOnlyTheSourceParkMovesThePlayer(): void
     {
-        // authority over the destination only: the source is a player fact, so the refusal is 404 (P3-21)
-        $this->assertProblem($this->move($this->w->target, $this->w->parkA2, $this->w->park2Create), 404, 'not_found');
-        // authority over the source only (the domain would accept either end; the policy rules, P3-20)
-        $this->assertProblem($this->move($this->w->target, $this->w->parkA2, $this->w->parkCreate), 404, 'not_found');
-        // edit is not enough; strangers and foreign officers neither
+        // park create over the current park only: enough, as on the website (MovePlayer, 2026-10-04)
+        $r = $this->move($this->w->target, $this->w->parkA2, $this->w->parkCreate);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame($this->w->parkA2, (int) $this->w->column($this->w->target, 'park_id'));
+    }
+
+    public function testAnOfficerOfOnlyTheDestinationParkMovesThePlayer(): void
+    {
+        // park create over the destination only: enough too (a receiving park pulls a player in)
+        $r = $this->move($this->w->target, $this->w->parkA2, $this->w->park2Create);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame($this->w->parkA2, (int) $this->w->column($this->w->target, 'park_id'));
+    }
+
+    public function testMoveRefusals(): void
+    {
+        // no create authority over either end: the source is a player fact, so the refusal is 404 (P3-21)
         foreach ([$this->w->parkEdit, $this->w->kingdomEdit, $this->w->stranger, $this->w->foreign] as $actor) {
             $this->assertProblem($this->move($this->w->target, $this->w->parkA2, $actor), 404, 'not_found');
         }
         $this->assertSame($this->w->parkA, (int) $this->w->column($this->w->target, 'park_id'), 'never moved');
         $this->assertProblem($this->move($this->w->target, $this->w->parkB, $this->w->admin, $this->adminKey(false)), 403, 'insufficient_scope');
         $this->assertSame($this->w->parkA, (int) $this->w->column($this->w->target, 'park_id'));
+    }
+
+    public function testAnOfficerOfTheDestinationInAnotherKingdomPullsThePlayerIn(): void
+    {
+        $r = $this->move($this->w->target, $this->w->parkB, $this->w->foreign);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        // the tier is judged against the home the request started with (Context memoises the player scope), where this
+        // officer has no authority: `waivered` is left out, the conservative side
+        $this->assertSame(['player_id' => $this->w->target, 'park_id' => $this->w->parkB, 'kingdom_id' => $this->w->kB], $this->json($r)['data']);
+        $this->assertSame(0, (int) $this->w->column($this->w->target, 'waivered'));
     }
 
     public function testMoveInputRules(): void

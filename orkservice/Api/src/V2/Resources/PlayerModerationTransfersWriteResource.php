@@ -12,17 +12,17 @@ use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
+use Ork\Api\V2\Support\Exists;
 use Ork\Api\V2\Support\PlayerModerationState;
 
 /**
  * Player moderation writes III (W-02.3, catalog section 3): merges and moves. Both are actions that create no
- * addressable record, so they answer 200 with the outcome (catalog section 0). Both need authority over BOTH sides,
- * as two policy entries under `all` (plan W-02):
- *   - merge: officer (edit) of the surviving player and of the merged one; the domain then applies its own rule
- *     (park edit within a park, kingdom edit across parks, ORK admin across kingdoms);
- *   - move: park create over the player's current park (a parentless player fact, so a refusal is 404, P3-21) and over
- *     the destination park. **Stricter than the domain**, which accepts either end (P3-20: the policy rules where the
- *     domain is looser).
+ * addressable record, so they answer 200 with the outcome (catalog section 0). Each has two policy entries:
+ *   - merge, under `all`: officer (edit) of the surviving player and of the merged one; the domain then applies its own
+ *     rule (park edit within a park, kingdom edit across parks, ORK admin across kingdoms);
+ *   - move, under `any`: park create over the player's current park (a parentless player fact, so a refusal is 404,
+ *     P3-21) or over the destination park. Either end is enough, exactly as `Player::MovePlayer` and the website
+ *     (the user's decision of 2026-10-04 recorded there; orchestrator ruling on W-02).
  *
  * Both go through `ApiDataPlayerModeration` (merge: the source-grant refusal of P3-25d and the status map; move: the
  * `Waivered` reset and the roster busts). Domain request keys sent (P3-12): `Token`, `FromMundaneId`, `ToMundaneId`;
@@ -35,7 +35,7 @@ final class PlayerModerationTransfersWriteResource
         ['name' => 'player.officer', 'player' => 'body.from_player_id', 'role' => 'edit'],
     ]];
 
-    private const MOVE_POLICY = ['all' => [
+    private const MOVE_POLICY = ['any' => [
         ['name' => 'park', 'id' => ['fact' => 'player', 'id' => 'path.player_id', 'field' => 'park_id'], 'role' => 'create'],
         ['name' => 'park', 'id' => 'body.park_id', 'role' => 'create'],
     ]];
@@ -90,9 +90,9 @@ final class PlayerModerationTransfersWriteResource
         summary: 'Move a player to another home park',
         description: 'Moves the player to `park_id` (and that park\'s kingdom), sets their park membership date to today and clears '
             . 'their waiver flag, as the website does, then returns the new home. The caller needs park create authority over '
-            . 'both the player\'s current park and the destination (a kingdom officer with create authority covers its parks); a '
-            . 'caller without authority over the current park gets 404. A Legend moves only by an ORK admin (403). Moving a '
-            . 'player to the park they already live at is 422. An ORK admin acts through a secret key with `admin:write`. Report '
+            . 'either the player\'s current park or the destination, as on the website (a kingdom officer with create authority '
+            . 'covers its parks); any other caller gets 404. A Legend moves only by an ORK admin (403). Moving a '
+            . 'player to the park they already live at is 422; an unknown destination park is 404. An ORK admin acts through a secret key with `admin:write`. Report '
             . 'aggregates pick the move up when their server cache expires (up to 10 minutes).',
         tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
@@ -112,6 +112,8 @@ final class PlayerModerationTransfersWriteResource
     {
         $playerId = $request->params['player_id'];
         $parkId = $request->input['body']['park_id'];
+        // under `any`, an officer of the current park passes without the destination being read: 404 for an unknown one
+        Exists::park($ctx, $parkId);
         if (PlayerModerationState::read($ctx, $playerId)['park_id'] === $parkId) {
             // the domain would still clear the waiver and reset the membership date
             throw new Problem(422, ErrorCodes::VALIDATION_FAILED, 'Validation failed', '1 field failed validation.', [
