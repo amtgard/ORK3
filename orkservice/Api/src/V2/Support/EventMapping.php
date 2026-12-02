@@ -58,6 +58,22 @@ final class EventMapping
         return strlen($v) === 16 ? $v . ':00' : $v;
     }
 
+    /**
+     * User decision (2026-12-02): events belong to a kingdom or a park. A legacy event owned by a player or a unit has neither,
+     * and the API neither extends it nor records attendance at it: 409 telling the caller to manage it on the website.
+     * Reads, rename, delete and status stay as they are.
+     *
+     * @throws Problem 409 `conflict`
+     */
+    public static function requireOrgOwned(Context $ctx, int $eventId): void
+    {
+        $scope = $ctx->domain(\ApiFacts::class)->event_scope($eventId);
+        if ($scope === null || (int) $scope['kingdom_id'] > 0 || (int) $scope['park_id'] > 0) {
+            return;
+        }
+        throw new Problem(409, ErrorCodes::CONFLICT, 'Conflict', 'This event has no kingdom or park owner, so occurrences and attendance cannot be added to it through the API; manage it on the website.');
+    }
+
     /** The stored event types (EventPlanning::CALENDAR_DETAIL_EVENT_TYPES) by their API value. */
     public const EVENT_TYPES = [
         'coronation' => 'Coronation', 'midreign' => 'Midreign', 'endreign' => 'Endreign', 'crown_qualifications' => 'Crown Qualifications',

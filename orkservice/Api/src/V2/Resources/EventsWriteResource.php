@@ -23,17 +23,16 @@ use Ork\Api\V2\Support\WriteSupport;
  * P3-14). The occurrence routes are EventOccurrencesWriteResource.
  *
  * Authorisation (P3-32, P3-04). POST /events has policy `authenticated`; the handler then authorises the ONE chosen owner
- * scope through Context::authorize with a body reference (kingdom(create), park(create), unit(create)); a personal event
- * (no scope) needs nothing and is owned by the actor. The other routes use static `event(...)` policies, which answer 404 to
+ * scope through Context::authorize with a body reference (kingdom(create) or park(create)). User decision 2026-12-02: events are
+ * locked down to officers, so exactly one of kingdom_id and park_id is required: no personal events, no unit events. The other routes use static `event(...)` policies, which answer 404 to
  * a refused caller for a draft they may not see, so a hidden draft is 404 on every write.
  *
  * Domain calls (P3-06 map). Every event-family writer here answers a FLAT standard status (0 ok, 4 -> 422, 5 -> 403,
  * 1 -> 500), so DomainResult::flat()->orThrow() is the whole map; `CreateEventWithCopy` answers NESTED on success and FLAT
  * on error (EventPageData::mixed). The two state refusals the domain words as 422 are answered 409 here, before the call:
  * DeleteEvent while occurrences exist. Domain request keys sent (P3-12), built key by key and never forwarded from the body:
- *   CreateEvent         Token, Name, KingdomId, ParkId, MundaneId, UnitId, Status, Heraldry/HeraldryMimeType/HeraldryUrl ('':
- *                       heraldry is its own route). KingdomId is the body's, or the park's own; MundaneId is the actor for a
- *                       personal event and 0 otherwise.
+ *   CreateEvent         Token, Name, KingdomId, ParkId, MundaneId (0), UnitId (0), Status, Heraldry/HeraldryMimeType/HeraldryUrl ('':
+ *                       heraldry is its own route). KingdomId is the body's, or the park's own.
  *   CreateEventWithCopy Token, Name, KingdomId, ParkId (the park's kingdom is derived), SourceEventId, NewStart, NewEnd, Modules,
  *                       Status
  *   SetEvent            Token, EventId, Name; KingdomId, ParkId, MundaneId, UnitId always '' (the owner never changes, P3-12),
@@ -43,7 +42,7 @@ use Ork\Api\V2\Support\WriteSupport;
  */
 final class EventsWriteResource
 {
-    private const OWNER_KEYS = ['kingdom_id', 'park_id', 'unit_id'];
+    private const OWNER_KEYS = ['kingdom_id', 'park_id'];
     private const EVENT_EDIT = ['name' => 'event', 'id' => 'path.event_id', 'role' => 'edit'];
     private const EVENT_CREATE = ['name' => 'event', 'id' => 'path.event_id', 'role' => 'create'];
     private const EVENT_MANAGE = ['name' => 'event.cap', 'event' => 'path.event_id', 'cap' => 'manage'];
@@ -52,9 +51,9 @@ final class EventsWriteResource
         path: '/v2/events',
         operationId: 'createEvent',
         summary: 'Create an event',
-        description: 'Creates an event and returns it. The owner is exactly one of `kingdom_id`, `park_id` or `unit_id`, and the caller needs '
-            . 'create authority over it (a park\'s kingdom is derived from the park); with none of the three the event is personal, '
-            . 'owned by the caller, and needs no authority. There is no owner field in the body. `status: draft` hides the event from '
+        description: 'Creates an event and returns it. The owner is exactly one of `kingdom_id` or `park_id`, and the caller needs '
+            . 'create authority over it (a park\'s kingdom is derived from the park). Events are for officers: there are no personal or unit '
+            . 'events, and sending neither owner, both, or `unit_id` is 422. `status: draft` hides the event from '
             . 'everyone who cannot manage it. With `copy_from` the new event starts from an earlier event of the same kingdom or park '
             . '(visible to the caller): its latest occurrence is copied to the new dates, with the parts named in `modules`; the new '
             . 'event then has that one occurrence. An event has no occurrence until one is added or copied; dates, fees and links are '
@@ -90,25 +89,16 @@ final class EventsWriteResource
     public function create(Request $request, Context $ctx): Result
     {
         $in = $request->input['body'];
-        $sent = array_values(array_filter(self::OWNER_KEYS, static fn (string $k): bool => isset($in[$k])));
-        if (count($sent) > 1) {
-            WriteSupport::exactlyOne($in, self::OWNER_KEYS); // 422 `conflict` on the second owner sent
-        }
-        $owner = $sent[0] ?? null;
-        $kingdomId = $parkId = $unitId = $mundaneId = 0;
+        $owner = WriteSupport::exactlyOne($in, self::OWNER_KEYS); // 422 `required` for none, `conflict` for both
+        $kingdomId = $parkId = 0;
         // The one chosen scope is authorised with a body reference: an unknown id is 404, a refusal 403 (P3-32a).
         if ($owner === 'kingdom_id') {
             $ctx->authorize(['name' => 'kingdom', 'id' => 'body.kingdom_id', 'role' => 'create']);
             $kingdomId = (int) $in['kingdom_id'];
-        } elseif ($owner === 'park_id') {
+        } else {
             $ctx->authorize(['name' => 'park', 'id' => 'body.park_id', 'role' => 'create']);
             $parkId = (int) $in['park_id'];
             $kingdomId = (int) $ctx->domain(\ApiFacts::class)->park_scope($parkId)['kingdom_id'];
-        } elseif ($owner === 'unit_id') {
-            $ctx->authorize(['name' => 'unit', 'id' => 'body.unit_id', 'role' => 'create']);
-            $unitId = (int) $in['unit_id'];
-        } else {
-            $mundaneId = $ctx->actorId(); // a personal event: the owner is the caller, never a body field
         }
         $name = trim((string) $in['name']);
         $status = (string) ($in['status'] ?? 'published');
@@ -121,8 +111,8 @@ final class EventsWriteResource
                 'Name' => $name,
                 'KingdomId' => $kingdomId,
                 'ParkId' => $parkId,
-                'MundaneId' => $mundaneId,
-                'UnitId' => $unitId,
+                'MundaneId' => 0,
+                'UnitId' => 0,
                 'Status' => $status,
                 'Heraldry' => '',
                 'HeraldryMimeType' => '',
@@ -183,7 +173,8 @@ final class EventsWriteResource
         path: '/v2/events/{event_id}',
         operationId: 'deleteEvent',
         summary: 'Delete an event',
-        description: 'Deletes an event that has no occurrences; delete or move its occurrences first (409 while any exist, of any date). '
+        description: 'Deletes an event that has no occurrences; delete or move its occurrences first (409 while any exist, of any date). The grants '
+            . 'held on the event go with it. '
             . 'Needs create authority over the event, which is stricter than renaming it (as on the website). A draft the caller may not see '
             . 'is 404.',
         security: [['orkKey' => [], 'bearer' => []]],
@@ -205,7 +196,7 @@ final class EventsWriteResource
         if ($ctx->domain(\ApiDataEvents::class)->occurrence_count($eventId) > 0) {
             throw new Problem(409, ErrorCodes::CONFLICT, 'Conflict', 'The event still has occurrences; delete them first.');
         }
-        DomainResult::flat($ctx->domain(\Event::class)->DeleteEvent(['Token' => $ctx->token(), 'EventId' => $eventId]))->orThrow();
+        DomainResult::flat($ctx->domain(\ApiDataEvents::class)->delete_event($ctx->token(), $eventId))->orThrow();
 
         return Result::noContent();
     }
@@ -250,11 +241,8 @@ final class EventsWriteResource
      *
      * @param array<string,mixed> $copy the validated `copy_from` object
      */
-    private function createWithCopy(Context $ctx, array $copy, string $name, string $status, int $kingdomId, int $parkId, ?string $owner): int
+    private function createWithCopy(Context $ctx, array $copy, string $name, string $status, int $kingdomId, int $parkId, string $owner): int
     {
-        if ($owner !== 'kingdom_id' && $owner !== 'park_id') {
-            throw self::invalid('body.copy_from', 'invalid', 'An event can be copied into a kingdom or park event only.');
-        }
         $sourceId = (int) $copy['event_id'];
         if (!EventVisibility::canView($ctx, $sourceId)) {
             throw new Problem(404, ErrorCodes::NOT_FOUND, 'Not found', null, [

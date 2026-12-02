@@ -177,36 +177,28 @@ final class EventsWriteTest extends ApiTestCase
         $this->assertSame([$this->w->kingdom, $this->w->park, 0, 0], [(int) $row['kingdom_id'], (int) $row['park_id'], (int) $row['unit_id'], (int) $row['mundane_id']]);
     }
 
-    public function testAUnitOfficerCreatesAUnitEvent(): void
+    /** User decision 2026-12-02: events are for officers, so a unit event is 422 even for a unit officer, and nothing is written. */
+    public function testAUnitEventIs422(): void
     {
         $r = $this->send('POST', '/v2/events', $this->unitCreator, ['name' => $this->nm('Unit'), 'unit_id' => $this->unit], null, $this->idem());
-        $this->assertSame(201, $r->status, (string) $r->body);
-        $d = $this->json($r)['data'];
-        $this->track($d['event_id']);
-        $this->assertSame($this->unit, $d['unit_id']);
-        $this->assertNull($d['kingdom_id']);
-        $this->assertNull($d['park_id']);
-        // a player with no authority over the unit is refused and nothing is written
-        $this->assertProblem($this->send('POST', '/v2/events', $this->w->stranger, ['name' => $this->nm('UnitNo'), 'unit_id' => $this->unit], null, $this->idem()), 403, 'forbidden');
-        $this->assertSame(0, $this->eventsNamed($this->nm('UnitNo')));
+        $this->assertProblem($r, 422, 'validation_failed');
+        $this->assertSame(0, $this->eventsNamed($this->nm('Unit')));
+        $r = $this->send('POST', '/v2/events', $this->parkCreator, ['name' => $this->nm('Unit'), 'park_id' => $this->w->park, 'unit_id' => $this->unit], null, $this->idem());
+        $this->assertProblem($r, 422, 'validation_failed');
+        $this->assertSame(0, $this->eventsNamed($this->nm('Unit')));
     }
 
-    public function testAPersonalEventIsOwnedByTheActor(): void
+    /** A personal event (no owner scope) is 422, whoever asks; an owner field does not exist either. */
+    public function testAPersonalEventIs422(): void
     {
-        $r = $this->send('POST', '/v2/events', $this->w->stranger, ['name' => $this->nm('Mine')], null, $this->idem());
-        $this->assertSame(201, $r->status, (string) $r->body);
-        $d = $this->json($r)['data'];
-        $this->track($d['event_id']);
-        $this->assertNull($d['kingdom_id']);
-        $this->assertNull($d['park_id']);
-        $this->assertNull($d['unit_id']);
-        $row = $this->row($d['event_id']);
-        $this->assertSame($this->w->stranger, (int) $row['mundane_id'], 'the owner is the actor');
-        $this->assertSame([0, 0, 0], [(int) $row['kingdom_id'], (int) $row['park_id'], (int) $row['unit_id']]);
-        // there is no owner field in the body
+        foreach ([$this->w->stranger, $this->kingdomCreator] as $who) {
+            $r = $this->send('POST', '/v2/events', $who, ['name' => $this->nm('Mine')], null, $this->idem());
+            $this->assertProblem($r, 422, 'validation_failed');
+            $this->assertContains('body.kingdom_id', array_column($this->json($r)['errors'] ?? [], 'field'));
+        }
         $bad = $this->send('POST', '/v2/events', $this->w->stranger, ['name' => $this->nm('Owner'), 'owner_player_id' => $this->w->admin], null, $this->idem());
         $this->assertProblem($bad, 422, 'validation_failed');
-        $this->assertSame(0, $this->eventsNamed($this->nm('Owner')));
+        $this->assertSame(0, $this->eventsNamed($this->nm('Mine')) + $this->eventsNamed($this->nm('Owner')));
     }
 
     public function testExactlyOneOwnerScope(): void
@@ -214,8 +206,6 @@ final class EventsWriteTest extends ApiTestCase
         $r = $this->send('POST', '/v2/events', $this->kingdomCreator, ['name' => $this->nm('Two'), 'kingdom_id' => $this->w->kingdom, 'park_id' => $this->w->park], null, $this->idem());
         $this->assertProblem($r, 422, 'validation_failed');
         $this->assertContains('body.park_id', array_column($this->json($r)['errors'] ?? [], 'field'));
-        $r = $this->send('POST', '/v2/events', $this->kingdomCreator, ['name' => $this->nm('Two'), 'park_id' => $this->w->park, 'unit_id' => $this->unit], null, $this->idem());
-        $this->assertProblem($r, 422, 'validation_failed');
         $this->assertSame(0, $this->eventsNamed($this->nm('Two')));
     }
 
@@ -308,9 +298,9 @@ final class EventsWriteTest extends ApiTestCase
         // a source of another kingdom is not available in this scope
         $r = $this->send('POST', '/v2/events', $this->kingdomCreator, ['name' => $name, 'kingdom_id' => $this->w->kingdom, 'copy_from' => $this->copyFrom($this->w->farEvent)], null, $this->idem());
         $this->assertProblem($r, 422, 'validation_failed');
-        // copies are for kingdom and park events
-        $this->assertProblem($this->send('POST', '/v2/events', $this->unitCreator, ['name' => $name, 'unit_id' => $this->unit, 'copy_from' => $this->copyFrom($this->w->kingdomEvent)], null, $this->idem()), 422, 'validation_failed');
-        $this->assertProblem($this->send('POST', '/v2/events', $this->w->stranger, ['name' => $name, 'copy_from' => $this->copyFrom($this->w->kingdomEvent)], null, $this->idem()), 422, 'validation_failed');
+        // a legacy personal event cannot be a source: it has no kingdom or park owner
+        $legacy = $this->legacyEvent();
+        $this->assertProblem($this->send('POST', '/v2/events', $this->kingdomCreator, ['name' => $name, 'kingdom_id' => $this->w->kingdom, 'copy_from' => $this->copyFrom($legacy)], null, $this->idem()), 422, 'validation_failed');
         // the end may not be before the start
         $this->assertProblem($this->send('POST', '/v2/events', $this->kingdomCreator, ['name' => $name, 'kingdom_id' => $this->w->kingdom, 'copy_from' => $this->copyFrom($this->w->kingdomEvent, ['end' => '2027-04-30T10:00:00'])], null, $this->idem()), 422, 'validation_failed');
         $this->assertSame(0, $this->eventsNamed($name));
@@ -436,20 +426,84 @@ final class EventsWriteTest extends ApiTestCase
 
     // ---- W-10.1: an acting key writes as its owner ----------------------------------------------------------------
 
-    public function testAnActingKeyCreatesAPersonalEventOwnedByItsOwner(): void
+    public function testAnActingKeyCreatesAParkEventAsItsOwner(): void
     {
-        $acting = ['key_type' => 'secret', 'scopes' => ['events:write'], 'acts_as_owner' => 1, 'owner_mundane_id' => $this->w->stranger];
-        $r = $this->send('POST', '/v2/events', null, ['name' => $this->nm('Acting')], $acting, $this->idem());
+        $acting = ['key_type' => 'secret', 'scopes' => ['events:write'], 'acts_as_owner' => 1, 'owner_mundane_id' => $this->parkCreator];
+        $r = $this->send('POST', '/v2/events', null, ['name' => $this->nm('Acting'), 'park_id' => $this->w->park], $acting, $this->idem());
         $this->assertSame(201, $r->status, (string) $r->body);
-        $id = $this->track($this->json($r)['data']['event_id']);
-        $this->assertSame($this->w->stranger, (int) $this->row($id)['mundane_id'], 'the domain row names the owner');
+        $this->track($this->json($r)['data']['event_id']);
         $write = array_values(array_filter($this->auditRows($this->lastRequest->requestId), fn (array $a): bool => $a['event'] === 'request.write'));
         $this->assertCount(1, $write);
-        $this->assertSame($this->w->stranger, (int) $write[0]['actor_mundane_id'], 'the request.write row names the owner');
-        // and a kingdom write through the same kind of key is authorised as the owner
-        $actingKo = ['key_type' => 'secret', 'scopes' => ['events:write'], 'acts_as_owner' => 1, 'owner_mundane_id' => $this->kingdomCreator];
-        $r = $this->send('PATCH', "/v2/events/$id", null, ['name' => $this->nm('ActingNo')], $actingKo);
-        $this->assertProblem($r, 403, 'forbidden'); // a kingdom officer holds nothing over a stranger's personal event
+        $this->assertSame($this->parkCreator, (int) $write[0]['actor_mundane_id'], 'the request.write row names the owner');
+        // a key owned by a player with no authority is refused the same write
+        $actingNo = ['key_type' => 'secret', 'scopes' => ['events:write'], 'acts_as_owner' => 1, 'owner_mundane_id' => $this->w->stranger];
+        $this->assertProblem($this->send('POST', '/v2/events', null, ['name' => $this->nm('ActingNo'), 'park_id' => $this->w->park], $actingNo, $this->idem()), 403, 'forbidden');
+        $this->assertSame(0, $this->eventsNamed($this->nm('ActingNo')));
+    }
+
+    // ---- fix round 2 (user decision 2026-12-02): legacy player- or unit-owned events and event deletion --------------
+
+    /** A legacy event owned by a player (no kingdom, no park), inserted directly, with one occurrence. */
+    private function legacyEvent(int $owner = 0): int
+    {
+        return $this->track($this->w->event($this->nm('Legacy'), 0, 0, $owner > 0 ? $owner : $this->w->stranger, 'published'));
+    }
+
+    public function testAParkOfficerCreatesAParkEventAndGets201(): void
+    {
+        $r = $this->send('POST', '/v2/events', $this->parkCreator, ['name' => $this->nm('ParkOk'), 'park_id' => $this->w->park], null, $this->idem());
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $this->track($this->json($r)['data']['event_id']);
+    }
+
+    public function testALegacyEventTakesNoOccurrenceOrSignIn(): void
+    {
+        $owner = $this->w->stranger;
+        $personal = $this->legacyEvent($owner);
+        $unitOwned = $this->track($this->fx->insert('event', ['kingdom_id' => 0, 'park_id' => 0, 'mundane_id' => $owner, 'unit_id' => $this->unit, 'name' => $this->nm('LegacyUnit')]));
+        foreach ([$personal, $unitOwned] as $e) {
+            $o = $this->w->occurrence($e, '2027-01-01 10:00:00', '2027-01-01 12:00:00');
+            $before = $this->occCount($e);
+            $r = $this->send('POST', "/v2/events/$e/occurrences", $owner, $this->occBody());
+            $this->assertProblem($r, 409, 'conflict');
+            $this->assertStringContainsString('website', (string) $this->json($r)['detail']);
+            $this->assertSame($before, $this->occCount($e), 'no occurrence was added');
+            $att = ['key_type' => 'secret', 'scopes' => ['attendance:write']];
+            $r = $this->send('POST', "/v2/events/$e/occurrences/$o/attendance", $owner, ['player_id' => $this->kingdomCreator, 'class_id' => 1, 'credits' => 1], $att, $this->idem());
+            $this->assertProblem($r, 409, 'conflict');
+            $this->assertSame(0, (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . "attendance WHERE event_calendardetail_id = $o")->fetchColumn(), 'no attendance was recorded');
+        }
+        // rename and delete still work on a legacy event
+        $this->assertSame(200, $this->send('PATCH', "/v2/events/$personal", $owner, ['name' => $this->nm('LegacyRenamed')])->status);
+    }
+
+    public function testDeleteRemovesTheEventsGrantsAndFreesTheirHolders(): void
+    {
+        $e = $this->fxEvent('Grants');
+        $holder = $this->fx->player(['kingdom_id' => $this->w->farKingdom, 'park_id' => $this->w->farPark]);
+        $auth = $this->fx->insert('authorization', ['mundane_id' => $holder, 'park_id' => 0, 'kingdom_id' => 0, 'event_id' => $e, 'unit_id' => 0, 'role' => 'edit']);
+        $other = $this->fx->insert('authorization', ['mundane_id' => $holder, 'park_id' => 0, 'kingdom_id' => 0, 'event_id' => $this->w->published, 'unit_id' => 0, 'role' => 'edit']);
+        $moderation = new ApiDataPlayerModeration();
+        $count = fn (int $id): int => (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . "authorization WHERE authorization_id = $id")->fetchColumn();
+        // before: the grant on the event counts against a cover check by an actor who holds no authority over that event
+        $this->assertFalse($moderation->authority_covered($this->w->farOfficer, $holder, true));
+        $this->assertSame(204, $this->send('DELETE', "/v2/events/$e", $this->kingdomCreator)->status);
+        $this->assertSame([], $this->row($e));
+        $this->assertSame(0, $count($auth), 'the grant of the deleted event is gone');
+        $this->assertSame(1, $count($other), 'a grant on another event stays');
+        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . "authorization WHERE authorization_id = $other");
+        $this->assertTrue($moderation->authority_covered($this->w->farOfficer, $holder, true), 'the holder no longer blocks the cover check');
+    }
+
+    public function testARefusedDeleteKeepsTheGrants(): void
+    {
+        $e = $this->fxEvent('GrantsKeep');
+        $this->w->occurrence($e, '2027-01-01 10:00:00', '2027-01-01 12:00:00');
+        $holder = $this->fx->player(['kingdom_id' => $this->w->farKingdom, 'park_id' => $this->w->farPark]);
+        $auth = $this->fx->insert('authorization', ['mundane_id' => $holder, 'park_id' => 0, 'kingdom_id' => 0, 'event_id' => $e, 'unit_id' => 0, 'role' => 'edit']);
+        $this->assertProblem($this->send('DELETE', "/v2/events/$e", $this->kingdomCreator), 409, 'conflict');
+        $this->assertProblem($this->send('DELETE', "/v2/events/$e", $this->w->farOfficer), 403, 'forbidden');
+        $this->assertSame(1, (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . "authorization WHERE authorization_id = $auth")->fetchColumn());
     }
 
     // ---- W-10.2: occurrences --------------------------------------------------------------------------------------
