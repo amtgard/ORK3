@@ -62,6 +62,7 @@ return [
             'award-catalogue',
             'recommendations',
             'courts',
+            'court-lines',
             'court-records',
             'player-awards',
             'bonus-credits',
