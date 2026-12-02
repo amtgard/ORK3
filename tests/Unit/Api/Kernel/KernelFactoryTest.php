@@ -19,7 +19,7 @@ final class KernelFactoryTest extends TestCase
         $this->assertSame([
             'RequestId', 'UsageRecorder', 'WriteAudit', 'EndActorSession', 'SecurityHeaders', 'Cors', 'ErrorBoundary',
             'CredentialsInQuery', 'BodyCap', 'RouteMatch', 'BodyLimits', 'AuthFailGuard', 'KeyAuth', 'BearerAuth', 'RateLimit',
-            'ScopeCheck', 'InputValidation', 'Preconditions', 'PolicyCheck', 'Idempotency', 'CacheHeaders', 'Present',
+            'ScopeCheck', 'InputValidation', 'Preconditions', 'IdempotencyReplay', 'PolicyCheck', 'Idempotency', 'CacheHeaders', 'Present',
         ], $short);
     }
 

@@ -198,7 +198,7 @@ final class KernelTest extends ApiTestCase
         $this->assertSame([
             'RequestId', 'UsageRecorder', 'WriteAudit', 'EndActorSession', 'SecurityHeaders', 'Cors', 'ErrorBoundary', 'CredentialsInQuery',
             'BodyCap', 'RouteMatch', 'BodyLimits', 'AuthFailGuard', 'KeyAuth', 'BearerAuth', 'RateLimit', 'ScopeCheck', 'InputValidation',
-            'Preconditions', 'PolicyCheck', 'Idempotency', 'CacheHeaders', 'Present',
+            'Preconditions', 'IdempotencyReplay', 'PolicyCheck', 'Idempotency', 'CacheHeaders', 'Present',
         ], $short);
         $this->assertSame(KernelFactory::ORDER, $built);
     }

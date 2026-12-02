@@ -738,10 +738,13 @@ final class UnitsWriteTest extends ApiTestCase
         $this->assertSame(1, $this->unitGrants($b, $this->w->manager), 'a manager of both units ends with one grant');
         $this->assertSame(0, $this->w->count('unit_mundane', 'unit_id = ?', [$a]));
         $this->assertSame($this->w->manager, (int) $this->w->audit('Unit::MergeUnits', 'Unit', $a)['by_whom_id']);
-        // A retry with the same key finds the merged unit gone: the policy runs before the idempotency store, so the answer is
-        // 404, not a replay (the key still did its job: nothing is merged twice).
+        // A retry with the same key replays the stored answer although the merged unit is gone (CL-P3B: a completed record is
+        // replayed before the policy); another player presenting the same key gets the policy's answer, not the replay.
         $retry = $this->send('POST', "/v2/units/$a/merges", $this->w->manager, ['into_unit_id' => $b], null, $h);
-        $this->assertProblem($retry, 404, 'not_found');
+        $this->assertSame(200, $retry->status, (string) $retry->body);
+        $this->assertSame('true', $this->header($retry, 'Idempotent-Replayed'));
+        $this->assertSame($this->json($r)['data'], $this->json($retry)['data']);
+        $this->assertProblem($this->send('POST', "/v2/units/$a/merges", $this->w->officer, ['into_unit_id' => $b], null, $h), 404, 'not_found');
         $this->assertSame(3, $this->w->count('unit_mundane', 'unit_id = ?', [$b]));
         // a missing key is refused before anything happens
         $this->assertProblem($this->send('POST', "/v2/units/$a/merges", $this->w->manager, ['into_unit_id' => $b]), 400, 'idempotency_key_required');

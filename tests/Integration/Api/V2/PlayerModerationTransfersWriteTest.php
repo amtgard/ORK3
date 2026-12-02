@@ -101,9 +101,13 @@ final class PlayerModerationTransfersWriteTest extends ApiTestCase
         $this->assertCount(1, $audit);
         $this->assertSame($this->w->parkEdit, (int) $audit[0]['by_whom_id']);
 
-        // a retry with the same key: the policy runs before a replay, and the duplicate is gone, so 404 and no second merge
+        // a retry with the same key replays the stored answer although the duplicate is gone (CL-P3B), and merges nothing again
         $again = $this->merge($this->w->target, $dup, $this->w->parkEdit, null, $idem);
-        $this->assertProblem($again, 404, 'not_found');
+        $this->assertSame(200, $again->status, (string) $again->body);
+        $this->assertSame('true', $this->header($again, 'Idempotent-Replayed'));
+        $this->assertSame($this->json($r)['data'], $this->json($again)['data']);
+        // without the key the policy answers: the duplicate no longer exists
+        $this->assertProblem($this->merge($this->w->target, $dup, $this->w->parkEdit, null, $idem . '-new'), 404, 'not_found');
         $this->assertCount(1, $this->w->dangerAudit('Player', $dup, 'Player::MergePlayer'), 'merged once');
     }
 

@@ -51,8 +51,8 @@ final class PlayerModerationTransfersWriteResource
             . 'grant or officer seat, or owns an event, is refused with 409 unless the caller is an ORK admin (stricter than the website). '
             . 'Two Legends merge only for someone who may manage both; a Legend and a non-Legend never (403). Not transactional: '
             . 'the ORK rewrites about thirty tables in turn. Requires an `Idempotency-Key`, so a retry sent while the first request '
-            . 'still runs is `409 idempotency_in_progress`; once the merge went through, the duplicate no longer exists and any '
-            . 'retry is 404 (authority is checked before a stored answer is replayed). An ORK admin acts through a secret key '
+            . 'still runs is `409 idempotency_in_progress`; once the merge went through, a retry with the same key and body replays '
+            . 'the stored answer, and any other request for the duplicate is 404 because it no longer exists. An ORK admin acts through a secret key '
             . 'with `admin:write`.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId'), new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],
