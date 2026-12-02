@@ -5,10 +5,16 @@ declare(strict_types=1);
 namespace Ork\Api\V2\Resources;
 
 use Ork\Api\Kernel\Context;
+use Ork\Api\Kernel\DomainResult;
+use Ork\Api\Kernel\ErrorCodes;
+use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\Kernel\Tier;
 
-/** Value mapping and the kingdom gate shared by the recommendation read resources (R-15). No handlers, no SQL. */
+/**
+ * Value mapping, the kingdom gate and the single-recommendation gate shared by the recommendation read resources (R-15)
+ * and write resources (W-15). No handlers, no SQL.
+ */
 abstract class RecommendationMapping
 {
     private const LEVELS = [0 => 'public', 1 => 'park', 2 => 'kingdom'];
@@ -190,5 +196,101 @@ abstract class RecommendationMapping
             }
         }
         return self::recsPublic($ctx, $kingdomId);
+    }
+
+    /**
+     * Throws 404 unless the actor may see this recommendation (moved from RecommendationsItemResource::visible by W-15,
+     * so the writes run the same gate, P3-38a). It answers 404, never 403, so it is no existence oracle:
+     *   1. RecommendationVisibility::canSeeRecId(actor, id) (Monarchy Only, measured against the recipient's own kingdom
+     *      and park; the actor is the Principal, never a request value);
+     *   2. a dismissed recommendation (unless `$dismissed`, for restore), or one about a suspended player
+     *      (mundane.suspended, as the readers filter), is not live and answers 404;
+     *   3. the kingdom gate of P2-13 on the recipient's kingdom: when it keeps its recommendations private, only the
+     *      author and officers with create authority (and admins) see it, through `$ctx->authorize` with a fact
+     *      reference to the recommendation and `hidden: true`.
+     * `$idRef` is the fact reference's id: the path parameter on a `/{recommendation_id}` route, the literal id for a
+     * batch member. `$kingdomMemo` (a batch) keeps step 3's answer per kingdom, which depends on the kingdom alone, so a
+     * batch asks it (and records a refusal) once per kingdom, not once per id. Returns RecommendationVisibility::loadRec's
+     * row.
+     */
+    protected static function requireVisible(Context $ctx, int $recId, mixed $idRef = 'path.recommendation_id', bool $dismissed = false, ?array &$kingdomMemo = null): array
+    {
+        $vis = $ctx->domain(\RecommendationVisibility::class);
+        if (!$vis->canSeeRecId($ctx->actorId(), $recId)) {
+            throw self::recNotFound();
+        }
+        $rec = $vis->loadRec($recId);
+        if ($rec === null || ($rec['Deleted'] && !$dismissed)) {
+            throw self::recNotFound();
+        }
+        // A suspended recipient's recommendations are not live (the readers exclude them), so /seconds answers 404 as /{id} does.
+        $recipient = $ctx->domain(\ApiFacts::class)->account_state((int) $rec['MundaneId']);
+        if ($recipient === null || $recipient['suspended']) {
+            throw self::recNotFound();
+        }
+        if ($ctx->actorId() !== (int) $rec['RecommendedById'] && !self::recsPublic($ctx, (int) $rec['KingdomId'])) {
+            $kid = (int) $rec['KingdomId'];
+            if ($kingdomMemo !== null && array_key_exists($kid, $kingdomMemo)) {
+                if (!$kingdomMemo[$kid]) {
+                    throw self::recNotFound();
+                }
+                return $rec;
+            }
+            try {
+                $ctx->authorize([
+                    'name' => 'kingdom',
+                    'id' => ['fact' => 'recommendation', 'id' => $idRef, 'field' => 'kingdom_id'],
+                    'role' => 'create',
+                ], true);
+            } catch (Problem $e) {
+                if ($kingdomMemo !== null) {
+                    $kingdomMemo[$kid] = false;
+                }
+                throw $e;
+            }
+            if ($kingdomMemo !== null) {
+                $kingdomMemo[$kid] = true;
+            }
+        }
+        return $rec;
+    }
+
+    /**
+     * One live recommendation as Report::PlayerAwardRecommendations returns it to the actor (uncached), or null when
+     * the reader does not return it. Moved from RecommendationsItemResource::get by W-15: the writes read back through it
+     * (P3-14).
+     */
+    protected static function recommendationRow(Context $ctx, int $recId): ?array
+    {
+        $res = DomainResult::raw($ctx->domain(\Report::class)->PlayerAwardRecommendations([
+            'KingdomId' => 0,
+            'ParkId' => 0,
+            'PlayerId' => 0,
+            'RecommendationsIdIn' => [$recId],
+            'SkipCache' => true,
+            'Token' => $ctx->token(),
+            'RequestedBy' => $ctx->actorId(),
+        ]))->payload();
+        foreach ((array) ($res['AwardRecommendations'] ?? []) as $row) {
+            if ((int) $row['RecommendationsId'] === $recId) {
+                return $row;
+            }
+        }
+        return null;
+    }
+
+    /** A write's read-back (P3-14): the recommendation as GET /recommendations/{id} returns it to the actor, and its Subject. */
+    protected static function readBack(Context $ctx, int $recId): array
+    {
+        $row = self::recommendationRow($ctx, $recId);
+        if ($row === null) {
+            throw new Problem(500, ErrorCodes::INTERNAL_ERROR, 'recommendation missing after the write');
+        }
+        return [self::recommendation($row, self::viewerIsAdmin($ctx)), Subject::player((int) $row['MundaneId'])];
+    }
+
+    protected static function recNotFound(): Problem
+    {
+        return new Problem(404, ErrorCodes::NOT_FOUND, 'Recommendation not found');
     }
 }

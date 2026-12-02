@@ -1,0 +1,319 @@
+<?php
+
+declare(strict_types=1);
+
+require_once dirname(__DIR__, 3) . '/Support/W15WriteFixture.php';
+
+/**
+ * W-15.1: POST /recommendations, PATCH and DELETE /recommendations/{id}, POST /recommendations/{id}/restore through the
+ * real kernel and the compiled routes (run `php tools/api-spec/build.php` first). Every count is scoped to fixture ids.
+ */
+final class RecommendationsWriteTest extends ApiTestCase
+{
+    private const KEY = ['key_type' => 'secret', 'scopes' => ['recommendations:write']];
+
+    private W15WriteFixture $w;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->w = new W15WriteFixture($this->pdo);
+    }
+
+    protected function tearDown(): void
+    {
+        if (isset($this->w)) {
+            $this->w->cleanup();
+            unset($this->w);
+        }
+        parent::tearDown();
+    }
+
+    private function body(array $over = []): array
+    {
+        return $over + ['player_id' => $this->w->recipient, 'kingdom_award_id' => $this->w->ladder, 'rank' => 3, 'reason' => "W15 create {$this->w->tag}"];
+    }
+
+    private function create(int $actor, array $body, array $opts = []): \Ork\Api\Kernel\Response
+    {
+        return $this->call('POST', '/v2/recommendations', $opts + ['key' => self::KEY, 'actor' => $actor, 'body' => $body]);
+    }
+
+    private function as(string $method, string $path, int $actor, ?array $body = null): \Ork\Api\Kernel\Response
+    {
+        return $this->call($method, $path, ['key' => self::KEY, 'actor' => $actor] + ($body !== null ? ['body' => $body] : []));
+    }
+
+    private function fieldErrors(\Ork\Api\Kernel\Response $r): array
+    {
+        return array_column($this->json($r)['errors'] ?? [], 'field');
+    }
+
+    public function testBoundaryCases(): void
+    {
+        $rec = $this->w->recommendation($this->w->recipient, $this->w->ladder, 2, $this->w->author);
+        $this->assertBoundary('createRecommendation', [], $this->body());
+        $this->assertBoundary('updateRecommendation', ['recommendation_id' => $rec], ['reason' => 'changed']);
+        $this->assertBoundary('deleteRecommendation', ['recommendation_id' => $rec]);
+        $this->assertBoundary('restoreRecommendation', ['recommendation_id' => $rec]);
+        $this->assertCount(1, $this->w->recsAbout($this->w->recipient), 'no boundary case wrote a row');
+        $this->assertNull($this->w->rec($rec)['deleted_by']);
+    }
+
+    // ---- POST /recommendations ------------------------------------------------------------------------------------
+
+    public function testCreateRecordsTheRecommendationAndReturnsIt(): void
+    {
+        $r = $this->create($this->w->author, $this->body());
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'Recommendation');
+        $rows = $this->w->recsAbout($this->w->recipient);
+        $this->assertCount(1, $rows);
+        $row = $rows[0];
+        $id = (int) $row['recommendations_id'];
+        $this->assertSame("/api/v2/recommendations/$id", $this->header($r, 'Location'));
+        $this->assertSame($this->w->author, (int) $row['recommended_by_id']);
+        $this->assertSame($this->w->ladder, (int) $row['kingdomaward_id']);
+        $this->assertSame(3, (int) $row['rank']);
+        $this->assertSame(0, (int) $row['monarchy_only']);
+        $this->assertSame(0, (int) $row['mask_giver']);
+        $d = $this->json($r)['data'];
+        $this->assertSame($id, $d['recommendation_id']);
+        $this->assertSame($this->w->recipient, $d['player_id']);
+        $this->assertSame($this->w->author, $d['recommended_by_id']);
+        $this->assertSame("W15 create {$this->w->tag}", $d['reason']);
+        $this->assertSame('public', $d['monarchy_only']);
+
+        // the same body as GET returns
+        $get = $this->call('GET', "/v2/recommendations/$id", ['key' => ['key_type' => 'secret', 'scopes' => ['recommendations:read']], 'actor' => $this->w->author]);
+        $this->assertSame($this->json($get)['data'], $d);
+    }
+
+    public function testCreateAnonymousHidesTheRecommender(): void
+    {
+        $r = $this->create($this->w->author, $this->body(['anonymous' => true]));
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $this->assertSame(1, (int) $this->w->recsAbout($this->w->recipient)[0]['mask_giver']);
+        $this->assertTrue($this->json($r)['data']['is_anonymous']);
+        $this->assertNull($this->json($r)['data']['recommended_by_id']);
+    }
+
+    public function testCreateChecksItsInput(): void
+    {
+        $cases = [
+            'yourself' => [$this->w->recipient, [], 'body.player_id'],
+            'unknown player' => [$this->w->author, ['player_id' => 2147000000], 'body.player_id'],
+            'another family' => [$this->w->author, ['kingdom_award_id' => $this->w->farAward], 'body.kingdom_award_id'],
+            'unknown award' => [$this->w->author, ['kingdom_award_id' => 2147000000], 'body.kingdom_award_id'],
+            'above the top rank' => [$this->w->author, ['rank' => 11], 'body.rank'],
+            'a rank on an unranked award' => [$this->w->author, ['kingdom_award_id' => $this->w->custom, 'rank' => 2], 'body.rank'],
+            'monarchy only by a non-officer' => [$this->w->author, ['monarchy_only' => true], 'body.monarchy_only'],
+        ];
+        foreach ($cases as $name => [$actor, $over, $field]) {
+            $r = $this->create($actor, $this->body($over));
+            $this->assertProblem($r, 422, 'validation_failed');
+            $this->assertSame([$field], $this->fieldErrors($r), $name);
+        }
+        foreach (['empty' => '', 'blank' => '   ', 'too long' => str_repeat('x', 401)] as $name => $reason) {
+            $this->assertProblem($this->create($this->w->author, $this->body(['reason' => $reason])), 422, 'validation_failed');
+        }
+        $suspended = $this->w->player(['kingdom_id' => $this->w->kingdom, 'park_id' => $this->w->park, 'suspended' => 1]);
+        $r = $this->create($this->w->author, $this->body(['player_id' => $suspended]));
+        $this->assertSame(['body.player_id'], $this->fieldErrors($r));
+        $this->assertSame([], $this->w->recsAbout($this->w->recipient));
+        $this->assertSame([], $this->w->recsAbout($suspended));
+    }
+
+    public function testCreateAcceptsTheOwnOrParentKingdomsAwardAndAnUnrankedAward(): void
+    {
+        $r = $this->create($this->w->author, $this->body(['player_id' => $this->w->princeRecipient, 'kingdom_award_id' => $this->w->ladder]));
+        $this->assertSame(201, $r->status, 'a principality player takes the parent kingdom\'s award: ' . $r->body);
+        $r = $this->create($this->w->author, $this->body(['player_id' => $this->w->princeRecipient, 'kingdom_award_id' => $this->w->princeAward]));
+        $this->assertSame(201, $r->status, 'and their own principality\'s: ' . $r->body);
+        $r = $this->create($this->w->author, $this->body(['kingdom_award_id' => $this->w->custom, 'rank' => 0]));
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $this->assertNull($this->json($r)['data']['rank']);
+    }
+
+    /** Fix round 1, M-2: the award is of the recipient's own kingdom or its parent; never a child or a sibling principality. */
+    public function testCreateRefusesAChildOrSiblingPrincipalitysAward(): void
+    {
+        foreach ([
+            'a kingdom player, a principality award' => [$this->w->recipient, $this->w->princeAward],
+            'a principality player, a sibling principality award' => [$this->w->princeRecipient, $this->w->siblingAward],
+        ] as $name => [$player, $award]) {
+            $r = $this->create($this->w->author, $this->body(['player_id' => $player, 'kingdom_award_id' => $award]));
+            $this->assertProblem($r, 422, 'validation_failed');
+            $this->assertSame(['body.kingdom_award_id'], $this->fieldErrors($r), $name);
+            $this->assertSame([], $this->w->recsAbout($player), $name);
+        }
+    }
+
+    public function testCreateRefusalsTheDomainDecides(): void
+    {
+        $this->assertSame(201, $this->create($this->w->author, $this->body())->status);
+        $r = $this->create($this->w->author, $this->body());
+        $this->assertProblem($r, 409, 'conflict');
+        $this->assertCount(1, $this->w->recsAbout($this->w->recipient), 'the same author recommends one award and rank once');
+
+        $this->w->award($this->w->recipient2, $this->w->ladder, 4);
+        $this->assertProblem($this->create($this->w->author, $this->body(['player_id' => $this->w->recipient2, 'rank' => 4])), 409, 'conflict');
+
+        $this->assertProblem($this->create($this->w->author, $this->body(['player_id' => $this->w->legend])), 403, 'forbidden');
+        $this->assertSame([], $this->w->recsAbout($this->w->legend), 'a Legend is honored through the profile page only (no FromProfile here)');
+    }
+
+    public function testMonarchyOnlyLevelComesFromTheCallersAuthority(): void
+    {
+        $r = $this->create($this->w->parkOfficer, $this->body(['monarchy_only' => true]));
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $this->assertSame('park', $this->json($r)['data']['monarchy_only']);
+        $r = $this->create($this->w->kingdomOfficer, $this->body(['monarchy_only' => true, 'rank' => 4]));
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $this->assertSame('kingdom', $this->json($r)['data']['monarchy_only']);
+        $levels = array_map('intval', array_column($this->w->recsAbout($this->w->recipient), 'monarchy_only'));
+        $this->assertSame([1, 2], $levels);
+    }
+
+    public function testAPrivateKingdomPlayerMayBeRecommended(): void
+    {
+        $r = $this->create($this->w->author, $this->body(['player_id' => $this->w->privRecipient, 'kingdom_award_id' => $this->w->privAward]));
+        $this->assertSame(201, $r->status, 'the author sees their own recommendation: ' . $r->body);
+        $id = $this->json($r)['data']['recommendation_id'];
+        $read = ['key_type' => 'secret', 'scopes' => ['recommendations:read']];
+        $this->assertProblem($this->call('GET', "/v2/recommendations/$id", ['key' => $read, 'actor' => $this->w->plain]), 404, 'not_found');
+    }
+
+    public function testCreateHonoursAnOptionalIdempotencyKey(): void
+    {
+        $key = $this->w->idempotencyKey();
+        $opts = ['headers' => ['Idempotency-Key' => $key]];
+        // a repeatable award: the domain itself would record a second one
+        $body = $this->body(['kingdom_award_id' => $this->w->custom, 'rank' => 0]);
+        $first = $this->create($this->w->author, $body, $opts);
+        $this->assertSame(201, $first->status, (string) $first->body);
+        $replay = $this->create($this->w->author, $body, $opts);
+        $this->assertSame('true', $this->header($replay, 'Idempotent-Replayed'));
+        $this->assertSame((string) $first->body, (string) $replay->body);
+        $this->assertCount(1, $this->w->recsAbout($this->w->recipient));
+        $this->assertSame(201, $this->create($this->w->author, $body)->status, 'without a key the repeatable award is recorded again');
+        $this->assertCount(2, $this->w->recsAbout($this->w->recipient));
+    }
+
+    public function testAnActingKeyRecommendsAsItsOwner(): void
+    {
+        $acting = ['key_type' => 'secret', 'acts_as_owner' => 1, 'owner_mundane_id' => $this->w->author, 'scopes' => ['recommendations:write'],
+            'owner_confirmed_at' => gmdate('Y-m-d H:i:s')];
+        $r = $this->call('POST', '/v2/recommendations', ['key' => $acting, 'body' => $this->body()]);
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $this->assertSame($this->w->author, (int) $this->w->recsAbout($this->w->recipient)[0]['recommended_by_id']);
+        $this->assertSame((string) $this->w->author, (string) $this->auditRows($this->lastRequest->requestId)[0]['actor_mundane_id']);
+    }
+
+    // ---- PATCH /recommendations/{id} ------------------------------------------------------------------------------
+
+    public function testOnlyTheAuthorChangesTheReason(): void
+    {
+        $rec = $this->w->recommendation($this->w->recipient, $this->w->ladder, 2, $this->w->author);
+        $before = $this->w->rec($rec)['reason'];
+        foreach (['recipient' => $this->w->recipient, 'plain' => $this->w->plain, 'park officer' => $this->w->parkOfficer, 'far officer' => $this->w->farOfficer] as $who => $actor) {
+            $this->assertProblem($this->as('PATCH', "/v2/recommendations/$rec", $actor, ['reason' => 'hijacked']), 403, 'forbidden');
+            $this->assertSame($before, $this->w->rec($rec)['reason'], $who);
+        }
+        $r = $this->as('PATCH', "/v2/recommendations/$rec", $this->w->author, ['reason' => '  Better words.  ']);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'Recommendation');
+        $this->assertSame('Better words.', $this->json($r)['data']['reason']);
+        $this->assertSame('Better words.', $this->w->rec($rec)['reason']);
+        $this->assertSame(0, (int) $this->w->rec($rec)['monarchy_only'], 'nothing else changed');
+
+        $r = $this->as('PATCH', "/v2/recommendations/$rec", $this->w->author, []);
+        $this->assertSame(200, $r->status, 'an empty patch changes nothing');
+    }
+
+    public function testHiddenOrDismissedRecommendationsAre404ToEveryWrite(): void
+    {
+        $hidden = $this->w->recommendation($this->w->recipient, $this->w->ladder, 2, $this->w->author, ['monarchy_only' => 2]);
+        $private = $this->w->recommendation($this->w->privRecipient, $this->w->privAward, 2, $this->w->privAuthor);
+        $dismissed = $this->w->recommendation($this->w->recipient, $this->w->ladder, 5, $this->w->author, ['deleted_at' => '2026-03-01 10:00:00', 'deleted_by' => $this->w->parkOfficer]);
+        $cases = [
+            'monarchy only, to its recipient' => [$hidden, $this->w->recipient],
+            'monarchy only, to a park officer' => [$hidden, $this->w->parkOfficer],
+            'private kingdom, to its recipient' => [$private, $this->w->privRecipient],
+            'private kingdom, to a plain player' => [$private, $this->w->plain],
+            'private kingdom, to a far officer' => [$private, $this->w->farOfficer],
+            'dismissed' => [$dismissed, $this->w->author],
+            'unknown' => [2147000000, $this->w->author],
+        ];
+        foreach ($cases as $name => [$rec, $actor]) {
+            $before = $rec < 2147000000 ? $this->w->rec($rec) : [];
+            $this->assertProblem($this->as('PATCH', "/v2/recommendations/$rec", $actor, ['reason' => 'x']), 404, 'not_found');
+            $this->assertProblem($this->as('DELETE', "/v2/recommendations/$rec", $actor), 404, 'not_found');
+            if ($before !== []) {
+                $this->assertSame($before, $this->w->rec($rec), $name);
+            }
+        }
+        // the private kingdom's own officer and author pass the gate
+        $this->assertSame(200, $this->as('PATCH', "/v2/recommendations/$private", $this->w->privAuthor, ['reason' => 'mine'])->status);
+        $this->assertSame(204, $this->as('DELETE', "/v2/recommendations/$private", $this->w->privOfficer)->status);
+    }
+
+    // ---- DELETE /recommendations/{id} -----------------------------------------------------------------------------
+
+    public function testDismissByAuthorRecipientOrParkOfficer(): void
+    {
+        foreach (['author' => $this->w->author, 'recipient' => $this->w->recipient, 'park officer' => $this->w->parkOfficer, 'kingdom officer' => $this->w->kingdomOfficer] as $who => $actor) {
+            $rec = $this->w->recommendation($this->w->recipient, $this->w->ladder, 1 + count($this->w->recsAbout($this->w->recipient)), $this->w->author);
+            $sec = $this->w->second($rec, $this->w->author2);
+            $r = $this->as('DELETE', "/v2/recommendations/$rec", $actor);
+            $this->assertSame(204, $r->status, "$who: " . $r->body);
+            $this->assertSame($actor, (int) $this->w->rec($rec)['deleted_by'], $who);
+            $this->assertNotNull($this->w->row('recommendation_seconds', 'recommendation_seconds_id', $sec)['deleted_at'], 'its seconds are withdrawn with it');
+        }
+        $this->assertSame(0, $this->w->grantedNotices($this->w->author2), 'a dismissal is never a grant: no "granted" notice');
+        $this->assertSame(0, $this->w->grantedNotices($this->w->author));
+    }
+
+    public function testDismissRefusedToOthersAndNothingChanges(): void
+    {
+        $rec = $this->w->recommendation($this->w->recipient, $this->w->ladder, 2, $this->w->author);
+        foreach (['plain' => $this->w->plain, 'park edit officer' => $this->w->parkEditOfficer, 'other park officer' => $this->w->park2Officer, 'far officer' => $this->w->farOfficer] as $who => $actor) {
+            $this->assertProblem($this->as('DELETE', "/v2/recommendations/$rec", $actor), 403, 'forbidden');
+            $this->assertNull($this->w->rec($rec)['deleted_by'], $who);
+        }
+    }
+
+    public function testAnAdminNeedsAdminWriteToDismiss(): void
+    {
+        $rec = $this->w->recommendation($this->w->recipient, $this->w->ladder, 2, $this->w->author);
+        $r = $this->call('DELETE', "/v2/recommendations/$rec", ['key' => self::KEY + ['owner_mundane_id' => $this->w->admin], 'actor' => $this->w->admin]);
+        $this->assertProblem($r, 403, 'forbidden');
+        $this->assertNull($this->w->rec($rec)['deleted_by']);
+        $secret = ['key_type' => 'secret', 'scopes' => ['recommendations:write', 'admin:write'], 'owner_mundane_id' => $this->w->admin];
+        $this->assertSame(204, $this->call('DELETE', "/v2/recommendations/$rec", ['key' => $secret, 'actor' => $this->w->admin])->status);
+    }
+
+    // ---- POST /recommendations/{id}/restore -----------------------------------------------------------------------
+
+    public function testRestoreBringsBackTheRecommendationAndItsSeconds(): void
+    {
+        $rec = $this->w->recommendation($this->w->recipient, $this->w->ladder, 2, $this->w->author);
+        $sec = $this->w->second($rec, $this->w->author2);
+        $this->assertSame(204, $this->as('DELETE', "/v2/recommendations/$rec", $this->w->author)->status);
+
+        foreach (['plain' => $this->w->plain, 'author' => $this->w->author, 'far officer' => $this->w->farOfficer, 'other park officer' => $this->w->park2Officer] as $who => $actor) {
+            $this->assertProblem($this->as('POST', "/v2/recommendations/$rec/restore", $actor), 404, 'not_found');
+            $this->assertSame($this->w->author, (int) $this->w->rec($rec)['deleted_by'], "$who: a dismissed recommendation stays dismissed");
+        }
+        $r = $this->as('POST', "/v2/recommendations/$rec/restore", $this->w->parkOfficer);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertMatchesSchema($r, 'Recommendation');
+        $this->assertFalse($this->json($r)['data']['is_dismissed']);
+        $this->assertNull($this->w->rec($rec)['deleted_by']);
+        $this->assertNull($this->w->row('recommendation_seconds', 'recommendation_seconds_id', $sec)['deleted_at']);
+
+        // live: the officer gets it back unchanged; anyone else who can see it is refused
+        $this->assertSame(200, $this->as('POST', "/v2/recommendations/$rec/restore", $this->w->kingdomOfficer)->status);
+        $this->assertProblem($this->as('POST', "/v2/recommendations/$rec/restore", $this->w->plain), 403, 'forbidden');
+    }
+}
