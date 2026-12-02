@@ -187,7 +187,9 @@ final class AttendanceLinksWriteResource
         operationId: 'createAttendanceLinkSignIn',
         summary: 'Sign the caller in through an attendance link',
         description: 'Records the signed-in player\'s own attendance through the link and returns the sign-in. The link decides the scope, '
-            . 'date (the occurrence\'s date, or today for a park or kingdom link) and credits; the caller chooses only the class, which must be '
+            . 'date and credits. The date of an event link\'s sign-in is the day its occurrence starts, which can be tomorrow: an event link '
+            . 'opens a day before the event, and a sign-in then is dated the event day, as on the website. A park or kingdom link\'s sign-in is '
+            . 'dated today in the ORK\'s local time zone (America/Chicago), the date the website records. The caller chooses only the class, which must be '
             . 'an active one. Possession of the token is what authorises this, the player is always the caller, and a Legend cannot sign in '
             . '(403). A link that is unknown, expired or revoked answers 404; signing in twice for the same link scope (the same event '
             . 'occurrence, or the same park and day) is 409, and the first sign-in\'s class is changed with PATCH /me/attendance/{attendance_id}. '
@@ -218,6 +220,10 @@ final class AttendanceLinksWriteResource
         $token = (string) $request->params['link_token'];
         $classId = (int) $request->input['body']['class_id'];
 
+        // Clocks (CL-P3A): unlike the rest of W-05, which compares dates with the database clock (UTC), a link sign-in is dated by the
+        // domain on the PHP clock (America/Chicago): UseAttendanceLink takes no date, and GetExistingSignin, the duplicate pre-check below,
+        // uses the same clock, so the two always agree with each other and with the website. Checking the duplicate on the database clock
+        // instead would disagree with the insert for the hours each evening when the UTC date is already tomorrow.
         // The generic 404 for every link that is unknown, malformed, expired or revoked (before anything else about the caller is said).
         $info = M::linkInfo($ctx, $token);
         M::requireActiveClass($ctx, $classId);
