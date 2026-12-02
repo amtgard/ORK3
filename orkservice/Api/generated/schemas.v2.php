@@ -11539,6 +11539,38 @@ return [
         ],
         'required' => [],
     ],
+    'PlayerDuesInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'dues_from' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date',
+            ],
+            'terms' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 1,
+                'maximum' => 24,
+            ],
+            'months' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 1,
+                'maximum' => 60,
+            ],
+            'dues_for_life' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+        ],
+        'required' => [
+            'dues_from',
+        ],
+        'additionalProperties' => false,
+    ],
     'PlayerDuesStanding' => [
         'type' => 'object',
         'nullable' => false,

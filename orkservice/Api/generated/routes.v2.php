@@ -52,69 +52,69 @@ return [
         'GET /v2/parks/nearby' => 94,
         'GET /v2/ping' => 111,
         'GET /v2/players' => 112,
-        'GET /v2/recap/trends' => 141,
-        'GET /v2/recap/weeks' => 142,
-        'GET /v2/recommendations' => 146,
-        'GET /v2/recommendations/count' => 147,
-        'GET /v2/recommendations/deleted' => 148,
-        'GET /v2/recommendations/export.csv' => 149,
-        'GET /v2/recommendations/peers' => 150,
-        'GET /v2/reference/attendance-classes' => 153,
-        'GET /v2/reference/class-levels' => 154,
-        'GET /v2/reference/pride-flags' => 155,
-        'GET /v2/reference/pronouns' => 156,
-        'GET /v2/reference/schedule-categories' => 157,
-        'GET /v2/reference/survey-question-types' => 158,
-        'GET /v2/reference/voting-rules' => 159,
-        'GET /v2/reports/active-kingdoms' => 160,
-        'GET /v2/reports/active-players' => 161,
-        'GET /v2/reports/attendance-summary' => 162,
-        'GET /v2/reports/awards/registry' => 164,
-        'GET /v2/reports/beltline' => 165,
-        'GET /v2/reports/class-masters' => 166,
-        'GET /v2/reports/closest-parks' => 167,
-        'GET /v2/reports/corpora-qualified' => 168,
-        'GET /v2/reports/crown-qualified' => 169,
-        'GET /v2/reports/custom-awards' => 170,
-        'GET /v2/reports/distinct-player-stats' => 171,
-        'GET /v2/reports/event-attendance' => 172,
-        'GET /v2/reports/guilds' => 173,
-        'GET /v2/reports/heraldry' => 174,
-        'GET /v2/reports/ladder-grid' => 178,
-        'GET /v2/reports/monthly-chart' => 179,
-        'GET /v2/reports/new-player-attendance' => 180,
-        'GET /v2/reports/officer-directory' => 181,
-        'GET /v2/reports/park-attendance' => 182,
-        'GET /v2/reports/park-distance-matrix' => 183,
-        'GET /v2/reports/player-awards' => 184,
-        'GET /v2/reports/player-status-reconciliation' => 185,
-        'GET /v2/reports/population/registry' => 188,
-        'GET /v2/reports/reeve-qualified' => 189,
-        'GET /v2/reports/rosters/authorizations' => 190,
-        'GET /v2/reports/rosters/dues-paid' => 191,
-        'GET /v2/reports/state-of-amtgard/bootstrap' => 192,
-        'GET /v2/reports/top-parks' => 194,
-        'GET /v2/reports/tournaments' => 195,
-        'GET /v2/reports/unit-summary' => 196,
-        'GET /v2/reports/voting-eligible' => 197,
-        'GET /v2/search' => 198,
-        'GET /v2/search/locations' => 199,
-        'GET /v2/survey-scopes' => 201,
-        'GET /v2/surveys' => 202,
-        'GET /v2/units' => 214,
-        'GET /v2/units/activity' => 215,
-        'GET /v2/weather/archive' => 219,
-        'GET /v2/weather/freshness' => 220,
-        'GET /v2/weather/play' => 221,
-        'GET /v2/weather/severities' => 222,
-        'GET /v2/weather/summary' => 223,
-        'GET /v2/weather/upcoming-events' => 224,
+        'GET /v2/recap/trends' => 143,
+        'GET /v2/recap/weeks' => 144,
+        'GET /v2/recommendations' => 148,
+        'GET /v2/recommendations/count' => 149,
+        'GET /v2/recommendations/deleted' => 150,
+        'GET /v2/recommendations/export.csv' => 151,
+        'GET /v2/recommendations/peers' => 152,
+        'GET /v2/reference/attendance-classes' => 155,
+        'GET /v2/reference/class-levels' => 156,
+        'GET /v2/reference/pride-flags' => 157,
+        'GET /v2/reference/pronouns' => 158,
+        'GET /v2/reference/schedule-categories' => 159,
+        'GET /v2/reference/survey-question-types' => 160,
+        'GET /v2/reference/voting-rules' => 161,
+        'GET /v2/reports/active-kingdoms' => 162,
+        'GET /v2/reports/active-players' => 163,
+        'GET /v2/reports/attendance-summary' => 164,
+        'GET /v2/reports/awards/registry' => 166,
+        'GET /v2/reports/beltline' => 167,
+        'GET /v2/reports/class-masters' => 168,
+        'GET /v2/reports/closest-parks' => 169,
+        'GET /v2/reports/corpora-qualified' => 170,
+        'GET /v2/reports/crown-qualified' => 171,
+        'GET /v2/reports/custom-awards' => 172,
+        'GET /v2/reports/distinct-player-stats' => 173,
+        'GET /v2/reports/event-attendance' => 174,
+        'GET /v2/reports/guilds' => 175,
+        'GET /v2/reports/heraldry' => 176,
+        'GET /v2/reports/ladder-grid' => 180,
+        'GET /v2/reports/monthly-chart' => 181,
+        'GET /v2/reports/new-player-attendance' => 182,
+        'GET /v2/reports/officer-directory' => 183,
+        'GET /v2/reports/park-attendance' => 184,
+        'GET /v2/reports/park-distance-matrix' => 185,
+        'GET /v2/reports/player-awards' => 186,
+        'GET /v2/reports/player-status-reconciliation' => 187,
+        'GET /v2/reports/population/registry' => 190,
+        'GET /v2/reports/reeve-qualified' => 191,
+        'GET /v2/reports/rosters/authorizations' => 192,
+        'GET /v2/reports/rosters/dues-paid' => 193,
+        'GET /v2/reports/state-of-amtgard/bootstrap' => 194,
+        'GET /v2/reports/top-parks' => 196,
+        'GET /v2/reports/tournaments' => 197,
+        'GET /v2/reports/unit-summary' => 198,
+        'GET /v2/reports/voting-eligible' => 199,
+        'GET /v2/search' => 200,
+        'GET /v2/search/locations' => 201,
+        'GET /v2/survey-scopes' => 203,
+        'GET /v2/surveys' => 204,
+        'GET /v2/units' => 216,
+        'GET /v2/units/activity' => 217,
+        'GET /v2/weather/archive' => 221,
+        'GET /v2/weather/freshness' => 222,
+        'GET /v2/weather/play' => 223,
+        'GET /v2/weather/severities' => 224,
+        'GET /v2/weather/summary' => 225,
+        'GET /v2/weather/upcoming-events' => 226,
         'POST /v2/me/authorization-checks' => 80,
         'POST /v2/me/sessions/current/rotate' => 88,
-        'POST /v2/reports/awards/query' => 163,
-        'POST /v2/reports/population/exports' => 186,
-        'POST /v2/reports/population/query' => 187,
-        'POST /v2/sessions' => 200,
+        'POST /v2/reports/awards/query' => 165,
+        'POST /v2/reports/population/exports' => 188,
+        'POST /v2/reports/population/query' => 189,
+        'POST /v2/sessions' => 202,
     ],
     'dynamic' => [
         'DELETE' => [
@@ -123,7 +123,7 @@ return [
                 [
                     'player_id',
                 ],
-                130,
+                132,
             ],
             [
                 '#^/v2/players/(\\d+)/notes/(\\d+)$#D',
@@ -131,7 +131,7 @@ return [
                     'player_id',
                     'note_id',
                 ],
-                131,
+                133,
             ],
         ],
         'GET' => [
@@ -161,35 +161,35 @@ return [
                 [
                     'section',
                 ],
-                193,
+                195,
             ],
             [
                 '#^/v2/reports/kingdoms/(\\d+)/extended\\-park\\-averages$#D',
                 [
                     'kingdom_id',
                 ],
-                175,
+                177,
             ],
             [
                 '#^/v2/reports/kingdoms/(\\d+)/park\\-averages$#D',
                 [
                     'kingdom_id',
                 ],
-                176,
+                178,
             ],
             [
                 '#^/v2/reports/kingdoms/(\\d+)/park\\-monthly\\-averages$#D',
                 [
                     'kingdom_id',
                 ],
-                177,
+                179,
             ],
             [
                 '#^/v2/surveys/by\\-slug/([^/]+)/preview$#D',
                 [
                     'slug',
                 ],
-                203,
+                205,
             ],
             [
                 '#^/v2/attendance\\-links/by\\-token/([^/]+)/sign\\-ins/me$#D',
@@ -259,42 +259,42 @@ return [
                 [
                     'qual_attempt_id',
                 ],
-                137,
+                139,
             ],
             [
                 '#^/v2/qual\\-questions/(\\d+)$#D',
                 [
                     'qual_question_id',
                 ],
-                138,
+                140,
             ],
             [
                 '#^/v2/recap/([^/]+)$#D',
                 [
                     'week_start',
                 ],
-                143,
+                145,
             ],
             [
                 '#^/v2/recommendations/(\\d+)$#D',
                 [
                     'recommendation_id',
                 ],
-                151,
+                153,
             ],
             [
                 '#^/v2/surveys/(\\d+)$#D',
                 [
                     'survey_id',
                 ],
-                204,
+                206,
             ],
             [
                 '#^/v2/units/(\\d+)$#D',
                 [
                     'unit_id',
                 ],
-                216,
+                218,
             ],
             [
                 '#^/v2/bonus\\-credit\\-categories/(\\d+)/adoptions$#D',
@@ -595,154 +595,154 @@ return [
                 [
                     'player_id',
                 ],
-                125,
+                127,
             ],
             [
                 '#^/v2/players/(\\d+)/ladder\\-progress$#D',
                 [
                     'player_id',
                 ],
-                126,
+                128,
             ],
             [
                 '#^/v2/players/(\\d+)/milestones$#D',
                 [
                     'player_id',
                 ],
-                127,
+                129,
             ],
             [
                 '#^/v2/players/(\\d+)/notes$#D',
                 [
                     'player_id',
                 ],
-                128,
+                130,
             ],
             [
                 '#^/v2/players/(\\d+)/officer\\-roles$#D',
                 [
                     'player_id',
                 ],
-                133,
+                135,
             ],
             [
                 '#^/v2/players/(\\d+)/qual\\-attempts$#D',
                 [
                     'player_id',
                 ],
-                134,
+                136,
             ],
             [
                 '#^/v2/players/(\\d+)/qual\\-results$#D',
                 [
                     'player_id',
                 ],
-                135,
+                137,
             ],
             [
                 '#^/v2/players/(\\d+)/voting\\-eligibility$#D',
                 [
                     'player_id',
                 ],
-                136,
+                138,
             ],
             [
                 '#^/v2/qual\\-questions/(\\d+)/reports$#D',
                 [
                     'qual_question_id',
                 ],
-                139,
+                141,
             ],
             [
                 '#^/v2/qual\\-sets/(\\d+)/export\\.txt$#D',
                 [
                     'qual_set_id',
                 ],
-                140,
+                142,
             ],
             [
                 '#^/v2/recap/([^/]+)/kingdoms$#D',
                 [
                     'week_start',
                 ],
-                144,
+                146,
             ],
             [
                 '#^/v2/recommendations/(\\d+)/seconds$#D',
                 [
                     'recommendation_id',
                 ],
-                152,
+                154,
             ],
             [
                 '#^/v2/surveys/(\\d+)/activity$#D',
                 [
                     'survey_id',
                 ],
-                205,
+                207,
             ],
             [
                 '#^/v2/surveys/(\\d+)/credit$#D',
                 [
                     'survey_id',
                 ],
-                206,
+                208,
             ],
             [
                 '#^/v2/surveys/(\\d+)/definition$#D',
                 [
                     'survey_id',
                 ],
-                207,
+                209,
             ],
             [
                 '#^/v2/surveys/(\\d+)/eligibility$#D',
                 [
                     'survey_id',
                 ],
-                208,
+                210,
             ],
             [
                 '#^/v2/surveys/(\\d+)/event\\-options$#D',
                 [
                     'survey_id',
                 ],
-                209,
+                211,
             ],
             [
                 '#^/v2/surveys/(\\d+)/export\\.csv$#D',
                 [
                     'survey_id',
                 ],
-                210,
+                212,
             ],
             [
                 '#^/v2/surveys/(\\d+)/responses$#D',
                 [
                     'survey_id',
                 ],
-                211,
+                213,
             ],
             [
                 '#^/v2/surveys/(\\d+)/results$#D',
                 [
                     'survey_id',
                 ],
-                212,
+                214,
             ],
             [
                 '#^/v2/units/(\\d+)/heraldry$#D',
                 [
                     'unit_id',
                 ],
-                217,
+                219,
             ],
             [
                 '#^/v2/units/(\\d+)/members$#D',
                 [
                     'unit_id',
                 ],
-                218,
+                220,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/adjacent\\-dates$#D',
@@ -805,14 +805,14 @@ return [
                 [
                     'player_id',
                 ],
-                124,
+                125,
             ],
             [
                 '#^/v2/surveys/(\\d+)/results/kingdoms$#D',
                 [
                     'survey_id',
                 ],
-                213,
+                215,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)$#D',
@@ -828,7 +828,7 @@ return [
                     'week_start',
                     'kingdom_id',
                 ],
-                145,
+                147,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)/attendance$#D',
@@ -942,16 +942,33 @@ return [
                     'player_id',
                     'note_id',
                 ],
-                132,
+                134,
             ],
         ],
         'POST' => [
+            [
+                '#^/v2/players/(\\d+)/dues$#D',
+                [
+                    'player_id',
+                ],
+                124,
+            ],
             [
                 '#^/v2/players/(\\d+)/notes$#D',
                 [
                     'player_id',
                 ],
-                129,
+                131,
+            ],
+        ],
+        'PUT' => [
+            [
+                '#^/v2/players/(\\d+)/dues/(\\d+)/revocation$#D',
+                [
+                    'player_id',
+                    'dues_id',
+                ],
+                126,
             ],
         ],
     ],
@@ -7611,6 +7628,89 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'createPlayerDues',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\PlayerDuesWriteResource',
+                'create',
+            ],
+            'scope' => 'dues:write',
+            'policy' => [
+                'name' => 'player.officer',
+                'player' => 'path.player_id',
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'required',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'dues_from' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                    ],
+                    'terms' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 24,
+                    ],
+                    'months' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 60,
+                    ],
+                    'dues_for_life' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'default' => false,
+                    ],
+                ],
+                'required' => [
+                    'dues_from',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'PlayerDuesEntry',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/AddDues',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'getPlayerDuesStanding',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\PlayerPrivateResource',
@@ -7655,6 +7755,69 @@ return [
             ],
             'replaces' => [
                 'Player/GetDuesStanding',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setPlayerDuesRevocation',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\PlayerDuesWriteResource',
+                'revoke',
+            ],
+            'scope' => 'dues:write',
+            'policy' => [
+                'name' => 'player.officer',
+                'player' => [
+                    'fact' => 'dues',
+                    'id' => 'path.dues_id',
+                    'field' => 'player_id',
+                    'parent' => 'path.player_id',
+                ],
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'dues_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                    'dues_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'PlayerDuesEntry',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/RevokeDues',
             ],
             'deprecated' => false,
             'sunset' => null,

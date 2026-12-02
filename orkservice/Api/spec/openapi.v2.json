@@ -8807,6 +8807,99 @@
                 "x-ork-replaces": [
                     "Player/GetDues"
                 ]
+            },
+            "post": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "Record a dues payment for a player",
+                "description": "Adds a dues record for the player and returns it: paid from `dues_from` for a number of the kingdom's dues periods (`terms`), for a number of calendar months (`months`), or for life (`dues_for_life`). The record is stamped with the player's own home park and kingdom and attributed to the signed-in officer. Only officers with edit authority over the player's home park (or its kingdom) may call it; ORK admins need a secret key with `admin:write`. A Legend has no dues (403). `terms` needs the kingdom's dues period: a kingdom without one is 409 (`months` and dues for life do not). The roster report `/reports/rosters/dues-paid` shows the record at once; report figures that include a dues flag (`/reports/active-players`) are cached on the server and may lag by up to 10 minutes.\n\nAccess: scope `dues:write`; policy officer with edit authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`); cost 1; `Idempotency-Key` required.",
+                "operationId": "createPlayerDues",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PlayerDuesInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The dues record was created.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the new dues record.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Idempotent-Replayed": {
+                                "description": "The string `true`, present only when this response is a replay of an earlier request with the same Idempotency-Key.",
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true"
+                                    ]
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerDuesEntryEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "dues:write",
+                "x-ork-policy": {
+                    "name": "player.officer",
+                    "player": "path.player_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "required",
+                "x-ork-replaces": [
+                    "Player/AddDues"
+                ]
             }
         },
         "/v2/players/{player_id}/dues/standing": {
@@ -8860,6 +8953,78 @@
                 "x-ork-cost": 1,
                 "x-ork-replaces": [
                     "Player/GetDuesStanding"
+                ]
+            }
+        },
+        "/v2/players/{player_id}/dues/{dues_id}/revocation": {
+            "put": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "Revoke a player's dues record",
+                "description": "Marks the dues record revoked, dated today and attributed to the signed-in officer, and returns it; a revoked record no longer counts toward the player's dues standing. Revoking a record that is already revoked is 409 and leaves the first revocation as it was. Only officers with edit authority over the player's home park (or its kingdom) may call it; ORK admins need a secret key with `admin:write`; a Legend's dues can only be changed by kingdom officers. A dues id that does not belong to this player is 404.\n\nAccess: scope `dues:write`; policy officer with edit authority over the player's home park or its kingdom, or an ORK admin (player dues.player_id of `path.dues_id`, which must match `path.player_id`); cost 1.",
+                "operationId": "setPlayerDuesRevocation",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/DuesId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The revoked dues record.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerDuesEntryEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "dues:write",
+                "x-ork-policy": {
+                    "name": "player.officer",
+                    "player": {
+                        "fact": "dues",
+                        "id": "path.dues_id",
+                        "field": "player_id",
+                        "parent": "path.player_id"
+                    },
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/RevokeDues"
                 ]
             }
         },
@@ -32075,6 +32240,37 @@
                 },
                 "type": "object"
             },
+            "PlayerDuesEntryEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `PlayerDuesEntry`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/PlayerDuesEntry"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
             "PlayerDuesEntryListEnvelope": {
                 "type": "object",
                 "description": "Envelope of a list of `PlayerDuesEntry`.",
@@ -32138,6 +32334,46 @@
                         }
                     }
                 }
+            },
+            "PlayerDuesInput": {
+                "description": "A new dues payment. Send `dues_from` and exactly one of `terms`, `months` or `dues_for_life: true`.",
+                "required": [
+                    "dues_from"
+                ],
+                "properties": {
+                    "dues_from": {
+                        "description": "Date the dues were paid, which starts the paid period. At most one year in the future.",
+                        "type": "string",
+                        "format": "date",
+                        "example": "2026-11-01"
+                    },
+                    "terms": {
+                        "description": "Number of the kingdom's dues periods paid (its `DuesPeriod`, for example six months each). 409 when the kingdom has no dues period configured.",
+                        "type": "integer",
+                        "maximum": 24,
+                        "minimum": 1,
+                        "example": 1
+                    },
+                    "months": {
+                        "description": "Number of calendar months paid, whatever the kingdom's dues period is.",
+                        "type": "integer",
+                        "maximum": 60,
+                        "minimum": 1,
+                        "example": 6
+                    },
+                    "dues_for_life": {
+                        "description": "True for dues for life (then send neither `terms` nor `months`). Any officer with edit authority over the player's park may enter them, as on the website.",
+                        "type": "boolean",
+                        "default": false,
+                        "example": false
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "dues_from": "2026-11-01",
+                    "terms": 1
+                },
+                "additionalProperties": false
             },
             "PlayerDuesStanding": {
                 "description": "Where a player stands on dues (GET /v2/players/{player_id}/dues/standing).",

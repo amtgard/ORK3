@@ -171,6 +171,9 @@
     "ParkProfile/GetParkAttendanceAverages": [
         "getParkAttendanceAverages"
     ],
+    "Player/AddDues": [
+        "createPlayerDues"
+    ],
     "Player/AddNote": [
         "createPlayerNote"
     ],
@@ -233,6 +236,9 @@
     ],
     "Player/RemoveNote": [
         "deletePlayerNote"
+    ],
+    "Player/RevokeDues": [
+        "setPlayerDuesRevocation"
     ],
     "Report/AttendanceForDate": [
         "listParkAttendance"
