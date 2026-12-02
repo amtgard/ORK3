@@ -54,6 +54,10 @@ final class GrantRoutes
         $playerId = (int) $body['player_id'];
         $role = (string) $body['role'];
 
+        if ($type === 'unit') {
+            // W-09's rule: a retired unit takes no roster writes, and a unit grant also adds a roster row (409). Revoking stays allowed.
+            UnitWriteSupport::requireActive($ctx, $id);
+        }
         $player = $ctx->playerScope($playerId);
         if ($player === null) {
             throw self::invalid('body.player_id', 'not_found', 'There is no player with this id.');

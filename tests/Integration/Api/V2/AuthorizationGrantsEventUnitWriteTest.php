@@ -192,6 +192,26 @@ final class AuthorizationGrantsEventUnitWriteTest extends ApiTestCase
         $this->assertCount(1, $this->w->membership($this->w->unit, $this->w->grantee));
     }
 
+    public function testARetiredUnitRefusesGrantsButStillRevokes(): void
+    {
+        $existing = $this->w->grant($this->w->grantee2, ['unit_id' => $this->w->unit], 'edit');
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . "unit SET active = 'Retired' WHERE unit_id = ?")->execute([$this->w->unit]);
+
+        $r = $this->grant('unit', $this->w->unit, $this->w->unitCreate, ['player_id' => $this->w->grantee, 'role' => 'edit']);
+        $this->assertProblem($r, 409, 'conflict');
+        $this->assertSame(0, $this->w->grantCount($this->w->grantee));
+        $this->assertSame([], $this->w->membership($this->w->unit, $this->w->grantee));
+        $this->assertSame([], $this->w->dangerAudit($this->w->grantee, 'Authorization::AddAuthorization'));
+        // an admin through admin:write is refused the same way
+        $this->assertProblem($this->grant('unit', $this->w->unit, $this->w->admin, ['player_id' => $this->w->grantee, 'role' => 'edit'], $this->adminKey('unit')), 409, 'conflict');
+        $this->assertSame(0, $this->w->grantCount($this->w->grantee));
+
+        // the list and revoke still work, so the grants can be cleaned up
+        $this->assertSame(200, $this->listOf('unit', $this->w->unit, $this->w->unitCreate)->status);
+        $this->assertSame(204, $this->revoke('unit', $this->w->unit, $existing, $this->w->unitCreate)->status);
+        $this->assertFalse($this->w->grantExists($existing));
+    }
+
     public function testACurrentMemberKeepsTheirRoleAndAFormerOneIsRestored(): void
     {
         $this->w->fx->insert('unit_mundane', ['unit_id' => $this->w->unit, 'mundane_id' => $this->w->grantee, 'role' => 'captain', 'title' => 'Captain', 'active' => 'Active']);
