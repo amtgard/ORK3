@@ -13,6 +13,7 @@ use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
+use Ork\Api\V2\Support\PlayerMapping;
 
 /**
  * Players family (catalog section 3): profile, attendance and officer notes. This is the reference resource
@@ -79,7 +80,7 @@ final class PlayersResource
 
         // Subject::player() is what lets the Presenter compute self/officer/admin for this player and read the
         // player's opt-ins for the named rules.
-        return Result::ok(self::mapPlayer($p), 'Player', Subject::player($playerId));
+        return Result::ok(PlayerMapping::player($p), 'Player', Subject::player($playerId));
     }
 
     #[OA\Get(
@@ -415,38 +416,6 @@ final class PlayersResource
     }
 
     // ---- output mapping (domain keys -> schema properties; values the schema calls nullable become null) ----------
-
-    private static function mapPlayer(array $p): array
-    {
-        $pronouns = self::text($p['PronounCustomText'] ?? null) ?? self::text($p['PronounText'] ?? null);
-
-        return [
-            'player_id' => (int) ($p['MundaneId'] ?? 0),
-            'persona' => (string) ($p['Persona'] ?? ''),
-            'park_id' => self::id($p['ParkId'] ?? null),
-            'kingdom_id' => self::id($p['KingdomId'] ?? null),
-            'active' => (int) ($p['Active'] ?? 0) === 1,
-            'suspended' => (int) ($p['Suspended'] ?? 0) === 1,
-            'is_legend' => (int) ($p['IsLegend'] ?? 0) === 1,
-            'legend_year' => self::id($p['LegendYear'] ?? null),
-            'pronouns' => $pronouns,
-            'park_member_since' => self::text($p['ParkMemberSince'] ?? null), // the Presenter turns a zero date into null
-            'about_persona' => self::text($p['AboutPersona'] ?? null),
-            'about_story' => self::text($p['AboutStory'] ?? null),
-            'heraldry_url' => (int) ($p['HasHeraldry'] ?? 0) === 1 ? self::text($p['Heraldry'] ?? null) : null,
-            'image_url' => (int) ($p['HasImage'] ?? 0) === 1 ? self::text($p['Image'] ?? null) : null,
-            'given_name' => self::text($p['GivenName'] ?? null),
-            'surname' => self::text($p['Surname'] ?? null),
-            'email' => self::text($p['Email'] ?? null),
-            'other_name' => self::text($p['OtherName'] ?? null),
-            'waivered' => (int) ($p['Waivered'] ?? 0) === 1,
-            'restricted' => (int) ($p['Restricted'] ?? 0) === 1,
-            'suspended_at' => self::text($p['SuspendedAt'] ?? null),
-            'suspended_until' => self::text($p['SuspendedUntil'] ?? null),
-            'suspension_reason' => self::text($p['Suspension'] ?? null),
-            // Deliberately absent: UserName, PasswordExpires, Waiver (the waiver image URL), WaiverExt.
-        ];
-    }
 
     private static function mapAttendance(array $r): array
     {

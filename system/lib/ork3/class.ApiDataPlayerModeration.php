@@ -115,8 +115,15 @@ class ApiDataPlayerModeration extends Ork3
      *
      * Checks run on `Ork3::$Lib->authorization`, which is the masked instance on an API write (U-P3-2): an admin
      * covers everything only through a key with `admin:write`.
+     *
+     * STRICT set (`$strict = true`; orchestrator ruling at the W-01 re-review): credential and email writes to another
+     * player hand the whole account to the actor, so they ALSO count, in addition to everything above:
+     *   - `event_id` on a grant row: `HasAuthority(actor, Event, event_id, <row role>)`;
+     *   - `unit_id` on a grant row: `HasAuthority(actor, Unit, unit_id, <row role>)`;
+     *   - every event the target owns (`ork_event.mundane_id`): `HasAuthority(actor, Event, event_id, edit)`.
+     * Moderation callers keep the lenient set (`false`).
      */
-    public function authority_covered(int $actor_id, int $target_id): bool
+    public function authority_covered(int $actor_id, int $target_id, bool $strict = false): bool
     {
         if ($actor_id > 0 && $actor_id === $target_id) {
             return true;
@@ -146,7 +153,28 @@ class ApiDataPlayerModeration extends Ork3
             if ($kingdom > 0 && !$auth->HasAuthority($actor_id, AUTH_KINGDOM, $kingdom, $role)) {
                 return false;
             }
-            // unit_id / event_id alone: not counted
+            if ($strict && (int)$g['event_id'] > 0 && !$auth->HasAuthority($actor_id, AUTH_EVENT, (int)$g['event_id'], $role)) {
+                return false;
+            }
+            if ($strict && (int)$g['unit_id'] > 0 && !$auth->HasAuthority($actor_id, AUTH_UNIT, (int)$g['unit_id'], $role)) {
+                return false;
+            }
+            // lenient set: unit_id / event_id are not counted
+        }
+        if ($strict) {
+            $this->db->Clear();
+            $this->db->mid = $target_id;
+            $rs = $this->db->DataSet('SELECT event_id FROM ' . DB_PREFIX . 'event WHERE mundane_id = :mid');
+            $this->check($rs, 'authority_covered');
+            $owned = [];
+            while ($rs && $rs->Next()) {
+                $owned[] = (int)$rs->event_id;
+            }
+            foreach ($owned as $eventId) {
+                if (!$auth->HasAuthority($actor_id, AUTH_EVENT, $eventId, AUTH_EDIT)) {
+                    return false;
+                }
+            }
         }
         $this->db->Clear();
         $this->db->mid = $target_id;
