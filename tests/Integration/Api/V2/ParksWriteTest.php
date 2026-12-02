@@ -502,4 +502,324 @@ final class ParksWriteTest extends ApiTestCase
         $this->assertProblem($this->send('POST', $path, $this->admin, ['kingdom_id' => $this->farKingdom, 'abbreviation' => 'PY'], ['key_type' => 'secret', 'scopes' => ['org:write'], 'owner_mundane_id' => $this->admin]), 403, 'insufficient_scope');
         $this->assertSame($this->kingdom, (int) $this->row($this->park)['kingdom_id']);
     }
+
+    // ---- W-07.3: park days ---------------------------------------------------------------------------------------
+
+    private const DAY = ['recurrence' => 'weekly', 'week_day' => 'saturday', 'time' => '13:00', 'purpose' => 'park_day', 'description' => 'Bring a lawn chair.'];
+
+    private function dayRows(int $parkId): array
+    {
+        $st = $this->pdo->prepare('SELECT * FROM ' . DB_PREFIX . 'parkday WHERE park_id = ? ORDER BY parkday_id');
+        $st->execute([$parkId]);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** A day seeded straight into the table. */
+    private function seedDay(int $parkId, string $weekDay = 'Monday', string $description = 'seeded'): int
+    {
+        return $this->fx->insert('parkday', [
+            'park_id' => $parkId, 'recurrence' => 'weekly', 'week_day' => $weekDay, 'month_day' => 0, 'time' => '19:00:00', 'purpose' => 'park-day',
+            'description' => $description, 'address' => '', 'city' => '', 'province' => '', 'postal_code' => '', 'map_url' => '', 'location_url' => '',
+        ]);
+    }
+
+    private function days(string $method, int $parkId, ?int $actor, ?array $body = null, ?int $dayId = null): \Ork\Api\Kernel\Response
+    {
+        return $this->send($method, "/v2/parks/$parkId/days" . ($dayId !== null ? "/$dayId" : ''), $actor, $body);
+    }
+
+    public function testDayBoundaryCases(): void
+    {
+        $day = $this->seedDay($this->park);
+        $this->assertBoundary('createParkDay', ['park_id' => $this->park], self::DAY);
+        $this->assertBoundary('updateParkDay', ['park_id' => $this->park, 'park_day_id' => $day], ['time' => '20:00']);
+        $this->assertBoundary('deleteParkDay', ['park_id' => $this->park, 'park_day_id' => $day]);
+        $this->assertCount(1, $this->dayRows($this->park), 'no boundary case reached the domain');
+    }
+
+    public function testEachRecurrenceIsCreatedAndReadBackAsTheListShowsIt(): void
+    {
+        $cases = [
+            'weekly' => [self::DAY, ['recurrence' => 'weekly', 'week_day' => 'saturday', 'week_of_month' => null, 'month_day' => null, 'week_interval' => null, 'start_date' => null, 'time' => '13:00', 'purpose' => 'park_day']],
+            'monthly' => [['recurrence' => 'monthly', 'month_day' => 15, 'week_day' => 'monday', 'time' => '09:30', 'purpose' => 'arts_day', 'description' => 'Monthly arts'], ['recurrence' => 'monthly', 'week_day' => null, 'month_day' => 15, 'time' => '09:30', 'purpose' => 'arts_day']],
+            'week_of_month' => [['recurrence' => 'week_of_month', 'week_of_month' => 2, 'week_day' => 'sunday', 'time' => '10:00', 'purpose' => 'fighter_practice', 'description' => 'Second Sunday'], ['recurrence' => 'week_of_month', 'week_of_month' => 2, 'week_day' => 'sunday', 'time' => '10:00', 'purpose' => 'fighter_practice']],
+            'every_x_weeks' => [['recurrence' => 'every_x_weeks', 'week_interval' => 2, 'start_date' => '2026-01-03', 'time' => '18:45', 'description' => 'Fortnightly'], ['recurrence' => 'every_x_weeks', 'week_interval' => 2, 'start_date' => '2026-01-03', 'week_day' => 'saturday', 'time' => '18:45', 'purpose' => 'other']],
+        ];
+        foreach ($cases as $name => [$body, $expect]) {
+            $r = $this->days('POST', $this->park, $this->parkOfficer, $body);
+            $this->assertSame(201, $r->status, "$name: " . $r->body);
+            $d = $this->json($r)['data'];
+            $this->assertSame("/api/v2/parks/{$this->park}/days/{$d['park_day_id']}", $this->header($r, 'Location'));
+            $this->assertMatchesSchema($r, 'ParkDay');
+            foreach ($expect as $k => $v) {
+                $this->assertSame($v, $d[$k], "$name: $k");
+            }
+            $list = $this->json($this->call('GET', "/v2/parks/{$this->park}/days", ['key' => ['key_type' => 'secret', 'scopes' => ['players:read']]]))['data'];
+            $this->assertContains($d, $list, "$name: the list shows exactly the written day");
+        }
+        $this->assertCount(4, $this->dayRows($this->park));
+        $this->assertSame('13:00:00', $this->dayRows($this->park)[0]['time'], 'the wall-clock time is stored unconverted');
+    }
+
+    public function testADayIsCheckedForItsRecurrence(): void
+    {
+        $bad = [
+            ['body.week_day', ['recurrence' => 'weekly', 'time' => '13:00']],
+            ['body.month_day', ['recurrence' => 'monthly', 'time' => '13:00', 'week_day' => 'monday']],
+            ['body.week_of_month', ['recurrence' => 'week_of_month', 'time' => '13:00', 'week_day' => 'monday']],
+            ['body.week_day', ['recurrence' => 'week_of_month', 'time' => '13:00', 'week_of_month' => 2]],
+            ['body.start_date', ['recurrence' => 'every_x_weeks', 'time' => '13:00', 'week_interval' => 2]],
+            ['body.week_interval', ['recurrence' => 'every_x_weeks', 'time' => '13:00', 'start_date' => '2026-01-03']],
+            ['body.time', ['time' => '25:00'] + self::DAY],
+            ['body.time', ['time' => '9:00'] + self::DAY],
+            ['body.time', ['time' => '13:00:00'] + self::DAY],
+            ['body.recurrence', ['recurrence' => 'daily'] + self::DAY],
+            ['body.purpose', ['purpose' => 'party'] + self::DAY],
+            ['body.address', ['alternate_location' => true] + self::DAY],
+            ['body.description', ['description' => str_repeat('x', 201)] + self::DAY],
+            ['body.week_of_month', ['recurrence' => 'week_of_month', 'week_of_month' => 6, 'week_day' => 'monday', 'time' => '13:00']],
+        ];
+        foreach ($bad as [$field, $body]) {
+            $r = $this->days('POST', $this->park, $this->parkOfficer, $body);
+            $this->assertProblem($r, 422, 'validation_failed');
+            $this->assertContains($field, array_column($this->json($r)['errors'] ?? [], 'field'), json_encode($body) . ' ' . $r->body);
+        }
+        $this->assertSame([], $this->dayRows($this->park));
+    }
+
+    public function testADuplicateDayIsAConflictNotASilentNoOp(): void
+    {
+        $this->assertSame(201, $this->days('POST', $this->park, $this->parkOfficer, self::DAY)->status);
+        $r = $this->days('POST', $this->park, $this->parkOfficer, self::DAY);
+        $this->assertProblem($r, 409, 'conflict');
+        $this->assertCount(1, $this->dayRows($this->park));
+        // the same weekday and purpose with another description is a different day
+        $this->assertSame(201, $this->days('POST', $this->park, $this->parkOfficer, ['description' => 'Late session'] + self::DAY)->status);
+        $this->assertCount(2, $this->dayRows($this->park));
+    }
+
+    public function testOnlineAndAlternateLocationDays(): void
+    {
+        $online = $this->days('POST', $this->park, $this->parkOfficer, ['online' => true, 'address' => '1 Ignored Rd', 'location_url' => 'https://meet.example.org/ds', 'description' => 'Online'] + self::DAY);
+        $this->assertSame(201, $online->status, (string) $online->body);
+        $d = $this->json($online)['data'];
+        $this->assertTrue($d['online']);
+        $this->assertFalse($d['alternate_location']);
+        $this->assertNull($d['address']);
+        $this->assertSame('https://meet.example.org/ds', $d['location_url']);
+
+        // An alternate address reaches the geocoder (P3-19). The sandbox has no geocoder key, and AddParkDay then saves
+        // nothing (the row's NOT NULL coordinates come back NULL), which the wrapper reports as an internal error rather
+        // than a created day. Only that the answer is one of the two clean ones, with no warning in it, is asserted.
+        $alt = $this->days('POST', $this->park, $this->parkOfficer, ['alternate_location' => true, 'address' => '500 Elm Avenue', 'city' => 'Springfield', 'description' => 'Elsewhere'] + self::DAY);
+        $this->assertContains($alt->status, [201, 500], (string) $alt->body);
+        $this->assertJson((string) $alt->body);
+        $this->assertStringNotContainsString('Warning', (string) $alt->body);
+        if ($alt->status === 201) {
+            $this->assertTrue($this->json($alt)['data']['alternate_location']);
+        }
+        // Changing an existing day to an alternate location is an UPDATE, which the domain completes without coordinates.
+        $id = $this->seedDay($this->park, 'Wednesday', 'Move me');
+        $moved = $this->days('PATCH', $this->park, $this->parkOfficer, ['alternate_location' => true, 'address' => '500 Elm Avenue'], $id);
+        $this->assertSame(200, $moved->status, (string) $moved->body);
+        $this->assertTrue($this->json($moved)['data']['alternate_location']);
+    }
+
+    public function testUpdateAndDeleteAParkDay(): void
+    {
+        $created = $this->json($this->days('POST', $this->park, $this->parkOfficer, self::DAY))['data'];
+        $id = $created['park_day_id'];
+
+        $r = $this->days('PATCH', $this->park, $this->parkOfficer, ['time' => '14:30'], $id);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $d = $this->json($r)['data'];
+        $this->assertSame('14:30', $d['time']);
+        $this->assertEquals(['week_day' => 'saturday', 'purpose' => 'park_day', 'description' => 'Bring a lawn chair.', 'recurrence' => 'weekly'], array_intersect_key($d, array_flip(['week_day', 'purpose', 'description', 'recurrence'])), 'what was not sent is unchanged');
+        $this->assertMatchesSchema($r, 'ParkDay');
+
+        $r = $this->days('PATCH', $this->park, $this->parkOfficer, ['description' => null], $id);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertNull($this->json($r)['data']['description']);
+        $this->assertSame('', $this->dayRows($this->park)[0]['description']);
+
+        // a recurrence change needs what the new rule uses, then clears what it does not
+        $this->assertProblem($this->days('PATCH', $this->park, $this->parkOfficer, ['recurrence' => 'monthly'], $id), 422, 'validation_failed');
+        $r = $this->days('PATCH', $this->park, $this->parkOfficer, ['recurrence' => 'monthly', 'month_day' => 3], $id);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame(['monthly', null, 3], [$this->json($r)['data']['recurrence'], $this->json($r)['data']['week_day'], $this->json($r)['data']['month_day']]);
+
+        $this->assertSame(204, $this->days('DELETE', $this->park, $this->parkOfficer, null, $id)->status);
+        $this->assertSame([], $this->dayRows($this->park));
+        $this->assertProblem($this->days('DELETE', $this->park, $this->parkOfficer, null, $id), 404, 'not_found');
+        $this->assertProblem($this->days('PATCH', $this->park, $this->parkOfficer, ['time' => '10:00'], $id), 404, 'not_found');
+    }
+
+    public function testPatchingADayIntoAnotherDaysKeyIsAConflict(): void
+    {
+        $a = $this->json($this->days('POST', $this->park, $this->parkOfficer, self::DAY))['data']['park_day_id'];
+        $b = $this->json($this->days('POST', $this->park, $this->parkOfficer, ['description' => 'Other'] + self::DAY))['data']['park_day_id'];
+        $this->assertProblem($this->days('PATCH', $this->park, $this->parkOfficer, ['description' => 'Bring a lawn chair.'], $b), 409, 'conflict');
+        $this->assertSame('Other', $this->dayRows($this->park)[1]['description']);
+        // a day is never in conflict with itself
+        $this->assertSame(200, $this->days('PATCH', $this->park, $this->parkOfficer, ['time' => '15:00'], $a)->status);
+    }
+
+    public function testADayOfAnotherParkIsNotFoundUnderThisParksPath(): void
+    {
+        $theirs = $this->seedDay($this->otherPark, 'Tuesday');
+        // the day belongs to $otherPark: a caller with edit on $park only is 404 whatever they send, and nothing changes
+        $this->assertProblem($this->days('PATCH', $this->park, $this->parkOfficer, ['time' => '10:00'], $theirs), 404, 'not_found');
+        $this->assertProblem($this->days('DELETE', $this->park, $this->parkOfficer, null, $theirs), 404, 'not_found');
+        $this->assertProblem($this->days('DELETE', $this->park, $this->parkOfficer, null, 2147000000), 404, 'not_found');
+        $this->assertCount(1, $this->dayRows($this->otherPark));
+        $this->assertSame('19:00:00', $this->dayRows($this->otherPark)[0]['time']);
+    }
+
+    public function testDayWritesNeedEditAuthorityOverThePark(): void
+    {
+        $day = $this->seedDay($this->park);
+        foreach ([$this->farOfficer, $this->stranger] as $who) {
+            $this->assertProblem($this->days('POST', $this->park, $who, self::DAY), 403, 'forbidden');
+            $this->assertProblem($this->days('PATCH', $this->park, $who, ['time' => '10:00'], $day), 403, 'forbidden');
+            $this->assertProblem($this->days('DELETE', $this->park, $who, null, $day), 403, 'forbidden');
+        }
+        $this->assertProblem($this->days('POST', 2147000000, $this->parkOfficer, self::DAY), 404, 'not_found');
+        $this->assertCount(1, $this->dayRows($this->park));
+        // a kingdom officer and a park creator both hold edit over the park
+        $this->assertSame(201, $this->days('POST', $this->park, $this->kingdomOfficer, ['description' => 'k'] + self::DAY)->status);
+        $this->assertSame(201, $this->days('POST', $this->park, $this->parkCreator, ['description' => 'c'] + self::DAY)->status);
+    }
+
+    public function testAnActingKeyAddsADayAsItsOwner(): void
+    {
+        $acting = ['key_type' => 'secret', 'scopes' => ['org:write'], 'acts_as_owner' => 1, 'owner_mundane_id' => $this->parkOfficer];
+        $r = $this->send('POST', "/v2/parks/{$this->park}/days", null, self::DAY, $acting);
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $st = $this->pdo->prepare('SELECT by_whom_id FROM ' . DB_PREFIX . "danger_audit WHERE method_call = 'Park::AddParkDay' AND entity_id = ? ORDER BY danger_audit_id DESC LIMIT 1");
+        $st->execute([$this->park]);
+        $this->assertSame($this->parkOfficer, (int) $st->fetchColumn());
+        $write = array_values(array_filter($this->auditRows($this->lastRequest->requestId), fn (array $a): bool => $a['event'] === 'request.write'));
+        $this->assertSame($this->parkOfficer, (int) ($write[0]['actor_mundane_id'] ?? 0));
+    }
+
+    // ---- W-07.3: officer seats ------------------------------------------------------------------------------------
+
+    /** The five seats of $park, vacant, the first three with a create grant (as CreatePark makes them). */
+    private function seats(int $parkId, int $kingdomId): void
+    {
+        foreach (['Monarch', 'Regent', 'Prime Minister'] as $role) {
+            $auth = $this->fx->insert('authorization', ['mundane_id' => 0, 'park_id' => $parkId, 'kingdom_id' => 0, 'event_id' => 0, 'unit_id' => 0, 'role' => 'create']);
+            $this->fx->insert('officer', ['kingdom_id' => $kingdomId, 'park_id' => $parkId, 'mundane_id' => 0, 'role' => $role, 'authorization_id' => $auth]);
+        }
+        foreach (['Champion', 'GMR'] as $role) {
+            $this->fx->insert('officer', ['kingdom_id' => $kingdomId, 'park_id' => $parkId, 'mundane_id' => 0, 'role' => $role, 'authorization_id' => 0]);
+        }
+    }
+
+    private function seat(int $parkId, string $role): array
+    {
+        $st = $this->pdo->prepare('SELECT o.mundane_id, a.mundane_id AS grant_holder FROM ' . DB_PREFIX . 'officer o LEFT JOIN ' . DB_PREFIX . 'authorization a ON a.authorization_id = o.authorization_id WHERE o.park_id = ? AND o.role = ?');
+        $st->execute([$parkId, $role]);
+        return array_map(fn ($v) => $v === null ? null : (int) $v, (array) $st->fetch(PDO::FETCH_ASSOC));
+    }
+
+    private function seatCall(string $method, int $parkId, string $role, ?int $actor, ?array $body = null): \Ork\Api\Kernel\Response
+    {
+        return $this->send($method, "/v2/parks/$parkId/officers/$role", $actor, $body);
+    }
+
+    public function testOfficerBoundaryCases(): void
+    {
+        $this->seats($this->park, $this->kingdom);
+        $this->assertBoundary('setParkOfficer', ['park_id' => $this->park, 'role' => 'monarch'], ['player_id' => $this->stranger]);
+        $this->assertBoundary('vacateParkOfficer', ['park_id' => $this->park, 'role' => 'monarch']);
+        $this->assertSame(['mundane_id' => 0, 'grant_holder' => 0], $this->seat($this->park, 'Monarch'));
+    }
+
+    public function testSeatingAMonarchMovesTheCreateGrantAndAChampionHasNone(): void
+    {
+        $this->seats($this->park, $this->kingdom);
+        $newMonarch = $this->fx->player(['kingdom_id' => $this->kingdom, 'park_id' => $this->park]);
+        $r = $this->seatCall('PUT', $this->park, 'monarch', $this->parkCreator, ['player_id' => $newMonarch]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $d = $this->json($r)['data'];
+        $this->assertSame(['role' => 'monarch', 'player_id' => $newMonarch], ['role' => $d['role'], 'player_id' => $d['player_id']]);
+        $this->assertMatchesSchema($r, 'Officer');
+        $this->assertSame(['mundane_id' => $newMonarch, 'grant_holder' => $newMonarch], $this->seat($this->park, 'Monarch'));
+
+        $champion = $this->fx->player(['kingdom_id' => $this->kingdom, 'park_id' => $this->park]);
+        $r = $this->seatCall('PUT', $this->park, 'champion', $this->parkCreator, ['player_id' => $champion]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame($champion, $this->seat($this->park, 'Champion')['mundane_id']);
+
+        $r = $this->seatCall('PUT', $this->park, 'prime_minister', $this->parkCreator, ['player_id' => $champion]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame('prime_minister', $this->json($r)['data']['role']);
+        $list = $this->json($this->call('GET', "/v2/parks/{$this->park}/officers", ['key' => ['key_type' => 'secret', 'scopes' => ['players:read']]]))['data'];
+        $this->assertContains('prime_minister', array_column($list, 'role'));
+    }
+
+    /** Seating needs `create`, stricter than the website's edit (P3-28b). */
+    public function testSeatsNeedCreateAuthorityOverThePark(): void
+    {
+        $this->seats($this->park, $this->kingdom);
+        $holder = $this->fx->player(['kingdom_id' => $this->kingdom, 'park_id' => $this->park]);
+        foreach ([$this->parkOfficer, $this->kingdomOfficer, $this->farOfficer, $this->stranger] as $who) {
+            $this->assertProblem($this->seatCall('PUT', $this->park, 'regent', $who, ['player_id' => $holder]), 403, 'forbidden');
+            $this->assertProblem($this->seatCall('DELETE', $this->park, 'regent', $who), 403, 'forbidden');
+        }
+        $this->assertSame(['mundane_id' => 0, 'grant_holder' => 0], $this->seat($this->park, 'Regent'));
+        // a kingdom officer with create authority over the kingdom may
+        $kingdomCreator = $this->fx->player(['kingdom_id' => $this->kingdom, 'park_id' => $this->park]);
+        $this->fx->insert('authorization', ['mundane_id' => $kingdomCreator, 'park_id' => 0, 'kingdom_id' => $this->kingdom, 'event_id' => 0, 'unit_id' => 0, 'role' => 'create']);
+        $this->assertSame(200, $this->seatCall('PUT', $this->park, 'regent', $kingdomCreator, ['player_id' => $holder])->status);
+        $this->assertProblem($this->seatCall('PUT', 2147000000, 'regent', $kingdomCreator, ['player_id' => $holder]), 404, 'not_found');
+    }
+
+    public function testTheNewHolderMustExistBeNoLegendAndBeOfTheKingdomFamily(): void
+    {
+        $this->seats($this->park, $this->kingdom);
+        $legend = $this->fx->player(['kingdom_id' => $this->kingdom, 'park_id' => $this->park, 'is_legend' => 1]);
+        $far = $this->fx->player(['kingdom_id' => $this->farKingdom, 'park_id' => $this->farPark]);
+        $homeless = $this->fx->player(['kingdom_id' => 0, 'park_id' => 0]);
+        foreach ([2147000000, $legend, $far, $homeless] as $who) {
+            $r = $this->seatCall('PUT', $this->park, 'monarch', $this->parkCreator, ['player_id' => $who]);
+            $this->assertProblem($r, 422, 'validation_failed');
+            $this->assertSame('body.player_id', $this->json($r)['errors'][0]['field'] ?? null);
+        }
+        $this->assertSame(['mundane_id' => 0, 'grant_holder' => 0], $this->seat($this->park, 'Monarch'));
+        // a player of a principality of the park's kingdom is in the family
+        $principality = $this->fx->insert('kingdom', ['name' => "PWP{$this->tag}", 'abbreviation' => 'PP', 'parent_kingdom_id' => $this->kingdom, 'active' => 'Active']);
+        $member = $this->fx->player(['kingdom_id' => $principality, 'park_id' => 0]);
+        $this->assertSame(200, $this->seatCall('PUT', $this->park, 'gmr', $this->parkCreator, ['player_id' => $member])->status);
+    }
+
+    public function testAParkWithoutTheSeatAnswers409AndVacatingEmptiesIt(): void
+    {
+        $holder = $this->fx->player(['kingdom_id' => $this->kingdom, 'park_id' => $this->otherPark]);
+        $this->fx->insert('authorization', ['mundane_id' => $this->parkCreator, 'park_id' => $this->otherPark, 'kingdom_id' => 0, 'event_id' => 0, 'unit_id' => 0, 'role' => 'create']);
+        $this->assertProblem($this->seatCall('PUT', $this->otherPark, 'monarch', $this->parkCreator, ['player_id' => $holder]), 409, 'conflict');
+        // vacating a seat that does not exist is a success: the office has no holder either way
+        $this->assertSame(204, $this->seatCall('DELETE', $this->otherPark, 'monarch', $this->parkCreator)->status);
+
+        $this->seats($this->park, $this->kingdom);
+        $this->assertSame(200, $this->seatCall('PUT', $this->park, 'monarch', $this->parkCreator, ['player_id' => $holder])->status);
+        $this->assertSame(204, $this->seatCall('DELETE', $this->park, 'monarch', $this->parkCreator)->status);
+        $this->assertSame(['mundane_id' => 0, 'grant_holder' => 0], $this->seat($this->park, 'Monarch'));
+        $this->assertSame(204, $this->seatCall('DELETE', $this->park, 'monarch', $this->parkCreator)->status, 'vacating a vacant seat is harmless');
+    }
+
+    public function testAnActingKeySeatsAnOfficerAsItsOwner(): void
+    {
+        $this->seats($this->park, $this->kingdom);
+        $holder = $this->fx->player(['kingdom_id' => $this->kingdom, 'park_id' => $this->park]);
+        $acting = ['key_type' => 'secret', 'scopes' => ['org:write'], 'acts_as_owner' => 1, 'owner_mundane_id' => $this->parkCreator];
+        $r = $this->send('PUT', "/v2/parks/{$this->park}/officers/monarch", null, ['player_id' => $holder], $acting);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $st = $this->pdo->prepare('SELECT by_whom_id FROM ' . DB_PREFIX . "danger_audit WHERE method_call = 'Park::SetOfficer' AND entity_id = ? ORDER BY danger_audit_id DESC LIMIT 1");
+        $st->execute([$this->park]);
+        $this->assertSame($this->parkCreator, (int) $st->fetchColumn());
+        $write = array_values(array_filter($this->auditRows($this->lastRequest->requestId), fn (array $a): bool => $a['event'] === 'request.write'));
+        $this->assertSame($this->parkCreator, (int) ($write[0]['actor_mundane_id'] ?? 0));
+    }
 }
