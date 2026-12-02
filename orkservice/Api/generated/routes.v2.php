@@ -52,73 +52,73 @@ return [
         'GET /v2/parks/nearby' => 115,
         'GET /v2/ping' => 142,
         'GET /v2/players' => 143,
-        'GET /v2/recap/trends' => 182,
-        'GET /v2/recap/weeks' => 183,
-        'GET /v2/recommendations' => 187,
-        'GET /v2/recommendations/count' => 188,
-        'GET /v2/recommendations/deleted' => 189,
-        'GET /v2/recommendations/export.csv' => 190,
-        'GET /v2/recommendations/peers' => 191,
-        'GET /v2/reference/attendance-classes' => 194,
-        'GET /v2/reference/class-levels' => 195,
-        'GET /v2/reference/pride-flags' => 196,
-        'GET /v2/reference/pronouns' => 197,
-        'GET /v2/reference/schedule-categories' => 198,
-        'GET /v2/reference/survey-question-types' => 199,
-        'GET /v2/reference/voting-rules' => 200,
-        'GET /v2/reports/active-kingdoms' => 201,
-        'GET /v2/reports/active-players' => 202,
-        'GET /v2/reports/attendance-summary' => 203,
-        'GET /v2/reports/awards/registry' => 205,
-        'GET /v2/reports/beltline' => 206,
-        'GET /v2/reports/class-masters' => 207,
-        'GET /v2/reports/closest-parks' => 208,
-        'GET /v2/reports/corpora-qualified' => 209,
-        'GET /v2/reports/crown-qualified' => 210,
-        'GET /v2/reports/custom-awards' => 211,
-        'GET /v2/reports/distinct-player-stats' => 212,
-        'GET /v2/reports/event-attendance' => 213,
-        'GET /v2/reports/guilds' => 214,
-        'GET /v2/reports/heraldry' => 215,
-        'GET /v2/reports/ladder-grid' => 219,
-        'GET /v2/reports/monthly-chart' => 220,
-        'GET /v2/reports/new-player-attendance' => 221,
-        'GET /v2/reports/officer-directory' => 222,
-        'GET /v2/reports/park-attendance' => 223,
-        'GET /v2/reports/park-distance-matrix' => 224,
-        'GET /v2/reports/player-awards' => 225,
-        'GET /v2/reports/player-status-reconciliation' => 226,
-        'GET /v2/reports/population/registry' => 229,
-        'GET /v2/reports/reeve-qualified' => 230,
-        'GET /v2/reports/rosters/authorizations' => 231,
-        'GET /v2/reports/rosters/dues-paid' => 232,
-        'GET /v2/reports/state-of-amtgard/bootstrap' => 233,
-        'GET /v2/reports/top-parks' => 235,
-        'GET /v2/reports/tournaments' => 236,
-        'GET /v2/reports/unit-summary' => 237,
-        'GET /v2/reports/voting-eligible' => 238,
-        'GET /v2/search' => 239,
-        'GET /v2/search/locations' => 240,
-        'GET /v2/survey-scopes' => 242,
-        'GET /v2/surveys' => 243,
-        'GET /v2/units' => 255,
-        'GET /v2/units/activity' => 256,
-        'GET /v2/weather/archive' => 260,
-        'GET /v2/weather/freshness' => 261,
-        'GET /v2/weather/play' => 262,
-        'GET /v2/weather/severities' => 263,
-        'GET /v2/weather/summary' => 264,
-        'GET /v2/weather/upcoming-events' => 265,
+        'GET /v2/recap/trends' => 189,
+        'GET /v2/recap/weeks' => 190,
+        'GET /v2/recommendations' => 194,
+        'GET /v2/recommendations/count' => 195,
+        'GET /v2/recommendations/deleted' => 196,
+        'GET /v2/recommendations/export.csv' => 197,
+        'GET /v2/recommendations/peers' => 198,
+        'GET /v2/reference/attendance-classes' => 201,
+        'GET /v2/reference/class-levels' => 202,
+        'GET /v2/reference/pride-flags' => 203,
+        'GET /v2/reference/pronouns' => 204,
+        'GET /v2/reference/schedule-categories' => 205,
+        'GET /v2/reference/survey-question-types' => 206,
+        'GET /v2/reference/voting-rules' => 207,
+        'GET /v2/reports/active-kingdoms' => 208,
+        'GET /v2/reports/active-players' => 209,
+        'GET /v2/reports/attendance-summary' => 210,
+        'GET /v2/reports/awards/registry' => 212,
+        'GET /v2/reports/beltline' => 213,
+        'GET /v2/reports/class-masters' => 214,
+        'GET /v2/reports/closest-parks' => 215,
+        'GET /v2/reports/corpora-qualified' => 216,
+        'GET /v2/reports/crown-qualified' => 217,
+        'GET /v2/reports/custom-awards' => 218,
+        'GET /v2/reports/distinct-player-stats' => 219,
+        'GET /v2/reports/event-attendance' => 220,
+        'GET /v2/reports/guilds' => 221,
+        'GET /v2/reports/heraldry' => 222,
+        'GET /v2/reports/ladder-grid' => 226,
+        'GET /v2/reports/monthly-chart' => 227,
+        'GET /v2/reports/new-player-attendance' => 228,
+        'GET /v2/reports/officer-directory' => 229,
+        'GET /v2/reports/park-attendance' => 230,
+        'GET /v2/reports/park-distance-matrix' => 231,
+        'GET /v2/reports/player-awards' => 232,
+        'GET /v2/reports/player-status-reconciliation' => 233,
+        'GET /v2/reports/population/registry' => 236,
+        'GET /v2/reports/reeve-qualified' => 237,
+        'GET /v2/reports/rosters/authorizations' => 238,
+        'GET /v2/reports/rosters/dues-paid' => 239,
+        'GET /v2/reports/state-of-amtgard/bootstrap' => 240,
+        'GET /v2/reports/top-parks' => 242,
+        'GET /v2/reports/tournaments' => 243,
+        'GET /v2/reports/unit-summary' => 244,
+        'GET /v2/reports/voting-eligible' => 245,
+        'GET /v2/search' => 246,
+        'GET /v2/search/locations' => 247,
+        'GET /v2/survey-scopes' => 249,
+        'GET /v2/surveys' => 250,
+        'GET /v2/units' => 262,
+        'GET /v2/units/activity' => 263,
+        'GET /v2/weather/archive' => 267,
+        'GET /v2/weather/freshness' => 268,
+        'GET /v2/weather/play' => 269,
+        'GET /v2/weather/severities' => 270,
+        'GET /v2/weather/summary' => 271,
+        'GET /v2/weather/upcoming-events' => 272,
         'POST /v2/attendance' => 14,
         'POST /v2/attendance-links' => 16,
         'POST /v2/kingdoms' => 57,
         'POST /v2/me/authorization-checks' => 100,
         'POST /v2/me/sessions/current/rotate' => 108,
         'POST /v2/parks' => 114,
-        'POST /v2/reports/awards/query' => 204,
-        'POST /v2/reports/population/exports' => 227,
-        'POST /v2/reports/population/query' => 228,
-        'POST /v2/sessions' => 241,
+        'POST /v2/reports/awards/query' => 211,
+        'POST /v2/reports/population/exports' => 234,
+        'POST /v2/reports/population/query' => 235,
+        'POST /v2/sessions' => 248,
     ],
     'dynamic' => [
         'DELETE' => [
@@ -141,7 +141,7 @@ return [
                 [
                     'player_id',
                 ],
-                168,
+                175,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/awards/(\\d+)$#D',
@@ -176,12 +176,28 @@ return [
                 136,
             ],
             [
+                '#^/v2/players/(\\d+)/awards/(\\d+)$#D',
+                [
+                    'player_id',
+                    'player_award_id',
+                ],
+                153,
+            ],
+            [
                 '#^/v2/players/(\\d+)/notes/(\\d+)$#D',
                 [
                     'player_id',
                     'note_id',
                 ],
-                169,
+                176,
+            ],
+            [
+                '#^/v2/players/(\\d+)/awards/(\\d+)/revocation$#D',
+                [
+                    'player_id',
+                    'player_award_id',
+                ],
+                157,
             ],
         ],
         'GET' => [
@@ -211,35 +227,35 @@ return [
                 [
                     'section',
                 ],
-                234,
+                241,
             ],
             [
                 '#^/v2/reports/kingdoms/(\\d+)/extended\\-park\\-averages$#D',
                 [
                     'kingdom_id',
                 ],
-                216,
+                223,
             ],
             [
                 '#^/v2/reports/kingdoms/(\\d+)/park\\-averages$#D',
                 [
                     'kingdom_id',
                 ],
-                217,
+                224,
             ],
             [
                 '#^/v2/reports/kingdoms/(\\d+)/park\\-monthly\\-averages$#D',
                 [
                     'kingdom_id',
                 ],
-                218,
+                225,
             ],
             [
                 '#^/v2/surveys/by\\-slug/([^/]+)/preview$#D',
                 [
                     'slug',
                 ],
-                244,
+                251,
             ],
             [
                 '#^/v2/attendance\\-links/by\\-token/([^/]+)/sign\\-ins/me$#D',
@@ -309,42 +325,42 @@ return [
                 [
                     'qual_attempt_id',
                 ],
-                178,
+                185,
             ],
             [
                 '#^/v2/qual\\-questions/(\\d+)$#D',
                 [
                     'qual_question_id',
                 ],
-                179,
+                186,
             ],
             [
                 '#^/v2/recap/([^/]+)$#D',
                 [
                     'week_start',
                 ],
-                184,
+                191,
             ],
             [
                 '#^/v2/recommendations/(\\d+)$#D',
                 [
                     'recommendation_id',
                 ],
-                192,
+                199,
             ],
             [
                 '#^/v2/surveys/(\\d+)$#D',
                 [
                     'survey_id',
                 ],
-                245,
+                252,
             ],
             [
                 '#^/v2/units/(\\d+)$#D',
                 [
                     'unit_id',
                 ],
-                257,
+                264,
             ],
             [
                 '#^/v2/bonus\\-credit\\-categories/(\\d+)/adoptions$#D',
@@ -610,189 +626,189 @@ return [
                 [
                     'player_id',
                 ],
-                152,
+                159,
             ],
             [
                 '#^/v2/players/(\\d+)/bonus\\-credits$#D',
                 [
                     'player_id',
                 ],
-                153,
+                160,
             ],
             [
                 '#^/v2/players/(\\d+)/classes$#D',
                 [
                     'player_id',
                 ],
-                154,
+                161,
             ],
             [
                 '#^/v2/players/(\\d+)/dietary\\-preferences$#D',
                 [
                     'player_id',
                 ],
-                156,
+                163,
             ],
             [
                 '#^/v2/players/(\\d+)/dues$#D',
                 [
                     'player_id',
                 ],
-                157,
+                164,
             ],
             [
                 '#^/v2/players/(\\d+)/heraldry$#D',
                 [
                     'player_id',
                 ],
-                161,
+                168,
             ],
             [
                 '#^/v2/players/(\\d+)/ladder\\-progress$#D',
                 [
                     'player_id',
                 ],
-                162,
+                169,
             ],
             [
                 '#^/v2/players/(\\d+)/milestones$#D',
                 [
                     'player_id',
                 ],
-                164,
+                171,
             ],
             [
                 '#^/v2/players/(\\d+)/notes$#D',
                 [
                     'player_id',
                 ],
-                166,
+                173,
             ],
             [
                 '#^/v2/players/(\\d+)/officer\\-roles$#D',
                 [
                     'player_id',
                 ],
-                171,
+                178,
             ],
             [
                 '#^/v2/players/(\\d+)/qual\\-attempts$#D',
                 [
                     'player_id',
                 ],
-                172,
+                179,
             ],
             [
                 '#^/v2/players/(\\d+)/qual\\-results$#D',
                 [
                     'player_id',
                 ],
-                173,
+                180,
             ],
             [
                 '#^/v2/players/(\\d+)/voting\\-eligibility$#D',
                 [
                     'player_id',
                 ],
-                176,
+                183,
             ],
             [
                 '#^/v2/qual\\-questions/(\\d+)/reports$#D',
                 [
                     'qual_question_id',
                 ],
-                180,
+                187,
             ],
             [
                 '#^/v2/qual\\-sets/(\\d+)/export\\.txt$#D',
                 [
                     'qual_set_id',
                 ],
-                181,
+                188,
             ],
             [
                 '#^/v2/recap/([^/]+)/kingdoms$#D',
                 [
                     'week_start',
                 ],
-                185,
+                192,
             ],
             [
                 '#^/v2/recommendations/(\\d+)/seconds$#D',
                 [
                     'recommendation_id',
                 ],
-                193,
+                200,
             ],
             [
                 '#^/v2/surveys/(\\d+)/activity$#D',
                 [
                     'survey_id',
                 ],
-                246,
+                253,
             ],
             [
                 '#^/v2/surveys/(\\d+)/credit$#D',
                 [
                     'survey_id',
                 ],
-                247,
+                254,
             ],
             [
                 '#^/v2/surveys/(\\d+)/definition$#D',
                 [
                     'survey_id',
                 ],
-                248,
+                255,
             ],
             [
                 '#^/v2/surveys/(\\d+)/eligibility$#D',
                 [
                     'survey_id',
                 ],
-                249,
+                256,
             ],
             [
                 '#^/v2/surveys/(\\d+)/event\\-options$#D',
                 [
                     'survey_id',
                 ],
-                250,
+                257,
             ],
             [
                 '#^/v2/surveys/(\\d+)/export\\.csv$#D',
                 [
                     'survey_id',
                 ],
-                251,
+                258,
             ],
             [
                 '#^/v2/surveys/(\\d+)/responses$#D',
                 [
                     'survey_id',
                 ],
-                252,
+                259,
             ],
             [
                 '#^/v2/surveys/(\\d+)/results$#D',
                 [
                     'survey_id',
                 ],
-                253,
+                260,
             ],
             [
                 '#^/v2/units/(\\d+)/heraldry$#D',
                 [
                     'unit_id',
                 ],
-                258,
+                265,
             ],
             [
                 '#^/v2/units/(\\d+)/members$#D',
                 [
                     'unit_id',
                 ],
-                259,
+                266,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/adjacent\\-dates$#D',
@@ -841,28 +857,28 @@ return [
                 [
                     'player_id',
                 ],
-                149,
+                150,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/revoked$#D',
                 [
                     'player_id',
                 ],
-                150,
+                152,
             ],
             [
                 '#^/v2/players/(\\d+)/dues/standing$#D',
                 [
                     'player_id',
                 ],
-                159,
+                166,
             ],
             [
                 '#^/v2/surveys/(\\d+)/results/kingdoms$#D',
                 [
                     'survey_id',
                 ],
-                254,
+                261,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)$#D',
@@ -878,7 +894,7 @@ return [
                     'week_start',
                     'kingdom_id',
                 ],
-                186,
+                193,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)/attendance$#D',
@@ -1038,12 +1054,20 @@ return [
                 130,
             ],
             [
+                '#^/v2/players/(\\d+)/awards/(\\d+)$#D',
+                [
+                    'player_id',
+                    'player_award_id',
+                ],
+                154,
+            ],
+            [
                 '#^/v2/players/(\\d+)/notes/(\\d+)$#D',
                 [
                     'player_id',
                     'note_id',
                 ],
-                170,
+                177,
             ],
         ],
         'POST' => [
@@ -1097,32 +1121,46 @@ return [
                 139,
             ],
             [
+                '#^/v2/players/(\\d+)/awards$#D',
+                [
+                    'player_id',
+                ],
+                149,
+            ],
+            [
                 '#^/v2/players/(\\d+)/dues$#D',
-                [
-                    'player_id',
-                ],
-                158,
-            ],
-            [
-                '#^/v2/players/(\\d+)/merges$#D',
-                [
-                    'player_id',
-                ],
-                163,
-            ],
-            [
-                '#^/v2/players/(\\d+)/moves$#D',
                 [
                     'player_id',
                 ],
                 165,
             ],
             [
+                '#^/v2/players/(\\d+)/merges$#D',
+                [
+                    'player_id',
+                ],
+                170,
+            ],
+            [
+                '#^/v2/players/(\\d+)/moves$#D',
+                [
+                    'player_id',
+                ],
+                172,
+            ],
+            [
                 '#^/v2/players/(\\d+)/notes$#D',
                 [
                     'player_id',
                 ],
-                167,
+                174,
+            ],
+            [
+                '#^/v2/players/(\\d+)/awards/revocations$#D',
+                [
+                    'player_id',
+                ],
+                151,
             ],
         ],
         'PUT' => [
@@ -1173,35 +1211,35 @@ return [
                 [
                     'player_id',
                 ],
-                151,
+                158,
             ],
             [
                 '#^/v2/players/(\\d+)/restriction$#D',
                 [
                     'player_id',
                 ],
-                174,
+                181,
             ],
             [
                 '#^/v2/players/(\\d+)/suspension$#D',
                 [
                     'player_id',
                 ],
-                175,
+                182,
             ],
             [
                 '#^/v2/players/(\\d+)/waiver$#D',
                 [
                     'player_id',
                 ],
-                177,
+                184,
             ],
             [
                 '#^/v2/players/(\\d+)/classes/reconciled\\-credits$#D',
                 [
                     'player_id',
                 ],
-                155,
+                162,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/officers/([^/]+)$#D',
@@ -1220,12 +1258,28 @@ return [
                 135,
             ],
             [
+                '#^/v2/players/(\\d+)/awards/(\\d+)/reconciliation$#D',
+                [
+                    'player_id',
+                    'player_award_id',
+                ],
+                155,
+            ],
+            [
+                '#^/v2/players/(\\d+)/awards/(\\d+)/revocation$#D',
+                [
+                    'player_id',
+                    'player_award_id',
+                ],
+                156,
+            ],
+            [
                 '#^/v2/players/(\\d+)/dues/(\\d+)/revocation$#D',
                 [
                     'player_id',
                     'dues_id',
                 ],
-                160,
+                167,
             ],
         ],
     ],
@@ -10388,6 +10442,135 @@ return [
             'person_level' => true,
         ],
         [
+            'id' => 'createPlayerAward',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\PlayerAwardsWriteResource',
+                'create',
+            ],
+            'scope' => 'awards:write',
+            'policy' => [
+                'name' => 'player.officer',
+                'player' => 'path.player_id',
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'required',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_award_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'rank' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 99,
+                    ],
+                    'date' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                    ],
+                    'given_by_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'note' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 400,
+                    ],
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'recommendation_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'court_action' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'leave',
+                            'remove',
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'kingdom_award_id',
+                    'given_by_id',
+                    'date',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'PlayerAwardGrant',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/AddAward',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'getPlayerAwardReconciliation',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\PlayerPrivateResource',
@@ -10438,6 +10621,82 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'createPlayerAwardRevocations',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\PlayerAwardsWriteResource',
+                'revokeAll',
+            ],
+            'scope' => 'awards:write',
+            'policy' => [
+                'name' => 'player.officer',
+                'player' => 'path.player_id',
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'confirm' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                ],
+                'required' => [
+                    'confirm',
+                ],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'revocation' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '[^ \\t\\r\\n]',
+                        'minLength' => 1,
+                        'maxLength' => 50,
+                    ],
+                ],
+                'required' => [
+                    'revocation',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'PlayerAwardRevocations',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/RevokeAllAwards',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'listPlayerRevokedAwards',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\PlayerPrivateResource',
@@ -10483,6 +10742,440 @@ return [
             ],
             'replaces' => [
                 'Player/GetRevokedAwardsForPlayer',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deletePlayerAward',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\PlayerAwardsWriteResource',
+                'delete',
+            ],
+            'scope' => 'awards:write',
+            'policy' => [
+                'name' => 'player.officer',
+                'player' => [
+                    'fact' => 'award_row',
+                    'id' => 'path.player_award_id',
+                    'field' => 'player_id',
+                    'parent' => 'path.player_id',
+                ],
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'player_award_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                    'player_award_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/RemoveAward',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'updatePlayerAward',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\PlayerAwardsWriteResource',
+                'update',
+            ],
+            'scope' => 'awards:write',
+            'policy' => [
+                'name' => 'player.officer',
+                'player' => [
+                    'fact' => 'award_row',
+                    'id' => 'path.player_award_id',
+                    'field' => 'player_id',
+                    'parent' => 'path.player_id',
+                ],
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'player_award_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                    'player_award_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'rank' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 99,
+                    ],
+                    'date' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                    ],
+                    'given_by_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'note' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 400,
+                    ],
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'PlayerAward',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/UpdateAward',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setPlayerAwardReconciliation',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\PlayerAwardsWriteResource',
+                'reconcile',
+            ],
+            'scope' => 'awards:write',
+            'policy' => [
+                'name' => 'player.officer',
+                'player' => [
+                    'fact' => 'award_row',
+                    'id' => 'path.player_award_id',
+                    'field' => 'player_id',
+                    'parent' => 'path.player_id',
+                ],
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'player_award_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                    'player_award_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_award_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'rank' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 99,
+                    ],
+                    'given_by_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'note' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 400,
+                    ],
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'PlayerAward',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/ReconcileAward',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setPlayerAwardRevocation',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\PlayerAwardsWriteResource',
+                'setRevocation',
+            ],
+            'scope' => 'awards:write',
+            'policy' => [
+                'name' => 'player.officer',
+                'player' => [
+                    'fact' => 'award_row',
+                    'id' => 'path.player_award_id',
+                    'field' => 'player_id',
+                    'parent' => 'path.player_id',
+                ],
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'player_award_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                    'player_award_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'revocation' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '[^ \\t\\r\\n]',
+                        'minLength' => 1,
+                        'maxLength' => 50,
+                    ],
+                ],
+                'required' => [
+                    'revocation',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/RevokeAward',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deletePlayerAwardRevocation',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\PlayerAwardsWriteResource',
+                'deleteRevocation',
+            ],
+            'scope' => 'awards:write',
+            'policy' => [
+                'name' => 'player.officer',
+                'player' => 'path.player_id',
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'player_award_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                    'player_award_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/ReactivateAward',
             ],
             'deprecated' => false,
             'sunset' => null,

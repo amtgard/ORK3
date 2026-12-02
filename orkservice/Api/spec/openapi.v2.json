@@ -10634,6 +10634,102 @@
                     "Player/AwardsForPlayer",
                     "Search/PlayerAward"
                 ]
+            },
+            "post": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "Grant an award to a player",
+                "description": "Records an award or title for the player and returns the new record with what the grant did besides. The award must belong to the player's kingdom (or a principality of the same kingdom); an `event_id` must be an event the caller may see, from any kingdom. The record is entered by the signed-in officer; `given_by_id` names who gave it. With `recommendation_id`, the same call does what the website's grant from the Recommendations Manager does: a Monarchy Only recommendation's reason is never saved as the note, open court lines for the honor on courts the caller manages are marked given or cancelled (`court_action`) and linked to the new record, and every live recommendation for the same player, award and rank is closed as granted (their authors are notified). A grant from a recommendation must be for the recommended award (422); one that is already granted or dismissed, or a ladder award or title the player already holds at that rank, is 409 (`already_awarded` on the field). Grants of the same award and rank to the same player are serialised: two officers working the same backlog cannot grant it twice, and a grant that waits too long for another is 503 with Retry-After. Without a recommendation, if the player already has the same ladder award or title at the same rank on the same date the grant is still saved and `duplicate_warning` says so. Only officers with create authority over the player's home park (or its kingdom) and ORK admins may call this; a Legend's awards only kingdom officers and admins (403). Idempotency-Key is required: a retry with the same key replays the first response and never grants twice.\n\nAccess: scope `awards:write`; policy officer with create authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`); cost 1; `Idempotency-Key` required.",
+                "operationId": "createPlayerAward",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AwardGrantInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The award was granted.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the new award record.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Idempotent-Replayed": {
+                                "description": "The string `true`, present only when this response is a replay of an earlier request with the same Idempotency-Key.",
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true"
+                                    ]
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerAwardGrantEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "awards:write",
+                "x-ork-policy": {
+                    "name": "player.officer",
+                    "player": "path.player_id",
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "required",
+                "x-ork-replaces": [
+                    "Player/AddAward"
+                ]
             }
         },
         "/v2/players/{player_id}/awards/reconciliation": {
@@ -10691,6 +10787,77 @@
                 ]
             }
         },
+        "/v2/players/{player_id}/awards/revocations": {
+            "post": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "Revoke every award a player holds",
+                "description": "Takes every award and title the player holds away from them, all with the same reason, in one transaction; the records stay among the player's revoked awards. Returns how many were revoked (0 when the player held none). Because one call strips a whole record, `?confirm=true` is required (422 without it). Only officers with edit authority over the player's home park (or its kingdom) and ORK admins may call this; a Legend's awards only kingdom officers and admins (403).\n\nAccess: scope `awards:write`; policy officer with edit authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`); cost 1.",
+                "operationId": "createPlayerAwardRevocations",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Confirm"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AwardRevocationInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The awards were revoked.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerAwardRevocationsEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "awards:write",
+                "x-ork-policy": {
+                    "name": "player.officer",
+                    "player": "path.player_id",
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/RevokeAllAwards"
+                ]
+            }
+        },
         "/v2/players/{player_id}/awards/revoked": {
             "get": {
                 "tags": [
@@ -10743,6 +10910,333 @@
                 "x-ork-cost": 1,
                 "x-ork-replaces": [
                     "Player/GetRevokedAwardsForPlayer"
+                ]
+            }
+        },
+        "/v2/players/{player_id}/awards/{player_award_id}": {
+            "delete": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "Delete an award record",
+                "description": "Deletes the award record outright (recorded in the ORK audit trail with its content). To take an award away from a player and keep the record, revoke it instead. Only officers with create authority over the player's home park (or its kingdom) and ORK admins may call this; a Legend's awards only kingdom officers and admins (403). An award id that is not this player's is 404.\n\nAccess: scope `awards:write`; policy officer with create authority over the player's home park or its kingdom, or an ORK admin (player award_row.player_id of `path.player_award_id`, which must match `path.player_id`); cost 1.",
+                "operationId": "deletePlayerAward",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/PlayerAwardId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The award record was deleted."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "awards:write",
+                "x-ork-policy": {
+                    "name": "player.officer",
+                    "player": {
+                        "fact": "award_row",
+                        "id": "path.player_award_id",
+                        "field": "player_id",
+                        "parent": "path.player_id"
+                    },
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/RemoveAward"
+                ]
+            },
+            "patch": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "Change an award record",
+                "description": "Changes the properties sent and leaves the others as they are (`note: null` clears the note); returns the record. The place is one group: sending `park_id`, `kingdom_id` or `event_id` replaces the whole place with what was sent, and an award at an event keeps only the event. The award itself is not changed here. Only officers with create authority over the player's home park (or its kingdom) and ORK admins may call this; a Legend's awards only kingdom officers and admins (403). An award id that is not this player's is 404. Two concurrent changes to the same record: the last one wins.\n\nAccess: scope `awards:write`; policy officer with create authority over the player's home park or its kingdom, or an ORK admin (player award_row.player_id of `path.player_award_id`, which must match `path.player_id`); cost 1.",
+                "operationId": "updatePlayerAward",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/PlayerAwardId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AwardUpdateInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The changed award record.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerAwardEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "awards:write",
+                "x-ork-policy": {
+                    "name": "player.officer",
+                    "player": {
+                        "fact": "award_row",
+                        "id": "path.player_award_id",
+                        "field": "player_id",
+                        "parent": "path.player_id"
+                    },
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/UpdateAward"
+                ]
+            }
+        },
+        "/v2/players/{player_id}/awards/{player_award_id}/reconciliation": {
+            "put": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "Reconcile a historical award record",
+                "description": "Corrects a historical award record (the reconciliation page: GET /v2/players/{player_id}/awards/reconciliation lists the ones that still need it): the award, rank, giver, note and place. Properties not sent keep their stored value (`note: null` clears the note); the date is never changed. A new `kingdom_award_id` must belong to the player's kingdom (or a principality of the same kingdom) and clears a custom name. The record is marked as entered by the signed-in officer. Returns the record. Only officers with edit authority over the player's home park (or its kingdom) and ORK admins may call this; a Legend's awards only kingdom officers and admins (403). An award id that is not this player's is 404. Two concurrent changes to the same record: the last one wins.\n\nAccess: scope `awards:write`; policy officer with edit authority over the player's home park or its kingdom, or an ORK admin (player award_row.player_id of `path.player_award_id`, which must match `path.player_id`); cost 1.",
+                "operationId": "setPlayerAwardReconciliation",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/PlayerAwardId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AwardReconciliationInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The reconciled award record.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlayerAwardEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "awards:write",
+                "x-ork-policy": {
+                    "name": "player.officer",
+                    "player": {
+                        "fact": "award_row",
+                        "id": "path.player_award_id",
+                        "field": "player_id",
+                        "parent": "path.player_id"
+                    },
+                    "role": "edit"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/ReconcileAward"
+                ]
+            }
+        },
+        "/v2/players/{player_id}/awards/{player_award_id}/revocation": {
+            "put": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "Revoke an award from a player",
+                "description": "Takes the award away from the player and keeps the record, with the reason, among the player's revoked awards (GET /v2/players/{player_id}/awards/revoked). It no longer appears on the player's awards. Undo it with DELETE on the same path. Only officers with create authority over the player's home park (or its kingdom) and ORK admins may call this; a Legend's awards only kingdom officers and admins (403). An award id that is not one this player holds is 404.\n\nAccess: scope `awards:write`; policy officer with create authority over the player's home park or its kingdom, or an ORK admin (player award_row.player_id of `path.player_award_id`, which must match `path.player_id`); cost 1.",
+                "operationId": "setPlayerAwardRevocation",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/PlayerAwardId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AwardRevocationInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "The award was revoked."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "awards:write",
+                "x-ork-policy": {
+                    "name": "player.officer",
+                    "player": {
+                        "fact": "award_row",
+                        "id": "path.player_award_id",
+                        "field": "player_id",
+                        "parent": "path.player_id"
+                    },
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/RevokeAward"
+                ]
+            },
+            "delete": {
+                "tags": [
+                    "Players"
+                ],
+                "summary": "Reactivate a revoked award",
+                "description": "Gives a revoked award back to the player it was taken from and clears the revocation reason and date. The id is one of the player's revoked awards (GET /v2/players/{player_id}/awards/revoked): an award that was never this player's is 404, one they hold that is not revoked is 409. Only officers with create authority over the player's home park (or its kingdom) and ORK admins may call this; a Legend's awards only kingdom officers and admins (403).\n\nAccess: scope `awards:write`; policy officer with create authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`); cost 1.",
+                "operationId": "deletePlayerAwardRevocation",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/PlayerAwardId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The award was given back."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "awards:write",
+                "x-ork-policy": {
+                    "name": "player.officer",
+                    "player": "path.player_id",
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/ReactivateAward"
                 ]
             }
         },
@@ -23814,6 +24308,96 @@
                 },
                 "type": "object"
             },
+            "AwardGrantInput": {
+                "description": "An award or title to grant to the player, optionally from a recommendation.",
+                "required": [
+                    "kingdom_award_id",
+                    "given_by_id",
+                    "date"
+                ],
+                "properties": {
+                    "kingdom_award_id": {
+                        "description": "The kingdom's award to grant; it must belong to the recipient's kingdom or a principality of the same kingdom.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1
+                    },
+                    "rank": {
+                        "description": "Rank for a ladder award; 0 or absent for an unranked award.",
+                        "type": "integer",
+                        "maximum": 99,
+                        "minimum": 0
+                    },
+                    "date": {
+                        "description": "Date the award was given.",
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "given_by_id": {
+                        "description": "Player who gave the award (usually the monarch).",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1
+                    },
+                    "note": {
+                        "description": "Note shown on the public profile (plain text). Blanked when it repeats the reason of a Monarchy Only recommendation.",
+                        "type": "string",
+                        "maxLength": 400
+                    },
+                    "park_id": {
+                        "description": "Park where it was given. Do not send kingdom_id with it: the park's kingdom is used.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1
+                    },
+                    "kingdom_id": {
+                        "description": "Kingdom where it was given, when not at a park.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 3
+                    },
+                    "event_id": {
+                        "description": "Event where it was given: one the caller may see, of any kingdom.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 55
+                    },
+                    "recommendation_id": {
+                        "description": "The live recommendation this grant fulfils; kingdom_award_id must be the award it recommends. Its court lines are reconciled and its recommendations closed in the same call.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1
+                    },
+                    "court_action": {
+                        "description": "With recommendation_id: `leave` marks an open court line for it as given (default), `remove` cancels the line (granted outside court).",
+                        "type": "string",
+                        "enum": [
+                            "leave",
+                            "remove"
+                        ]
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "kingdom_award_id": 301,
+                    "rank": 3,
+                    "date": "2026-11-14",
+                    "given_by_id": 44,
+                    "note": "For tireless service.",
+                    "park_id": 7,
+                    "recommendation_id": 812,
+                    "court_action": "leave"
+                },
+                "additionalProperties": false
+            },
             "AwardListEnvelope": {
                 "type": "object",
                 "description": "Envelope of a list of `Award`.",
@@ -23877,6 +24461,177 @@
                         }
                     }
                 }
+            },
+            "AwardReconciliationInput": {
+                "description": "The corrected details of a historical award record; absent properties keep their stored value.",
+                "properties": {
+                    "kingdom_award_id": {
+                        "description": "The kingdom award the record is for; it must belong to the player's kingdom or a principality of the same kingdom. Changing it clears a custom name.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 301
+                    },
+                    "rank": {
+                        "description": "Rank for a ladder award; 0 for an unranked award.",
+                        "type": "integer",
+                        "maximum": 99,
+                        "minimum": 0,
+                        "example": 4
+                    },
+                    "given_by_id": {
+                        "description": "Player who gave the award.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 44
+                    },
+                    "note": {
+                        "description": "Note shown on the public profile (plain text); null clears it.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 400,
+                        "example": "Reconciled from the paper ledger."
+                    },
+                    "park_id": {
+                        "description": "Park where it was given (its kingdom is used). Do not send kingdom_id with it.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 7
+                    },
+                    "kingdom_id": {
+                        "description": "Kingdom where it was given, when not at a park.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 3
+                    },
+                    "event_id": {
+                        "description": "Event where it was given; an award at an event keeps only the event.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 55
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "kingdom_award_id": 301,
+                    "rank": 4,
+                    "given_by_id": 44
+                },
+                "additionalProperties": false
+            },
+            "AwardRevocationInput": {
+                "description": "Why the award is revoked; kept on the revoked record and shown to officers.",
+                "required": [
+                    "revocation"
+                ],
+                "properties": {
+                    "revocation": {
+                        "description": "The reason for the revocation (not only spaces).",
+                        "type": "string",
+                        "maxLength": 50,
+                        "minLength": 1,
+                        "pattern": "[^ \\t\\r\\n]"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "revocation": "Entered for the wrong player."
+                },
+                "additionalProperties": false
+            },
+            "AwardUpdateInput": {
+                "description": "Changes to an award record; absent properties are left unchanged.",
+                "properties": {
+                    "rank": {
+                        "description": "Rank for a ladder award; 0 for an unranked award.",
+                        "type": "integer",
+                        "maximum": 99,
+                        "minimum": 0,
+                        "example": 4
+                    },
+                    "date": {
+                        "description": "Date the award was given.",
+                        "type": "string",
+                        "format": "date",
+                        "example": "2026-11-14"
+                    },
+                    "given_by_id": {
+                        "description": "Player who gave the award.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 44
+                    },
+                    "note": {
+                        "description": "Note shown on the public profile (plain text); null clears it.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 400,
+                        "example": "Corrected rank."
+                    },
+                    "park_id": {
+                        "description": "Park where it was given (its kingdom is used). Do not send kingdom_id with it.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 7
+                    },
+                    "kingdom_id": {
+                        "description": "Kingdom where it was given, when not at a park.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 3
+                    },
+                    "event_id": {
+                        "description": "Event where it was given. An award at an event keeps only the event: its park and kingdom are cleared.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 55
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "rank": 4,
+                    "note": "Corrected rank."
+                },
+                "additionalProperties": false
             },
             "BatchItemResult": {
                 "description": "Outcome of one item of a batch (recommendation batches, court finalize, question imports, schedule batches).",
@@ -35863,6 +36618,148 @@
                 },
                 "type": "object"
             },
+            "PlayerAwardEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `PlayerAward`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/PlayerAward"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "PlayerAwardGrant": {
+                "description": "The outcome of POST /v2/players/{player_id}/awards: the new award record and what the grant did besides. The warnings never mean the grant failed.",
+                "required": [
+                    "award",
+                    "duplicate_warning",
+                    "note_withheld",
+                    "court_action",
+                    "court_lines",
+                    "court_warning",
+                    "recommendations_resolved",
+                    "cluster_warning"
+                ],
+                "properties": {
+                    "award": {
+                        "$ref": "#/components/schemas/PlayerAward",
+                        "description": "The award record as GET /v2/players/{player_id}/awards lists it.",
+                        "x-ork-visibility": "public"
+                    },
+                    "duplicate_warning": {
+                        "description": "Set when the player already had this ladder award or title at this rank on this date: the grant was saved anyway; revoke one if it is a duplicate.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "note_withheld": {
+                        "description": "True when the note repeated the reason of a Monarchy Only recommendation and was not saved.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "public"
+                    },
+                    "court_action": {
+                        "description": "What was done to open court lines for the recommendation; null without one.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "enum": [
+                            "leave",
+                            "remove",
+                            null
+                        ],
+                        "example": "leave",
+                        "x-ork-visibility": "public"
+                    },
+                    "court_lines": {
+                        "description": "Open court lines for this honor that were marked given (or cancelled) and linked to the award; only on courts the caller manages that are not finalized.",
+                        "type": "integer",
+                        "example": 1,
+                        "x-ork-visibility": "public"
+                    },
+                    "court_warning": {
+                        "description": "Set when the court lines could not be updated; check the court plan.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    },
+                    "recommendations_resolved": {
+                        "description": "Live recommendations for the same player, award and rank that were closed as granted (their authors are notified).",
+                        "type": "integer",
+                        "example": 2,
+                        "x-ork-visibility": "public"
+                    },
+                    "cluster_warning": {
+                        "description": "Set when recommendations for this player, award and rank are still open after the grant (for example ones the caller may not see or resolve).",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "PlayerAwardGrantEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `PlayerAwardGrant`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/PlayerAwardGrant"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
             "PlayerAwardListEnvelope": {
                 "type": "object",
                 "description": "Envelope of a list of `PlayerAward`.",
@@ -36043,6 +36940,52 @@
                     }
                 },
                 "type": "object"
+            },
+            "PlayerAwardRevocations": {
+                "description": "The outcome of POST /v2/players/{player_id}/awards/revocations.",
+                "required": [
+                    "revoked"
+                ],
+                "properties": {
+                    "revoked": {
+                        "description": "How many awards were revoked from the player; 0 when they held none.",
+                        "type": "integer",
+                        "example": 12,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "PlayerAwardRevocationsEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `PlayerAwardRevocations`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/PlayerAwardRevocations"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
             },
             "PlayerBanInput": {
                 "description": "Whether the player is banned from signing in to the ORK.",

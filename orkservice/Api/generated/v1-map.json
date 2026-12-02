@@ -259,6 +259,9 @@
     "ParkProfile/GetParkAttendanceAverages": [
         "getParkAttendanceAverages"
     ],
+    "Player/AddAward": [
+        "createPlayerAward"
+    ],
     "Player/AddDues": [
         "createPlayerDues"
     ],
@@ -328,12 +331,27 @@
     "Player/MovePlayer": [
         "movePlayer"
     ],
+    "Player/ReactivateAward": [
+        "deletePlayerAwardRevocation"
+    ],
+    "Player/ReconcileAward": [
+        "setPlayerAwardReconciliation"
+    ],
+    "Player/RemoveAward": [
+        "deletePlayerAward"
+    ],
     "Player/RemoveNote": [
         "deletePlayerNote"
     ],
     "Player/ResetWaivers": [
         "resetKingdomWaivers",
         "resetParkWaivers"
+    ],
+    "Player/RevokeAllAwards": [
+        "createPlayerAwardRevocations"
+    ],
+    "Player/RevokeAward": [
+        "setPlayerAwardRevocation"
     ],
     "Player/RevokeDues": [
         "setPlayerDuesRevocation"
@@ -352,6 +370,9 @@
     ],
     "Player/SetWaiver": [
         "setPlayerWaiver"
+    ],
+    "Player/UpdateAward": [
+        "updatePlayerAward"
     ],
     "Report/AttendanceForDate": [
         "listParkAttendance"
