@@ -12,11 +12,15 @@ return [
         . 'Officers review [dismissed recommendations](op:listRecommendationsDeleted) and [export the list as CSV](op:getRecommendationsExportCsv) when planning court.',
     'operations' => [
         'listRecommendations',
+        'createRecommendation',
         'getRecommendationsCount',
         'listRecommendationsPeers',
         'getRecommendation',
+        'deleteRecommendation',
+        'updateRecommendation',
         'listRecommendationSeconds',
         'listRecommendationsDeleted',
+        'restoreRecommendation',
         'getRecommendationsExportCsv',
     ],
 ];
