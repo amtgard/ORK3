@@ -7,14 +7,28 @@ declare(strict_types=1);
 
 return [
     'name' => 'Qualification test setup',
-    'description' => 'For a kingdom\'s Reeve and Corpora test managers. Check [the test settings](op:getKingdomQualTestConfig) and [who manages the test](op:listKingdomQualTestManagers). '
-        . 'The question bank holds [the kingdom\'s questions](op:listKingdomQualTestQuestions), [each with its answer key](op:getQualQuestion), and draws on [the Global Question Library](op:listKingdomQualTestLibrary); [reports on a question](op:listQualQuestionReports) flag the ones players found wrong.',
+    'description' => 'For a kingdom\'s Reeve and Corpora test managers. Check [the test settings](op:getKingdomQualTestConfig) and [save them](op:setKingdomQualTestConfig), and see [who manages the test](op:listKingdomQualTestManagers); '
+        . '[name a manager](op:setKingdomQualTestManager) or [remove one](op:deleteKingdomQualTestManager). '
+        . 'The question bank holds [the kingdom\'s questions](op:listKingdomQualTestQuestions): [write a new one](op:createKingdomQualTestQuestion), [import many](op:createKingdomQualTestQuestionImport), [archive or restore several](op:updateKingdomQualTestQuestionStatuses), '
+        . '[read one with its answer key](op:getQualQuestion), [edit it](op:updateQualQuestion), [duplicate it](op:createQualQuestionDuplicate) or [reset its success rate](op:createQualQuestionStatsReset). '
+        . 'The bank also draws on [the Global Question Library](op:listKingdomQualTestLibrary), from which you can [copy a question](op:createKingdomQualTestLibraryCopy); [reports on a question](op:listQualQuestionReports) flag the ones players found wrong, and you can [clear them](op:deleteQualQuestionReports) once it is fixed.',
     'operations' => [
         'getKingdomQualTestConfig',
+        'setKingdomQualTestConfig',
         'listKingdomQualTestManagers',
+        'setKingdomQualTestManager',
+        'deleteKingdomQualTestManager',
         'listKingdomQualTestQuestions',
+        'createKingdomQualTestQuestion',
+        'updateKingdomQualTestQuestionStatuses',
+        'createKingdomQualTestQuestionImport',
         'getQualQuestion',
+        'updateQualQuestion',
+        'createQualQuestionDuplicate',
+        'createQualQuestionStatsReset',
         'listKingdomQualTestLibrary',
+        'createKingdomQualTestLibraryCopy',
         'listQualQuestionReports',
+        'deleteQualQuestionReports',
     ],
 ];
