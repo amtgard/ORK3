@@ -143,6 +143,257 @@ class ApiDataParks extends Ork3
         return array_slice($hits, 0, $limit);
     }
 
+    /**
+     * The kingdom a park title belongs to, null when there is no such title. Used to prove a title id in a write body
+     * belongs to the park's kingdom (CreatePark and SetParkDetails do not check it themselves).
+     */
+    public function park_title_kingdom(int $park_title_id): ?int
+    {
+        $this->db->Clear();
+        $this->db->tid = $park_title_id;
+        $rs = $this->db->DataSet('SELECT kingdom_id FROM ' . DB_PREFIX . 'parktitle WHERE parktitle_id = :tid');
+        $this->assertOk($rs, 'park_title_kingdom');
+
+        return ($rs && $rs->Next()) ? (int)$rs->kingdom_id : null;
+    }
+
+    /** A park's name, abbreviation and kingdom straight from the table, null when there is no such park. @return array{name:string,abbreviation:string,kingdom_id:int}|null */
+    public function park_identity(int $park_id): ?array
+    {
+        $this->db->Clear();
+        $this->db->pid = $park_id;
+        $rs = $this->db->DataSet('SELECT name, abbreviation, kingdom_id FROM ' . DB_PREFIX . 'park WHERE park_id = :pid');
+        $this->assertOk($rs, 'park_identity');
+
+        return ($rs && $rs->Next())
+            ? ['name' => (string)$rs->name, 'abbreviation' => (string)$rs->abbreviation, 'kingdom_id' => (int)$rs->kingdom_id]
+            : null;
+    }
+
+    /** Whether another park of the kingdom already has this exact name (park names are unique per kingdom). */
+    public function park_name_taken(int $kingdom_id, string $name, int $exclude_park_id): bool
+    {
+        $this->db->Clear();
+        $this->db->kid = $kingdom_id;
+        $this->db->pname = $name;
+        $this->db->xid = $exclude_park_id;
+        $rs = $this->db->DataSet('SELECT park_id FROM ' . DB_PREFIX . 'park WHERE kingdom_id = :kid AND name = :pname AND park_id <> :xid LIMIT 1');
+        $this->assertOk($rs, 'park_name_taken');
+
+        return (bool)($rs && $rs->Next());
+    }
+
+    /** Number of players whose home park is this park (served by the mundane park_id index). */
+    public function park_player_count(int $park_id): int
+    {
+        $this->db->Clear();
+        $this->db->pid = $park_id;
+        $rs = $this->db->DataSet('SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'mundane WHERE park_id = :pid');
+        $this->assertOk($rs, 'park_player_count');
+
+        return ($rs && $rs->Next()) ? (int)$rs->n : 0;
+    }
+
+    /**
+     * Park::TransferPark through a wrapper (P3-06, P3-13): ids are cast to int, a destination that already has a park of
+     * the same name is refused before anything moves (the table's unique key would drop the save silently while the
+     * players and officers still moved), and the result is read back, because the domain answers Success when the park
+     * did not change. Returns the domain's FLAT status: 0 ok, 3 conflict, anything else as the domain gave it.
+     *
+     * @param array{Token:string,ParkId:int,KingdomId:int,Abbreviation:string} $request
+     */
+    public function transfer_park(array $request): array
+    {
+        $park_id = (int)$request['ParkId'];
+        $kingdom_id = (int)$request['KingdomId'];
+        $before = $this->park_identity($park_id);
+        if ($before === null) {
+            return InvalidParameter('There is no such park.');
+        }
+        if ($this->park_name_taken($kingdom_id, $before['name'], $park_id)) {
+            return ProcessingError('The destination kingdom already has a park with this name.');
+        }
+        $park = new Park();
+        $r = $park->TransferPark([
+            'Token' => (string)$request['Token'],
+            'ParkId' => $park_id,
+            'KingdomId' => $kingdom_id,
+            'Abbreviation' => (string)($request['Abbreviation'] ?? ''),
+        ]);
+        if (!is_array($r) || (int)($r['Status'] ?? 1) !== 0) {
+            return is_array($r) ? $r : ProcessingError('The park could not be transferred.');
+        }
+        $after = $this->park_identity($park_id);
+        if ($after === null || $after['kingdom_id'] !== $kingdom_id) {
+            return ProcessingError('The park was not moved.');
+        }
+
+        return $r;
+    }
+
+    /**
+     * The park day that already holds the table's unique key (park, weekday, month day, purpose, description), other than
+     * $exclude_id; null when the key is free. The key is the table's own, so this is the exact condition under which the
+     * domain's save is dropped silently. Enum values are the domain's (`None`, `Monday`, `park-day`, ...).
+     */
+    public function park_day_conflict(int $park_id, string $week_day, int $month_day, string $purpose, string $description, int $exclude_id): ?int
+    {
+        $this->db->Clear();
+        $this->db->pid = $park_id;
+        $this->db->wd = $week_day;
+        $this->db->md = $month_day;
+        $this->db->pur = $purpose;
+        $this->db->descr = $description;
+        $this->db->xid = $exclude_id;
+        $rs = $this->db->DataSet(
+            'SELECT parkday_id FROM ' . DB_PREFIX . 'parkday WHERE park_id = :pid AND week_day = :wd AND month_day = :md'
+            . ' AND purpose = :pur AND description = :descr AND parkday_id <> :xid LIMIT 1'
+        );
+        $this->assertOk($rs, 'park_day_conflict');
+
+        return ($rs && $rs->Next()) ? (int)$rs->parkday_id : null;
+    }
+
+    /** Whether the park day still exists. */
+    public function park_day_exists(int $park_day_id): bool
+    {
+        $this->db->Clear();
+        $this->db->did = $park_day_id;
+        $rs = $this->db->DataSet('SELECT parkday_id FROM ' . DB_PREFIX . 'parkday WHERE parkday_id = :did');
+        $this->assertOk($rs, 'park_day_exists');
+
+        return (bool)($rs && $rs->Next());
+    }
+
+    /**
+     * Park::AddParkDay through a wrapper (P3-06): the domain answers null on success, so the new id is read back by the
+     * row's unique values among the rows inserted after the call began. Returns the domain's FLAT status, with the new id
+     * as Detail on success; 3 (conflict) when a concurrent request took the table's unique key first, and 1 (internal) when the save was dropped.
+     *
+     * @param array<string,mixed> $request the domain's AddParkDay request
+     */
+    public function add_park_day(array $request): array
+    {
+        $floor = $this->park_day_ceiling();
+        $park = new Park();
+        $r = $park->AddParkDay($request);
+        if (is_array($r) && isset($r['Status'])) {
+            return $r; // NoAuthorization()
+        }
+        $week_day = (string)($request['WeekDay'] ?? 'None');
+        if (($request['Recurrence'] ?? '') === 'every-x-weeks' && !empty($request['StartDate'])) {
+            $week_day = date('l', strtotime(substr((string)$request['StartDate'], 0, 10)));
+        }
+        $this->db->Clear();
+        $this->db->pid = (int)$request['ParkId'];
+        $this->db->afterid = $floor;
+        $this->db->wd = $week_day;
+        $this->db->md = (int)($request['MonthDay'] ?? 0);
+        $this->db->pur = (string)$request['Purpose'];
+        $this->db->descr = (string)($request['Description'] ?? '');
+        $rs = $this->db->DataSet(
+            'SELECT parkday_id FROM ' . DB_PREFIX . 'parkday WHERE park_id = :pid AND parkday_id > :afterid AND week_day = :wd'
+            . ' AND month_day = :md AND purpose = :pur AND description = :descr ORDER BY parkday_id DESC LIMIT 1'
+        );
+        $this->assertOk($rs, 'add_park_day');
+        if ($rs && $rs->Next()) {
+            return Success((int)$rs->parkday_id);
+        }
+
+        // No row appeared. Either a concurrent request took the unique key first (a conflict) or the save was dropped
+        // without a word: an alternate location whose address lookup returned nothing leaves the new row's coordinates
+        // NULL, which the NOT NULL columns refuse. The second is not the caller's doing, so it is an internal error.
+        if ($this->park_day_conflict((int)$request['ParkId'], $week_day, (int)($request['MonthDay'] ?? 0), (string)$request['Purpose'], (string)($request['Description'] ?? ''), 0) !== null) {
+            return ProcessingError('A park day with the same weekday, month day, purpose and description already exists.');
+        }
+
+        return ['Status' => 1, 'Error' => 'The park day could not be saved.', 'Detail' => 'The save was dropped by the database; an alternate location needs a working address lookup.'];
+    }
+
+    /**
+     * Park::RemoveParkDay through a wrapper (P3-06): the domain answers 403 for a day that does not exist (its existence
+     * test is misparenthesised), so a refusal for a day that is gone is reported as -1 (not found). The caller's policy has
+     * already proved the day existed, so this only covers a delete that raced another.
+     */
+    public function remove_park_day(array $request): array
+    {
+        $park = new Park();
+        $r = $park->RemoveParkDay($request);
+        if (is_array($r) && (int)($r['Status'] ?? 0) !== 0 && !$this->park_day_exists((int)$request['ParkDayId'])) {
+            return ['Status' => -1, 'Error' => 'Not found', 'Detail' => null];
+        }
+
+        return is_array($r) ? $r : ProcessingError('The park day could not be removed.');
+    }
+
+    /** One officer seat of a park: its holder (0 when vacant). Null when the park has no such seat. @return array{officer_id:int,mundane_id:int}|null */
+    public function park_officer_seat(int $park_id, string $role): ?array
+    {
+        $this->db->Clear();
+        $this->db->pid = $park_id;
+        $this->db->role = $role;
+        $rs = $this->db->DataSet('SELECT officer_id, mundane_id FROM ' . DB_PREFIX . 'officer WHERE park_id = :pid AND role = :role AND kingdom_id > 0 LIMIT 1');
+        $this->assertOk($rs, 'park_officer_seat');
+
+        return ($rs && $rs->Next()) ? ['officer_id' => (int)$rs->officer_id, 'mundane_id' => (int)$rs->mundane_id] : null;
+    }
+
+    /**
+     * Park::SetOfficer through a wrapper (P3-06): the domain answers `[]` on success and does nothing, silently, when the
+     * park has no such seat or the seat's grant row is missing, so the seat is read before and after. Returns a FLAT
+     * status: 0 on success; 3 (conflict) when the seat does not exist or could not be filled; 5 as the domain gave it.
+     * KingdomId is never sent: the domain derives it from the park.
+     *
+     * @param array{Token:string,ParkId:int,MundaneId:int,Role:string} $request
+     */
+    public function set_park_officer(array $request): array
+    {
+        $park_id = (int)$request['ParkId'];
+        $role = (string)$request['Role'];
+        $player = (int)$request['MundaneId'];
+        if ($this->park_officer_seat($park_id, $role) === null) {
+            return ProcessingError('This park has no ' . $role . ' seat.');
+        }
+        $park = new Park();
+        $r = $park->SetOfficer(['Token' => (string)$request['Token'], 'ParkId' => $park_id, 'MundaneId' => $player, 'Role' => $role]);
+        if (is_array($r) && isset($r['Status']) && (int)$r['Status'] !== 0) {
+            return $r;
+        }
+        $seat = $this->park_officer_seat($park_id, $role);
+        if ($seat === null || $seat['mundane_id'] !== $player) {
+            return ProcessingError('The ' . $role . ' seat could not be filled.');
+        }
+
+        return Success();
+    }
+
+    /**
+     * Park::VacateOfficer through a wrapper (P3-06): `[]` on success. A seat that is already vacant, or does not exist,
+     * is a success (the park has no holder of that office either way). Returns a FLAT status.
+     *
+     * @param array{Token:string,ParkId:int,Role:string} $request
+     */
+    public function vacate_park_officer(array $request): array
+    {
+        $park = new Park();
+        $r = $park->VacateOfficer(['Token' => (string)$request['Token'], 'ParkId' => (int)$request['ParkId'], 'Role' => (string)$request['Role']]);
+        if (is_array($r) && isset($r['Status']) && (int)$r['Status'] !== 0) {
+            return $r;
+        }
+
+        return Success();
+    }
+
+    /** The highest park day id (0 for an empty table): the position an AddParkDay read-back starts after. */
+    private function park_day_ceiling(): int
+    {
+        $this->db->Clear();
+        $rs = $this->db->DataSet('SELECT COALESCE(MAX(parkday_id), 0) AS top FROM ' . DB_PREFIX . 'parkday');
+        $this->assertOk($rs, 'park_day_ceiling');
+
+        return ($rs && $rs->Next()) ? (int)$rs->top : 0;
+    }
+
     /** A failed query never returns false (db->query() contract): read the SQLSTATE and throw. */
     private function assertOk($rs, string $what): void
     {
