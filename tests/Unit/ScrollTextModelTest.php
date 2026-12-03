@@ -10,9 +10,9 @@ use PHPUnit\Framework\TestCase;
  *
  * ScrollText::IssuerLines() and the browser's ScrolleryText.issuerLines() must split
  * an issuer the same way or the composer previews one certificate and prints another.
- * Both are driven from tests/fixtures/scroll-text-model.json — the JS half is
- * tools/scroll-sweep/tests/textmodel.spec.ts — so neither can change a rule without
- * the other's tests going red.
+ * The expected cases are in tests/fixtures/scroll-text-model.json. Only the PHP half is
+ * tested here, so a rule changed in this fixture must be changed in
+ * scrollery-textmodel.js by hand.
  */
 final class ScrollTextModelTest extends TestCase
 {

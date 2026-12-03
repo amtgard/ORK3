@@ -86,11 +86,8 @@ if (PHP_SAPI !== 'cli') {
  * so black knotwork and a white numeral both count and a faint antialiasing fringe does
  * not.
  *
- * NOTE THE DIFFERENCE FROM `tools/scroll-sweep/lib/mask.ts`, and do not "reconcile"
- * them. That file measures a layer IN SITU, against the certificate's own ground, so it
- * differences against the ground (`diffMask`) and needs no opinion about colour. This
- * file measures an asset IN ISOLATION, where there is no ground to difference against.
- * Same problem, two settings, two right answers. The floor is shared at 0.06.
+ * This file measures an asset IN ISOLATION, where there is no ground to difference
+ * against, which is why the formula has to take a view on colour. The floor is 0.06.
  *
  *     alpha      a = (127 - ((rgb >> 24) & 0x7F)) / 127        [0 = clear, 1 = opaque]
  *     luminance  L = (0.2126 R + 0.7152 G + 0.0722 B) / 255    [Rec.709]
@@ -204,10 +201,7 @@ if (PHP_SAPI !== 'cli') {
 const RASTER = 512;
 
 /**
- * Minimum ink COVERAGE for a pixel to count.
- *
- * The FLOOR is shared with tools/scroll-sweep/lib/mask.ts; the FORMULA deliberately is
- * not. See the header.
+ * Minimum ink COVERAGE for a pixel to count. See the header.
  */
 const INK_FLOOR = 0.06;
 
@@ -741,8 +735,7 @@ function svgLength(string $tag, string $attribute): ?int
  * Scan a rasterised PNG for ink, returning the fractional bbox, the per-row extents and,
  * when asked, the dilated ink grid.
  *
- * INK_FLOOR is shared with tools/scroll-sweep/lib/mask.ts; the formula is not. See the
- * file header before touching either.
+ * See the file header before touching INK_FLOOR or the formula.
  *
  * Fractions use the pixel's OUTER edges: ink covering pixel columns [x0..x1] of w spans
  * x0/w to (x1+1)/w, because a pixel is a cell and not a point. At RASTER = 512 that is a

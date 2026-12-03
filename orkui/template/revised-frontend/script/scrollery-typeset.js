@@ -925,8 +925,8 @@
      *
      * The size the hierarchy holds the award and the place under (see
      * CONST.HIER_LINE_BONUS): the name's size, raised for every line past the first, and
-     * never past the role's own maximum. Pure; the gate Q1 (tools/scroll-sweep/lib/gates.ts)
-     * and spec 6.4.2 carry the same formula and must change with it.
+     * never past the role's own maximum. Pure; spec 6.4.2 carries the same formula and must
+     * change with it.
      */
     function nameEffective(size, lines) {
         var n = lines >= 1 ? lines : 1;

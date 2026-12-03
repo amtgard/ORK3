@@ -8,11 +8,8 @@ declare(strict_types=1);
  * section 4): which plates each design means the type to sit ON. The owner had not yet
  * reviewed the contact sheet when the typeset engine was calibrated, so the draft policy
  * below was adopted as final and every free-space profile was built from it. To revise a
- * pattern, edit it here, look at the sheet, then rebuild the profiles (the coverage test
- * fails on a stale policy-sha until you do):
- *
- *     npx playwright test --project=scroll-underlays      # writes tools/scroll-sweep/out/underlays/index.html
- *     npm run profile:scrolls                             # rebuilds assets/scrolls/free-space.json
+ * pattern, edit it here, then rebuild assets/scrolls/free-space.json. The contact sheet
+ * and profile builder are development tools that do not ship with this repository.
  *
  * WHAT THE FILE IS. order id => list of fnmatch() patterns, relative to assets/scrolls/,
  * naming the plates that design is DESIGNED to have type printed over: full-page washes,
@@ -40,7 +37,7 @@ declare(strict_types=1);
  * obstacle in another (`owl/border.*` is listed under both owl and custom).
  *
  * NEVER LIST A PLATE THAT markGround() ALREADY TAKES FOR THE GROUND IN THAT ORDER.
- * markGround() (tools/scroll-sweep/lib/isolate.ts) takes an opaque, full-frame, normally
+ * The profile builder's markGround() takes an opaque, full-frame, normally
  * blended <img> for the ground, and the ground stays visible in layer G. A pattern naming
  * it would hide it from layer A only, and the difference of the two would be the whole
  * ground reported as artwork. The rule is about the plate in that order, not about the

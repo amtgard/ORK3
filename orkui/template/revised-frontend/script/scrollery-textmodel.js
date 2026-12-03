@@ -7,12 +7,12 @@
  *
  * This is a twin of ScrollText::IssuerLines() in system/lib/ork3/class.ScrollText.php,
  * and the two must agree to the letter, or the composer previews one certificate and
- * prints another. Both are tested against one file, tests/fixtures/scroll-text-model.json
- * (PHP: tests/Unit/ScrollTextModelTest.php; here: tools/scroll-sweep/tests/textmodel.spec.ts).
- * Change a rule in one place and the fixture drags the other along. Rules are spec 5.2.
+ * prints another. The expected cases are in tests/fixtures/scroll-text-model.json, which
+ * tests/Unit/ScrollTextModelTest.php runs against the PHP half only: no shipped test runs
+ * this file, so change a rule here and in PHP together. Rules are spec 5.2.
  *
  * Pure: no DOM, no window. It loads as a browser global (window.ScrolleryText) and under
- * Node's require() for the tests.
+ * Node's require().
  */
 (function (root, factory) {
     var api = factory();

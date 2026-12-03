@@ -1,5 +1,5 @@
 {
-  "note": "Shared by tests/Unit/ScrollCustomBorderParityTest.php (Scroll::CustomBorderRule) and tools/scroll-sweep/tests/customborder.spec.ts (scrollery-customborder.js). `orders` mirrors the option data-min/max/variants the page reads; it is checked against Scroll::Orders().",
+  "note": "Run by tests/Unit/ScrollCustomBorderParityTest.php (Scroll::CustomBorderRule); scrollery-customborder.js must give the same answers. `orders` mirrors the option data-min/max/variants the page reads; it is checked against Scroll::Orders().",
   "groundsWithOwnBorder": [
     "linen",
     "jovious",

@@ -9,10 +9,9 @@ use PHPUnit\Framework\TestCase;
  * Scroll::CustomBorderRule()'s yes/no, PHP half of the JS mirror.
  *
  * The builder hides the Custom Border box with scrollery-customborder.js; the server
- * decides with Scroll::CustomBorderRule(). Both are driven from
- * tests/fixtures/scroll-custom-border-compat.json (the JS half is
- * tools/scroll-sweep/tests/customborder.spec.ts), so a rule changed on one side
- * turns the other side red.
+ * decides with Scroll::CustomBorderRule(). The expected answers are in
+ * tests/fixtures/scroll-custom-border-compat.json. Only the PHP half is tested here, so a
+ * rule changed on this side must be changed in the JS by hand.
  */
 final class ScrollCustomBorderParityTest extends TestCase
 {

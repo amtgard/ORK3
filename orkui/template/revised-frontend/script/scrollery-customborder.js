@@ -7,10 +7,9 @@
  * silently ignores a border it cannot honour, so this decides only whether the
  * checkbox is offered; it cannot make a certificate wrong.
  *
- * Both halves are driven from tests/fixtures/scroll-custom-border-compat.json
- * (PHP: tests/Unit/ScrollCustomBorderParityTest.php; here:
- * tools/scroll-sweep/tests/customborder.spec.ts), so neither can change a rule
- * without the other's tests going red.
+ * The expected answers are in tests/fixtures/scroll-custom-border-compat.json, which
+ * tests/Unit/ScrollCustomBorderParityTest.php runs against the PHP rule only: no shipped
+ * test runs this file, so change a rule here and in PHP together.
  *
  *   - an order absent from the data is incompatible (garber, zodiac);
  *   - variant-keyed passes need the variant BuildScroll() would pick: the one asked
