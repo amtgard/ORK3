@@ -50,7 +50,8 @@ final class QualSetsWriteResource
             . 'questions carry over without being copied; changes to the draft do not touch the live test until you publish it. A test has at most one '
             . 'draft (a second is 409) and a draft needs a live version to follow (a test with none is 409: its first question creates the first version). '
             . 'The name defaults to the next number; the rules edition may be left blank until you publish. An Idempotency-Key is optional: without one, '
-            . 'a retried request fails with 409 once the draft exists. The Location header names the version. ' . self::MANAGE_DOC,
+            . 'a retried request fails with 409 once the draft exists. The Location header names the kingdom\'s version list (`GET …/qual-tests/{type}/sets`, '
+            . 'which lists the new draft by its `qual_set_id`): a single version has no read of its own. ' . self::MANAGE_DOC,
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId'), new OA\Parameter(ref: '#/components/parameters/Type'), new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/QualSetInput')),
@@ -59,7 +60,7 @@ final class QualSetsWriteResource
                 response: 201,
                 description: 'The draft was created.',
                 headers: [
-                    new OA\Header(header: 'Location', description: 'Path of the new version.', schema: new OA\Schema(type: 'string')),
+                    new OA\Header(header: 'Location', description: 'Path of the kingdom\'s version list, which holds the new version.', schema: new OA\Schema(type: 'string')),
                     new OA\Header(header: 'Idempotent-Replayed', description: 'The string `true`, present only when this response replays an earlier request with the same Idempotency-Key.', schema: new OA\Schema(type: 'string', enum: ['true'])),
                 ],
                 content: new OA\JsonContent(ref: '#/components/schemas/QualSetEnvelope')
@@ -84,8 +85,11 @@ final class QualSetsWriteResource
             ['name' => $in['name'] ?? '', 'rules_version' => $in['rules_version'] ?? '']
         ));
         $id = (int) $created->detail();
+        $kingdomId = (int) $request->params['kingdom_id'];
+        $type = (string) $request->params['type'];
 
-        return Result::created($this->readBack($ctx, $id), 'QualSet', "/api/v2/qual-sets/$id");
+        // CL-P3C: /qual-sets/{id} has no GET, so the Location names the version list that lists it.
+        return Result::created($this->readBack($ctx, $id), 'QualSet', "/api/v2/kingdoms/$kingdomId/qual-tests/$type/sets");
     }
 
     #[OA\Patch(

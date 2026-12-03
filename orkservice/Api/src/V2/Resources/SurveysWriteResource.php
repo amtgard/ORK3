@@ -246,7 +246,7 @@ final class SurveysWriteResource
         operationId: 'setSurveyStatus',
         summary: 'Set a survey\'s status',
         description: 'Moves the survey along its lifecycle and returns it: draft to open or archived, open to closed or archived, closed to open or archived, archived to open. '
-            . 'A move the lifecycle does not allow (including to the status it already has, and back to draft) is 409. Opening checks the whole definition first: every answerable survey needs at least '
+            . 'Setting the status it already has changes nothing and returns the survey (200), so a retried request is safe. A move the lifecycle does not allow is 409. Opening checks the whole definition first: every answerable survey needs at least '
             . 'one question that records an answer, each question its prompt, settings and enough options, and each show-if condition a valid earlier source; a survey that fails is 422 with one `errors[]` '
             . 'entry per problem, `survey_questions.<id>` or `survey_pages.<id>`. The first opening locks the structure for good. Opening past a close date that has already passed is 409. '
             . 'Leaving `open` deletes the saved half-finished answers and the respondents\' edit links; archiving archives the survey\'s bonus credit category (credit already given stays). For the survey\'s managers.',

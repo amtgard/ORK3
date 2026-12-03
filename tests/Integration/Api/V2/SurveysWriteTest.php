@@ -452,7 +452,12 @@ final class SurveysWriteTest extends ApiTestCase
         $this->assertTrue($d['locked']);
         $this->assertNotNull($d['opened_at']);
         $this->assertSame((string) $w->kOfficer, (string) $this->activity($sid, 'status')[0]['mundane_id']);
-        $this->assertProblem($set('open'), 409, 'conflict'); // already open
+        // CL-P3C: the status it already has is a 200 no-op, so a retried PUT is safe: nothing is written or logged.
+        $before = [$w->row('survey', 'survey_id', $sid), count($this->activity($sid, 'status'))];
+        $again = $set('open');
+        $this->assertSame(200, $again->status, (string) $again->body);
+        $this->assertSame('open', $this->json($again)['data']['status']);
+        $this->assertSame($before, [$w->row('survey', 'survey_id', $sid), count($this->activity($sid, 'status'))]);
         $this->assertSame('closed', $this->json($set('closed'))['data']['status']);
         $this->assertNotNull($this->json($this->req('GET', "/v2/surveys/$sid", null, $w->kOfficer, ['key_type' => 'secret', 'scopes' => ['surveys:read']]))['data']['closed_at']);
         $this->assertSame('open', $this->json($set('open'))['data']['status']);

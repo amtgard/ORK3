@@ -75,7 +75,10 @@ final class QualSetsWriteTest extends ApiTestCase
         $this->assertSame(201, $r->status, (string) $r->body);
         $this->assertMatchesSchema($r, 'QualSet');
         $d = $this->json($r)['data'];
-        $this->assertSame("/api/v2/qual-sets/{$d['qual_set_id']}", $this->header($r, 'Location'));
+        // CL-P3C: the Location is the version list (a single version has no GET), and it lists the new draft.
+        $this->assertSame("/api/v2/kingdoms/{$w->k}/qual-tests/reeve/sets", $this->header($r, 'Location'));
+        $listed = $this->json($this->send('GET', "/v2/kingdoms/{$w->k}/qual-tests/reeve/sets", $w->mgr))['data'] ?? [];
+        $this->assertContains($d['qual_set_id'], array_column($listed, 'qual_set_id'));
         $this->assertSame("{$w->tag} Next", $d['name']);
         $this->assertSame('RoP 9', $d['rules_version']);
         $this->assertSame('draft', $d['status']);
