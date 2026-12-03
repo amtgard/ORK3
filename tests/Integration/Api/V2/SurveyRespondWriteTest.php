@@ -555,4 +555,30 @@ final class SurveyRespondWriteTest extends ApiTestCase
         $this->assertProblem($this->req('PUT', "/v2/surveys/$sid/responses/mine", ['answers_json' => self::answers([$s['single'] => $s['no']])], $w->resp), 409, 'conflict');
         $this->assertSame(0, $this->rowsIn('survey_response', $sid));
     }
+
+    /**
+     * CL-P3C item 5: the respondent routes' usage rows carry no key (api_key_id 0), so a key's daily rows never date its owner's
+     * answer; each call is still counted once. A non-respondent read keeps its key.
+     */
+    public function testRespondentUsageRowsCarryNoKey(): void
+    {
+        $w = $this->w;
+        $s = $w->openSurvey();
+        $sid = $s['survey'];
+        $this->assertSame(200, $this->req('POST', "/v2/surveys/$sid/starts", null, $w->resp)->status);
+        $this->assertSame(201, $this->submit($sid, $this->full($s), $w->resp)->status);
+        $this->assertSame(409, $this->submit($sid, $this->full($s), $w->resp)->status);
+        $this->req('GET', "/v2/surveys/$sid/responses/mine", null, $w->resp); // a read (200 or 404): counted under its key
+
+        $rows = $w->rows('SELECT endpoint, api_key_id, SUM(calls) AS calls FROM ' . DB_PREFIX . 'api_usage WHERE client = ? GROUP BY endpoint, api_key_id ORDER BY endpoint', [$this->client]);
+        $by = [];
+        foreach ($rows as $row) {
+            $by[$row['endpoint']][(int) $row['api_key_id']] = (int) $row['calls'];
+        }
+        $this->assertSame([0 => 1], $by['createSurveyStart'] ?? null);
+        $this->assertSame([0 => 2], $by['createSurveyResponse'] ?? null, 'both submits are counted, under no key');
+        $mine = $by['getSurveyResponsesMine'] ?? [];
+        $this->assertSame([1], array_values($mine));
+        $this->assertGreaterThan(0, (int) array_key_first($mine), 'a non-respondent route keeps its key');
+    }
 }
