@@ -353,14 +353,16 @@ final class IdpClaimsWriteTest extends ApiTestCase
         $c = $this->challenge($this->u, $this->p1, $code);
         $acting = self::KEY + ['acts_as_owner' => 1, 'owner_mundane_id' => $this->p2];
 
+        // idp:integration is in Scopes::ACTS_AS_OWNER_FORBIDDEN, so an acting key never holds the scope (403 insufficient_scope).
         $r = $this->verify($this->body($this->u, $this->p1, $code), [], $acting);
-        $this->assertProblem($r, 403, 'forbidden');
+        $this->assertProblem($r, 403, 'insufficient_scope');
+
+        // a signed-in session reaches the handler, which refuses it; the audited refusal names that player
+        $this->assertProblem($this->verify($this->body($this->u, $this->p1, $code), ['actor' => $this->p2]), 403, 'forbidden');
         $audit = $this->auditRows((string) $this->lastRequest->requestId);
         $this->assertCount(1, $audit);
-        $this->assertSame((string) $this->p2, (string) $audit[0]['actor_mundane_id'], 'the refusal names the key\'s owner');
-
-        $this->assertProblem($this->verify($this->body($this->u, $this->p1, $code), ['actor' => $this->p2]), 403, 'forbidden');
-        $this->assertProblem($this->call('POST', self::CLAIM, ['key' => $acting, 'body' => ['send_nonce' => 'n-' . $this->tag]]), 403, 'forbidden');
+        $this->assertSame((string) $this->p2, (string) $audit[0]['actor_mundane_id'], 'the refusal names the signed-in player');
+        $this->assertProblem($this->call('POST', self::CLAIM, ['key' => $acting, 'body' => ['send_nonce' => 'n-' . $this->tag]]), 403, 'insufficient_scope');
         $this->assertProblem($this->call('POST', self::CLAIM, ['key' => self::KEY, 'actor' => $this->p2, 'body' => ['send_nonce' => 'n-' . $this->tag]]), 403, 'forbidden');
 
         $this->assertSame(['attempts' => 0, 'consumed' => false], $this->state($c));
@@ -426,7 +428,7 @@ final class IdpClaimsWriteTest extends ApiTestCase
         $this->assertSame(1, $data->stub->calls);
 
         $acting = self::KEY + ['acts_as_owner' => 1, 'owner_mundane_id' => $this->p2];
-        $this->assertProblem($this->call('POST', self::CLAIM, ['key' => $acting, 'body' => ['send_nonce' => 'n-' . $this->tag]]), 403, 'forbidden');
+        $this->assertProblem($this->call('POST', self::CLAIM, ['key' => $acting, 'body' => ['send_nonce' => 'n-' . $this->tag]]), 403, 'insufficient_scope');
         $this->assertSame(1, $data->stub->calls, 'an acting key never reaches the domain');
     }
 
