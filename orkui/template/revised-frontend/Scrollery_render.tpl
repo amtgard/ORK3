@@ -469,7 +469,7 @@ foreach ($Scrolls as $scrollery_scan) {
                     <button type="button" class="sc-seg-btn" data-heraldry="<?= scroll_e($scrollery_akey) ?>" aria-pressed="<?= $scrollery_akey === $scrollery_heraldry ? 'true' : 'false' ?>"><?= scroll_e($scrollery_alabel) ?></button>
                     <?php endforeach; ?>
                 </div>
-                <p class="sc-opt-help" id="sc-arms-help">Automatic keeps the arms these scrolls usually draw. Park is the park that gave the award, or the recipient&rsquo;s home park for an award given by a kingdom. A scroll with no arms from the source you pick uses the next one that has some &mdash; park, kingdom, then the recipient&rsquo;s own. Changing this reloads the page.</p>
+                <p class="sc-opt-help" id="sc-arms-help">Automatic keeps the arms these scrolls usually draw. Park is the park that gave the award, or the recipient&rsquo;s home park for an award given by a kingdom. Kingdom is the kingdom the award was given in, or the kingdom whose award it is when the award records no place. A scroll with no arms from the source you pick uses the next one that has some &mdash; park, kingdom, then the recipient&rsquo;s own. Changing this reloads the page.</p>
                 <?php if ($scrollery_arms_note !== ''): ?>
                 <p class="sc-opt-note" role="status"><?= scroll_e($scrollery_arms_note) ?></p>
                 <?php endif; ?>

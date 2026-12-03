@@ -93,7 +93,9 @@ class ScrollText
 
         // "the" and "of" cannot stand without a rank word to hang on: with an empty
         // title they printed "and the  of".
-        $lead = 'and';
+        // With no issuer at all there is nothing for "and" to join: the line is
+        // "Amtgard presents", not "Amtgard and".
+        $lead = ($title === '' && $name === '') ? '' : 'and';
         if ($title !== '') {
             $lead .= ($useThe ? ' the' : '') . ' ' . $title . ($useOf ? ' of' : '');
         }

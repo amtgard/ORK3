@@ -1678,12 +1678,22 @@ rmGid('rm-grant-rank-pills').addEventListener('click', function (e) {
     var input = rmGid('rm-grant-givenat'), results = rmGid('rm-grant-givenat-results');
     if (!input || !results || !RmConfig.httpService) return;
     var timer = null;
+    // Changing the date changes which events match, so search again -- but only
+    // while nothing is picked, or the input handler would clear the choice.
+    if (rmGid('rm-grant-date')) rmGid('rm-grant-date').addEventListener('change', function () {
+        var picked = ['rm-grant-park-id', 'rm-grant-kingdom-id', 'rm-grant-event-id'].some(function (id) {
+            return parseInt(rmGid(id).value, 10) > 0;
+        });
+        if (input.value.trim().length >= 2 && !picked) input.dispatchEvent(new Event('input'));
+    });
     input.addEventListener('input', function () {
         rmGid('rm-grant-park-id').value = '0'; rmGid('rm-grant-kingdom-id').value = '0'; rmGid('rm-grant-event-id').value = '0';
         var term = input.value.trim(); clearTimeout(timer);
         if (term.length < 2) { results.classList.remove('rm-ac-open'); results.innerHTML = ''; return; }
         timer = setTimeout(function () {
-            var today = new Date().toISOString().slice(0, 10);
+            // Events are matched on the AWARD's date, not today's: an award is usually
+            // entered after the event has ended. Blank date falls back to local today.
+            var today = (rmGid('rm-grant-date') && rmGid('rm-grant-date').value) || new Date().toLocaleDateString('en-CA');
             var url = RmConfig.httpService + 'Search/SearchService.php?Action=Search%2FLocation&name=' + encodeURIComponent(term) + '&date=' + today + '&limit=8';
             fetch(url, { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (data) {
                 if (!data || !data.length) { results.innerHTML = '<div class="rm-ac-none">No locations found</div>'; results.classList.add('rm-ac-open'); return; }

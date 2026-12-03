@@ -5,7 +5,7 @@
 -- row to the award itself instead of being a dead end.
 --   0 = live, dismissed, or a granted close the backfill could not tie to an award
 -- Historic granted rows are filled by
--- 2026-11-23-recommendation-granted-award-backfill.sql (run after this file).
+-- 2026-11-23b-recommendation-granted-award-backfill.sql (run after this file).
 --
 -- DEPLOY ORDER: this ALTER MUST be applied BEFORE the code that ships with it.
 -- class.Report.php selects recs.granted_awards_id; code deployed first throws

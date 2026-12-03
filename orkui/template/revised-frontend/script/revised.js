@@ -2629,7 +2629,7 @@ if (PnConfig.recError) {
             // Informational only: never changes the suggested rank above.
             tnSiblingLadderNote(gid('pn-rank-pills'), playerRanks, opt ? opt.value : 0, 'pn-add');
             var hint = gid('pn-rank-hint');
-            if (hint) hint.textContent = '— Select a rank of the award to recommend. Green ranks have already been awarded. You can suggest a rank higher than their next if you believe they have achieved it.';
+            if (hint) hint.textContent = '— Select the rank that was given. Green ranks have already been awarded.';
             var html = '';
             for (var i = 1; i <= maxRank; i++) {
                 // <button>, not <div> — see the Recommend pill builder above.
@@ -2709,6 +2709,12 @@ if (PnConfig.recError) {
 
         // ---- Given At: location autocomplete ----
         var givenAtTimer;
+        // Changing the date changes which events match, so search again -- but only
+        // while nothing is picked, or the input handler would clear the choice.
+        if (gid('pn-award-date')) gid('pn-award-date').addEventListener('change', function() {
+            var t = gid('pn-award-givenat-text');
+            if (t && t.value.trim().length >= 2 && !pnHasGivenAt()) t.dispatchEvent(new Event('input'));
+        });
         gid('pn-award-givenat-text').addEventListener('input', function() {
             clearTimeout(givenAtTimer);
             gid('pn-award-park-id').value    = '0';
@@ -2717,7 +2723,9 @@ if (PnConfig.recError) {
             var term = this.value.trim();
             if (term.length < 2) { gid('pn-award-givenat-results').classList.remove('pn-ac-open'); return; }
             givenAtTimer = setTimeout(function() {
-                var today = new Date().toISOString().slice(0, 10);
+                // Events are matched on the AWARD's date, not today's: an award is usually
+                // entered after the event has ended. Blank date falls back to local today.
+                var today = (gid('pn-award-date') && gid('pn-award-date').value) || new Date().toLocaleDateString('en-CA');
                 var url = SEARCH_URL + '?Action=Search%2FLocation&name=' + encodeURIComponent(term) + '&date=' + today + '&limit=8';
                 fetch(url).then(function(r) { return r.json(); }).then(function(data) {
                     var results = gid('pn-award-givenat-results');
@@ -4001,7 +4009,7 @@ $(document).ready(function() {
         row.style.display = '';
         var baseAwardId = parseInt(opt.getAttribute('data-award-id')) || 0;
         var hint = gid('kn-rank-hint');
-        if (hint) hint.textContent = '— Select a rank of the award to recommend. Green ranks have already been awarded. You can suggest a rank higher than their next if you believe they have achieved it.';
+        if (hint) hint.textContent = '— Select the rank that was given. Green ranks have already been awarded.';
         var maxRank   = /zodiac/i.test(opt.textContent) ? 12 : 10;
         var held      = tnHeldRank(knPlayerRanks, opt, baseAwardId);
         // Informational only: never changes the suggested rank above.
@@ -4145,6 +4153,12 @@ $(document).ready(function() {
     });
 
     // Given At — location search
+    // Changing the date changes which events match, so search again -- but only
+    // while nothing is picked, or the input handler would clear the choice.
+    if (gid('kn-award-date')) gid('kn-award-date').addEventListener('change', function() {
+        var t = gid('kn-award-givenat-text');
+        if (t && t.value.trim().length >= 2 && !knHasGivenAt()) t.dispatchEvent(new Event('input'));
+    });
     gid('kn-award-givenat-text').addEventListener('input', function() {
         var term = this.value.trim();
         clearTimeout(givenAtTimer);
@@ -4157,7 +4171,9 @@ $(document).ready(function() {
         checkRequired();
         if (term.length < 2) { gid('kn-award-givenat-results').classList.remove('kn-ac-open'); return; }
         givenAtTimer = setTimeout(function() {
-            var today = new Date().toISOString().slice(0, 10);
+            // Events are matched on the AWARD's date, not today's: an award is usually
+            // entered after the event has ended. Blank date falls back to local today.
+            var today = (gid('kn-award-date') && gid('kn-award-date').value) || new Date().toLocaleDateString('en-CA');
             var url = SEARCH_URL + '?Action=Search%2FLocation&name=' + encodeURIComponent(term) + '&date=' + today + '&limit=6';
             fetch(url).then(function(r) { return r.json(); }).then(function(data) {
                 var el = gid('kn-award-givenat-results');
@@ -8304,7 +8320,7 @@ $(document).ready(function() {
         row.style.display = '';
         var baseAwardId = parseInt(opt.getAttribute('data-award-id')) || 0;
         var hint = gid('pk-rank-hint');
-        if (hint) hint.textContent = '— Select a rank of the award to recommend. Green ranks have already been awarded. You can suggest a rank higher than their next if you believe they have achieved it.';
+        if (hint) hint.textContent = '— Select the rank that was given. Green ranks have already been awarded.';
         var maxRank   = /zodiac/i.test(opt.textContent) ? 12 : 10;
         var held      = tnHeldRank(pkPlayerRanks, opt, baseAwardId);
         // Informational only: never changes the suggested rank above.
@@ -8452,6 +8468,12 @@ $(document).ready(function() {
     });
 
     // Given At — location search
+    // Changing the date changes which events match, so search again -- but only
+    // while nothing is picked, or the input handler would clear the choice.
+    if (gid('pk-award-date')) gid('pk-award-date').addEventListener('change', function() {
+        var t = gid('pk-award-givenat-text');
+        if (t && t.value.trim().length >= 2 && !pkHasGivenAt()) t.dispatchEvent(new Event('input'));
+    });
     gid('pk-award-givenat-text').addEventListener('input', function() {
         var term = this.value.trim();
         clearTimeout(givenAtTimer);
@@ -8461,7 +8483,9 @@ $(document).ready(function() {
         checkRequired();
         if (term.length < 2) { gid('pk-award-givenat-results').classList.remove('pk-ac-open'); return; }
         givenAtTimer = setTimeout(function() {
-            var today = new Date().toISOString().slice(0, 10);
+            // Events are matched on the AWARD's date, not today's: an award is usually
+            // entered after the event has ended. Blank date falls back to local today.
+            var today = (gid('pk-award-date') && gid('pk-award-date').value) || new Date().toLocaleDateString('en-CA');
             var url = SEARCH_URL + '?Action=Search%2FLocation&name=' + encodeURIComponent(term) + '&date=' + today + '&limit=6';
             fetch(url).then(function(r) { return r.json(); }).then(function(data) {
                 var el = gid('pk-award-givenat-results');
@@ -13967,6 +13991,18 @@ function setupPronounPicker(cfg) {
        dropdown lists the EDITOR's kingdom, which may not be the player's), with
        an exact name breaking ties; an exact name. Otherwise nothing, and the
        editor picks. */
+    // Edit Award: "where given" is required, so Save is live only while a park,
+    // kingdom or event is actually picked (typing over the field clears the ids).
+    function pnEditHasGivenAt() {
+        return ['pn-edit-park-id', 'pn-edit-kingdom-id', 'pn-edit-event-id'].some(function(id) {
+            return gid(id) && parseInt(gid(id).value, 10) > 0;
+        });
+    }
+    function pnEditSyncSave() {
+        var btn = gid('pn-edit-award-save');
+        if (btn) btn.disabled = !pnEditHasGivenAt();
+    }
+
     function pnFindReconcileOption(select, data) {
         var opts = [];
         for (var i = 0; i < select.options.length; i++) {
@@ -14037,6 +14073,7 @@ function setupPronounPicker(cfg) {
         if (gaPark) gaPark.value = data.EventId > 0 ? 0 : (data.ParkId    || 0);
         if (gaKing) gaKing.value = data.EventId > 0 ? 0 : (data.KingdomId || 0);
         if (gaEvt)  gaEvt.value  = data.EventId || 0;
+        pnEditSyncSave();
         var noteEl  = gid('pn-edit-award-note');
         var countEl = gid('pn-edit-award-char-count');
         if (noteEl) {
@@ -14158,15 +14195,24 @@ function setupPronounPicker(cfg) {
         var editGaResults = gid('pn-edit-givenat-results');
         if (editGaText && editGaResults) {
             var editGaTimer;
+            // Changing the date changes which events match, so search again -- but only
+            // while nothing is picked, or the input handler would clear the choice.
+            if (gid('pn-edit-award-date')) gid('pn-edit-award-date').addEventListener('change', function() {
+                var t = gid('pn-edit-givenat-text');
+                if (t && t.value.trim().length >= 2 && !pnEditHasGivenAt()) t.dispatchEvent(new Event('input'));
+            });
             editGaText.addEventListener('input', function() {
                 clearTimeout(editGaTimer);
                 if (editGaPark) editGaPark.value = '0';
                 if (editGaKing) editGaKing.value = '0';
                 if (editGaEvt)  editGaEvt.value  = '0';
+                pnEditSyncSave();
                 var term = this.value.trim();
                 if (term.length < 2) { editGaResults.classList.remove('pn-ac-open'); return; }
                 editGaTimer = setTimeout(function() {
-                    var today = new Date().toISOString().slice(0, 10);
+                    // Events are matched on the AWARD's date, not today's: an award is usually
+                    // entered after the event has ended. Blank date falls back to local today.
+                    var today = (gid('pn-edit-award-date') && gid('pn-edit-award-date').value) || new Date().toLocaleDateString('en-CA');
                     var url = SEARCH_URL + '?Action=Search%2FLocation&name=' + encodeURIComponent(term) + '&date=' + today + '&limit=8';
                     fetch(url).then(function(r) { return r.json(); }).then(function(data) {
                         if (!data || !data.length) {
@@ -14192,6 +14238,7 @@ function setupPronounPicker(cfg) {
                 if (editGaPark) editGaPark.value = item.dataset.park    || '0';
                 if (editGaKing) editGaKing.value = item.dataset.kingdom || '0';
                 if (editGaEvt)  editGaEvt.value  = item.dataset.event   || '0';
+                pnEditSyncSave();
                 editGaResults.classList.remove('pn-ac-open');
             });
             acKeyNav(editGaText, editGaResults, 'pn-ac-open', '.pn-ac-item');
@@ -14324,6 +14371,13 @@ function setupPronounPicker(cfg) {
                     return;
                 }
 
+                // "Where given" is required. Typing over the field clears the ids until
+                // a suggestion is picked, so a blank or half-typed location stops here.
+                if (!pnEditHasGivenAt()) {
+                    showFb('Please choose where this award was given, from the list.', 'pn-form-error');
+                    return;
+                }
+
                 saveBtn.disabled = true;
                 var fd = new FormData();
                 console.log('[EditAward] Save clicked — currentAwardsId:', currentAwardsId,
@@ -14374,8 +14428,13 @@ function setupPronounPicker(cfg) {
                     console.log('[EditAward] Response — status:', r.status, 'ok:', r.ok, 'url:', r.url);
                     return r.clone().text().then(function(body) {
                         console.log('[EditAward] Response body (first 500 chars):', body.substring(0, 500));
-                        saveBtn.disabled = false;
-                        if (r.ok) {
+                        pnEditSyncSave();
+                        // The route renders a whole page and answers 200 even when it
+                        // refuses; a refusal comes back in this header.
+                        var refused = r.headers.get('X-Award-Error');
+                        if (refused) {
+                            showFb(refused, 'pn-form-error');
+                        } else if (r.ok) {
                             var msg = doReconcile ? 'Award reconciled!' : 'Award updated!';
                             showFb(msg, 'pn-award-edit-success');
                             setTimeout(function() { location.reload(); }, 1500);
@@ -14384,7 +14443,7 @@ function setupPronounPicker(cfg) {
                         }
                     });
                 }).catch(function() {
-                    saveBtn.disabled = false;
+                    pnEditSyncSave();
                     showFb('Request failed.', 'pn-form-error');
                 });
             });

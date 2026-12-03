@@ -4150,6 +4150,53 @@ class Player extends Ork3
         }
     }
 
+    /**
+     * Where an EDITED award was given, as the (at_park_id, at_kingdom_id, at_event_id)
+     * triple to store. Shared by UpdateAward and ReconcileAward.
+     *
+     * An event carries its own park and kingdom (ork_event), the same pair the
+     * location search hands Add Award, so an event award keeps them. Both edit paths
+     * used to zero them whenever an event was set, which dropped the award out of
+     * every park- and kingdom-scoped list the first time anyone edited it.
+     *
+     * Returns null when the location is blank (no park, no kingdom, no event) or names
+     * an event that does not exist. $park_info is GetParkShortInfo for a posted ParkId.
+     */
+    private function edited_award_location($request, $awards, $park_info)
+    {
+        if (valid_id($request['EventId'] ?? 0)) {
+            $event_id = (int)$request['EventId'];
+            $ev = $this->db->query('SELECT park_id, kingdom_id FROM ' . DB_PREFIX . 'event WHERE event_id = ' . $event_id . ' LIMIT 1');
+            if (!$ev || $ev->size() == 0) {
+                return null;
+            }
+            $ev->next();
+            $park_id    = (int)$ev->park_id;
+            $kingdom_id = (int)$ev->kingdom_id;
+            if ($park_id > 0 && $kingdom_id == 0) {
+                $pk = $this->db->query('SELECT kingdom_id FROM ' . DB_PREFIX . 'park WHERE park_id = ' . $park_id . ' LIMIT 1');
+                if ($pk && $pk->size() > 0) {
+                    $pk->next();
+                    $kingdom_id = (int)$pk->kingdom_id;
+                }
+            }
+            // An event hosted by neither a park nor a kingdom: keep what the award
+            // already carries for that same event rather than erase it.
+            if ($park_id == 0 && $kingdom_id == 0 && (int)$awards->at_event_id === $event_id) {
+                $park_id    = (int)$awards->at_park_id;
+                $kingdom_id = (int)$awards->at_kingdom_id;
+            }
+            return array($park_id, $kingdom_id, $event_id);
+        }
+        if (valid_id($request['ParkId'] ?? 0)) {
+            return array((int)$request['ParkId'], (int)$park_info['ParkInfo']['KingdomId'], 0);
+        }
+        if (valid_id($request['KingdomId'] ?? 0)) {
+            return array(0, (int)$request['KingdomId'], 0);
+        }
+        return null;
+    }
+
     public function UpdateAward($request)
     {
         $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
@@ -4171,6 +4218,12 @@ class Player extends Ork3
                     }
                 }
 
+                // "Where given" is required on an edit as it is on a grant (AddAward).
+                $location = $this->edited_award_location($request, $awards, $info ?? null);
+                if ($location === null) {
+                    return InvalidParameter('Where was this award given? Choose a location from the list.');
+                }
+
                 // Snapshot prior state for audit before any writes; post-state is
                 // captured after the UPDATE so the audit log can render a real diff.
                 $_audit_prior   = $this->get_award($awards);
@@ -4180,9 +4233,7 @@ class Player extends Ork3
                 $set_date       = $request['Date'] ? date('Y-m-d', strtotime($request['Date'])) : $awards->date;
                 $set_given_by_id = intval($request['GivenById']);
                 $set_note       = addslashes($request['Note']);
-                $set_at_park_id    = !valid_id($request['EventId']) ? intval($request['ParkId']) : 0;
-                $set_at_kingdom_id = !valid_id($request['EventId']) ? (valid_id($request['ParkId']) ? intval($info['ParkInfo']['KingdomId']) : intval($request['KingdomId'])) : 0;
-                $set_at_event_id   = valid_id($request['EventId']) ? intval($request['EventId']) : 0;
+                list($set_at_park_id, $set_at_kingdom_id, $set_at_event_id) = $location;
                 $set_awards_id  = intval($request['AwardsId']);
 
                 // Custom Title reclassification: allow switching between Custom Award and Custom Title sentinels,
@@ -4289,9 +4340,12 @@ class Player extends Ork3
                 }
 
                 $new_kingdomaward_id = valid_id($request['KingdomAwardId']) ? $request['KingdomAwardId'] : $awards->kingdomaward_id;
-                $new_at_park_id = valid_id($request['ParkId']) ? $request['ParkId'] : 0;
-                $new_at_kingdom_id = valid_id($request['EventId']) ? 0 : (valid_id($request['ParkId']) ? $info['ParkInfo']['KingdomId'] : (valid_id($request['KingdomId']) ? $request['KingdomId'] : 0));
-                $new_at_event_id = valid_id($request['EventId']) ? $request['EventId'] : 0;
+                // "Where given" is required here too; see edited_award_location().
+                $location = $this->edited_award_location($request, $awards, $info);
+                if ($location === null) {
+                    return InvalidParameter('Where was this award given? Choose a location from the list.');
+                }
+                list($new_at_park_id, $new_at_kingdom_id, $new_at_event_id) = $location;
                 $new_custom_name = isset($request['CustomName']) ? $request['CustomName'] : (valid_id($request['KingdomAwardId']) ? '' : $awards->custom_name);
 
                 // Skip save and audit if nothing actually changed

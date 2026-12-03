@@ -163,8 +163,18 @@ class Model_Scrollery extends Model
             ? []
             : $this->scroll_query()->ScrollRecipients(array_keys($mundaneIds));
 
+        // Awards with no "where given": name, and draw the arms of, the kingdom whose
+        // award it is. Applied only here, after the permission pass, and only to the
+        // NAME on the row -- the ids stay zero, so who may print the award and what
+        // the print log records as its scope are exactly what they were.
+        $placeless = $this->placeless_issuers($allowed);
+
         $scrolls = [];
         foreach ($allowed as $id => $row) {
+            $issuer = $placeless[$id] ?? null;
+            if ($issuer !== null) {
+                $row['KingdomName'] = $issuer['KingdomName'];
+            }
             $player  = $recipients[(int) ($row['MundaneId'] ?? 0)] ?? [];
             $context = [
                 'player'      => (string) ($player['Persona'] ?? ''),
@@ -177,7 +187,9 @@ class Model_Scrollery extends Model
             if ($heraldry === Scroll::HERALDRY_AUTO) {
                 // Untouched on purpose: Automatic is the reprint as it always printed,
                 // and no design key, so the print log records it as it always did.
-                $context['heraldry'] = $this->heraldry_url($row);
+                $context['heraldry'] = $this->heraldry_url(
+                    $issuer !== null ? ['KingdomId' => $issuer['KingdomId']] + $row : $row
+                );
             } else {
                 // A park-only row names no kingdom of its own; its park's kingdom is
                 // the one that stands behind it.
@@ -185,6 +197,11 @@ class Model_Scrollery extends Model
                 $kingdomId = (int) ($row['KingdomId'] ?? 0);
                 if ($kingdomId <= 0 && $parkId > 0) {
                     $kingdomId = (int) ($this->park_details($parkId)['KingdomId'] ?? 0);
+                }
+                // No place at all: the kingdom whose award it is, the one the
+                // certificate names (placeless_issuers()).
+                if ($kingdomId <= 0 && $issuer !== null) {
+                    $kingdomId = $issuer['KingdomId'];
                 }
                 // An award not given at a park (a kingdom grant) has no park of its own,
                 // so "Park" means the recipient's home park rather than falling straight
@@ -550,6 +567,28 @@ class Model_Scrollery extends Model
      * @param list<int> $ids
      * @return array<int, array<string, mixed>>
      */
+    /**
+     * For the rows that record no park and no kingdom: awards_id => the kingdom whose
+     * award list the award was entered under (ScrollQuery::AwardListKingdoms()). Rows
+     * that say where they were given are not looked up and not returned.
+     *
+     * @param array<int, array<string, mixed>> $rows keyed by awards id
+     * @return array<int, array{KingdomId:int, KingdomName:string}>
+     */
+    private function placeless_issuers(array $rows): array
+    {
+        $ids = [];
+        foreach ($rows as $id => $row) {
+            if ((int) ($row['ParkId'] ?? 0) <= 0 && (int) ($row['KingdomId'] ?? 0) <= 0
+                && trim((string) ($row['ParkName'] ?? '')) === ''
+                && trim((string) ($row['KingdomName'] ?? '')) === '') {
+                $ids[] = (int) $id;
+            }
+        }
+
+        return $ids === [] ? [] : $this->scroll_query()->AwardListKingdoms($ids);
+    }
+
     private function award_rows_by_id(array $ids): array
     {
         // awards_for_ids(), underscore and all: the name keeps it off the anonymous
@@ -581,8 +620,18 @@ class Model_Scrollery extends Model
         $response  = Ork3::$Lib->player->AwardsForPlayer(['MundaneId' => $mundaneId, 'AwardsId' => 0]);
         $printable = [];
 
+        // The list names the same issuer the certificate will (placeless_issuers()).
+        $byId = [];
+        foreach ($response['Awards'] ?? [] as $row) {
+            $byId[(int) ($row['AwardsId'] ?? 0)] = $row;
+        }
+        $placeless = $this->placeless_issuers($byId);
+
         foreach ($response['Awards'] ?? [] as $row) {
             $row = Award::correct_dangling_officer_role($row);
+            if (isset($placeless[(int) ($row['AwardsId'] ?? 0)])) {
+                $row['KingdomName'] = $placeless[(int) $row['AwardsId']]['KingdomName'];
+            }
             // Revoked filtering happens HERE rather than in AwardsForPlayer(), whose
             // default behaviour four other callers depend on. Revocation normally
             // nulls mundane_id, so most revoked rows never reach this list at all —

@@ -710,6 +710,58 @@ class ScrollQuery extends Ork3
     }
 
     /**
+     * The kingdom whose award list each award was entered under: awards_id =>
+     * [KingdomId, KingdomName], for the ids that have one.
+     *
+     * This is what a certificate names, and whose arms it draws, when the award
+     * records no "where given" at all (about three in ten on record). Every grant is
+     * written against one kingdom's own entry for the award (ork_kingdomaward), so it
+     * says whose award it is even where nobody said where it was handed over. Measured
+     * on the 2026-11-22 copy: filled on 119,752 of the 119,801 awards with no place.
+     * The recipient's current kingdom is not used: players move, the award does not.
+     *
+     * One statement per run. Bounded by the caller (MAX_PRINT_RUN ids, or one
+     * player's awards); off the JSON surface like the rest of this class.
+     *
+     * @param array<int, mixed> $awardsIds
+     * @return array<int, array{KingdomId:int, KingdomName:string}>
+     */
+    public function AwardListKingdoms(array $awardsIds): array
+    {
+        $ids = [];
+        foreach ($awardsIds as $id) {
+            if (valid_id($id)) {
+                $ids[(int) $id] = true;
+            }
+        }
+        if ($ids === []) {
+            return [];
+        }
+
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            'SELECT aw.awards_id, k.kingdom_id, k.name
+               FROM ' . DB_PREFIX . 'awards aw
+               JOIN ' . DB_PREFIX . 'kingdomaward ka ON ka.kingdomaward_id = aw.kingdomaward_id
+               JOIN ' . DB_PREFIX . 'kingdom k ON k.kingdom_id = ka.kingdom_id
+              WHERE aw.awards_id IN (' . implode(',', array_keys($ids)) . ')'
+        );
+        if (!is_object($rs) || $rs->Size() < 1) {
+            return [];
+        }
+
+        $out = [];
+        while ($rs->Next()) {
+            $out[(int) $rs->awards_id] = [
+                'KingdomId'   => (int) $rs->kingdom_id,
+                'KingdomName' => (string) $rs->name,
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
      * Whether ork_mundane carries pronoun_freetext on THIS installation.
      *
      * Memoised for the life of the process: it is a schema fact, it cannot change

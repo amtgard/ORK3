@@ -1507,7 +1507,7 @@ var KnBannerConfig = {
 
 			<!-- Rank Picker -->
 			<div class="kn-acct-field" id="kn-award-rank-row" style="display:none">
-				<label><span id="kn-rank-label">Rank</span> <span id="kn-rank-hint" style="color:#a0aec0;font-weight:400;font-size:11px">— Select a rank of the award to recommend. Green ranks have already been awarded. You can suggest a rank higher than their next if you believe they have achieved it.</span></label>
+				<label><span id="kn-rank-label">Rank</span> <span id="kn-rank-hint" style="color:#a0aec0;font-weight:400;font-size:11px">— Select the rank that was given. Green ranks have already been awarded.</span></label>
 				<?php /* `for` cannot point at a <div> — it is only valid on a labelable element,
 				         so this bare <label> named nothing and the pill group had no accessible
 				         name: a screen reader met a row of ten (twelve, on zodiac) unrelated toggle buttons. role="group" named
@@ -1548,7 +1548,7 @@ var KnBannerConfig = {
 
 			<!-- Given At -->
 			<div class="kn-acct-field">
-				<label>Given At <span style="color:#a0aec0;font-weight:400;font-size:11px">(optional)</span></label>
+				<label>Given At <span style="color:#e53e3e">*</span></label>
 				<input type="text" id="kn-award-givenat-text"
 				       placeholder="Search park, kingdom, or event..."
 				       autocomplete="off"

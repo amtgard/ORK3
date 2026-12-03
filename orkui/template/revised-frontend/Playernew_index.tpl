@@ -3482,7 +3482,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 
 			<!-- Rank Picker (only for ladder awards) -->
 			<div class="pn-acct-field" id="pn-award-rank-row" style="display:none">
-				<label><span id="pn-rank-label">Rank</span> <span id="pn-rank-hint" style="color:#a0aec0;font-weight:400;font-size:11px">— Select a rank of the award to recommend. Green ranks have already been awarded. You can suggest a rank higher than their next if you believe they have achieved it.</span></label>
+				<label><span id="pn-rank-label">Rank</span> <span id="pn-rank-hint" style="color:#a0aec0;font-weight:400;font-size:11px">— Select the rank that was given. Green ranks have already been awarded.</span></label>
 				<?php /* `for` cannot point at a <div> — it is only valid on a labelable element,
 				         so this bare <label> named nothing and the pill group had no accessible
 				         name: a screen reader met a row of ten (twelve, on zodiac) unrelated toggle buttons. role="group" named
@@ -3523,7 +3523,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 
 			<!-- Given At -->
 			<div class="pn-acct-field">
-				<label for="pn-award-givenat-text">Given At <span style="color:#a0aec0;font-weight:400;font-size:11px">(optional)</span></label>
+				<label for="pn-award-givenat-text">Given At <span class="required-indicator">*</span></label>
 				<input type="text" id="pn-award-givenat-text"
 				       placeholder="Search park, kingdom, or event…"
 				       autocomplete="off"
@@ -3695,7 +3695,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 			</div>
 
 			<div class="pn-acct-field">
-				<label>Given At <span style="color:#a0aec0;font-weight:400;font-size:11px">(optional)</span></label>
+				<label for="pn-edit-givenat-text">Given At <span class="required-indicator">*</span></label>
 				<input type="text" id="pn-edit-givenat-text" placeholder="Search park, kingdom, or event…" autocomplete="off" />
 				<input type="hidden" id="pn-edit-park-id"    value="" />
 				<input type="hidden" id="pn-edit-kingdom-id" value="" />

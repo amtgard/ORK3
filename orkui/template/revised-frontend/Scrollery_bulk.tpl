@@ -115,7 +115,8 @@ html[data-theme="dark"] .sc-chip-inactive { color: #fc8181; }
 .sc-event-more[open] > summary { margin-bottom: 8px; }
 
 /* The per-row Version picker, sized as on `mine`. */
-.sc-variant  { font-size: 12px; padding: 3px 6px; max-width: 150px; }
+.sc-variant  { font-size: 12px; padding: 3px 24px 3px 6px; min-width: 132px; }
+.sc-th-hint  { border-bottom: 1px dotted currentColor; cursor: help; }
 html[data-theme="dark"] .sc-event-more > summary:hover,
 html[data-theme="dark"] .sc-event-more > summary:focus-visible { color: #90cdf4; }
 
@@ -324,7 +325,7 @@ html[data-theme="dark"] .sc-event-more > summary:focus-visible { color: #90cdf4;
                                 <th>Rank</th>
                                 <th>Awarded</th>
                                 <th>Given by</th>
-                                <?php if ($hasVariants): ?><th>Version</th><?php endif; ?>
+                                <?php if ($hasVariants): ?><th><span class="sc-th-hint" title="Some orders were drawn in more than one style: Battle in Arcane and Martial, the Owl in Parchment, Cyanotype and Transparency. Pick which one to print. Every other order has one.">Version</span></th><?php endif; ?>
                             </tr>
                         </thead>
                         <tbody>
@@ -382,7 +383,7 @@ html[data-theme="dark"] .sc-event-more > summary:focus-visible { color: #90cdf4;
                                                 <?php endforeach; ?>
                                             </select>
                                         <?php else: ?>
-                                            <span class="sc-hint">&mdash;</span>
+                                            <span class="sc-hint" title="This award prints in one style only.">One version</span>
                                         <?php endif; ?>
                                     </td>
                                 <?php endif; ?>

@@ -160,21 +160,42 @@ class Controller_PlayerAjax extends Controller
                 echo json_encode(['status' => 1, 'error' => 'Please choose where this award was given.']);
                 exit;
             }
+            // Admin/player's addaward read these through $this->request, which strips
+            // tags; $_POST does not. The profile prints an award's note as HTML, so
+            // they are stripped here the same way.
+            $award_note  = strip_tags((string)($_POST['Note']      ?? ''));
+            $custom_name = strip_tags((string)($_POST['AwardName'] ?? ''));
+            // "Give from rec" sends the source rec. A Monarchy Only rec's reason is
+            // never a public award note (same gate as Admin/player's addaward): a tab
+            // opened while the rec was public pre-filled it, so it is blanked here and
+            // the header lets the modal say so (orkMonarchyOnlyCheckWithheld).
+            $source_rec    = (int)($_POST['RecommendationsId'] ?? 0);
+            $note_withheld = false;
+            if ($source_rec > 0 && trim($award_note) !== '') {
+                $gated_note = $this->Player->publishable_award_note($award_note, $source_rec, (int)$player_id);
+                if ($gated_note !== $award_note) {
+                    $note_withheld = true;
+                    $award_note    = $gated_note;
+                }
+            }
             $r = $this->Player->add_player_award([
                 'Token'          => $this->session->token,
                 'RecipientId'    => $player_id,
                 'KingdomAwardId' => $kingdom_award_id,
-                'CustomName'     => $_POST['AwardName']     ?? '',
+                'CustomName'     => $custom_name,
                 'AliasAwardId'   => (int)($_POST['AliasAwardId'] ?? 0),
                 'Rank'           => $_POST['Rank']          ?? '',
                 'Date'           => $date,
                 'GivenById'      => $given_by_id,
-                'Note'           => $_POST['Note']          ?? '',
+                'Note'           => $award_note,
                 'ParkId'         => $at_park_id,
                 'KingdomId'      => $at_kingdom_id,
                 'EventId'        => valid_id($_POST['EventId']   ?? 0) ? (int)$_POST['EventId'] : 0,
-                'RecommendationsId' => (int)($_POST['RecommendationsId'] ?? 0),
+                'RecommendationsId' => $source_rec,
             ]);
+            if ($note_withheld && ($r['Status'] ?? 1) == 0 && !headers_sent()) {
+                header('X-Ork-Note-Withheld: 1');
+            }
             if (($r['Status'] ?? 1) == 0) {
                 $awards_id = (int)($r['AwardsId'] ?? 0);
                 $this->load_model('Scrollery');

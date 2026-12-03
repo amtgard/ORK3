@@ -7,8 +7,12 @@
 --   NULL      = live (or a pre-migration close not yet backfilled)
 --   granted   = closed because the award was given
 --   dismissed = closed without a grant
--- Historic rows are classified by 2026-11-22-recommendation-resolution-backfill.sql
+-- Historic rows are classified by 2026-11-22b-recommendation-resolution-backfill.sql
 -- (production only; run after this file).
+--
+-- After applying, reload php-fpm: yapo caches each table's column list in APCu for
+-- 24 hours, and until it is refreshed the app reads `resolution` as empty, so a
+-- granted recommendation can still be Restored.
 --
 -- DEPLOY ORDER: this ALTER MUST be applied BEFORE the code that ships with it.
 -- class.Report.php selects recs.resolution (closed-recs panels, Recs Manager,

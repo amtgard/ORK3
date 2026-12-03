@@ -78,7 +78,9 @@
 
         // "the" and "of" need a rank word to hang on; with none they would print
         // "and the  of".
-        var lead = 'and';
+        // With no issuer at all there is nothing for "and" to join: the line is
+        // "Amtgard presents", not "Amtgard and".
+        var lead = (title === '' && name === '') ? '' : 'and';
         if (title !== '') {
             lead += (useThe ? ' the' : '') + ' ' + title + (useOf ? ' of' : '');
         }

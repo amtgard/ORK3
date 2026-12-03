@@ -68,6 +68,7 @@ $displayTitle = static function (array $a): string {
    gap in the record rather than as a cell that failed to render. */
 .sc-unnamed     { font-weight: 500; font-style: italic; color: var(--rp-text-muted); }
 .sc-where       { color: var(--rp-text-muted); font-size: 12px; }
+.sc-note        { color: var(--rp-text); font-style: italic; }
 /* Two controls (View, Print); nowrap keeps them on one line on a wide table and the
    flex row keeps the gap honest once the phone breakpoint left-aligns. */
 .sc-actions     { text-align: right; white-space: nowrap; }
@@ -86,7 +87,8 @@ $displayTitle = static function (array $a): string {
    statement of fact about the certificate, not a status that needs an alarm. */
 .sc-design      { color: var(--rp-text-muted); font-size: 12px; white-space: nowrap; }
 .sc-design i    { margin-right: 4px; opacity: .75; }
-.sc-variant     { font-size: 12px; padding: 3px 6px; max-width: 150px; }
+.sc-variant     { font-size: 12px; padding: 3px 24px 3px 6px; min-width: 132px; }
+.sc-th-hint     { border-bottom: 1px dotted currentColor; cursor: help; }
 
 html[data-theme="dark"] .sc-order { color: var(--ork-text); }
 /* The unnamed row carries BOTH classes, and the dark override above is 0,2,0 against
@@ -199,8 +201,10 @@ html[data-theme="dark"] .sc-order.sc-unnamed { color: var(--rp-text-muted); }
                         <th>Rank</th>
                         <th>Awarded</th>
                         <th>Given by</th>
-                        <th>Design</th>
-                        <?php if ($hasVariants): ?><th>Version</th><?php endif; ?>
+                        <?php /* Hover hints: neither word explains itself, and a row with
+                                 no version reads as missing data without one. */ ?>
+                        <th><span class="sc-th-hint" title="Order artwork: one of the sixteen orders with its own drawn certificate. Composed scroll: any other award, printed on a general background, border and rank numeral.">Artwork</span></th>
+                        <?php if ($hasVariants): ?><th><span class="sc-th-hint" title="Some orders were drawn in more than one style: Battle in Arcane and Martial, the Owl in Parchment, Cyanotype and Transparency. Pick which one to print. Every other order has one.">Version</span></th><?php endif; ?>
                         <th></th>
                     </tr>
                 </thead>
@@ -213,6 +217,15 @@ html[data-theme="dark"] .sc-order.sc-unnamed { color: var(--rp-text-muted); }
                     $rowUrl   = UIR . 'Scrollery/render&awards=' . $awardsId;
                     $named    = trim((string) ($a['Title'] ?? '')) !== '';
                     $label    = $displayTitle($a);
+                    // An unnamed award is usually one whose name was typed into the
+                    // note instead (2,437 of the 2,511 on record have a note). The
+                    // note cannot be lettered as the name -- as often as not it is the
+                    // reason -- but showing it makes the row recognisable. Plain text:
+                    // older notes can carry markup.
+                    $rowNote  = $named ? '' : trim(preg_replace('/\s+/u', ' ', strip_tags((string) ($a['Note'] ?? ''))) ?? '');
+                    if (mb_strlen($rowNote, 'UTF-8') > 140) {
+                        $rowNote = rtrim(mb_substr($rowNote, 0, 139, 'UTF-8')) . "\u{2026}";
+                    }
                     ?>
                     <tr data-sc-row data-id="<?= $awardsId ?>">
                         <td class="sc-check">
@@ -229,7 +242,7 @@ html[data-theme="dark"] .sc-order.sc-unnamed { color: var(--rp-text-muted); }
                                  string-typed column would otherwise search its markup,
                                  so "order" or "where" matched every row. */ ?>
                         <td data-order="<?= htmlspecialchars(($named ? '' : '~') . strtolower($label), ENT_QUOTES, 'UTF-8') ?>"
-                            data-search="<?= htmlspecialchars(trim($label . ' ' . trim(($a['IssuerTitle'] ?? '') . ' ' . ($a['IssuerName'] ?? ''))), ENT_QUOTES, 'UTF-8') ?>">
+                            data-search="<?= htmlspecialchars(trim($label . ' ' . $rowNote . ' ' . trim(($a['IssuerTitle'] ?? '') . ' ' . ($a['IssuerName'] ?? ''))), ENT_QUOTES, 'UTF-8') ?>">
                             <div class="sc-order<?= $named ? '' : ' sc-unnamed' ?>">
                                 <?= htmlspecialchars($label, ENT_QUOTES, 'UTF-8') ?>
                             </div>
@@ -238,6 +251,9 @@ html[data-theme="dark"] .sc-order.sc-unnamed { color: var(--rp-text-muted); }
                                     The record holds no name for this one, so the certificate
                                     prints a blank line to complete by hand.
                                 </div>
+                                <?php if ($rowNote !== ''): ?>
+                                    <div class="sc-where sc-note">Note: <?= htmlspecialchars($rowNote, ENT_QUOTES, 'UTF-8') ?></div>
+                                <?php endif; ?>
                             <?php endif; ?>
                             <?php if (trim((string) ($a['IssuerName'] ?? '')) !== ''): ?>
                                 <div class="sc-where">
@@ -278,7 +294,7 @@ html[data-theme="dark"] .sc-order.sc-unnamed { color: var(--rp-text-muted); }
                                         <?php endforeach; ?>
                                     </select>
                                 <?php else: ?>
-                                    <span class="sc-where">&mdash;</span>
+                                    <span class="sc-where"<?= $revoked ? '' : ' title="This award prints in one style only."' ?>><?= $revoked ? '&mdash;' : 'One version' ?></span>
                                 <?php endif; ?>
                             </td>
                         <?php endif; ?>

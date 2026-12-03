@@ -1,5 +1,5 @@
 -- Deploy order: after 2026-11-23-recommendation-granted-award.sql and after
--- 2026-11-22-recommendation-resolution-backfill.sql (it reads resolution). Safe
+-- 2026-11-22b-recommendation-resolution-backfill.sql (it reads resolution). Safe
 -- before or after the code deploy, and safe to re-run: it only fills granted rows
 -- whose granted_awards_id is still 0, so it never overrides what the app recorded.
 --

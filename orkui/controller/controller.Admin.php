@@ -1237,6 +1237,15 @@ class Controller_Admin extends Controller
                             ));
                         break;
                     case 'updateaward':
+                        // "Where given" is required on an edit too. Player::UpdateAward enforces
+                        // it; this pre-check lets the profile's Edit Award dialog, which
+                        // never reads the rendered page, see the refusal as a header.
+                        if (!valid_id($this->request->Admin_player->ParkId)
+                            && !valid_id($this->request->Admin_player->KingdomId)
+                            && !valid_id($this->request->Admin_player->EventId)) {
+                            $this->reject_award_grant('Where was this award given? Choose a location from the list. Award not saved!');
+                            break;
+                        }
                         $r = $this->Player->update_player_award(array(
                                 'Token' => $this->session->token,
                                 'AwardsId' => $roastbeef,
@@ -1254,6 +1263,15 @@ class Controller_Admin extends Controller
                             ));
                         break;
                     case 'reconcileaward':
+                        // "Where given" is required on an edit too. Player::ReconcileAward enforces
+                        // it; this pre-check lets the profile's Edit Award dialog, which
+                        // never reads the rendered page, see the refusal as a header.
+                        if (!valid_id($this->request->Admin_player->ParkId)
+                            && !valid_id($this->request->Admin_player->KingdomId)
+                            && !valid_id($this->request->Admin_player->EventId)) {
+                            $this->reject_award_grant('Where was this award given? Choose a location from the list. Award not saved!');
+                            break;
+                        }
                         $reconcile_params = array(
                                 'Token' => $this->session->token,
                                 'AwardsId' => $roastbeef,
