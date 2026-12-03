@@ -179,6 +179,10 @@
         {
             "name": "API usage and audit",
             "description": "For ORK admins watching the API. [Usage over a window](#api-usage-and-audit--get-admin-api-usage), [one key's usage](#api-usage-and-audit--get-admin-api-usage-key), [usage of the older JSON service](#api-usage-and-audit--get-admin-api-usage-v1) and [the community-app versions in use](#api-usage-and-audit--list-admin-app-versions) show who calls what. [The v2 API audit log](#api-usage-and-audit--list-admin-api-audit) and [the danger audit log](#api-usage-and-audit--list-admin-audit-log), filtered by [its methods](#api-usage-and-audit--list-admin-audit-log-methods), record sensitive actions.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+        },
+        {
+            "name": "Identity provider",
+            "description": "For the Amtgard identity provider, with its own secret key (`idp:integration`) and no actor. A player links their sign-in account to their ORK record by proving their mailbox: [mail a claim code](#identity-provider--create-idp-claim) to the address on the player's record, then [check the code](#identity-provider--verify-idp-claim), which links the account to the player. Neither step tells whether a player, an address or a code exists.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         }
     ],
     "x-tagGroups": [
@@ -271,6 +275,12 @@
             "tags": [
                 "Admin dashboard",
                 "API usage and audit"
+            ]
+        },
+        {
+            "name": "Integrations",
+            "tags": [
+                "Identity provider"
             ]
         }
     ],
@@ -33436,6 +33446,136 @@
                     "API usage and audit"
                 ]
             }
+        },
+        "/v2/idp/claims": {
+            "post": {
+                "summary": "Mail a claim code to an ORK player",
+                "description": "For the Amtgard identity provider only. Send the send nonce the identity provider minted for one of its accounts and an ORK player; the ORK confirms the nonce with the identity provider, and mails a single-use 16-character code to the player's address on file. The code expires after 10 minutes and allows 8 tries; check it with `POST /idp/claims/verify`. The answer is 204 with no body whenever the nonce is accepted, whether or not a code was sent (no address on file, a suspended or Legend record, or too many codes to one address in the last hour), and takes about the same time either way, so it never tells whether a player or address exists. A nonce the identity provider does not vouch for is 422. Needs a secret key with `idp:integration`, without an actor: a key that acts as its owner, or a Bearer token, gets 403. 503 when outbound mail is not configured. An Idempotency-Key is optional and makes a retry mail once.\n\nAccess: scope `idp:integration`; policy any valid application key, no signed-in user needed; cost 5; `Idempotency-Key` optional.",
+                "operationId": "createIdpClaim",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/IdpClaimInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "The nonce was accepted; a code was mailed if the player can receive one."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "idp:integration",
+                "x-ork-policy": {
+                    "name": "key"
+                },
+                "x-ork-person-level": false,
+                "x-ork-cost": 5,
+                "x-ork-idempotent": "optional",
+                "x-ork-replaces": [
+                    "IdpIntegration/BeginClaimOrkMail"
+                ],
+                "tags": [
+                    "Identity provider"
+                ]
+            }
+        },
+        "/v2/idp/claims/verify": {
+            "post": {
+                "summary": "Check a claim code and link the player",
+                "description": "For the Amtgard identity provider only. Send your account id, the ORK player and the code the player received; when it matches the newest live code mailed for that account and player, the ORK links the account to the player (the account can then sign in to the ORK as that player) and returns the pair. Letters are matched without regard to case. A code works once, for 10 minutes, and 8 wrong tries spend it. The account id is matched exactly, case included. Every refusal of a code (wrong, expired, spent, never sent, for another account or player, an unknown player, a Legend, a player suspended or banned since the code was sent) is the same 422, so the answer tells nothing about which players or codes exist. One identity provider account links one player: an account already linked to another player gets 409 and the code is not tried. A player has one link: proving the mailbox again from a new account moves that link to the new account, and the earlier account can no longer sign in as the player. Needs a secret key with `idp:integration`, without an actor: a key that acts as its owner, or a Bearer token, gets 403. An Idempotency-Key is optional and makes a retry answer as the first try did.\n\nAccess: scope `idp:integration`; policy any valid application key, no signed-in user needed; cost 1; `Idempotency-Key` optional.",
+                "operationId": "verifyIdpClaim",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/IdpClaimVerificationInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The account is linked to the player.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/IdpClaimVerificationEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "idp:integration",
+                "x-ork-policy": {
+                    "name": "key"
+                },
+                "x-ork-person-level": false,
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "optional",
+                "x-ork-replaces": [
+                    "IdpIntegration/ValidateClaimOrkCode"
+                ],
+                "tags": [
+                    "Identity provider"
+                ]
+            }
         }
     },
     "components": {
@@ -46527,6 +46667,120 @@
                         }
                     }
                 }
+            },
+            "IdpClaimInput": {
+                "description": "The send nonce the identity provider minted for this claim.",
+                "required": [
+                    "send_nonce"
+                ],
+                "properties": {
+                    "send_nonce": {
+                        "description": "Opaque nonce from the identity provider; the ORK confirms it with the identity provider, which says which account and player it is for.",
+                        "type": "string",
+                        "maxLength": 512,
+                        "minLength": 1,
+                        "pattern": "^[!-~]+$",
+                        "example": "n_4f1c2a5e9b7d4c1e9a3f2d8e7b6c5a41"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "send_nonce": "n_4f1c2a5e9b7d4c1e9a3f2d8e7b6c5a41"
+                },
+                "additionalProperties": false
+            },
+            "IdpClaimVerification": {
+                "description": "The identity provider account and the ORK player it is now linked to.",
+                "required": [
+                    "player_id",
+                    "idp_user_id"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "The ORK player now linked.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12345,
+                        "x-ork-visibility": "public"
+                    },
+                    "idp_user_id": {
+                        "description": "The identity provider account the player is linked to.",
+                        "type": "string",
+                        "example": "7f9c1d2e-3b4a-4c5d-8e6f-0a1b2c3d4e5f",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "IdpClaimVerificationEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `IdpClaimVerification`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/IdpClaimVerification"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "IdpClaimVerificationInput": {
+                "description": "A claim code the player received, with the account and player it was mailed for.",
+                "required": [
+                    "idp_user_id",
+                    "player_id",
+                    "code"
+                ],
+                "properties": {
+                    "idp_user_id": {
+                        "description": "The identity provider's id for its account.",
+                        "type": "string",
+                        "maxLength": 64,
+                        "minLength": 1,
+                        "pattern": "^[!-~]+$",
+                        "example": "7f9c1d2e-3b4a-4c5d-8e6f-0a1b2c3d4e5f"
+                    },
+                    "player_id": {
+                        "description": "The ORK player the code was mailed for.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 2147483647,
+                        "minimum": 1,
+                        "example": 12345
+                    },
+                    "code": {
+                        "description": "The 16-character code from the email; letters in either case.",
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9]{16}$",
+                        "example": "K7Q2M9X4B8N3T6W1"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "idp_user_id": "7f9c1d2e-3b4a-4c5d-8e6f-0a1b2c3d4e5f",
+                    "player_id": 12345,
+                    "code": "K7Q2M9X4B8N3T6W1"
+                },
+                "additionalProperties": false
             },
             "Kingdom": {
                 "description": "A kingdom or principality: identity, parent, description, links and the public part of its configuration. Everything is what the kingdom page shows a logged-out visitor.",

@@ -10756,6 +10756,75 @@ return [
             'url',
         ],
     ],
+    'IdpClaimInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'send_nonce' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^[!-~]+$',
+                'minLength' => 1,
+                'maxLength' => 512,
+            ],
+        ],
+        'required' => [
+            'send_nonce',
+        ],
+        'additionalProperties' => false,
+    ],
+    'IdpClaimVerification' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'idp_user_id' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'player_id',
+            'idp_user_id',
+        ],
+    ],
+    'IdpClaimVerificationInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'idp_user_id' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^[!-~]+$',
+                'minLength' => 1,
+                'maxLength' => 64,
+            ],
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 2147483647,
+            ],
+            'code' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^[A-Za-z0-9]{16}$',
+            ],
+        ],
+        'required' => [
+            'idp_user_id',
+            'player_id',
+            'code',
+        ],
+        'additionalProperties' => false,
+    ],
     'Kingdom' => [
         'type' => 'object',
         'nullable' => false,
