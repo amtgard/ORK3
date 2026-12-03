@@ -25,11 +25,13 @@ use Ork\Api\Kernel\SensitiveName;
  * (`SensitiveName::matches`) were first replaced by a keyed digest; a response or Problem body that carries a
  * credential (`SensitiveName::isCredential`, non-empty string value) is stored without its body, like an oversize
  * one (status, Location and ETag only), so a retry still replays instead of repeating the write. A survey respondent
- * write (route `audit => respondent`, W-19 fix round 1) is always stored that way, and (CL-P3C item 4) its record names no
- * player: it is stored under actor 0 with the actor folded into the key (`respondentRecordKey`, an HMAC under the secret),
- * so the same player retrying with the same key and app key still replays, two players never share a record, and the
- * database holds no player link. `bin/api-maintenance.php --only=respondent-idempotency` (hourly) removes those records after
- * RESPONDENT_RETENTION_SECONDS; a request no longer scans for them inline. Outside DEV/TEST an
+ * write (route `audit => respondent`, W-19 fix round 1) is always stored that way, and its record holds neither the player
+ * nor the key nor the survey (CL-P3C item 4 and round 2 R-2): it is stored under key id 0 and actor 0, with both folded into
+ * the key (`respondentRecordKey`, an HMAC under the secret), and its `Location` is kept only as the part after the request
+ * path, rebuilt from the path on replay (a replay always arrives on the same path). So the same player retrying with the same
+ * key and app key still replays, two players or two keys never share a record, and nothing in the row joins to a player
+ * (the key id would, through its owner). Only its exact time remains, until `bin/api-maintenance.php
+ * --only=respondent-idempotency` (hourly) removes it: up to about an hour. Outside DEV/TEST an
  * empty, short or dev-default secret makes every keyed request answer 503 `unavailable` (logged once).
  */
 final class Idempotency implements MiddlewareContract
@@ -103,7 +105,7 @@ final class Idempotency implements MiddlewareContract
         $rec = $store->begin_request($keyId, $actorId, $operation, $idemKey, $requestHash);
         switch ($rec['state']) {
             case 'replay':
-                return $this->replay($rec);
+                return $this->replay($rec, $request);
             case 'mismatch':
                 throw new Problem(
                     422,
@@ -127,7 +129,7 @@ final class Idempotency implements MiddlewareContract
             $response = $next($request);
         } catch (Problem $p) {
             if (in_array($p->status, self::STORED_PROBLEMS, true) && !in_array($operation, $this->neverStore, true)) {
-                $this->finish($store, $id, $p->status, $this->problemBody($p, $request->requestId), $p->headers, $respondent);
+                $this->finish($store, $id, $p->status, $this->problemBody($p, $request->requestId), $p->headers, $respondent ? $request : null);
             } else {
                 $this->abandon($store, $id);
             }
@@ -141,7 +143,7 @@ final class Idempotency implements MiddlewareContract
             && $response->emit === null
             && !in_array($operation, $this->neverStore, true);
         if ($storable) {
-            $this->finish($store, $id, $response->status, (string) ($response->body ?? ''), $response->headers, $respondent);
+            $this->finish($store, $id, $response->status, (string) ($response->body ?? ''), $response->headers, $respondent ? $request : null);
         } else {
             $this->abandon($store, $id);
         }
@@ -176,7 +178,7 @@ final class Idempotency implements MiddlewareContract
         }
         [$keyId, $actorId, $idemKey] = self::recordScope($request, self::isRespondent($route), $idemKey);
         $rec = $store->completed_request($keyId, $actorId, $operation, $idemKey, $requestHash);
-        return $rec === null ? null : $this->replay($rec);
+        return $rec === null ? null : $this->replay($rec, $request);
     }
 
     /**
@@ -332,7 +334,7 @@ final class Idempotency implements MiddlewareContract
         return $out;
     }
 
-    private function replay(array $rec): Response
+    private function replay(array $rec, Request $request): Response
     {
         $status = (int) $rec['status'];
         $body = (string) $rec['body'];
@@ -341,7 +343,11 @@ final class Idempotency implements MiddlewareContract
             $headers['Content-Type'] = $status >= 400 ? 'application/problem+json' : 'application/json; charset=utf-8';
         }
         foreach ((array) $rec['headers'] as $name => $value) {
-            $headers[$name] = (string) $value;
+            $value = (string) $value;
+            if (strcasecmp((string) $name, 'Location') === 0 && str_starts_with($value, self::PATH_RELATIVE)) {
+                $value = self::pathPrefix($request) . substr($value, strlen(self::PATH_RELATIVE)); // a respondent record (R-2)
+            }
+            $headers[$name] = $value;
         }
         $headers['Idempotent-Replayed'] = 'true';
         return new Response($status, $headers, $body === '' ? null : $body);
@@ -352,10 +358,9 @@ final class Idempotency implements MiddlewareContract
         return json_encode($p->toArray($requestId), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
     }
 
-    /** A survey respondent write (route `audit => respondent`, W-19 fix round 1). */
     /**
-     * The key id, actor and key a record is stored under. A respondent route's record names no player (CL-P3C item 4): actor 0,
-     * and the actor folded into the key by `respondentRecordKey`.
+     * The key id, actor and key a record is stored under. A respondent route's record names no player or key (CL-P3C item 4,
+     * R-2): key id 0, actor 0, and both folded into the key by `respondentRecordKey`.
      *
      * @return array{0:int,1:int,2:string}
      */
@@ -363,33 +368,53 @@ final class Idempotency implements MiddlewareContract
     {
         $keyId = $request->principal !== null ? $request->principal->keyId() : 0;
         $actorId = $request->principal !== null ? $request->principal->actorId : 0;
-        return $respondent ? [$keyId, 0, self::respondentRecordKey($actorId, $idemKey)] : [$keyId, $actorId, $idemKey];
+        return $respondent ? [0, 0, self::respondentRecordKey($keyId, $actorId, $idemKey)] : [$keyId, $actorId, $idemKey];
+    }
+
+    /** Marks a stored `Location` that is relative to the request path (respondent records, R-2). */
+    private const PATH_RELATIVE = '~';
+
+    /** The public path a `Location` of this request starts with: `/api` and the request path. */
+    private static function pathPrefix(Request $request): string
+    {
+        return (str_starts_with($request->path, '/api/') ? '' : '/api') . rtrim($request->path, '/');
     }
 
     /**
      * The key a respondent record is stored under in place of the client's Idempotency-Key: an HMAC under
-     * ORK_API_IDEMPOTENCY_SECRET over the actor and the key, so the stored hash of it links to no player without both the
-     * secret and the client's key. Throws 503 `unavailable` when the secret is unusable. Public so tests can find a record.
+     * ORK_API_IDEMPOTENCY_SECRET over the key id, the actor and the Idempotency-Key, so the record stays per key and player
+     * while its stored hash leads to neither without both the secret and the client's key. Throws 503 `unavailable` when the
+     * secret is unusable. Public so tests can find a record.
      */
-    public static function respondentRecordKey(int $actorId, string $idemKey): string
+    public static function respondentRecordKey(int $keyId, int $actorId, string $idemKey): string
     {
-        return 'respondent:' . hash_hmac('sha256', $actorId . "\n" . $idemKey, self::secret());
+        return 'respondent:' . hash_hmac('sha256', $keyId . "\n" . $actorId . "\n" . $idemKey, self::secret());
     }
 
+    /** A survey respondent write (route `audit => respondent`, W-19 fix round 1). */
     private static function isRespondent(array $route): bool
     {
         return ($route['audit'] ?? null) === 'respondent';
     }
 
-    private function finish(object $store, int $id, int $status, string $body, array $headers, bool $respondent = false): void
+    /** $respondent: the request of a respondent route (its record keeps no survey id), or null. */
+    private function finish(object $store, int $id, int $status, string $body, array $headers, ?Request $respondent = null): void
     {
         $keep = [];
         foreach ($headers as $name => $value) {
+            if ($respondent !== null) {
+                // Round 2 R-2: only the part of the Location after the request path, which names no survey; no ETag.
+                $prefix = self::pathPrefix($respondent);
+                if (strcasecmp((string) $name, 'Location') === 0 && str_starts_with((string) $value, $prefix)) {
+                    $keep[(string) $name] = self::PATH_RELATIVE . substr((string) $value, strlen($prefix));
+                }
+                continue;
+            }
             if (strcasecmp((string) $name, 'Location') === 0 || strcasecmp((string) $name, 'ETag') === 0) {
                 $keep[(string) $name] = (string) $value;
             }
         }
-        if ($respondent || self::carriesCredential($body)) {
+        if ($respondent !== null || self::carriesCredential($body)) {
             // A respondent write keeps status and Location only (C-1): the body would date and describe a player's
             // answering. A retry still replays the status, like a credential-bearing or oversize body.
             $body = ''; // stored like an oversize body: status and headers only, so a retry still replays

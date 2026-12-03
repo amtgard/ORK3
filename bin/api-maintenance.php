@@ -21,9 +21,9 @@
  * `--only=actor-sessions`; and the respondent purge (CL-P3C), `--only=respondent-idempotency`:
  * the idempotency records of the survey-answering operations (routes flagged
  * `x-ork-audit: respondent`, read from the compiled route table) older than the kernel's
- * RESPONDENT_RETENTION_SECONDS (ten minutes), so no record dates a player's answer for long even
- * when no later answer comes along to purge it. It may run more often (every 10 minutes) to keep
- * that bound tight; it is cheap (ix_created).
+ * RESPONDENT_RETENTION_SECONDS (ten minutes). Run hourly, a record lives up to about an hour (it
+ * holds no body, key, player or survey; only its time). It may run every 10 minutes to tighten
+ * that; it is cheap (ix_created).
  *
  *     # /etc/cron.d/ork-api-maintenance-hourly
  *     5 * * * * www-data /usr/bin/php /var/www/ORK3/bin/api-maintenance.php --only=actor-sessions >> /var/log/ork-api-maintenance.log 2>&1
