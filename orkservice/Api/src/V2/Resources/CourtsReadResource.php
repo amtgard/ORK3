@@ -11,6 +11,7 @@ use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\CourtMapping;
+use Ork\Api\V2\Support\CourtReadBack;
 
 /**
  * Courts family, read side (catalog section 11): the court lists, one court with its agenda, the live state, the
@@ -152,7 +153,8 @@ final class CourtsReadResource
         summary: 'Get a court with its agenda',
         description: 'Returns one court: its header, every line in running order (each with its version as `etag`) and its notes. '
             . 'A line backed by a Monarchy Only recommendation the caller may not see comes back without the reason and recommender, '
-            . 'and a manager who is that line\'s recipient does not learn a hidden recommendation backs it. Only a manager of the '
+            . 'and a manager who is that line\'s recipient does not learn a hidden recommendation backs it. A line whose recommendation has '
+            . 'since been dismissed or granted also comes back without them. Only a manager of the '
             . 'court\'s kingdom or park and ORK admins may call it.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/CourtId')],
@@ -172,16 +174,9 @@ final class CourtsReadResource
     )]
     public function getCourt(Request $request, Context $ctx): Result
     {
-        $courtId = $request->params['court_id'];
-        $court = $ctx->domain(\Court::class);
-        $d = $court->getCourtDetail($courtId);
-        if ($d === null) {
-            throw new Problem(404, \Ork\Api\Kernel\ErrorCodes::NOT_FOUND, 'Court not found');
-        }
-        $state = $court->getCourtState($courtId);
-        $lines = $court->getCourtAwards($courtId, $ctx->actorId());
-        $notes = $court->getCourtNotes($courtId);
-        return Result::ok(CourtMapping::mapCourt($d, $state, $lines, $notes), 'Court', Subject::none());
+        // The same read as every court write's read-back (CL-P3C): a line whose recommendation was dismissed or granted after it
+        // was added shows no reason or recommender.
+        return Result::ok(CourtReadBack::court($ctx, (int) $request->params['court_id']), 'Court', Subject::none());
     }
 
     #[OA\Get(

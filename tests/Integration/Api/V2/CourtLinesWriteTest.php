@@ -591,6 +591,32 @@ final class CourtLinesWriteTest extends ApiTestCase
         $this->assertStringNotContainsString("GONE{$w->tag}", (string) $r->body);
     }
 
+    /** CL-P3C item 1: the Phase 2 reads withhold a later-deleted recommendation exactly as the write read-back does. */
+    public function testThePhaseTwoCourtReadsWithholdARecommendationDeletedAfterItsLineWasAdded(): void
+    {
+        $w = $this->w;
+        $line = $w->makeLine($w->court, $w->ka, 40, ['recommendations_id' => $w->deletedRec, 'row_version' => 1]);
+        $read = ['key' => ['key_type' => 'secret', 'scopes' => ['courts:read']], 'actor' => $w->officer];
+
+        $r = $this->call('GET', "/v2/courts/{$w->court}", $read);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $mine = array_values(array_filter($this->json($r)['data']['lines'], fn (array $l): bool => $l['line_id'] === $line));
+        $this->assertCount(1, $mine);
+        $this->assertNull($mine[0]['rec_reason']);
+        $this->assertNull($mine[0]['rec_by_persona']);
+        $this->assertFalse($mine[0]['rec_monarchy_only']);
+        $this->assertStringNotContainsString("GONE{$w->tag}", (string) $r->body);
+
+        $r = $this->call('GET', "/v2/courts/{$w->court}/lines", $read);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $mine = array_values(array_filter($this->json($r)['data'], fn (array $l): bool => $l['line_id'] === $line));
+        $this->assertCount(1, $mine);
+        $this->assertNull($mine[0]['rec_reason']);
+        $this->assertNull($mine[0]['rec_by_persona']);
+        $this->assertFalse($mine[0]['rec_monarchy_only']);
+        $this->assertStringNotContainsString("GONE{$w->tag}", (string) $r->body);
+    }
+
     public function testAnotherActorReadingBackALineWithAHiddenRecommendationGetsNoReasonOrRecommender(): void
     {
         $w = $this->w;
