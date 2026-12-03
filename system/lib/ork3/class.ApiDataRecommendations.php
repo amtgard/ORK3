@@ -216,11 +216,83 @@ class ApiDataRecommendations extends Ork3
      * recommendation answers success ("Already Active"). Domain map: 0 -> 0; 4 -> -1; 5 -> 5, except on a dismissed
      * recommendation, where it is -1: dismissed recommendations are listed to officers only, so a refused caller must
      * not tell a dismissed one from a missing one.
+     *
+     * Only a dismissal is restored (CL-P3C, W-15 M-3): a recommendation closed as granted is 3 (409) to an officer who could
+     * otherwise restore it (-1 to anyone else, as above), so it can never go onto a court line or be granted a second time.
+     * See `closed_as_granted` for what counts.
      */
-    public function restore_rec(string $token, int $rec_id, bool $dismissed): array
+    public function restore_rec(int $actor_id, string $token, int $rec_id, bool $dismissed): array
     {
+        if ($dismissed && $this->closed_as_granted($rec_id)) {
+            $row = $this->rec_row($rec_id);
+            if ($row === null || !Ork3::$Lib->authorization->HasAuthority($actor_id, AUTH_PARK, $row['park_id'], AUTH_CREATE)) {
+                return ['Status' => -1];
+            }
+            return ['Status' => 3, 'Detail' => 'This recommendation was closed as granted; only a dismissed recommendation can be restored.'];
+        }
         $r = $this->player()->RestoreAwardRecommendation(['Token' => $token, 'RecommendationsId' => $rec_id]);
         return self::plain($r, $dismissed ? [4 => -1, 5 => -1] : [4 => -1]);
+    }
+
+    /**
+     * Whether a closed recommendation was closed as granted. The domain keeps no flag on the row: a granted close is a soft
+     * delete like a dismissal, told apart only by its `danger_audit` row (`Player::DeleteAwardRecommendation` with `Granted`
+     * set, which every API and website grant path, cluster resolution and court finalize send; or
+     * `Player::resolve_court_line_recommendation` / the older `close_recommendation_as_granted`, a court commit). So:
+     *   1. the newest of those audit rows for this recommendation records a granted close; or
+     *   2. the recipient holds an unrevoked grant of the same honour (kingdom award and rank) dated on or after the day it was
+     *      recommended: the honour was given since, so the recommendation is fulfilled whatever its close says. This covers
+     *      closes written before the `Granted` flag existed (October 2026) and is the same "fulfils" rule as cluster resolution.
+     */
+    private function closed_as_granted(int $rec_id): bool
+    {
+        $this->db->Clear();
+        $this->db->rid = $rec_id;
+        $rs = $this->db->DataSet(
+            'SELECT r.mundane_id, r.kingdomaward_id, COALESCE(r.rank, 0) AS rk, r.date_recommended FROM ' . DB_PREFIX . 'recommendations r'
+            . ' WHERE r.recommendations_id = :rid'
+        );
+        $this->check($rs, 'closed_as_granted');
+        if (!$rs || !$rs->Next()) {
+            return false;
+        }
+        $rec = $rs->CurrentFieldSet();
+        $recipient = (int)$rec['mundane_id'];
+
+        // 1. The newest recorded close of this recommendation (served by idx_entity_id: the recipient's audit rows).
+        $this->db->Clear();
+        $this->db->pid = $recipient;
+        $rs = $this->db->DataSet(
+            'SELECT method_call, parameters FROM ' . DB_PREFIX . 'danger_audit WHERE entity_id = :pid AND entity = \'Player\''
+            . " AND method_call IN ('Player::DeleteAwardRecommendation', 'Player::resolve_court_line_recommendation', 'Player::close_recommendation_as_granted')"
+            . ' ORDER BY danger_audit_id DESC'
+        );
+        $this->check($rs, 'closed_as_granted');
+        while ($rs && $rs->Next()) {
+            $a = $rs->CurrentFieldSet();
+            $p = json_decode((string)$a['parameters'], true);
+            if (!is_array($p) || (int)($p['RecommendationsId'] ?? 0) !== $rec_id) {
+                continue;
+            }
+            if ((string)$a['method_call'] !== 'Player::DeleteAwardRecommendation' || !empty($p['Granted'])) {
+                return true;
+            }
+            break; // the newest close was a plain dismissal
+        }
+
+        // 2. The honour was given on or after the day it was recommended.
+        $since = substr(trim((string)$rec['date_recommended']), 0, 10);
+        $this->db->Clear();
+        $this->db->pid = $recipient;
+        $this->db->ka = (int)$rec['kingdomaward_id'];
+        $this->db->rk = (int)$rec['rk'];
+        $this->db->since = preg_match('/^\d{4}-\d{2}-\d{2}$/', $since) ? $since : '0000-00-00';
+        $rs = $this->db->DataSet(
+            'SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'awards WHERE mundane_id = :pid AND kingdomaward_id = :ka AND COALESCE(rank, 0) = :rk'
+            . " AND revoked = 0 AND date > '0000-00-00' AND date >= :since"
+        );
+        $this->check($rs, 'closed_as_granted');
+        return $rs && $rs->Next() && (int)$rs->CurrentFieldSet()['n'] > 0;
     }
 
     /**

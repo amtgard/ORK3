@@ -152,7 +152,9 @@ final class RecommendationsWriteResource extends RecommendationMapping
         summary: 'Restore a dismissed recommendation',
         description: 'Makes a dismissed recommendation live again, with the seconds that were withdrawn together with it, and returns it. '
             . 'Officers with create authority over the recommended player\'s park may. A live recommendation is returned unchanged. For a '
-            . 'dismissed recommendation anyone else gets 404, as for one that does not exist; for a live one they can see, 403.',
+            . 'dismissed recommendation anyone else gets 404, as for one that does not exist; for a live one they can see, 403. Only a '
+            . 'dismissal can be undone: a recommendation closed as granted (by a grant, a finalized court line or a cluster resolution), or '
+            . 'one whose award and rank the player has been given on or after the day it was made, is 409 and stays closed.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/RecommendationId')],
         responses: [
@@ -161,6 +163,7 @@ final class RecommendationsWriteResource extends RecommendationMapping
             new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
             new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
             new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
+            new OA\Response(response: 409, ref: '#/components/responses/Problem409'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
         x: ['ork-scope' => 'recommendations:write', 'ork-policy' => ['name' => 'domain'], 'ork-cost' => 1, 'ork-replaces' => ['Player/RestoreAwardRecommendation']]
@@ -169,7 +172,7 @@ final class RecommendationsWriteResource extends RecommendationMapping
     {
         $recId = (int) $request->params['recommendation_id'];
         $rec = self::requireVisible($ctx, $recId, 'path.recommendation_id', true);
-        RecommendationWriteSupport::unwrap($ctx->domain(\ApiDataRecommendations::class)->restore_rec($ctx->token(), $recId, (bool) $rec['Deleted']));
+        RecommendationWriteSupport::unwrap($ctx->domain(\ApiDataRecommendations::class)->restore_rec($ctx->actorId(), $ctx->token(), $recId, (bool) $rec['Deleted']));
         [$data, $subject] = self::readBack($ctx, $recId);
         return Result::ok($data, 'Recommendation', $subject);
     }
