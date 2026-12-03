@@ -691,7 +691,9 @@ final class PlayerAwardsWriteTest extends ApiTestCase
     public function testAGrantFromARecommendationIsAtItsRankOrHigher(): void
     {
         $rec = $this->w->recommendation($this->w->target, $this->w->ladder, 3, $this->w->plain);
-        $this->assertField($this->grant($this->w->officer, $this->grantBody(['recommendation_id' => $rec, 'rank' => 2])), 'body.rank');
+        $low = $this->grant($this->w->officer, $this->grantBody(['recommendation_id' => $rec, 'rank' => 2]));
+        $this->assertField($low, 'body.rank');
+        $this->assertStringContainsString('the recommended rank or higher', (string) $low->body, 'the reason reaches the client (re-review: not dropped by sanitise)');
         $this->assertSame([], $this->w->awardsOf($this->w->target));
         $this->assertNull($this->w->row('recommendations', 'recommendations_id', $rec)['deleted_by']);
         $r = $this->grant($this->w->officer, $this->grantBody(['recommendation_id' => $rec, 'rank' => 4]));

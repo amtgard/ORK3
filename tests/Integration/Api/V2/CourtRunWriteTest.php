@@ -107,7 +107,9 @@ final class CourtRunWriteTest extends ApiTestCase
         $w = $this->w;
         $rec = $w->fx->insert('recommendations', ['mundane_id' => $w->recipient, 'kingdomaward_id' => $w->ka, 'rank' => 5, 'reason' => 'Ranked', 'monarchy_only' => 0, 'recommended_by_id' => $w->maker, 'mask_giver' => 0]);
         $line = $w->makeLine($w->court, $w->ka, 60, ['recommendations_id' => $rec, 'rank' => 5, 'row_version' => 1]);
-        $this->assertProblem($this->stage($w->court, $line, $w->officer, '"rv-1"', ['rank' => 4]), 422, 'validation_failed');
+        $low = $this->stage($w->court, $line, $w->officer, '"rv-1"', ['rank' => 4]);
+        $this->assertProblem($low, 422, 'validation_failed');
+        $this->assertStringContainsString('the recommended rank or higher', (string) $low->body, 'the reason reaches the client (re-review: not dropped by sanitise)');
         $this->assertSame('planned', $w->lineRow($line)['status']);
         $r = $this->stage($w->court, $line, $w->officer, '"rv-1"', ['rank' => 6]);
         $this->assertSame(200, $r->status, (string) $r->body);
