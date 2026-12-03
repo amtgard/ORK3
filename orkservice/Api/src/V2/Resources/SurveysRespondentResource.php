@@ -79,7 +79,8 @@ final class SurveysRespondentResource
         description: 'Returns whether the caller may answer the survey now and, when they may, its pages, questions and options (choices '
             . 'of a question set to randomize in the caller\'s own stable order), the copy and runner options, whether a full-data '
             . 'response would earn them a bonus credit, and their saved draft. When they may not (closed, not open yet, outside the '
-            . 'audience, already answered, banned, ...), only the title, who runs it and the reason. A pure read: opening the runner '
+            . 'audience, already answered, banned, ...), only the title, who runs it and the reason. The draft is returned only to a signed-in '
+            . 'player (a key that acts as its owner gets `draft: null`). A pure read: opening the runner '
             . 'is recorded by `POST /surveys/{survey_id}/starts`. `preview=true` lets a manager see it as a respondent would, whatever '
             . 'the audience rules. A draft survey is 404 for anyone who does not manage it.',
         security: [['orkKey' => [], 'bearer' => []]],
@@ -301,7 +302,9 @@ final class SurveysRespondentResource
         $credit = new \SurveyCredit();
         $creditAvailable = $editing ? false : ($preview ? $credit->hasConfigs($surveyId) : $credit->creditAvailableFor($row, $actor));
         $draft = null;
-        if (!$preview && !empty($row['allow_resume'])) {
+        // W-19 fix round 1 (I-1): a draft is the player's own unsent (or edited) answers; a key acting as its owner may
+        // not answer (W-19 ruling), so it never reads one back either. Only a Bearer session gets the draft.
+        if (!$preview && !empty($row['allow_resume']) && $ctx->principal->actorVia === 'session') {
             $d = $data->survey_draft($surveyId, $actor);
             if ($d !== null) {
                 $answers = json_decode($d['answers_json'], true);

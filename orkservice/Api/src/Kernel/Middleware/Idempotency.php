@@ -24,12 +24,20 @@ use Ork\Api\Kernel\SensitiveName;
  * is an HMAC-SHA256 under ORK_API_IDEMPOTENCY_SECRET over a canonical body whose credential-named fields
  * (`SensitiveName::matches`) were first replaced by a keyed digest; a response or Problem body that carries a
  * credential (`SensitiveName::isCredential`, non-empty string value) is stored without its body, like an oversize
- * one (status, Location and ETag only), so a retry still replays instead of repeating the write. Outside DEV/TEST an
+ * one (status, Location and ETag only), so a retry still replays instead of repeating the write. A survey respondent
+ * write (route `audit => respondent`, W-19 fix round 1) is always stored that way, and its operation's records are
+ * purged after RESPONDENT_RETENTION_SECONDS. Outside DEV/TEST an
  * empty, short or dev-default secret makes every keyed request answer 503 `unavailable` (logged once).
  */
 final class Idempotency implements MiddlewareContract
 {
     private const STORED_PROBLEMS = [409, 410, 422];
+
+    /**
+     * W-19 fix round 1 (C-1): how long a survey respondent write's record is kept. Each such request first deletes its
+     * operation's records older than this (the daily maintenance purge removes the rest after 24 hours).
+     */
+    public const RESPONDENT_RETENTION_SECONDS = 600;
 
     /**
      * Operations whose responses carry a credential: always run, never stored (plan 3.11). The
@@ -88,6 +96,14 @@ final class Idempotency implements MiddlewareContract
         $keyId = $request->principal !== null ? $request->principal->keyId() : 0;
         $actorId = $request->principal !== null ? $request->principal->actorId : 0;
         $store = $this->store ??= new \ApiIdempotency();
+        $respondent = self::isRespondent($route);
+        if ($respondent && method_exists($store, 'purge_operation')) {
+            try {
+                $store->purge_operation($operation, self::RESPONDENT_RETENTION_SECONDS);
+            } catch (\Throwable $e) {
+                // housekeeping never fails the request
+            }
+        }
 
         $rec = $store->begin_request($keyId, $actorId, $operation, $idemKey, $requestHash);
         switch ($rec['state']) {
@@ -116,7 +132,7 @@ final class Idempotency implements MiddlewareContract
             $response = $next($request);
         } catch (Problem $p) {
             if (in_array($p->status, self::STORED_PROBLEMS, true) && !in_array($operation, $this->neverStore, true)) {
-                $this->finish($store, $id, $p->status, $this->problemBody($p, $request->requestId), $p->headers);
+                $this->finish($store, $id, $p->status, $this->problemBody($p, $request->requestId), $p->headers, $respondent);
             } else {
                 $this->abandon($store, $id);
             }
@@ -130,7 +146,7 @@ final class Idempotency implements MiddlewareContract
             && $response->emit === null
             && !in_array($operation, $this->neverStore, true);
         if ($storable) {
-            $this->finish($store, $id, $response->status, (string) ($response->body ?? ''), $response->headers);
+            $this->finish($store, $id, $response->status, (string) ($response->body ?? ''), $response->headers, $respondent);
         } else {
             $this->abandon($store, $id);
         }
@@ -342,7 +358,13 @@ final class Idempotency implements MiddlewareContract
         return json_encode($p->toArray($requestId), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
     }
 
-    private function finish(object $store, int $id, int $status, string $body, array $headers): void
+    /** A survey respondent write (route `audit => respondent`, W-19 fix round 1). */
+    private static function isRespondent(array $route): bool
+    {
+        return ($route['audit'] ?? null) === 'respondent';
+    }
+
+    private function finish(object $store, int $id, int $status, string $body, array $headers, bool $respondent = false): void
     {
         $keep = [];
         foreach ($headers as $name => $value) {
@@ -350,7 +372,9 @@ final class Idempotency implements MiddlewareContract
                 $keep[(string) $name] = (string) $value;
             }
         }
-        if (self::carriesCredential($body)) {
+        if ($respondent || self::carriesCredential($body)) {
+            // A respondent write keeps status and Location only (C-1): the body would date and describe a player's
+            // answering. A retry still replays the status, like a credential-bearing or oversize body.
             $body = ''; // stored like an oversize body: status and headers only, so a retry still replays
         }
         try {
