@@ -45,7 +45,7 @@ final class QualTestsManageWriteTest extends ApiTestCase
 
     private function configBody(array $over = []): array
     {
-        return $over + ['question_count' => 4, 'pass_percent' => 75, 'valid_days' => 90];
+        return $over + ['question_count' => 1, 'pass_percent' => 75, 'valid_days' => 90]; // the live version holds 2 active (CL-P3C round 2 guard)
     }
 
     private function configRow(int $kingdom, string $type = 'reeve'): ?array
@@ -92,7 +92,7 @@ final class QualTestsManageWriteTest extends ApiTestCase
         $this->assertSame(200, $r->status, (string) $r->body);
         $this->assertMatchesSchema($r, 'QualTestConfiguration');
         $d = $this->json($r)['data'];
-        $this->assertSame(4, $d['question_count']);
+        $this->assertSame(1, $d['question_count']);
         $this->assertSame(75, $d['pass_percent']);
         $this->assertSame('2031-06-30', $d['valid_until']);
         $this->assertSame(365, $d['valid_days'], 'valid_days is ignored (and stored as 365) while valid_until is set');
@@ -103,7 +103,7 @@ final class QualTestsManageWriteTest extends ApiTestCase
         $this->assertSame("RV{$w->tag}", $d['rules_version'], 'the rules edition is the version\'s: saving the settings keeps it');
         $this->assertSame($d, $this->json($this->send('GET', $this->base() . '/config', $w->mgr))['data'], 'the same body as the GET');
         $row = $this->configRow($w->k);
-        $this->assertSame('4', (string) $row['question_count']);
+        $this->assertSame('1', (string) $row['question_count']);
         $this->assertSame("RV{$w->tag}", $row['rules_version']);
     }
 
@@ -147,6 +147,25 @@ final class QualTestsManageWriteTest extends ApiTestCase
         $this->assertProblem($this->send('PUT', $this->base() . '/config', $w->mgr, ['pass_percent' => 70]), 422, 'validation_failed');
         $this->assertProblem($this->send('PUT', $this->base($w->k, 'bogus') . '/config', $w->mgr, $this->configBody()), 422, 'validation_failed');
         $this->assertSame('2', (string) $this->configRow($w->k)['question_count'], 'nothing changed');
+    }
+
+    /** CL-P3C round 2: the number drawn is never raised above the live version's active questions; a test with no live version may. */
+    public function testTheDrawIsNeverRaisedAboveTheLiveVersionsActiveQuestions(): void
+    {
+        $w = $this->w;
+        // Live: q1 and q2 active, the test draws 2.
+        $r = $this->send('PUT', $this->base() . '/config', $w->mgr, $this->configBody(['question_count' => 3]));
+        $this->assertProblem($r, 409, 'conflict');
+        $this->assertStringContainsString('2 active', (string) $r->body, 'the reason reaches the client');
+        $this->assertSame('2', (string) $this->configRow($w->k)['question_count'], 'nothing changed');
+        // Up to the live count, and any lowering, is fine; re-saving a count a short test already has is not a raise.
+        $this->assertSame(200, $this->send('PUT', $this->base() . '/config', $w->mgr, $this->configBody(['question_count' => 2]))->status);
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'qual_config SET question_count = 5 WHERE kingdom_id = ? AND test_type = ?')->execute([$w->k, 'reeve']);
+        $this->assertSame(200, $this->send('PUT', $this->base() . '/config', $w->mgr, $this->configBody(['question_count' => 5]))->status);
+        $this->assertSame(200, $this->send('PUT', $this->base() . '/config', $w->mgr, $this->configBody(['question_count' => 2]))->status);
+        // The corpora test has no live version yet: its draw may be set to anything.
+        $this->assertSame(200, $this->send('PUT', $this->base($w->k, 'corpora') . '/config', $w->mgr, $this->configBody(['question_count' => 40]))->status);
+        $this->assertSame('40', (string) $this->configRow($w->k, 'corpora')['question_count']);
     }
 
     public function testConfigRefusesAStrangerAndAnotherKingdomsManagerAndChangesNothing(): void
