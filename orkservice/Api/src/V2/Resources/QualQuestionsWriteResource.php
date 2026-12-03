@@ -29,7 +29,8 @@ use Ork\Api\V2\Support\QualTestMapping;
  *   duplicate_question  QualTest::duplicateQuestion (new id, or 0): 0 -> 201 with the re-read clone; -1 -> 404; 3 (fewer than two stored answers) -> 409.
  *                    The clone's mode and author are set by a bound follow-up (the domain drops both).
  *   set_question_statuses  QualTest::setQuestionStatusBatch (count, or false): 0 -> 200 with the outcome; 4 (an id that is not this
- *                    kingdom's question of this test, checked by the wrapper because the domain checks only the kingdom) -> 422.
+ *                    kingdom's question of this test, checked by the wrapper because the domain checks only the kingdom) -> 422; 3 (the
+ *                    live version would be left fewer active questions than the test draws, CL-P3C) -> 409.
  * Domain request keys sent (P3-12): saveQuestion `KingdomId` and `TestType` (path, or the question's own row), `QuestionText`,
  * `AnswerMode`, `Answers[].AnswerText`/`IsCorrect`, `CreatedBy` (the actor, never an input) and `SetId`;
  * duplicateQuestion `question_id`, `kingdom_id` (the question's own row); setQuestionStatusBatch `kingdom_id` (path), `question_ids`, `status`.
@@ -173,7 +174,8 @@ final class QualQuestionsWriteResource
         operationId: 'updateKingdomQualTestQuestionStatuses',
         summary: 'Archive or restore test questions',
         description: 'Sets the status of up to 200 of the kingdom\'s questions at once: `archived` takes them out of every draw, in every version, and `active` '
-            . 'puts them back. Archiving does not remove a question from a version, so a version can end up with fewer active questions than the test draws. '
+            . 'puts them back. Archiving does not remove a question from a version, so a draft can end up with fewer active questions than the test draws; '
+            . 'the live version cannot: a change that would leave it fewer than the test draws is 409 and changes nothing (bringing questions back is never refused). '
             . 'Every question must belong to this kingdom\'s question bank for this test: if any does not (or does not exist), nothing changes and the answer is '
             . '422. Setting a question to the status it already has is fine. ' . self::MANAGE_DOC,
         security: [['orkKey' => [], 'bearer' => []]],
@@ -184,6 +186,7 @@ final class QualQuestionsWriteResource
             new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
             new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
             new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
+            new OA\Response(response: 409, ref: '#/components/responses/Problem409'),
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],

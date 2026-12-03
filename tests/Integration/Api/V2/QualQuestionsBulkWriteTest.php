@@ -119,6 +119,11 @@ final class QualQuestionsBulkWriteTest extends ApiTestCase
     {
         $w = $this->w;
         $path = $this->base() . '/questions/status';
+        // Two more live questions, so archiving q1 and q2 still leaves the live test its two-question draw (CL-P3C guard).
+        foreach (['Q3', 'Q4'] as $n) {
+            $id = $w->question($w->k, 'reeve', "$n {$w->tag}", 'single', 'active', ["{$n}KEY {$w->tag}" => true, "{$n}WRONG {$w->tag}" => false]);
+            $w->fx->insert('qual_set_question', ['qual_question_set_id' => $w->live, 'qual_question_id' => $id]);
+        }
         $r = $this->send('PATCH', $path, $w->mgr, ['qual_question_ids' => [$w->q1, $w->q2], 'status' => 'archived']);
         $this->assertSame(200, $r->status, (string) $r->body);
         $this->assertMatchesSchema($r, 'QualQuestionStatusChange');
@@ -132,6 +137,35 @@ final class QualQuestionsBulkWriteTest extends ApiTestCase
         $this->assertSame('active', $this->qstatus($w->q1));
         // Setting the status a question already has is fine.
         $this->assertSame(200, $this->send('PATCH', $path, $w->mgr, ['qual_question_ids' => [$w->q1], 'status' => 'active'])->status);
+    }
+
+    /** CL-P3C item 6: archiving may not leave the live version with fewer active questions than the test draws. */
+    public function testBulkStatusNeverLeavesTheLiveTestShortOfItsDraw(): void
+    {
+        $w = $this->w;
+        $path = $this->base() . '/questions/status';
+        // Live: q1 and q2, the test draws 2.
+        $r = $this->send('PATCH', $path, $w->mgr, ['qual_question_ids' => [$w->q1], 'status' => 'archived']);
+        $this->assertProblem($r, 409, 'conflict');
+        $this->assertNoKeyLeak($r);
+        $this->assertSame(['active', 'active'], [$this->qstatus($w->q1), $this->qstatus($w->q2)]);
+        // A bank question outside the live version may be archived.
+        $spare = $w->question($w->k, 'reeve', "SPARE {$w->tag}", 'single', 'active', ["SPKEY {$w->tag}" => true, "SPWRONG {$w->tag}" => false]);
+        $this->assertSame(200, $this->send('PATCH', $path, $w->mgr, ['qual_question_ids' => [$spare], 'status' => 'archived'])->status);
+        // A batch that takes a live question below the draw is refused whole.
+        $this->assertSame(200, $this->send('PATCH', $path, $w->mgr, ['qual_question_ids' => [$spare], 'status' => 'active'])->status);
+        $this->assertProblem($this->send('PATCH', $path, $w->mgr, ['qual_question_ids' => [$spare, $w->q2], 'status' => 'archived']), 409, 'conflict');
+        $this->assertSame(['active', 'active'], [$this->qstatus($spare), $this->qstatus($w->q2)]);
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'qual_config SET question_count = 1 WHERE kingdom_id = ? AND test_type = ?')->execute([$w->k, 'reeve']);
+        $this->assertSame(200, $this->send('PATCH', $path, $w->mgr, ['qual_question_ids' => [$w->q1], 'status' => 'archived'])->status);
+        $this->assertProblem($this->send('PATCH', $path, $w->mgr, ['qual_question_ids' => [$w->q2], 'status' => 'archived']), 409, 'conflict');
+        $this->assertSame('active', $this->qstatus($w->q2));
+        // Bringing questions back is never refused, even when the live test is already short.
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'qual_config SET question_count = 5 WHERE kingdom_id = ? AND test_type = ?')->execute([$w->k, 'reeve']);
+        $this->assertSame(200, $this->send('PATCH', $path, $w->mgr, ['qual_question_ids' => [$w->q1], 'status' => 'active'])->status);
+        // Already short: archiving a live question is refused, a question outside it is not.
+        $this->assertProblem($this->send('PATCH', $path, $w->mgr, ['qual_question_ids' => [$w->q1], 'status' => 'archived']), 409, 'conflict');
+        $this->assertSame(200, $this->send('PATCH', $path, $w->mgr, ['qual_question_ids' => [$spare], 'status' => 'archived'])->status);
     }
 
     public function testBulkStatusIsAllOrNothingAndStaysInsideTheKingdomAndTest(): void
