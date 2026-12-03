@@ -333,4 +333,21 @@ final class RecommendationsBatchWriteTest extends ApiTestCase
         $this->assertProblem($r, 422, 'validation_failed');
         $this->assertSame(['body.kingdom_award_id'], array_column($this->json($r)['errors'], 'field'));
     }
+
+    /** CL-P3C item 3: a (legacy) grant dated after today counts as given today, so it never fulfils a later-dated recommendation. */
+    public function testClusterResolutionCapsAFutureGrantDateAtToday(): void
+    {
+        $w = $this->w;
+        $w->award($w->recipient, $w->ladder, 6, ['date' => $this->dbDate(30)]);
+        $today = $w->recommendation($w->recipient, $w->ladder, 6, $w->author, ['date_recommended' => $this->dbDate(0)]);
+        $later = $w->recommendation($w->recipient, $w->ladder, 6, $w->author2, ['date_recommended' => $this->dbDate(10)]);
+        $r = $this->resolve($w->parkOfficer, ['player_id' => $w->recipient, 'kingdom_award_id' => $w->ladder, 'rank' => 6]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame([1, 1], [$this->json($r)['data']['resolved'], $this->json($r)['data']['remaining']]);
+        $this->assertSame($w->parkOfficer, $this->dismissedBy($today));
+        $this->assertNull($this->dismissedBy($later), 'the grant counts as given today, not on its future date');
+        // Only the later one is left: it is newer than the (capped) grant, so the route refuses.
+        $this->assertProblem($this->resolve($w->parkOfficer, ['player_id' => $w->recipient, 'kingdom_award_id' => $w->ladder, 'rank' => 6]), 409, 'conflict');
+        $this->assertNull($this->dismissedBy($later));
+    }
 }

@@ -1320,7 +1320,8 @@ class ApiDataCourts extends Ork3
             return self::fail(3, 'The court must be published before it is finalized.');
         }
         $date = trim((string)$court['court_date']);
-        if ($date !== '' && self::valid_date($date) && $date > date('Y-m-d')) {
+        // Today on the database clock, the one clock for award dates (ApiDataAwards::db_today, CL-P3C).
+        if ($date !== '' && self::valid_date($date) && $date > (new ApiDataAwards())->db_today()) {
             return self::fail(3, 'This court is dated after today. Finalize it on or after its date, so no award carries a future date.');
         }
         $domain = $this->court_domain();

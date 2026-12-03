@@ -23,6 +23,23 @@ class ApiDataAwards extends Ork3
     }
 
     /**
+     * Today, Y-m-d, on the DATABASE clock (UTC). PHP runs on America/Chicago, so `date('Y-m-d')` is a different day for six hours
+     * every evening; every "no award dated after today" rule of API v2 (grant, PATCH, the cluster close's cap, court finalize) reads
+     * this one clock instead (CL-P3C). UTC is the later of the two, so it refuses fewer real "today"s (only zones east of UTC, early in
+     * their morning, are a day ahead of it).
+     */
+    public function db_today(): string
+    {
+        $this->db->Clear();
+        $rs = $this->db->DataSet('SELECT CURDATE() AS d');
+        $this->assertOk($rs, 'db_today');
+        if (!$rs || !$rs->Next()) {
+            throw new \RuntimeException('ApiDataAwards::db_today: no row');
+        }
+        return substr((string)$rs->CurrentFieldSet()['d'], 0, 10);
+    }
+
+    /**
      * One award row in the shape of ApiDataPlayerRecords::awards_page (PlayerAwardMapping::mapAward reads it), whoever
      * holds it now, plus `mundane_id`, `stripped_from` and `revoked`. Read through a bound query, never a cached getter
      * (P3-14), so a write's read-back sees the write. Null when the row does not exist.
@@ -120,6 +137,9 @@ class ApiDataAwards extends Ork3
 
         if (Legend::blocksEdit($actor_id, $recipient)) {
             return ['Status' => 5, 'Error' => 'No authorization', 'Detail' => Legend::REFUSED];
+        }
+        if ($date > $this->db_today()) {
+            return self::future_date();
         }
         $award = $this->kingdom_award_for($recipient, $kaId);
         if ($award === null) {
@@ -322,6 +342,9 @@ class ApiDataAwards extends Ork3
         $cur = $this->award_raw($awards_id);
         if ($cur === null) {
             return ['Status' => -1, 'Error' => 'Not found', 'Detail' => null];
+        }
+        if (array_key_exists('date', $changes) && (string)$changes['date'] > $this->db_today()) {
+            return self::future_date();
         }
         $givenBy = array_key_exists('given_by_id', $changes) ? (int)$changes['given_by_id'] : (int)$cur['given_by_id'];
         if (array_key_exists('given_by_id', $changes) && !$this->player_exists($givenBy)) {
@@ -693,6 +716,12 @@ class ApiDataAwards extends Ork3
         $rs = $this->db->DataSet($sql);
         $this->assertOk($rs, 'one');
         return $rs && $rs->Next() ? (int)$rs->id : 0;
+    }
+
+    /** 422 on `date`: an award is never dated after today (db_today). */
+    private static function future_date(): array
+    {
+        return self::invalid('date', 'An award cannot be dated after today.');
     }
 
     private static function invalid(string $field, string $message): array

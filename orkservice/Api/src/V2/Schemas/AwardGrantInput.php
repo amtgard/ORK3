@@ -20,7 +20,7 @@ use OpenApi\Attributes as OA;
     properties: [
         new OA\Property(property: 'kingdom_award_id', type: 'integer', format: 'int64', description: 'The kingdom\'s award to grant; it must belong to the recipient\'s kingdom or a principality of the same kingdom.', minimum: 1, maximum: 4294967295),
         new OA\Property(property: 'rank', type: 'integer', description: 'Rank for a ladder award; 0 or absent for an unranked award.', minimum: 0, maximum: 99),
-        new OA\Property(property: 'date', type: 'string', format: 'date', description: 'Date the award was given.'),
+        new OA\Property(property: 'date', type: 'string', format: 'date', description: 'Date the award was given. Not after today (the server\'s UTC date): a later date is 422.'),
         new OA\Property(property: 'given_by_id', type: 'integer', format: 'int64', description: 'Player who gave the award (usually the monarch).', minimum: 1, maximum: 4294967295),
         new OA\Property(property: 'note', type: 'string', description: 'Note shown on the public profile (plain text). Blanked when it repeats the reason of a Monarchy Only recommendation.', maxLength: 400),
         new OA\Property(property: 'park_id', type: 'integer', format: 'int64', description: 'Park where it was given. Do not send kingdom_id with it: the park\'s kingdom is used.', minimum: 1, maximum: 4294967295),

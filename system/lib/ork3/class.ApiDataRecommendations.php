@@ -466,6 +466,9 @@ class ApiDataRecommendations extends Ork3
                 return ['Status' => 0, 'Resolved' => 0, 'Remaining' => 0];
             }
             $granted = $this->latest_grant_date($player_id, $ka_id, $rank);
+            if ($granted !== null) {
+                $granted = min($granted, $this->today()); // a (legacy) future-dated grant counts as given today (CL-P3C)
+            }
             if ($granted === null || strcmp($granted, (string)reset($live)) < 0) {
                 return ['Status' => 3, 'Detail' => 'The player holds no grant of this award and rank given on or after its open recommendations; grant it first.'];
             }
@@ -480,7 +483,7 @@ class ApiDataRecommendations extends Ork3
      * THE close path for a granted honour's recommendations, shared by `resolve_cluster` and court finalize
      * (`ApiDataCourts::finalize_court`, W-17 follow-up): closes, as granted, each live recommendation of the (recipient, kingdom
      * award, rank) cluster that $actor_id may see (Monarchy Only) and that was made on or before $granted (the grant's date,
-     * Y-m-d), through DeleteAwardRecommendation with the caller's token and `Granted` = 1 set here. Each one's liveness is
+     * Y-m-d, capped at today on the database clock), through DeleteAwardRecommendation with the caller's token and `Granted` = 1 set here. Each one's liveness is
      * re-read just before it is closed and a recommendation closed meanwhile is skipped (review N-3: no second "granted"
      * notice). When the recipient's kingdom keeps recommendations private, only its kingdom create officers may close them
      * (the read gate's private-kingdom step, P2-13): anyone else closes nothing (`Gated`), and is told nothing.
@@ -495,6 +498,8 @@ class ApiDataRecommendations extends Ork3
         if (!$this->may_close_private($actor_id, $player_id)) {
             return ['Resolved' => 0, 'Remaining' => 0, 'Gated' => true];
         }
+        // The grant counts as given no later than today (CL-P3C): a future date never closes a recommendation made after today.
+        $granted = min(substr($granted, 0, 10), $this->today());
         $vis = Ork3::$Lib->recommendationvisibility;
         $resolved = 0;
         foreach ($this->live_cluster($actor_id, $player_id, $ka_id, $rank) as $id => $date) {
@@ -540,6 +545,12 @@ class ApiDataRecommendations extends Ork3
     }
 
     // ---- private -----------------------------------------------------------------------------------------------
+
+    /** Today on the database clock (UTC), the one clock for award dates (ApiDataAwards::db_today). */
+    private function today(): string
+    {
+        return (new ApiDataAwards())->db_today();
+    }
 
     /** The domain object (a seam: a test overrides it to make a domain call fail). */
     protected function player(): Player

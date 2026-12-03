@@ -660,4 +660,28 @@ final class PlayerAwardsWriteTest extends ApiTestCase
         $r = $this->call('POST', "/v2/players/{$this->w->legend}/awards/revocations", ['key' => self::KEY, 'actor' => $this->w->editOfficer, 'body' => ['revocation' => 'x'], 'query' => ['confirm' => 'true']]);
         $this->assertProblem($r, 403, 'forbidden');
     }
+
+    // ---- CL-P3C item 3: no award carries a future date (today is the database clock's, UTC) ----------------------
+
+    public function testAGrantOrAChangeDatedAfterTodayIs422(): void
+    {
+        $count = fn (): int => (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'awards WHERE mundane_id = ' . (int) $this->w->target)->fetchColumn();
+        $before = $count();
+        $this->assertField($this->grant($this->w->officer, $this->grantBody(['date' => $this->dbDate(1)])), 'body.date');
+        $this->assertField($this->grant($this->w->officer, $this->grantBody(['date' => '2099-01-01'])), 'body.date');
+        $this->assertSame($before, $count(), 'nothing was granted');
+        $r = $this->grant($this->w->officer, $this->grantBody(['date' => $this->dbDate(0)]));
+        $this->assertSame(201, $r->status, (string) $r->body);
+
+        $id = $this->seeded();
+        $base = "/v2/players/{$this->w->target}/awards/$id";
+        $this->assertField($this->send('PATCH', $base, $this->w->officer, ['date' => $this->dbDate(1)]), 'body.date');
+        $this->assertSame('2025-06-10', substr((string) $this->w->row('awards', 'awards_id', $id)['date'], 0, 10));
+        $r = $this->send('PATCH', $base, $this->w->officer, ['date' => $this->dbDate(0)]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame($this->dbDate(0), substr((string) $this->w->row('awards', 'awards_id', $id)['date'], 0, 10));
+        // A change that does not send a date leaves a stored (legacy) future date alone.
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'awards SET date = ? WHERE awards_id = ?')->execute([$this->dbDate(5), $id]);
+        $this->assertSame(200, $this->send('PATCH', $base, $this->w->officer, ['rank' => 4])->status);
+    }
 }
