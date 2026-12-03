@@ -241,17 +241,18 @@ final class ParksWriteTest extends ApiTestCase
     public function testASameKingdomNameClashWritesNothing(): void
     {
         $count = fn (string $table): int => (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . "$table WHERE kingdom_id = {$this->kingdom}")->fetchColumn();
+        // Grants are counted for this fixture's kingdom and its parks only (CL-P3C, wave 3C review T-1: a global clause flaked).
         foreach ([96, 100] as $len) {
             $name = substr(str_pad("PWlong{$this->tag}", $len, 'x'), 0, $len);
             $this->fx->insert('park', ['kingdom_id' => $this->kingdom, 'name' => $name, 'abbreviation' => 'PL', 'active' => 'Active', 'parktitle_id' => $this->title]);
-            $before = [$count('officer'), $count('event'), (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'authorization WHERE kingdom_id = ' . $this->kingdom . ' OR park_id = 0 AND mundane_id = 0')->fetchColumn(), $count('park')];
+            $before = [$count('officer'), $count('event'), (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'authorization WHERE kingdom_id = ' . $this->kingdom . ' OR park_id IN (SELECT park_id FROM ' . DB_PREFIX . 'park WHERE kingdom_id = ' . $this->kingdom . ')')->fetchColumn(), $count('park')];
             $r = $this->send('POST', '/v2/parks', $this->admin, $this->newPark(['name' => $name, 'abbreviation' => 'QX' . ($len === 96 ? 'A' : 'B')]), $this->adminKey(), $this->idem());
             $this->assertContains($r->status, [409, 422], "$len: " . $r->body);
             if ($len === 96) {
                 $this->assertProblem($r, 409, 'conflict');
                 $this->assertSame('park_name_taken', $this->json($r)['errors'][0]['code'] ?? null);
             }
-            $after = [$count('officer'), $count('event'), (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'authorization WHERE kingdom_id = ' . $this->kingdom . ' OR park_id = 0 AND mundane_id = 0')->fetchColumn(), $count('park')];
+            $after = [$count('officer'), $count('event'), (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'authorization WHERE kingdom_id = ' . $this->kingdom . ' OR park_id IN (SELECT park_id FROM ' . DB_PREFIX . 'park WHERE kingdom_id = ' . $this->kingdom . ')')->fetchColumn(), $count('park')];
             $this->assertSame($before, $after, "$len: no seat, grant, event or park was written");
         }
     }

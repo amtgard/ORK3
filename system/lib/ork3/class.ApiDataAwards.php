@@ -23,6 +23,23 @@ class ApiDataAwards extends Ork3
     }
 
     /**
+     * Today, Y-m-d, on the DATABASE clock (UTC). PHP runs on America/Chicago, so `date('Y-m-d')` is a different day for six hours
+     * every evening; every "no award dated after today" rule of API v2 (grant, PATCH, the cluster close's cap, court finalize) reads
+     * this one clock instead (CL-P3C). UTC is the later of the two, so it refuses fewer real "today"s (only zones east of UTC, early in
+     * their morning, are a day ahead of it).
+     */
+    public function db_today(): string
+    {
+        $this->db->Clear();
+        $rs = $this->db->DataSet('SELECT CURDATE() AS d');
+        $this->assertOk($rs, 'db_today');
+        if (!$rs || !$rs->Next()) {
+            throw new \RuntimeException('ApiDataAwards::db_today: no row');
+        }
+        return substr((string)$rs->CurrentFieldSet()['d'], 0, 10);
+    }
+
+    /**
      * One award row in the shape of ApiDataPlayerRecords::awards_page (PlayerAwardMapping::mapAward reads it), whoever
      * holds it now, plus `mundane_id`, `stripped_from` and `revoked`. Read through a bound query, never a cached getter
      * (P3-14), so a write's read-back sees the write. Null when the row does not exist.
@@ -80,9 +97,10 @@ class ApiDataAwards extends Ork3
      *      grant from a recommendation also the recommendation's own rank, taken in sorted order), held until the end.
      *      `ork_recommendations` is MyISAM, so row locks and rollback do not exist for it: the named lock is what
      *      serialises two grants of the same honor. Not granted in time: `Busy` (503). Every grant takes it.
-     *   2. under the lock, with a recommendation: it is about this recipient, the actor may see it (else 422 on
-     *      recommendation_id), it is for the same kingdom award (else 422 on kingdom_award_id), it is still live (else
-     *      409), and, for a ladder award or a title, the recipient does not already hold it at this rank (any date, not
+     *   2. under the lock, with a recommendation: it is about this recipient, the actor may see it, Monarchy Only and the
+     *      private-kingdom gate both (else 422 on recommendation_id), it is for the same kingdom award (else 422 on
+     *      kingdom_award_id), the grant is at its rank or higher (`ApiDataRecommendations::rank_fulfils`, else 422 on rank), it is
+     *      still live (else 409), and, for a ladder award or a title, the recipient does not already hold it at this rank (any date, not
      *      revoked; else 409 with the field code `already_awarded`; a repeatable award is granted again). Without a recommendation, the same-date duplicate is advisory only
      *      (`DuplicateDate`), as on the website.
      *   3. the note gate (RecommendationVisibility::publishable_text_for_rec).
@@ -91,12 +109,14 @@ class ApiDataAwards extends Ork3
      *      response row is read inside the transaction too, so nothing after the commit can fail the request (a retry
      *      must never re-grant). If the transaction was lost (a deadlock rolls it back), the result is `Busy` and
      *      nothing is reported as granted.
-     *   5. after the commit, still under the lock: Player::ResolveRecommendationCluster for the recommendation's
-     *      (recipient, kingdom award, rank). It writes MyISAM rows, so it runs only once the grant is durable.
+     *   5. after the commit, still under the lock: ApiDataRecommendations::close_granted_cluster for the recommendation's
+     *      (recipient, kingdom award, rank), the one close path of W-03, cluster resolution and court finalize (wave 3C review
+     *      I-3): the named recommendation, and the others the actor may see that were made on or before the grant's date. It
+     *      writes MyISAM rows, so it runs only once the grant is durable.
      *
      * Step 4's court reconcile and step 5 never undo the grant; their failures are reported (`CourtWarning`,
-     * `ClusterWarning`, the latter also when live recommendations of the cluster remain, e.g. ones the actor may not
-     * see). Any refusal before the commit writes nothing.
+     * `ClusterWarning`, the latter also when visible recommendations of the cluster made after the grant's date remain open;
+     * one the actor may not see is never counted). Any refusal before the commit writes nothing.
      *
      * @param array{recipient_id:int,kingdom_award_id:int,rank:int,date:string,given_by_id:int,note:string,park_id:int,
      *              kingdom_id:int,event_id:int,recommendation_id:int,court_action:string} $grant validated input
@@ -120,6 +140,9 @@ class ApiDataAwards extends Ork3
 
         if (Legend::blocksEdit($actor_id, $recipient)) {
             return ['Status' => 5, 'Error' => 'No authorization', 'Detail' => Legend::REFUSED];
+        }
+        if ($date > $this->db_today()) {
+            return self::future_date();
         }
         $award = $this->kingdom_award_for($recipient, $kaId);
         if ($award === null) {
@@ -177,8 +200,11 @@ class ApiDataAwards extends Ork3
         $duplicate = null;
         if ($recId > 0) {
             $rec = $this->recommendation($recId);
+            // The private-kingdom gate GET /recommendations/{id} applies comes first, so its refusal reads as an unknown id
+            // (wave 3C review I-2, Minor 3).
             $visible = $rec !== null && (int)$rec['mundane_id'] === $recipient
-                && Ork3::$Lib->recommendationvisibility->canSeeRecId($actor_id, $recId);
+                && Ork3::$Lib->recommendationvisibility->canSeeRecId($actor_id, $recId)
+                && (new ApiDataRecommendations())->private_gate_allows($actor_id, $recipient);
             if (!$visible) {
                 return self::invalid('recommendation_id', 'No such recommendation for this player.');
             }
@@ -187,6 +213,9 @@ class ApiDataAwards extends Ork3
             }
             if ((int)$rec['kingdomaward_id'] !== $kaId) {
                 return self::invalid('kingdom_award_id', 'The award must be the one the recommendation is for.');
+            }
+            if (!ApiDataRecommendations::rank_fulfils($rank, (int)$rec['rec_rank'])) {
+                return self::invalid('rank', 'A grant from a recommendation is at the recommended rank or higher.');
             }
             if ((int)$rec['deleted_by'] > 0) {
                 return ['Status' => 3, 'Error' => 'Conflict', 'Detail' => 'That recommendation has already been granted or dismissed.'];
@@ -272,12 +301,16 @@ class ApiDataAwards extends Ork3
             $recKa = (int)$rec['kingdomaward_id'];
             $recRank = (int)$rec['rec_rank'];
             try {
-                $res = $player->ResolveRecommendationCluster(['MundaneId' => $mundane, 'KingdomAwardId' => $recKa, 'Rank' => $recRank, 'Token' => $token]);
-                $clusterResolved = (int)($res['Resolved'] ?? 0);
-                $left = $this->live_cluster_count($mundane, $recKa, $recRank);
+                // THE close path (wave 3C review I-3), shared with cluster resolution and court finalize: the named
+                // recommendation, and the visible ones made on or before the grant's date; private-kingdom gated. The honour
+                // locks for the recommendation's rank are held here (grant_with_reconciliation took them), as it requires.
+                $res = (new ApiDataRecommendations())->close_granted_cluster($actor_id, $token, $mundane, $recKa, $recRank, $date, $recId);
+                $clusterResolved = (int)$res['Resolved'];
+                $left = (int)$res['Remaining'];
                 if ($left > 0) {
                     $clusterWarning = $left . ' recommendation' . ($left === 1 ? '' : 's') . ' for this award and rank '
-                        . ($left === 1 ? 'is' : 'are') . ' still open: you may not resolve ' . ($left === 1 ? 'it' : 'them') . '.';
+                        . ($left === 1 ? 'is' : 'are') . ' still open: made after this grant\'s date, ' . ($left === 1 ? 'it is' : 'they are')
+                        . ' not closed by it.';
                 }
             } catch (\Throwable $e) {
                 error_log('ApiDataAwards::grant_with_reconciliation cluster resolve failed (award ' . $newId . ', rec ' . $recId . '): ' . $e->getMessage());
@@ -322,6 +355,9 @@ class ApiDataAwards extends Ork3
         $cur = $this->award_raw($awards_id);
         if ($cur === null) {
             return ['Status' => -1, 'Error' => 'Not found', 'Detail' => null];
+        }
+        if (array_key_exists('date', $changes) && (string)$changes['date'] > $this->db_today()) {
+            return self::future_date();
         }
         $givenBy = array_key_exists('given_by_id', $changes) ? (int)$changes['given_by_id'] : (int)$cur['given_by_id'];
         if (array_key_exists('given_by_id', $changes) && !$this->player_exists($givenBy)) {
@@ -646,21 +682,6 @@ class ApiDataAwards extends Ork3
         return ['Status' => 1, 'Error' => 'Busy', 'Detail' => null, 'Busy' => true];
     }
 
-    /** Live recommendations left in a (recipient, kingdom award, rank) cluster (Player::LiveRecommendationClause). */
-    private function live_cluster_count(int $player_id, int $ka_id, int $rank): int
-    {
-        $this->db->Clear();
-        $this->db->pid = $player_id;
-        $this->db->ka = $ka_id;
-        $this->db->rnk = $rank;
-        $rs = $this->db->DataSet(
-            'SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'recommendations recs WHERE recs.mundane_id = :pid AND recs.kingdomaward_id = :ka'
-            . ' AND COALESCE(recs.rank, 0) = :rnk AND (recs.deleted_by IS NULL OR recs.deleted_by = 0)'
-        );
-        $this->assertOk($rs, 'live_cluster_count');
-        return $rs && $rs->Next() ? (int)$rs->n : 0;
-    }
-
     private function player_exists(int $player_id): bool
     {
         return $player_id > 0 && $this->one('SELECT mundane_id AS id FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = :id', $player_id) > 0;
@@ -693,6 +714,12 @@ class ApiDataAwards extends Ork3
         $rs = $this->db->DataSet($sql);
         $this->assertOk($rs, 'one');
         return $rs && $rs->Next() ? (int)$rs->id : 0;
+    }
+
+    /** 422 on `date`: an award is never dated after today (db_today). */
+    private static function future_date(): array
+    {
+        return self::invalid('date', 'An award cannot be dated after today.');
     }
 
     private static function invalid(string $field, string $message): array

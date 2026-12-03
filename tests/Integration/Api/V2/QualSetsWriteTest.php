@@ -75,7 +75,10 @@ final class QualSetsWriteTest extends ApiTestCase
         $this->assertSame(201, $r->status, (string) $r->body);
         $this->assertMatchesSchema($r, 'QualSet');
         $d = $this->json($r)['data'];
-        $this->assertSame("/api/v2/qual-sets/{$d['qual_set_id']}", $this->header($r, 'Location'));
+        // CL-P3C: the Location is the version list (a single version has no GET), and it lists the new draft.
+        $this->assertSame("/api/v2/kingdoms/{$w->k}/qual-tests/reeve/sets", $this->header($r, 'Location'));
+        $listed = $this->json($this->send('GET', "/v2/kingdoms/{$w->k}/qual-tests/reeve/sets", $w->mgr))['data'] ?? [];
+        $this->assertContains($d['qual_set_id'], array_column($listed, 'qual_set_id'));
         $this->assertSame("{$w->tag} Next", $d['name']);
         $this->assertSame('RoP 9', $d['rules_version']);
         $this->assertSame('draft', $d['status']);
@@ -244,6 +247,27 @@ final class QualSetsWriteTest extends ApiTestCase
         $this->assertNotNull($w->questionRow($w->q2), 'taking a question out does not delete it');
         $this->assertProblem($this->send('DELETE', $path, $w->mgr), 404, 'not_found');
         $this->assertSame('active', $w->questionRow($w->q2)['status']);
+    }
+
+    /** CL-P3C item 6: taking a question out of the live version may not leave it with fewer active questions than the test draws. */
+    public function testTheLiveVersionKeepsEnoughQuestionsForItsDraw(): void
+    {
+        $w = $this->w;
+        // Live: q1 and q2, the test draws 2.
+        $r = $this->send('DELETE', "/v2/qual-sets/{$w->live}/questions/{$w->q1}", $w->mgr);
+        $this->assertProblem($r, 409, 'conflict');
+        $this->assertStringNotContainsString('KEY', (string) $r->body);
+        $this->assertSame([$w->q1, $w->q2], $w->members($w->live));
+        // An archived member does not count toward the draw: taking it out is fine.
+        $gone = $w->question($w->k, 'reeve', "ARCH {$w->tag}", 'single', 'archived', ["AKEY {$w->tag}" => true, "AWRONG {$w->tag}" => false]);
+        $w->fx->insert('qual_set_question', ['qual_question_set_id' => $w->live, 'qual_question_id' => $gone]);
+        $this->assertSame(204, $this->send('DELETE', "/v2/qual-sets/{$w->live}/questions/$gone", $w->mgr)->status);
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'qual_config SET question_count = 1 WHERE kingdom_id = ? AND test_type = ?')->execute([$w->k, 'reeve']);
+        $this->assertSame(204, $this->send('DELETE', "/v2/qual-sets/{$w->live}/questions/{$w->q1}", $w->mgr)->status);
+        $this->assertProblem($this->send('DELETE', "/v2/qual-sets/{$w->live}/questions/{$w->q2}", $w->mgr), 409, 'conflict');
+        $this->assertSame([$w->q2], $w->members($w->live));
+        // A draft is not live: its members come and go freely.
+        $this->assertSame(204, $this->send('DELETE', "/v2/qual-sets/{$w->draft}/questions/{$w->q1}", $w->mgr)->status);
     }
 
     public function testMembershipStaysInsideTheVersionsKingdomAndTest(): void

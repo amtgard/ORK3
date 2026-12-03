@@ -216,11 +216,83 @@ class ApiDataRecommendations extends Ork3
      * recommendation answers success ("Already Active"). Domain map: 0 -> 0; 4 -> -1; 5 -> 5, except on a dismissed
      * recommendation, where it is -1: dismissed recommendations are listed to officers only, so a refused caller must
      * not tell a dismissed one from a missing one.
+     *
+     * Only a dismissal is restored (CL-P3C, W-15 M-3): a recommendation closed as granted is 3 (409) to an officer who could
+     * otherwise restore it (-1 to anyone else, as above), so it can never go onto a court line or be granted a second time.
+     * See `closed_as_granted` for what counts.
      */
-    public function restore_rec(string $token, int $rec_id, bool $dismissed): array
+    public function restore_rec(int $actor_id, string $token, int $rec_id, bool $dismissed): array
     {
+        if ($dismissed && $this->closed_as_granted($rec_id)) {
+            $row = $this->rec_row($rec_id);
+            if ($row === null || !Ork3::$Lib->authorization->HasAuthority($actor_id, AUTH_PARK, $row['park_id'], AUTH_CREATE)) {
+                return ['Status' => -1];
+            }
+            return ['Status' => 3, 'Detail' => 'This recommendation was closed as granted; only a dismissed recommendation can be restored.'];
+        }
         $r = $this->player()->RestoreAwardRecommendation(['Token' => $token, 'RecommendationsId' => $rec_id]);
         return self::plain($r, $dismissed ? [4 => -1, 5 => -1] : [4 => -1]);
+    }
+
+    /**
+     * Whether a closed recommendation was closed as granted. The domain keeps no flag on the row: a granted close is a soft
+     * delete like a dismissal, told apart only by its `danger_audit` row (`Player::DeleteAwardRecommendation` with `Granted`
+     * set, which every API and website grant path, cluster resolution and court finalize send; or
+     * `Player::resolve_court_line_recommendation` / the older `close_recommendation_as_granted`, a court commit). So:
+     *   1. the newest of those audit rows for this recommendation records a granted close; or
+     *   2. the recipient holds an unrevoked grant of the same kingdom award at its rank or higher (`rank_fulfils`) dated on or after
+     *      the day it was recommended: the honour was given since, so the recommendation is fulfilled whatever its close says. This covers
+     *      closes written before the `Granted` flag existed (October 2026) and is the same "fulfils" rule as cluster resolution.
+     */
+    private function closed_as_granted(int $rec_id): bool
+    {
+        $this->db->Clear();
+        $this->db->rid = $rec_id;
+        $rs = $this->db->DataSet(
+            'SELECT r.mundane_id, r.kingdomaward_id, COALESCE(r.rank, 0) AS rk, r.date_recommended FROM ' . DB_PREFIX . 'recommendations r'
+            . ' WHERE r.recommendations_id = :rid'
+        );
+        $this->check($rs, 'closed_as_granted');
+        if (!$rs || !$rs->Next()) {
+            return false;
+        }
+        $rec = $rs->CurrentFieldSet();
+        $recipient = (int)$rec['mundane_id'];
+
+        // 1. The newest recorded close of this recommendation (served by idx_entity_id: the recipient's audit rows).
+        $this->db->Clear();
+        $this->db->pid = $recipient;
+        $rs = $this->db->DataSet(
+            'SELECT method_call, parameters FROM ' . DB_PREFIX . 'danger_audit WHERE entity_id = :pid AND entity = \'Player\''
+            . " AND method_call IN ('Player::DeleteAwardRecommendation', 'Player::resolve_court_line_recommendation', 'Player::close_recommendation_as_granted')"
+            . ' ORDER BY danger_audit_id DESC'
+        );
+        $this->check($rs, 'closed_as_granted');
+        while ($rs && $rs->Next()) {
+            $a = $rs->CurrentFieldSet();
+            $p = json_decode((string)$a['parameters'], true);
+            if (!is_array($p) || (int)($p['RecommendationsId'] ?? 0) !== $rec_id) {
+                continue;
+            }
+            if ((string)$a['method_call'] !== 'Player::DeleteAwardRecommendation' || !empty($p['Granted'])) {
+                return true;
+            }
+            break; // the newest close was a plain dismissal
+        }
+
+        // 2. The honour was given on or after the day it was recommended.
+        $since = substr(trim((string)$rec['date_recommended']), 0, 10);
+        $this->db->Clear();
+        $this->db->pid = $recipient;
+        $this->db->ka = (int)$rec['kingdomaward_id'];
+        $this->db->rk = (int)$rec['rk'];
+        $this->db->since = preg_match('/^\d{4}-\d{2}-\d{2}$/', $since) ? $since : '0000-00-00';
+        $rs = $this->db->DataSet(
+            'SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'awards WHERE mundane_id = :pid AND kingdomaward_id = :ka AND COALESCE(rank, 0) >= :rk'
+            . " AND revoked = 0 AND date > '0000-00-00' AND date >= :since"
+        );
+        $this->check($rs, 'closed_as_granted');
+        return $rs && $rs->Next() && (int)$rs->CurrentFieldSet()['n'] > 0;
     }
 
     /**
@@ -394,6 +466,9 @@ class ApiDataRecommendations extends Ork3
                 return ['Status' => 0, 'Resolved' => 0, 'Remaining' => 0];
             }
             $granted = $this->latest_grant_date($player_id, $ka_id, $rank);
+            if ($granted !== null) {
+                $granted = min($granted, $this->today()); // a (legacy) future-dated grant counts as given today (CL-P3C)
+            }
             if ($granted === null || strcmp($granted, (string)reset($live)) < 0) {
                 return ['Status' => 3, 'Detail' => 'The player holds no grant of this award and rank given on or after its open recommendations; grant it first.'];
             }
@@ -408,7 +483,7 @@ class ApiDataRecommendations extends Ork3
      * THE close path for a granted honour's recommendations, shared by `resolve_cluster` and court finalize
      * (`ApiDataCourts::finalize_court`, W-17 follow-up): closes, as granted, each live recommendation of the (recipient, kingdom
      * award, rank) cluster that $actor_id may see (Monarchy Only) and that was made on or before $granted (the grant's date,
-     * Y-m-d), through DeleteAwardRecommendation with the caller's token and `Granted` = 1 set here. Each one's liveness is
+     * Y-m-d, capped at today on the database clock), through DeleteAwardRecommendation with the caller's token and `Granted` = 1 set here. Each one's liveness is
      * re-read just before it is closed and a recommendation closed meanwhile is skipped (review N-3: no second "granted"
      * notice). When the recipient's kingdom keeps recommendations private, only its kingdom create officers may close them
      * (the read gate's private-kingdom step, P2-13): anyone else closes nothing (`Gated`), and is told nothing.
@@ -416,17 +491,21 @@ class ApiDataRecommendations extends Ork3
      * The CALLER MUST HOLD the honour's grant lock (ApiDataAwards::grant_lock_name); this method never takes it, because
      * GET_LOCK is re-entrant per connection and one release would leave a second acquisition held.
      *
+     * $named_rec (W-03, wave 3C review I-3): the recommendation a grant names is closed whatever its date: it is the one granted.
+     *
      * @return array{Resolved:int,Remaining:int,Gated:bool} Remaining: live members the caller may see still open afterwards
      */
-    public function close_granted_cluster(int $actor_id, string $token, int $player_id, int $ka_id, int $rank, string $granted): array
+    public function close_granted_cluster(int $actor_id, string $token, int $player_id, int $ka_id, int $rank, string $granted, int $named_rec = 0): array
     {
-        if (!$this->may_close_private($actor_id, $player_id)) {
+        if (!$this->private_gate_allows($actor_id, $player_id)) {
             return ['Resolved' => 0, 'Remaining' => 0, 'Gated' => true];
         }
+        // The grant counts as given no later than today (CL-P3C): a future date never closes a recommendation made after today.
+        $granted = min(substr($granted, 0, 10), $this->today());
         $vis = Ork3::$Lib->recommendationvisibility;
         $resolved = 0;
         foreach ($this->live_cluster($actor_id, $player_id, $ka_id, $rank) as $id => $date) {
-            if (strcmp($date, $granted) > 0) {
+            if ($id !== $named_rec && strcmp($date, $granted) > 0) {
                 continue;
             }
             $now = $vis->loadRec($id);
@@ -442,11 +521,22 @@ class ApiDataRecommendations extends Ork3
     }
 
     /**
-     * The private-kingdom step of the read gate (RecommendationMapping::recsPublic, P2-13) for closing a recipient's
-     * recommendations: true when the recipient's kingdom keeps them public (`AwardRecsPublic`, default public), or $actor_id has
-     * kingdom create authority there.
+     * THE rank rule (wave 3C review I-1), one rule for a court line drawn from a recommendation (add and stage), a W-03 grant
+     * from one, and what fulfils one (restore, `closed_as_granted`): a grant or line at $rank answers a recommendation at
+     * $rec_rank when it is that rank or higher. Unranked awards are rank 0 on both sides, so they always match.
      */
-    private function may_close_private(int $actor_id, int $player_id): bool
+    public static function rank_fulfils(int $rank, int $rec_rank): bool
+    {
+        return $rank >= $rec_rank;
+    }
+
+    /**
+     * The private-kingdom step of the read gate (RecommendationMapping::recsPublic, P2-13) for any route that reads or closes
+     * a recipient's recommendations outside `/recommendations/{id}`: true when the recipient's kingdom keeps them public
+     * (`AwardRecsPublic`, default public), or $actor_id has kingdom create authority there; false for an unknown or suspended
+     * recipient. Shared by the cluster close, court lines (`ApiDataCourts::add_line`) and W-03 grants (wave 3C review I-2).
+     */
+    public function private_gate_allows(int $actor_id, int $player_id): bool
     {
         $who = $this->recipient($player_id);
         if ($who === null) {
@@ -468,6 +558,12 @@ class ApiDataRecommendations extends Ork3
     }
 
     // ---- private -----------------------------------------------------------------------------------------------
+
+    /** Today on the database clock (UTC), the one clock for award dates (ApiDataAwards::db_today). */
+    private function today(): string
+    {
+        return (new ApiDataAwards())->db_today();
+    }
 
     /** The domain object (a seam: a test overrides it to make a domain call fail). */
     protected function player(): Player

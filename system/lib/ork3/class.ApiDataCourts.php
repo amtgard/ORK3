@@ -88,7 +88,8 @@ class ApiDataCourts extends Ork3
 
     /**
      * `getCourtAwards` joins recommendations with no deleted filter, so a line whose recommendation was soft-deleted would show its
-     * reason and recommender. The API read-back blanks both (and the Monarchy Only flag) for such a line, like a hidden one.
+     * reason and recommender. The API read-back blanks both (and the Monarchy Only flag) for such a line, like a hidden one, and the
+     * line's citation when it is that reason word for word and the line is not given.
      *
      * @param list<array<string,mixed>> $lines
      * @return list<array<string,mixed>>
@@ -107,6 +108,12 @@ class ApiDataCourts extends Ork3
                 $dead[$rid] = $rec !== null && $rec['Deleted'];
             }
             if ($dead[$rid]) {
+                // A citation copied word for word from that reason goes too while the line is not given (CL-P3C item 1); a given
+                // line's citation is what was read aloud and stays. (A Monarchy Only reason is already withheld by the domain.)
+                $reason = trim((string)($row['RecReason'] ?? ''));
+                if ($reason !== '' && (string)($row['Status'] ?? '') !== 'given' && trim((string)($row['PublicComment'] ?? '')) === $reason) {
+                    $lines[$i]['PublicComment'] = '';
+                }
                 $lines[$i]['RecReason'] = '';
                 $lines[$i]['RecByPersona'] = null;
                 $lines[$i]['RecMonarchyOnly'] = false;
@@ -384,7 +391,8 @@ class ApiDataCourts extends Ork3
      * Adds a line (`Court::addAward`). $f: `recipient_id`, `kingdom_award_id`, `rank`, `recommendation_id` (0 for a walk-on),
      * `pass_to_local`, `notes`, `public_comment`. The checks the website leaves to the domain's bare `false` are made here so each
      * has its own answer: an unknown recipient, an award of another kingdom than the court's, a recommendation that is not about the
-     * recipient or that the actor may not see (one message for both, so a hidden recommendation never shows), and a citation that is
+     * recipient or that the actor may not see, one the recipient's private kingdom keeps from the actor, or one for another award or a
+     * higher rank than the line (one message for all, `rec_fits_line`, so a hidden recommendation never shows), and a citation that is
      * the text of a hidden recommendation (P3-39, the controller's rule) are all Status 4. A complete court is Status 3.
      *
      * On success `Detail` is the line id and `AlreadyOnCourt` is true when the recommendation (or its honour: the same recipient,
@@ -414,8 +422,7 @@ class ApiDataCourts extends Ork3
             return self::fail(4, 'That award does not belong to this court\'s kingdom, so it cannot be added to this court.');
         }
         $domain = new Court();
-        $recRow = $rec > 0 ? Ork3::$Lib->recommendationvisibility->loadRec($rec) : null;
-        if ($rec > 0 && ($recRow === null || $recRow['Deleted'] || !$domain->canUseRecForLine($rec, $recipient, $actor_id))) {
+        if ($rec > 0 && !$this->rec_fits_line($actor_id, $rec, $recipient, $award, (int)$f['rank'], $domain)) {
             return self::fail(4, 'That recommendation cannot be added to this court.');
         }
         if ($rec > 0 && $comment !== '' && $domain->publishableCitationForRec($comment, $rec) === '') {
@@ -438,6 +445,26 @@ class ApiDataCourts extends Ork3
             return self::fail(4, 'The line could not be added to this court.');
         }
         return ['Status' => 0, 'Error' => '', 'Detail' => (int)$line['CourtAwardId'], 'AlreadyOnCourt' => (bool)($line['AlreadyOnCourt'] ?? false)];
+    }
+
+    /**
+     * Whether a recommendation may back a new line (one neutral refusal for every reason, so none is an oracle): it exists, is
+     * live and about the recipient, the actor may use it (`Court::canUseRecForLine`: Monarchy Only), the recipient's kingdom does
+     * not keep it private from the actor (`ApiDataRecommendations::private_gate_allows`, the gate GET /recommendations/{id}
+     * applies; wave 3C review I-2), and the line is for its kingdom award at its rank or higher (`rank_fulfils`, I-1): committing
+     * the line closes it as granted, so a line for another award or a lower rank would close it falsely.
+     */
+    private function rec_fits_line(int $actor_id, int $rec_id, int $recipient, int $kingdom_award_id, int $rank, Court $domain): bool
+    {
+        $vis = Ork3::$Lib->recommendationvisibility->loadRec($rec_id);
+        if ($vis === null || $vis['Deleted'] || !$domain->canUseRecForLine($rec_id, $recipient, $actor_id)) {
+            return false;
+        }
+        $recs = new ApiDataRecommendations();
+        $row = $recs->rec_row($rec_id);
+        return $row !== null && $row['recipient_id'] === $recipient && $row['kingdom_award_id'] === $kingdom_award_id
+            && ApiDataRecommendations::rank_fulfils($rank, $row['rank'])
+            && $recs->private_gate_allows($actor_id, $recipient);
     }
 
     /**
@@ -988,6 +1015,13 @@ class ApiDataCourts extends Ork3
             }
         }
         $rank = $f['rank'] === null ? $line['rank'] : (int)$f['rank'];
+        // The one rank rule (wave 3C review I-1): a line drawn from a recommendation is given at its rank or higher, since
+        // committing it closes the recommendation as granted. Not for a recipient the recommendation is hidden from (M-3).
+        $recRank = $line['recommendations_id'] > 0 && !$this->rec_hidden_from($line, $actor_id)
+            ? $this->rec_rank($line['recommendations_id'], $line['mundane_id']) : null;
+        if ($recRank !== null && !ApiDataRecommendations::rank_fulfils($rank, $recRank)) {
+            return self::fail(4, 'A line drawn from a recommendation is given at the recommended rank or higher.');
+        }
         if (!$domain->stageAward($line_id, $giver, $comment, $rank, $expected_rv)) {
             return $this->write_refused($court_id, $line_id, $expected_rv, 'The line could not be staged.');
         }
@@ -1320,7 +1354,8 @@ class ApiDataCourts extends Ork3
             return self::fail(3, 'The court must be published before it is finalized.');
         }
         $date = trim((string)$court['court_date']);
-        if ($date !== '' && self::valid_date($date) && $date > date('Y-m-d')) {
+        // Today on the database clock, the one clock for award dates (ApiDataAwards::db_today, CL-P3C).
+        if ($date !== '' && self::valid_date($date) && $date > (new ApiDataAwards())->db_today()) {
             return self::fail(3, 'This court is dated after today. Finalize it on or after its date, so no award carries a future date.');
         }
         $domain = $this->court_domain();

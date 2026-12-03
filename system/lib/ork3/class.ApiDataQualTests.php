@@ -305,11 +305,13 @@ class ApiDataQualTests extends Ork3
         if (count($found) !== count($ids)) {
             return self::invalid('body.qual_question_ids', 'Every question must belong to this kingdom\'s question bank for this test.');
         }
-        $done = (new QualTest())->setQuestionStatusBatch($kingdom_id, $ids, $status);
-        if ($done === false) {
-            return self::invalid('body.qual_question_ids', 'Every question must belong to this kingdom\'s question bank for this test.');
-        }
-        return self::ok($ids);
+        return $this->keeping_live_draw($kingdom_id, $type, $status === 'archived' ? $ids : [], function () use ($kingdom_id, $ids, $status): array {
+            $done = (new QualTest())->setQuestionStatusBatch($kingdom_id, $ids, $status);
+            if ($done === false) {
+                return self::invalid('body.qual_question_ids', 'Every question must belong to this kingdom\'s question bank for this test.');
+            }
+            return self::ok($ids);
+        });
     }
 
     /**
@@ -648,8 +650,64 @@ class ApiDataQualTests extends Ork3
         if (!in_array($question_id, $this->set_member_ids($set_id), true)) {
             return self::fail(-1, 'Question not found');
         }
-        (new QualTest())->removeQuestionFromSet($set_id, $question_id);
-        return self::ok(null);
+        $set = (new QualTest())->getSetById($set_id);
+        if ($set === null) {
+            return self::fail(-1, 'Version not found');
+        }
+        $live = $set['Status'] === 'published';
+        return $this->keeping_live_draw((int)$set['KingdomId'], (string)$set['TestType'], $live ? [$question_id] : [], function () use ($set_id, $question_id): array {
+            (new QualTest())->removeQuestionFromSet($set_id, $question_id);
+            return self::ok(null);
+        });
+    }
+
+    /**
+     * Runs $write unless it would leave the live (published) version of the kingdom's test with fewer active questions than the test
+     * draws (`QualTest::getConfig` QuestionCount, what `start_attempt` draws): 3 (409) then, and nothing is written (CL-P3C). The
+     * website allows it, and players then get no test at all. $leaving: the question ids the write takes out of the draw (archived, or
+     * removed from the live version); a write that takes none out runs unchecked, so bringing questions back is never refused even
+     * when the live test is already short. The check and the write run under one named lock per kingdom and test, so two managers
+     * archiving at once cannot each pass the check on the same count; its counts are read under the lock.
+     *
+     * @param list<int> $leaving
+     * @param callable(): array $write
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    private function keeping_live_draw(int $kingdom_id, string $type, array $leaving, callable $write): array
+    {
+        if ($leaving === []) {
+            return $write();
+        }
+        $locks = new ApiNamedLock();
+        $lock = ApiNamedLock::lock_name('qual-live:' . $kingdom_id . ':' . $type);
+        if (!$locks->acquire_lock($lock, 5)) {
+            return self::fail(3, 'Another change to this test is in progress. Try again.');
+        }
+        try {
+            $live = array_map(
+                static fn (array $r): int => (int)$r['qual_question_id'],
+                $this->fetch_rows(
+                    'SELECT sq.qual_question_id FROM ' . DB_PREFIX . 'qual_question_set s'
+                    . ' JOIN ' . DB_PREFIX . 'qual_set_question sq ON sq.qual_question_set_id = s.qual_question_set_id'
+                    . ' JOIN ' . DB_PREFIX . 'qual_question q ON q.qual_question_id = sq.qual_question_id'
+                    . " WHERE s.kingdom_id = :k AND s.test_type = :t AND s.status = 'published' AND q.status = 'active'",
+                    ['k' => $kingdom_id, 't' => $type],
+                    'live_draw'
+                )
+            );
+            $taken = count(array_intersect($live, $leaving));
+            if ($taken > 0) {
+                $need = (int)((new QualTest())->getConfig($kingdom_id, $type)['QuestionCount'] ?? 0);
+                $left = count($live) - $taken;
+                if ($left < $need) {
+                    return self::fail(3, 'The live test draws ' . $need . ' question' . ($need === 1 ? '' : 's') . ' and this would leave it '
+                        . $left . ' active. Add questions to the live version, or lower the number drawn, first.');
+                }
+            }
+            return $write();
+        } finally {
+            $locks->release_all([$lock]);
+        }
     }
 
     /**

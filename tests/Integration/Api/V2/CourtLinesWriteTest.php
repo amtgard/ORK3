@@ -591,6 +591,79 @@ final class CourtLinesWriteTest extends ApiTestCase
         $this->assertStringNotContainsString("GONE{$w->tag}", (string) $r->body);
     }
 
+    /** CL-P3C item 1: the Phase 2 reads withhold a later-deleted recommendation exactly as the write read-back does. */
+    public function testThePhaseTwoCourtReadsWithholdARecommendationDeletedAfterItsLineWasAdded(): void
+    {
+        $w = $this->w;
+        // Its citation was copied word for word from the recommendation's reason: withheld too while the line is not given.
+        $line = $w->makeLine($w->court, $w->ka, 40, ['recommendations_id' => $w->deletedRec, 'row_version' => 1, 'public_comment' => "GONE{$w->tag}"]);
+        $read = ['key' => ['key_type' => 'secret', 'scopes' => ['courts:read']], 'actor' => $w->officer];
+
+        $r = $this->call('GET', "/v2/courts/{$w->court}", $read);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $mine = array_values(array_filter($this->json($r)['data']['lines'], fn (array $l): bool => $l['line_id'] === $line));
+        $this->assertCount(1, $mine);
+        $this->assertNull($mine[0]['rec_reason']);
+        $this->assertNull($mine[0]['rec_by_persona']);
+        $this->assertFalse($mine[0]['rec_monarchy_only']);
+        $this->assertNull($mine[0]['public_comment']);
+        $this->assertStringNotContainsString("GONE{$w->tag}", (string) $r->body);
+
+        $r = $this->call('GET', "/v2/courts/{$w->court}/lines", $read);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $mine = array_values(array_filter($this->json($r)['data'], fn (array $l): bool => $l['line_id'] === $line));
+        $this->assertCount(1, $mine);
+        $this->assertNull($mine[0]['rec_reason']);
+        $this->assertNull($mine[0]['rec_by_persona']);
+        $this->assertFalse($mine[0]['rec_monarchy_only']);
+        $this->assertNull($mine[0]['public_comment']);
+        $this->assertStringNotContainsString("GONE{$w->tag}", (string) $r->body);
+    }
+
+    /** CL-P3C item 1: a given line is the record of what was read aloud; its citation stays. */
+    public function testAGivenLineKeepsACitationThatCopiedADeletedRecommendation(): void
+    {
+        $w = $this->w;
+        $line = $w->makeLine($w->court, $w->ka, 45, ['recommendations_id' => $w->deletedRec, 'row_version' => 1, 'status' => 'given', 'public_comment' => "GONE{$w->tag}"]);
+        $r = $this->call('GET', "/v2/courts/{$w->court}/lines", ['key' => ['key_type' => 'secret', 'scopes' => ['courts:read']], 'actor' => $w->officer]);
+        $mine = array_values(array_filter($this->json($r)['data'], fn (array $l): bool => $l['line_id'] === $line));
+        $this->assertSame("GONE{$w->tag}", $mine[0]['public_comment']);
+        $this->assertNull($mine[0]['rec_reason']);
+    }
+
+    /** Wave 3C review I-1: a line drawn from a recommendation is for its award, at its rank or higher (the one rank rule). */
+    public function testALineMustBeForItsRecommendationsAwardAtItsRankOrHigher(): void
+    {
+        $w = $this->w;
+        $otherKa = $w->fx->insert('kingdomaward', ['kingdom_id' => $w->kingdom, 'award_id' => (int) $this->pdo->query('SELECT award_id FROM ' . DB_PREFIX . 'kingdomaward WHERE kingdomaward_id = ' . $w->ka)->fetchColumn(), 'name' => "{$w->tag} Other"]);
+        $rec = $w->fx->insert('recommendations', ['mundane_id' => $w->recipient, 'kingdomaward_id' => $w->ka, 'rank' => 5, 'reason' => "RANKED{$w->tag}", 'monarchy_only' => 0, 'recommended_by_id' => $w->maker, 'mask_giver' => 0]);
+        $before = $w->snapshot();
+        foreach ([['kingdom_award_id' => $otherKa, 'rank' => 5], ['kingdom_award_id' => $w->ka, 'rank' => 4]] as $over) {
+            $r = $this->send('POST', "/v2/courts/{$w->court}/lines", $w->officer, $this->lineBody($over + ['recommendation_id' => $rec]));
+            $this->assertProblem($r, 422, 'validation_failed');
+            $this->assertStringNotContainsString("RANKED{$w->tag}", (string) $r->body);
+        }
+        $this->assertSame($before, $w->snapshot());
+        $this->assertSame(201, $this->send('POST', "/v2/courts/{$w->court}/lines", $w->officer, $this->lineBody(['recommendation_id' => $rec, 'rank' => 6]))->status);
+    }
+
+    /** Wave 3C review I-2: a court line is no way round the private-kingdom gate GET /recommendations/{id} applies. */
+    public function testAPrivateKingdomsRecommendationNeedsItsKingdomAuthorityOnACourtLine(): void
+    {
+        $w = $this->w;
+        $w->fx->insert('configuration', ['type' => 'Kingdom', 'id' => $w->kingdom, 'key' => 'AwardRecsPublic', 'value' => json_encode('0'), 'var_type' => 'fixed', 'user_setting' => 1, 'allowed_values' => 'null']);
+        $before = $w->snapshot();
+        // The park officer manages the park court but has no kingdom create: the recommendation is unknown to them.
+        $r = $this->send('POST', "/v2/courts/{$w->parkCourt}/lines", $w->parkOfficer, $this->lineBody(['recommendation_id' => $w->rec]));
+        $this->assertProblem($r, 422, 'validation_failed');
+        $this->assertStringNotContainsString('Served well', (string) $r->body);
+        $this->assertStringNotContainsString("{$w->tag} Maker", (string) $r->body);
+        $this->assertSame($before, $w->snapshot());
+        // The kingdom's create officer may.
+        $w->fx->insert('authorization', ['mundane_id' => $w->officer, 'kingdom_id' => $w->kingdom, 'park_id' => 0, 'event_id' => 0, 'unit_id' => 0, 'role' => 'create']);
+        $this->assertSame(201, $this->send('POST', "/v2/courts/{$w->parkCourt}/lines", $w->officer, $this->lineBody(['recommendation_id' => $w->rec]))->status);
+    }
+
     public function testAnotherActorReadingBackALineWithAHiddenRecommendationGetsNoReasonOrRecommender(): void
     {
         $w = $this->w;

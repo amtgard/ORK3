@@ -13,6 +13,12 @@ use Ork\Api\Kernel\Response;
  * 3.10 layer 2: one ork_api_usage upsert per call (UTC day, like the rate limiter), in a `finally`, so a
  * 401 from KeyAuth, a 429 and the 500 ErrorBoundary renders are all counted. A 429 is counted in
  * limited_429 only (never also in errors_4xx): error-rate maths adds the columns. Never throws.
+ *
+ * A route flagged `x-ork-audit: respondent` (survey answering) is counted in the no-key bucket, api_key_id 0, with no client
+ * label (CL-P3C, W-19 follow-up): a personal key's rows are per key and UTC day, and a small app's own `X-Ork-Client` label
+ * names it as well as its key does, so either would date its user's anonymous answer to the day. The call is still counted
+ * once, so endpoint and day totals are unchanged; it no longer counts toward that key's daily quota (`ApiUsage::calls_today`),
+ * which the minute limits still cover.
  */
 final class UsageRecorder implements Middleware
 {
@@ -50,10 +56,11 @@ final class UsageRecorder implements Middleware
         try {
             $this->usage ??= new \ApiUsage();
             $endpoint = is_array($request->route) && isset($request->route['id']) ? (string) $request->route['id'] : 'unmatched';
+            $respondent = is_array($request->route) && ($request->route['audit'] ?? null) === 'respondent';
             $this->usage->record_call(
                 self::API_VERSION,
-                $request->principal !== null ? $request->principal->keyId() : 0,
-                (string) ($request->header('x-ork-client') ?? ''),
+                $request->principal !== null && !$respondent ? $request->principal->keyId() : 0,
+                $respondent ? '' : (string) ($request->header('x-ork-client') ?? ''),
                 $endpoint,
                 $status,
                 $ms

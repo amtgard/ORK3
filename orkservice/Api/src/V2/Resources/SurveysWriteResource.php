@@ -246,7 +246,7 @@ final class SurveysWriteResource
         operationId: 'setSurveyStatus',
         summary: 'Set a survey\'s status',
         description: 'Moves the survey along its lifecycle and returns it: draft to open or archived, open to closed or archived, closed to open or archived, archived to open. '
-            . 'A move the lifecycle does not allow (including to the status it already has, and back to draft) is 409. Opening checks the whole definition first: every answerable survey needs at least '
+            . 'Setting the status it already has changes nothing and returns the survey (200), so a retried request is safe. A move the lifecycle does not allow is 409. Opening checks the whole definition first: every answerable survey needs at least '
             . 'one question that records an answer, each question its prompt, settings and enough options, and each show-if condition a valid earlier source; a survey that fails is 422 with one `errors[]` '
             . 'entry per problem, `survey_questions.<id>` or `survey_pages.<id>`. The first opening locks the structure for good. Opening past a close date that has already passed is 409. '
             . 'Leaving `open` deletes the saved half-finished answers and the respondents\' edit links; archiving archives the survey\'s bonus credit category (credit already given stays). For the survey\'s managers.',
@@ -279,7 +279,8 @@ final class SurveysWriteResource
         summary: 'Delete every response to a survey',
         description: 'Permanently deletes every response to the survey (the builder\'s test responses too) with its answers, completion markers, start markers and saved drafts, resets the response count and returns how many were deleted. '
             . 'It cannot be undone and changes a whole survey\'s results at once, so it needs `?confirm=true` (422 without it); `?dry_run=true` counts what would be deleted and deletes nothing. '
-            . 'Attendance credit already posted stays, so a respondent cannot earn it twice, and the structure stays locked. The response never names a respondent. For the survey\'s managers; the activity log records who cleared the results.',
+            . 'Credit survives the clear: bonus credit already given for a response stays, and so does its ledger entry, so a respondent who answers again cannot earn it twice '
+            . '(the credit panel still counts it as granted, with no response left behind it). The structure stays locked. The response never names a respondent. For the survey\'s managers; the activity log records who cleared the results.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/SurveyId'),

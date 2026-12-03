@@ -101,6 +101,19 @@ final class CourtRunWriteTest extends ApiTestCase
         $this->assertSame([], $this->r->awardsOf($w->recipient));
     }
 
+    /** Wave 3C review I-1: a line drawn from a recommendation is staged at the recommendation's rank or higher. */
+    public function testStageKeepsALineAtItsRecommendationsRankOrHigher(): void
+    {
+        $w = $this->w;
+        $rec = $w->fx->insert('recommendations', ['mundane_id' => $w->recipient, 'kingdomaward_id' => $w->ka, 'rank' => 5, 'reason' => 'Ranked', 'monarchy_only' => 0, 'recommended_by_id' => $w->maker, 'mask_giver' => 0]);
+        $line = $w->makeLine($w->court, $w->ka, 60, ['recommendations_id' => $rec, 'rank' => 5, 'row_version' => 1]);
+        $this->assertProblem($this->stage($w->court, $line, $w->officer, '"rv-1"', ['rank' => 4]), 422, 'validation_failed');
+        $this->assertSame('planned', $w->lineRow($line)['status']);
+        $r = $this->stage($w->court, $line, $w->officer, '"rv-1"', ['rank' => 6]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame(6, $this->json($r)['data']['rank']);
+    }
+
     public function testStageKeepsTheLinesRankAndCitationWhenNoneIsSent(): void
     {
         $w = $this->w;

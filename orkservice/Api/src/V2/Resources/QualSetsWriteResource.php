@@ -26,7 +26,8 @@ use Ork\Api\V2\Support\QualTestMapping;
  *                        rules edition on the live version) -> 422.
  *   discard_draft        QualTest::discardDraft (bool): 0 -> 204; -1 -> 404; 3 (not a draft) -> 409.
  *   add_set_question     QualTest::addQuestionToSet (always true): 0 -> 204; -1 (no such version, or a question of another kingdom or test) -> 404; 3 (retired) -> 409.
- *   remove_set_question  QualTest::removeQuestionFromSet (always true): 0 -> 204; -1 (also a question that is not in the version) -> 404; 3 -> 409.
+ *   remove_set_question  QualTest::removeQuestionFromSet (always true): 0 -> 204; -1 (also a question that is not in the version) -> 404; 3 (retired,
+ *                        or the live version would be left fewer active questions than the test draws, CL-P3C) -> 409.
  *   publish_set          QualTest::publishSet (['ok', 'error']): 0 -> 200 with the published version; -1 -> 404; 3 (not a draft, too few active questions,
  *                        a question without a correct answer) -> 409 with the domain's message; 4 (blank rules edition) -> 422.
  * Domain request keys sent (P3-12): createDraft `kingdom_id`, `test_type` (path), `name`, `rules_version`, `created_by` (the actor); updateSet `set_id`,
@@ -49,7 +50,8 @@ final class QualSetsWriteResource
             . 'questions carry over without being copied; changes to the draft do not touch the live test until you publish it. A test has at most one '
             . 'draft (a second is 409) and a draft needs a live version to follow (a test with none is 409: its first question creates the first version). '
             . 'The name defaults to the next number; the rules edition may be left blank until you publish. An Idempotency-Key is optional: without one, '
-            . 'a retried request fails with 409 once the draft exists. The Location header names the version. ' . self::MANAGE_DOC,
+            . 'a retried request fails with 409 once the draft exists. The Location header names the kingdom\'s version list (`GET …/qual-tests/{type}/sets`, '
+            . 'which lists the new draft by its `qual_set_id`): a single version has no read of its own. ' . self::MANAGE_DOC,
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId'), new OA\Parameter(ref: '#/components/parameters/Type'), new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/QualSetInput')),
@@ -58,7 +60,7 @@ final class QualSetsWriteResource
                 response: 201,
                 description: 'The draft was created.',
                 headers: [
-                    new OA\Header(header: 'Location', description: 'Path of the new version.', schema: new OA\Schema(type: 'string')),
+                    new OA\Header(header: 'Location', description: 'Path of the kingdom\'s version list, which holds the new version.', schema: new OA\Schema(type: 'string')),
                     new OA\Header(header: 'Idempotent-Replayed', description: 'The string `true`, present only when this response replays an earlier request with the same Idempotency-Key.', schema: new OA\Schema(type: 'string', enum: ['true'])),
                 ],
                 content: new OA\JsonContent(ref: '#/components/schemas/QualSetEnvelope')
@@ -83,8 +85,11 @@ final class QualSetsWriteResource
             ['name' => $in['name'] ?? '', 'rules_version' => $in['rules_version'] ?? '']
         ));
         $id = (int) $created->detail();
+        $kingdomId = (int) $request->params['kingdom_id'];
+        $type = (string) $request->params['type'];
 
-        return Result::created($this->readBack($ctx, $id), 'QualSet', "/api/v2/qual-sets/$id");
+        // CL-P3C: /qual-sets/{id} has no GET, so the Location names the version list that lists it.
+        return Result::created($this->readBack($ctx, $id), 'QualSet', "/api/v2/kingdoms/$kingdomId/qual-tests/$type/sets");
     }
 
     #[OA\Patch(
@@ -187,7 +192,7 @@ final class QualSetsWriteResource
         summary: 'Take a question out of a test version',
         description: 'Removes the question from the version. The question is not archived or deleted: it stays in the bank and in every other version, including the live one. '
             . 'A question that is not in the version, or does not belong to its kingdom and test, is 404. A retired version cannot be edited (409). Removing from the live version '
-            . 'changes the live test at once. Only managers of the kingdom that owns the version may call it; anyone else, and an unknown version, gets 404. ' . self::MANAGE_DOC,
+            . 'changes the live test at once, and is 409 when it would leave the live version fewer active questions than the test draws. Only managers of the kingdom that owns the version may call it; anyone else, and an unknown version, gets 404. ' . self::MANAGE_DOC,
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/QualSetId'), new OA\Parameter(ref: '#/components/parameters/QualQuestionId')],
         responses: [

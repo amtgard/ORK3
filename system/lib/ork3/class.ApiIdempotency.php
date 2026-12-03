@@ -135,14 +135,22 @@ class ApiIdempotency extends Ork3
     /**
      * Deletes the records of one operation older than $seconds (W-19 fix round 1, C-1: survey respondent writes keep their
      * records only about ten minutes, so no record dates a player's answering for long). Served by ix_created; the
-     * operation filter runs on the rows the cutoff leaves.
+     * operation filter runs on the rows the cutoff leaves. Called by the kernel on each keyed request of such an operation
+     * and by `bin/api-maintenance.php` (hourly, CL-P3C); returns the number of records removed.
      */
-    public function purge_operation(string $operation, int $seconds): void
+    public function purge_operation(string $operation, int $seconds): int
     {
+        $cutoff = date('Y-m-d H:i:s', time() - max(60, $seconds));
         $this->db->Clear();
         $this->db->operation = $operation;
-        $this->db->cutoff = date('Y-m-d H:i:s', time() - max(60, $seconds));
+        $this->db->cutoff = $cutoff;
+        $count = $this->db->DataSet('SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'api_idempotency WHERE operation = :operation AND created_at < :cutoff');
+        $n = $count && $count->Next() ? (int) $count->n : 0;
+        $this->db->Clear();
+        $this->db->operation = $operation;
+        $this->db->cutoff = $cutoff;
         $this->db->Execute('DELETE FROM ' . DB_PREFIX . 'api_idempotency WHERE operation = :operation AND created_at < :cutoff');
+        return $n;
     }
 
     /** Deletes records older than $hours; returns the number removed. */

@@ -281,8 +281,9 @@ class ApiDataSurveys extends Ork3
     }
 
     /**
-     * Survey::setStatus. A move the transition table refuses is a 3 (409) before any write; an opening the definition
-     * check refuses is a 4 with `Errors` (survey_question_id or `page_<id>` => message).
+     * Survey::setStatus. The status the survey already has is a 0 with nothing written or logged (CL-P3C: a retried PUT is
+     * safe); a move the transition table refuses is a 3 (409) before any write; an opening the definition check refuses is a
+     * 4 with `Errors` (survey_question_id or `page_<id>` => message).
      *
      * @return array<string,mixed>
      */
@@ -291,6 +292,9 @@ class ApiDataSurveys extends Ork3
         $row = $this->survey_row($survey_id);
         if ($row === null) {
             return ['Status' => -1, 'Error' => 'Survey not found.'];
+        }
+        if ((string)($row['status'] ?? '') === $status) {
+            return ['Status' => 0, 'Error' => '', 'Detail' => null];
         }
         $refused = Survey::statusTransitionError($row, $status);
         if ($refused !== null) {

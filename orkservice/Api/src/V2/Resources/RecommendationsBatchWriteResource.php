@@ -158,7 +158,7 @@ final class RecommendationsBatchWriteResource extends RecommendationMapping
         $token = $ctx->token();
         return match ($action) {
             'dismiss' => $data->dismiss_rec($token, $recId),
-            'restore' => $data->restore_rec($token, $recId, $dismissed),
+            'restore' => $data->restore_rec($ctx->actorId(), $token, $recId, $dismissed),
             'snooze' => $parkId > 0 ? $data->snooze_rec($token, $recId, 0, $parkId) : $data->snooze_rec($token, $recId, $kingdomId, 0),
             'unsnooze' => $data->unsnooze_rec($token, $recId),
             'pass_to_local' => $data->set_passed_to_local($token, $recId, true),
