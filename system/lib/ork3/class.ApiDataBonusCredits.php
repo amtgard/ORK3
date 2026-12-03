@@ -558,4 +558,107 @@ class ApiDataBonusCredits extends Ork3
         unset($r['Granters']);
         return $r;
     }
+
+    /** Seconds to wait for the credit lock. A seam: tests shorten it. */
+    protected function lock_wait(): int
+    {
+        return self::LOCK_WAIT;
+    }
+
+    /**
+     * Runs $write under the per-player, per-category named lock, or answers Busy when the lock is not granted in time.
+     * Every API grant and amount change of one category for one player is serialised, so the allowance check inside
+     * BonusCredit (a read, then an insert or update, with no lock of its own) cannot pass twice for one remaining
+     * amount (RT-22 closed for API callers; a website grant racing an API one is still the domain's race).
+     *
+     * @param callable(): array<string,mixed> $write
+     * @return array<string,mixed>
+     */
+    private function under_credit_lock(int $category_id, int $player_id, callable $write): array
+    {
+        $name = self::credit_lock_name($category_id, $player_id);
+        $lock = new ApiNamedLock();
+        if (!$lock->acquire_lock($name, $this->lock_wait())) {
+            return ['Status' => 1, 'Error' => 'busy', 'Busy' => true];
+        }
+        try {
+            return $write();
+        } finally {
+            $lock->release_all([$name]);
+        }
+    }
+
+    /**
+     * BonusCredit::grant (Controller_BonusCreditAjax::grant). The domain decides who may grant (canGrantFrom on the host
+     * page: the park or kingdom named by $host_type/$host_id, or the player's home park when none is named), whether the
+     * credit is offered there, whether it may reach the player (the category's kingdom family, else only when the
+     * player's kingdom accepts outside credits; an Amtgard-wide one only where adopted), the class, the date (not in the
+     * future) and the allowance. The request is built key by key; no "by whom" key exists (the giver is $actor).
+     * $credits null takes what is left of the allowance; $date null is today.
+     *
+     * @return array<string,mixed> on success BonusCreditId, Credit, Remaining
+     */
+    public function grant_credit(int $actor, int $player_id, int $category_id, int $class_id, ?float $credits, ?string $date, string $note, string $host_type, int $host_id): array
+    {
+        if ($actor <= 0) {
+            return self::refuse();
+        }
+        $req = ['MundaneId' => $player_id, 'ClassId' => $class_id, 'CategoryId' => $category_id, 'Note' => $note];
+        if ($credits !== null) {
+            $req['Credits'] = $credits;
+        }
+        if ($date !== null) {
+            $req['Date'] = $date;
+        }
+        if ($host_type !== '') {
+            $req['HostType'] = $host_type;
+            $req['HostId'] = $host_id;
+        }
+        return $this->under_credit_lock($category_id, $player_id, fn (): array => $this->write_std($this->write_domain()->grant($actor, $req)));
+    }
+
+    /**
+     * BonusCredit::update (Controller_BonusCreditAjax::update): a live credit's class or amount, nothing else (its date,
+     * note, category and player stay; a credit for something else is a new grant). Who may: the officers over the
+     * player's own park, the defining kingdom's people for a credit that crossed into another kingdom, or whoever gave it,
+     * for as long as it lives (mayChange, RT-25). The amount stays within the allowance with this credit's own amount not
+     * counted. An absent field is unchanged; nothing to change answers Changed false. Serialised with grants of the same
+     * category for the same player (the category and player of a credit never change, so the early read only picks the
+     * lock; the domain re-reads everything under it).
+     *
+     * @return array<string,mixed> on success BonusCreditId, Credit, Changed, Remaining
+     */
+    public function update_credit(int $actor, int $credit_id, ?int $class_id, ?float $credits): array
+    {
+        if ($actor <= 0) {
+            return self::refuse();
+        }
+        $bc = $this->write_domain();
+        $row = $bc->credit($credit_id);
+        if ($row === null) {
+            return self::missing('Credit not found.');
+        }
+        $req = [];
+        if ($class_id !== null) {
+            $req['ClassId'] = $class_id;
+        }
+        if ($credits !== null) {
+            $req['Credits'] = $credits;
+        }
+        return $this->under_credit_lock((int)$row['CategoryId'], (int)$row['MundaneId'], fn (): array => $this->write_std($bc->update($actor, $credit_id, $req)));
+    }
+
+    /**
+     * BonusCredit::revoke (Controller_BonusCreditAjax::revoke): the same people who may change it (mayChange, RT-25), and
+     * a Legend's credit only by those who may manage the Legend. Idempotent: revoking a revoked credit changes nothing.
+     *
+     * @return array<string,mixed> on success BonusCreditId
+     */
+    public function revoke_credit(int $actor, int $credit_id, string $note): array
+    {
+        if ($actor <= 0) {
+            return self::refuse();
+        }
+        return $this->write_std($this->write_domain()->revoke($actor, $credit_id, $note));
+    }
 }
