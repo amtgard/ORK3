@@ -240,8 +240,8 @@ class ApiDataRecommendations extends Ork3
      * set, which every API and website grant path, cluster resolution and court finalize send; or
      * `Player::resolve_court_line_recommendation` / the older `close_recommendation_as_granted`, a court commit). So:
      *   1. the newest of those audit rows for this recommendation records a granted close; or
-     *   2. the recipient holds an unrevoked grant of the same honour (kingdom award and rank) dated on or after the day it was
-     *      recommended: the honour was given since, so the recommendation is fulfilled whatever its close says. This covers
+     *   2. the recipient holds an unrevoked grant of the same kingdom award at its rank or higher (`rank_fulfils`) dated on or after
+     *      the day it was recommended: the honour was given since, so the recommendation is fulfilled whatever its close says. This covers
      *      closes written before the `Granted` flag existed (October 2026) and is the same "fulfils" rule as cluster resolution.
      */
     private function closed_as_granted(int $rec_id): bool
@@ -288,7 +288,7 @@ class ApiDataRecommendations extends Ork3
         $this->db->rk = (int)$rec['rk'];
         $this->db->since = preg_match('/^\d{4}-\d{2}-\d{2}$/', $since) ? $since : '0000-00-00';
         $rs = $this->db->DataSet(
-            'SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'awards WHERE mundane_id = :pid AND kingdomaward_id = :ka AND COALESCE(rank, 0) = :rk'
+            'SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'awards WHERE mundane_id = :pid AND kingdomaward_id = :ka AND COALESCE(rank, 0) >= :rk'
             . " AND revoked = 0 AND date > '0000-00-00' AND date >= :since"
         );
         $this->check($rs, 'closed_as_granted');
@@ -491,11 +491,13 @@ class ApiDataRecommendations extends Ork3
      * The CALLER MUST HOLD the honour's grant lock (ApiDataAwards::grant_lock_name); this method never takes it, because
      * GET_LOCK is re-entrant per connection and one release would leave a second acquisition held.
      *
+     * $named_rec (W-03, wave 3C review I-3): the recommendation a grant names is closed whatever its date: it is the one granted.
+     *
      * @return array{Resolved:int,Remaining:int,Gated:bool} Remaining: live members the caller may see still open afterwards
      */
-    public function close_granted_cluster(int $actor_id, string $token, int $player_id, int $ka_id, int $rank, string $granted): array
+    public function close_granted_cluster(int $actor_id, string $token, int $player_id, int $ka_id, int $rank, string $granted, int $named_rec = 0): array
     {
-        if (!$this->may_close_private($actor_id, $player_id)) {
+        if (!$this->private_gate_allows($actor_id, $player_id)) {
             return ['Resolved' => 0, 'Remaining' => 0, 'Gated' => true];
         }
         // The grant counts as given no later than today (CL-P3C): a future date never closes a recommendation made after today.
@@ -503,7 +505,7 @@ class ApiDataRecommendations extends Ork3
         $vis = Ork3::$Lib->recommendationvisibility;
         $resolved = 0;
         foreach ($this->live_cluster($actor_id, $player_id, $ka_id, $rank) as $id => $date) {
-            if (strcmp($date, $granted) > 0) {
+            if ($id !== $named_rec && strcmp($date, $granted) > 0) {
                 continue;
             }
             $now = $vis->loadRec($id);
@@ -519,11 +521,22 @@ class ApiDataRecommendations extends Ork3
     }
 
     /**
-     * The private-kingdom step of the read gate (RecommendationMapping::recsPublic, P2-13) for closing a recipient's
-     * recommendations: true when the recipient's kingdom keeps them public (`AwardRecsPublic`, default public), or $actor_id has
-     * kingdom create authority there.
+     * THE rank rule (wave 3C review I-1), one rule for a court line drawn from a recommendation (add and stage), a W-03 grant
+     * from one, and what fulfils one (restore, `closed_as_granted`): a grant or line at $rank answers a recommendation at
+     * $rec_rank when it is that rank or higher. Unranked awards are rank 0 on both sides, so they always match.
      */
-    private function may_close_private(int $actor_id, int $player_id): bool
+    public static function rank_fulfils(int $rank, int $rec_rank): bool
+    {
+        return $rank >= $rec_rank;
+    }
+
+    /**
+     * The private-kingdom step of the read gate (RecommendationMapping::recsPublic, P2-13) for any route that reads or closes
+     * a recipient's recommendations outside `/recommendations/{id}`: true when the recipient's kingdom keeps them public
+     * (`AwardRecsPublic`, default public), or $actor_id has kingdom create authority there; false for an unknown or suspended
+     * recipient. Shared by the cluster close, court lines (`ApiDataCourts::add_line`) and W-03 grants (wave 3C review I-2).
+     */
+    public function private_gate_allows(int $actor_id, int $player_id): bool
     {
         $who = $this->recipient($player_id);
         if ($who === null) {

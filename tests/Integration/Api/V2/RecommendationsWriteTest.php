@@ -352,6 +352,10 @@ final class RecommendationsWriteTest extends ApiTestCase
         $w->award($w->recipient, $w->ladder, 4, ['date' => '2026-01-05']);
         $this->assertProblem($this->as('POST', "/v2/recommendations/$rec/restore", $w->parkOfficer), 409, 'conflict');
         $this->assertSame($w->author, (int) $w->rec($rec)['deleted_by']);
+        // A higher rank of the ladder given since fulfils it too (the one rank rule: that rank or higher).
+        $lower = $w->recommendation($w->recipient, $w->ladder, 2, $w->author, ['deleted_at' => '2026-01-10 10:00:00', 'deleted_by' => $w->author]);
+        $this->assertProblem($this->as('POST', "/v2/recommendations/$lower/restore", $w->parkOfficer), 409, 'conflict');
+        $this->assertSame($w->author, (int) $w->rec($lower)['deleted_by']);
     }
 
     /** Plain dismissals restore: also when the player holds an older instance of a repeatable award, or another rank. */
