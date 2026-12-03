@@ -25,8 +25,11 @@ use Ork\Api\Kernel\SensitiveName;
  * (`SensitiveName::matches`) were first replaced by a keyed digest; a response or Problem body that carries a
  * credential (`SensitiveName::isCredential`, non-empty string value) is stored without its body, like an oversize
  * one (status, Location and ETag only), so a retry still replays instead of repeating the write. A survey respondent
- * write (route `audit => respondent`, W-19 fix round 1) is always stored that way, and its operation's records are
- * purged after RESPONDENT_RETENTION_SECONDS. Outside DEV/TEST an
+ * write (route `audit => respondent`, W-19 fix round 1) is always stored that way, and (CL-P3C item 4) its record names no
+ * player: it is stored under actor 0 with the actor folded into the key (`respondentRecordKey`, an HMAC under the secret),
+ * so the same player retrying with the same key and app key still replays, two players never share a record, and the
+ * database holds no player link. `bin/api-maintenance.php --only=respondent-idempotency` (hourly) removes those records after
+ * RESPONDENT_RETENTION_SECONDS; a request no longer scans for them inline. Outside DEV/TEST an
  * empty, short or dev-default secret makes every keyed request answer 503 `unavailable` (logged once).
  */
 final class Idempotency implements MiddlewareContract
@@ -34,8 +37,8 @@ final class Idempotency implements MiddlewareContract
     private const STORED_PROBLEMS = [409, 410, 422];
 
     /**
-     * W-19 fix round 1 (C-1): how long a survey respondent write's record is kept. Each such request first deletes its
-     * operation's records older than this (the daily maintenance purge removes the rest after 24 hours).
+     * W-19 fix round 1 (C-1): how long a survey respondent write's record is kept. The hourly maintenance step
+     * (`bin/api-maintenance.php --only=respondent-idempotency`, CL-P3C) deletes older ones.
      */
     public const RESPONDENT_RETENTION_SECONDS = 600;
 
@@ -93,17 +96,9 @@ final class Idempotency implements MiddlewareContract
 
         $requestHash = $this->requestHash($request); // 503 before anything is stored when the secret is unusable
         $operation = (string) ($route['id'] ?? '');
-        $keyId = $request->principal !== null ? $request->principal->keyId() : 0;
-        $actorId = $request->principal !== null ? $request->principal->actorId : 0;
-        $store = $this->store ??= new \ApiIdempotency();
         $respondent = self::isRespondent($route);
-        if ($respondent && method_exists($store, 'purge_operation')) {
-            try {
-                $store->purge_operation($operation, self::RESPONDENT_RETENTION_SECONDS);
-            } catch (\Throwable $e) {
-                // housekeeping never fails the request
-            }
-        }
+        [$keyId, $actorId, $idemKey] = self::recordScope($request, $respondent, $idemKey);
+        $store = $this->store ??= new \ApiIdempotency();
 
         $rec = $store->begin_request($keyId, $actorId, $operation, $idemKey, $requestHash);
         switch ($rec['state']) {
@@ -179,8 +174,7 @@ final class Idempotency implements MiddlewareContract
         } catch (Problem $e) {
             return null;
         }
-        $keyId = $request->principal !== null ? $request->principal->keyId() : 0;
-        $actorId = $request->principal !== null ? $request->principal->actorId : 0;
+        [$keyId, $actorId, $idemKey] = self::recordScope($request, self::isRespondent($route), $idemKey);
         $rec = $store->completed_request($keyId, $actorId, $operation, $idemKey, $requestHash);
         return $rec === null ? null : $this->replay($rec);
     }
@@ -359,6 +353,29 @@ final class Idempotency implements MiddlewareContract
     }
 
     /** A survey respondent write (route `audit => respondent`, W-19 fix round 1). */
+    /**
+     * The key id, actor and key a record is stored under. A respondent route's record names no player (CL-P3C item 4): actor 0,
+     * and the actor folded into the key by `respondentRecordKey`.
+     *
+     * @return array{0:int,1:int,2:string}
+     */
+    private static function recordScope(Request $request, bool $respondent, string $idemKey): array
+    {
+        $keyId = $request->principal !== null ? $request->principal->keyId() : 0;
+        $actorId = $request->principal !== null ? $request->principal->actorId : 0;
+        return $respondent ? [$keyId, 0, self::respondentRecordKey($actorId, $idemKey)] : [$keyId, $actorId, $idemKey];
+    }
+
+    /**
+     * The key a respondent record is stored under in place of the client's Idempotency-Key: an HMAC under
+     * ORK_API_IDEMPOTENCY_SECRET over the actor and the key, so the stored hash of it links to no player without both the
+     * secret and the client's key. Throws 503 `unavailable` when the secret is unusable. Public so tests can find a record.
+     */
+    public static function respondentRecordKey(int $actorId, string $idemKey): string
+    {
+        return 'respondent:' . hash_hmac('sha256', $actorId . "\n" . $idemKey, self::secret());
+    }
+
     private static function isRespondent(array $route): bool
     {
         return ($route['audit'] ?? null) === 'respondent';

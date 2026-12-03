@@ -24,8 +24,8 @@ final class RecordingUsageCalls
 }
 
 /**
- * CL-P3C item 5 (W-19 follow-up): a route flagged `x-ork-audit: respondent` is counted in the no-key bucket (key 0), so a
- * personal key's usage rows never date its owner's survey answer to a day. Every call is still counted once (totals hold);
+ * CL-P3C item 5 (W-19 follow-up): a route flagged `x-ork-audit: respondent` is counted in the no-key bucket (key 0) with no
+ * client label, so neither a personal key's rows nor a small app's own label dates its user's survey answer to a day. Every call is still counted once (totals hold);
  * every other route keeps its key.
  */
 final class UsageRecorderRespondentTest extends TestCase
@@ -53,8 +53,8 @@ final class UsageRecorderRespondentTest extends TestCase
         $mw->handle($this->request(['id' => 'updateSurvey', 'audit' => 'other']), static fn (): Response => new Response(200, [], '{}'));
 
         $this->assertSame([
-            ['key' => 0, 'client' => 'jsork', 'endpoint' => 'createSurveyResponse', 'status' => 201],
-            ['key' => 0, 'client' => 'jsork', 'endpoint' => 'createSurveyResponse', 'status' => 409],
+            ['key' => 0, 'client' => '', 'endpoint' => 'createSurveyResponse', 'status' => 201],
+            ['key' => 0, 'client' => '', 'endpoint' => 'createSurveyResponse', 'status' => 409],
             ['key' => 41, 'client' => 'jsork', 'endpoint' => 'getSurvey', 'status' => 200],
             ['key' => 41, 'client' => 'jsork', 'endpoint' => 'updateSurvey', 'status' => 200],
         ], $usage->calls);

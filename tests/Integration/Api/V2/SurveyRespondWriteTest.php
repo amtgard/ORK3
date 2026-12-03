@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Ork\Api\Kernel\Middleware\Idempotency;
+
 require_once dirname(__DIR__, 3) . '/Support/W19WriteFixture.php';
 
 /**
@@ -27,6 +29,10 @@ final class SurveyRespondWriteTest extends ApiTestCase
     {
         foreach ($this->idemKeys as $k) {
             $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'api_idempotency WHERE idem_key_hash = ?')->execute([hash('sha256', $k)]);
+            // A respondent record is stored under actor 0 with the actor folded into the key (CL-P3C item 4).
+            foreach (isset($this->w) ? [$this->w->resp, $this->w->resp2, $this->w->farPlayer] : [] as $who) {
+                $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'api_idempotency WHERE idem_key_hash = ?')->execute([hash('sha256', Idempotency::respondentRecordKey($who, $k))]);
+            }
         }
         if (isset($this->w)) {
             $this->w->cleanup();
@@ -440,10 +446,10 @@ final class SurveyRespondWriteTest extends ApiTestCase
 
     // ---- fix round 1 ------------------------------------------------------------------------------------------------
 
-    /** @return list<array<string,mixed>> */
-    private function idemRows(string $key): array
+    /** A respondent's records for one Idempotency-Key: stored under actor 0, the actor folded into the key (CL-P3C item 4). @return list<array<string,mixed>> */
+    private function idemRows(string $key, int $actor): array
     {
-        return $this->w->rows('SELECT * FROM ' . DB_PREFIX . 'api_idempotency WHERE idem_key_hash = ?', [hash('sha256', $key)]);
+        return $this->w->rows('SELECT * FROM ' . DB_PREFIX . 'api_idempotency WHERE idem_key_hash = ?', [hash('sha256', Idempotency::respondentRecordKey($actor, $key))]);
     }
 
     /** @return list<array<string,mixed>> */
@@ -470,7 +476,9 @@ final class SurveyRespondWriteTest extends ApiTestCase
             $first = $this->req('POST', "/v2/surveys/$sid/responses", $this->full($s, ['consent' => 'anonymous']), $who, self::KEY, $h);
             $this->assertSame(201, $first->status, (string) $first->body);
             $this->assertSame([], $this->writeAudit(), 'submit');
-            [$rec] = $this->idemRows($h['Idempotency-Key']);
+            $this->assertSame([], $w->rows('SELECT api_idempotency_id FROM ' . DB_PREFIX . 'api_idempotency WHERE idem_key_hash = ?', [hash('sha256', $h['Idempotency-Key'])]), 'the plain key names no record');
+            [$rec] = $this->idemRows($h['Idempotency-Key'], $who);
+            $this->assertSame('0', (string) $rec['actor_mundane_id'], 'the record names no player (CL-P3C item 4)');
             $this->assertSame('', (string) $rec['response_body'], 'no stored body');
             $this->assertSame('201', (string) $rec['response_status']);
             $this->assertSame("/api/v2/surveys/$sid/responses/mine", json_decode((string) $rec['response_headers'], true)['Location'] ?? null);
@@ -507,8 +515,11 @@ final class SurveyRespondWriteTest extends ApiTestCase
         $this->assertCount(1, $this->writeAudit());
     }
 
-    /** C-1: a respondent operation's idempotency records live about ten minutes; the next such request purges older ones. */
-    public function testRespondentIdempotencyRecordsArePurgedAfterTenMinutes(): void
+    /**
+     * C-1 / CL-P3C item 4: a respondent operation's records live about ten minutes, removed by the maintenance job
+     * (`bin/api-maintenance.php --only=respondent-idempotency`); a submit no longer scans for them inline.
+     */
+    public function testRespondentIdempotencyRecordsArePurgedByTheMaintenanceJob(): void
     {
         $w = $this->w;
         $s = $w->openSurvey();
@@ -516,11 +527,31 @@ final class SurveyRespondWriteTest extends ApiTestCase
         $old = $this->idem();
         $this->assertSame(201, $this->req('POST', "/v2/surveys/$sid/responses", $this->full($s), $w->resp, self::KEY, $old)->status);
         $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'api_idempotency SET created_at = ? WHERE idem_key_hash = ?')
-            ->execute([date('Y-m-d H:i:s', time() - 11 * 60), hash('sha256', $old['Idempotency-Key'])]);
+            ->execute([date('Y-m-d H:i:s', time() - 11 * 60), hash('sha256', Idempotency::respondentRecordKey($w->resp, $old['Idempotency-Key']))]);
         $fresh = $this->idem();
         $this->assertSame(201, $this->req('POST', "/v2/surveys/$sid/responses", $this->full($s), $w->resp2, self::KEY, $fresh)->status);
-        $this->assertSame([], $this->idemRows($old['Idempotency-Key']), 'the eleven-minute-old record is gone');
-        $this->assertCount(1, $this->idemRows($fresh['Idempotency-Key']));
+        $this->assertCount(1, $this->idemRows($old['Idempotency-Key'], $w->resp), 'no inline purge');
+        require_once dirname(__DIR__, 4) . '/bin/api-maintenance.php';
+        $run = api_maintenance_run('respondent-idempotency');
+        $this->assertSame(0, $run['failed'], $run['line']);
+        $this->assertSame([], $this->idemRows($old['Idempotency-Key'], $w->resp), 'the eleven-minute-old record is gone');
+        $this->assertCount(1, $this->idemRows($fresh['Idempotency-Key'], $w->resp2));
+    }
+
+    /** CL-P3C item 4: one app key, one Idempotency-Key, two players: each has their own record; neither replays the other's. */
+    public function testTwoPlayersUnderOneKeyNeverShareARespondentRecord(): void
+    {
+        $w = $this->w;
+        $s = $w->openSurvey();
+        $sid = $s['survey'];
+        $h = $this->idem();
+        $this->assertSame(201, $this->req('POST', "/v2/surveys/$sid/responses", $this->full($s), $w->resp, self::KEY, $h)->status);
+        $other = $this->req('POST', "/v2/surveys/$sid/responses", $this->full($s), $w->resp2, self::KEY, $h);
+        $this->assertSame(201, $other->status, (string) $other->body);
+        $this->assertSame('', $this->header($other, 'Idempotent-Replayed'), 'a fresh submit, not a replay');
+        $this->assertCount(2, $this->responses($sid));
+        $this->assertCount(1, $this->idemRows($h['Idempotency-Key'], $w->resp));
+        $this->assertCount(1, $this->idemRows($h['Idempotency-Key'], $w->resp2));
     }
 
     /** M-2: an edit whose response vanished after the check (a results clear) is refused and never becomes a new response. */
@@ -557,28 +588,27 @@ final class SurveyRespondWriteTest extends ApiTestCase
     }
 
     /**
-     * CL-P3C item 5: the respondent routes' usage rows carry no key (api_key_id 0), so a key's daily rows never date its owner's
-     * answer; each call is still counted once. A non-respondent read keeps its key.
+     * CL-P3C item 5: the respondent routes' usage rows carry no key and no client label (the no-key, unknown-client bucket),
+     * so neither a key's daily rows nor an app's own label dates its user's answer. A non-respondent read keeps both.
      */
-    public function testRespondentUsageRowsCarryNoKey(): void
+    public function testRespondentUsageRowsCarryNoKeyOrClient(): void
     {
         $w = $this->w;
         $s = $w->openSurvey();
         $sid = $s['survey'];
         $this->assertSame(200, $this->req('POST', "/v2/surveys/$sid/starts", null, $w->resp)->status);
         $this->assertSame(201, $this->submit($sid, $this->full($s), $w->resp)->status);
-        $this->assertSame(409, $this->submit($sid, $this->full($s), $w->resp)->status);
-        $this->req('GET', "/v2/surveys/$sid/responses/mine", null, $w->resp); // a read (200 or 404): counted under its key
+        $this->req('GET', "/v2/surveys/$sid/responses/mine", null, $w->resp); // a read (200 or 404): counted under its key and client
 
-        $rows = $w->rows('SELECT endpoint, api_key_id, SUM(calls) AS calls FROM ' . DB_PREFIX . 'api_usage WHERE client = ? GROUP BY endpoint, api_key_id ORDER BY endpoint', [$this->client]);
-        $by = [];
+        $rows = $w->rows('SELECT endpoint, api_key_id, SUM(calls) AS calls FROM ' . DB_PREFIX . 'api_usage WHERE client = ? GROUP BY endpoint, api_key_id', [$this->client]);
+        $endpoints = array_column($rows, 'endpoint');
+        $this->assertNotContains('createSurveyStart', $endpoints);
+        $this->assertNotContains('createSurveyResponse', $endpoints);
+        $this->assertContains('getSurveyResponsesMine', $endpoints);
         foreach ($rows as $row) {
-            $by[$row['endpoint']][(int) $row['api_key_id']] = (int) $row['calls'];
+            $this->assertGreaterThan(0, (int) $row['api_key_id'], 'a non-respondent route keeps its key');
         }
-        $this->assertSame([0 => 1], $by['createSurveyStart'] ?? null);
-        $this->assertSame([0 => 2], $by['createSurveyResponse'] ?? null, 'both submits are counted, under no key');
-        $mine = $by['getSurveyResponsesMine'] ?? [];
-        $this->assertSame([1], array_values($mine));
-        $this->assertGreaterThan(0, (int) array_key_first($mine), 'a non-respondent route keeps its key');
+        $bucket = (int) $w->value('SELECT COALESCE(SUM(calls), 0) FROM ' . DB_PREFIX . "api_usage WHERE day = UTC_DATE() AND api_key_id = 0 AND client = 'Unknown client' AND endpoint = 'createSurveyResponse'");
+        $this->assertGreaterThanOrEqual(1, $bucket, 'the submit is still counted, in the no-key bucket');
     }
 }
