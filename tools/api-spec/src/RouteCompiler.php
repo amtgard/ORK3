@@ -21,12 +21,16 @@ namespace Ork\ApiSpec;
  * - Dynamic regexes use the `D` modifier so `$` never matches before a trailing newline,
  *   and per method they are ordered most specific first (literal segments before
  *   parameter segments, then by path).
+ * - `x-ork-audit: respondent` compiles to `audit => 'respondent'` (only when declared).
  * - `x-ork-scope` and `x-ork-policy` are mandatory here (fail closed); the rest of
  *   the declaration rules are the linter's (F-19).
  */
 final class RouteCompiler
 {
     public const DEFAULT_MAX_BODY = 65536;
+
+    /** Values of `x-ork-audit` (W-19 fix round 1): `respondent`, a survey respondent write (see WriteAudit, Idempotency). */
+    public const AUDIT_MODES = ['respondent'];
 
     private SchemaCompiler $schemas;
     private string $apiVersion;
@@ -196,6 +200,10 @@ final class RouteCompiler
         if ($sunset !== null && !is_string($sunset)) {
             throw new BuildError("$where: x-ork-sunset must be a date string");
         }
+        $audit = $op['x-ork-audit'] ?? null;
+        if ($audit !== null && !in_array($audit, self::AUDIT_MODES, true)) {
+            throw new BuildError("$where: x-ork-audit must be one of " . implode('|', self::AUDIT_MODES));
+        }
 
         $entry = [
             'id' => $id,
@@ -224,6 +232,12 @@ final class RouteCompiler
         // `key` route without it as person-level (fail closed).
         if ($personLevel !== null) {
             $entry['person_level'] = $personLevel;
+        }
+        // `audit` (W-19 fix round 1, C-1): emitted only when declared. `respondent` marks a survey respondent write: the
+        // kernel writes no `request.write` row for its success and keeps no idempotency body, so nothing time-stamps a
+        // player's answering beside the day-stamped anonymous responses.
+        if ($audit !== null) {
+            $entry['audit'] = $audit;
         }
         // `successor` (3.9): the path of a deprecated route's replacement, from x-ork-successor (an operationId or
         // a path); emitted only when declared. The linter (OP-15) requires it on deprecated routes.

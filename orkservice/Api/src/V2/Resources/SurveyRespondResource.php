@@ -34,6 +34,10 @@ use Ork\Api\V2\Support\Values;
  * Ruling (W-19): answering is the player's own act, like sitting a qualification test, so a key that acts as its owner
  * may not start, draft, send, read back or change a response (403). Only a Bearer session answers.
  *
+ * Fix round 1 (C-1): start, draft, submit and edit carry `x-ork-audit: respondent`, so a success writes no
+ * `request.write` audit row and the idempotency record keeps no body and lives about ten minutes; an exact, actor-named
+ * timestamp per submission would order the anonymous, day-stamped responses. Refusals are still audited.
+ *
  * No route here can tie answers to a player beyond what the respondent chose: no body carries the response id, the
  * consent stored is the domain's (`effectiveConsent`), and the caller's own answers are found by the caller alone.
  * The website's per-session "available surveys" memo (Controller::bust_survey_banner_cache) lives in the website
@@ -63,7 +67,7 @@ final class SurveyRespondResource
             new OA\Response(response: 409, ref: '#/components/responses/Problem409'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'surveys:respond', 'ork-policy' => ['name' => 'authenticated'], 'ork-cost' => 1]
+        x: ['ork-scope' => 'surveys:respond', 'ork-policy' => ['name' => 'authenticated'], 'ork-cost' => 1, 'ork-audit' => 'respondent']
     )]
     public function createSurveyStart(Request $request, Context $ctx): Result
     {
@@ -97,7 +101,7 @@ final class SurveyRespondResource
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'surveys:respond', 'ork-policy' => ['name' => 'authenticated'], 'ork-cost' => 1, 'ork-max-body' => self::MAX_BODY]
+        x: ['ork-scope' => 'surveys:respond', 'ork-policy' => ['name' => 'authenticated'], 'ork-cost' => 1, 'ork-max-body' => self::MAX_BODY, 'ork-audit' => 'respondent']
     )]
     public function setSurveyDraft(Request $request, Context $ctx): Result
     {
@@ -158,7 +162,7 @@ final class SurveyRespondResource
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'surveys:respond', 'ork-policy' => ['name' => 'authenticated'], 'ork-cost' => 1, 'ork-idempotent' => 'required', 'ork-max-body' => self::MAX_BODY]
+        x: ['ork-scope' => 'surveys:respond', 'ork-policy' => ['name' => 'authenticated'], 'ork-cost' => 1, 'ork-idempotent' => 'required', 'ork-max-body' => self::MAX_BODY, 'ork-audit' => 'respondent']
     )]
     public function createSurveyResponse(Request $request, Context $ctx): Result
     {
@@ -232,7 +236,7 @@ final class SurveyRespondResource
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'surveys:respond', 'ork-policy' => ['name' => 'authenticated'], 'ork-cost' => 1, 'ork-max-body' => self::MAX_BODY]
+        x: ['ork-scope' => 'surveys:respond', 'ork-policy' => ['name' => 'authenticated'], 'ork-cost' => 1, 'ork-max-body' => self::MAX_BODY, 'ork-audit' => 'respondent']
     )]
     public function replaceSurveyResponsesMine(Request $request, Context $ctx): Result
     {

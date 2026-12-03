@@ -267,7 +267,9 @@ final class SurveyRespondWriteTest extends ApiTestCase
         $this->assertSame(201, $first->status, (string) $first->body);
         $this->assertSame(201, $second->status);
         $this->assertSame('true', $this->header($second, 'Idempotent-Replayed'));
-        $this->assertSame($this->json($first)['data'], $this->json($second)['data']);
+        // The replay carries the status and Location only: a respondent write keeps no body (fix round 1, C-1).
+        $this->assertSame($this->header($first, 'Location'), $this->header($second, 'Location'));
+        $this->assertSame('', (string) $second->body);
         $this->assertCount(1, $this->responses($sid));
         $this->assertProblem($this->req('POST', "/v2/surveys/$sid/responses", $this->full($s, ['consent' => 'partial']), $w->resp, self::KEY, $h), 422, 'idempotency_key_reuse');
         $this->assertCount(1, $this->responses($sid));
@@ -426,5 +428,116 @@ final class SurveyRespondWriteTest extends ApiTestCase
         $this->assertCount(1, $audit);
         $this->assertSame((string) $w->resp, (string) $audit[0]['actor_mundane_id']);
         $this->assertSame(403, (int) $audit[0]['status']);
+        // I-1: the definition read gives a session the owner's saved edit draft, and an acting key none.
+        $edit = $this->req('PUT', "/v2/surveys/$sid/draft", ['answers_json' => self::answers([$s['single'] => $s['no']]), 'editing' => true], $w->resp);
+        $this->assertTrue($this->json($edit)['data']['saved'], (string) $edit->body);
+        $own = $this->json($this->req('GET', "/v2/surveys/$sid/definition", null, $w->resp))['data']['runner'];
+        $this->assertNotNull($own['draft']);
+        $acting = $this->req('GET', "/v2/surveys/$sid/definition", null, null, $key);
+        $this->assertSame(200, $acting->status, (string) $acting->body);
+        $this->assertNull($this->json($acting)['data']['runner']['draft']);
+    }
+
+    // ---- fix round 1 ------------------------------------------------------------------------------------------------
+
+    /** @return list<array<string,mixed>> */
+    private function idemRows(string $key): array
+    {
+        return $this->w->rows('SELECT * FROM ' . DB_PREFIX . 'api_idempotency WHERE idem_key_hash = ?', [hash('sha256', $key)]);
+    }
+
+    /** @return list<array<string,mixed>> */
+    private function writeAudit(): array
+    {
+        return array_values(array_filter($this->auditRows((string) $this->lastRequest->requestId), static fn (array $a): bool => $a['event'] === 'request.write'));
+    }
+
+    /**
+     * C-1: a respondent write that succeeds leaves no `request.write` row and no idempotency body, so nothing orders or
+     * dates players' answering beside the day-stamped anonymous responses; a retry still replays the 201.
+     */
+    public function testRespondentSuccessesLeaveNoAuditRowAndNoStoredBody(): void
+    {
+        $w = $this->w;
+        $s = $w->openSurvey(['allow_edit' => 1]);
+        $sid = $s['survey'];
+        foreach ([$w->resp, $w->resp2] as $who) {
+            $this->assertSame(200, $this->req('POST', "/v2/surveys/$sid/starts", null, $who)->status);
+            $this->assertSame([], $this->writeAudit(), 'start');
+            $this->assertSame(200, $this->req('PUT', "/v2/surveys/$sid/draft", ['answers_json' => '{}'], $who)->status);
+            $this->assertSame([], $this->writeAudit(), 'draft');
+            $h = $this->idem();
+            $first = $this->req('POST', "/v2/surveys/$sid/responses", $this->full($s, ['consent' => 'anonymous']), $who, self::KEY, $h);
+            $this->assertSame(201, $first->status, (string) $first->body);
+            $this->assertSame([], $this->writeAudit(), 'submit');
+            [$rec] = $this->idemRows($h['Idempotency-Key']);
+            $this->assertSame('', (string) $rec['response_body'], 'no stored body');
+            $this->assertSame('201', (string) $rec['response_status']);
+            $this->assertSame("/api/v2/surveys/$sid/responses/mine", json_decode((string) $rec['response_headers'], true)['Location'] ?? null);
+            $retry = $this->req('POST', "/v2/surveys/$sid/responses", $this->full($s, ['consent' => 'anonymous']), $who, self::KEY, $h);
+            $this->assertSame(201, $retry->status);
+            $this->assertSame('true', $this->header($retry, 'Idempotent-Replayed'));
+            $this->assertSame("/api/v2/surveys/$sid/responses/mine", $this->header($retry, 'Location'));
+            $this->assertSame(200, $this->req('PUT', "/v2/surveys/$sid/responses/mine", ['answers_json' => self::answers([$s['single'] => $s['no']])], $who)->status);
+            $this->assertSame([], $this->writeAudit(), 'edit');
+        }
+        $this->assertCount(2, $this->responses($sid));
+        // Refusals still audit.
+        $this->assertProblem($this->submit($sid, $this->full($s), $w->farPlayer), 403, 'forbidden');
+        $this->assertCount(1, $this->writeAudit());
+        $this->assertProblem($this->submit($sid, $this->full($s), $w->resp), 409, 'conflict');
+        $this->assertCount(1, $this->writeAudit());
+        // Other writes keep their audit rows.
+        $this->assertSame(200, $this->req('PUT', "/v2/surveys/$sid/credit", ['grantor_type' => 'kingdom', 'grantor_id' => $w->k], $w->kOfficer, ['key_type' => 'secret', 'scopes' => ['surveys:write']])->status);
+        $this->assertCount(1, $this->writeAudit());
+    }
+
+    /** C-1: a respondent operation's idempotency records live about ten minutes; the next such request purges older ones. */
+    public function testRespondentIdempotencyRecordsArePurgedAfterTenMinutes(): void
+    {
+        $w = $this->w;
+        $s = $w->openSurvey();
+        $sid = $s['survey'];
+        $old = $this->idem();
+        $this->assertSame(201, $this->req('POST', "/v2/surveys/$sid/responses", $this->full($s), $w->resp, self::KEY, $old)->status);
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'api_idempotency SET created_at = ? WHERE idem_key_hash = ?')
+            ->execute([date('Y-m-d H:i:s', time() - 11 * 60), hash('sha256', $old['Idempotency-Key'])]);
+        $fresh = $this->idem();
+        $this->assertSame(201, $this->req('POST', "/v2/surveys/$sid/responses", $this->full($s), $w->resp2, self::KEY, $fresh)->status);
+        $this->assertSame([], $this->idemRows($old['Idempotency-Key']), 'the eleven-minute-old record is gone');
+        $this->assertCount(1, $this->idemRows($fresh['Idempotency-Key']));
+    }
+
+    /** M-2: an edit whose response vanished after the check (a results clear) is refused and never becomes a new response. */
+    public function testAnEditNeverFallsThroughToAFirstResponse(): void
+    {
+        $w = $this->w;
+        $s = $w->openSurvey(['allow_edit' => 1]);
+        $sid = $s['survey'];
+        // The pre-check sees an editable response (as just before a clear); the database holds none.
+        $data = new class () extends ApiDataSurveys {
+            protected function response_domain(): SurveyResponse
+            {
+                return new class () extends SurveyResponse {
+                    public function eligibility(array $surveyRow, int $uid, ?bool $participated = null): array
+                    {
+                        return ['eligible' => true, 'reason' => 'ok', 'editing' => true];
+                    }
+                };
+            }
+        };
+        $r = $data->edit_response($w->resp, $sid, [$s['single'] => $s['no']]);
+        $this->assertSame(3, $r['Status'], json_encode($r));
+        $this->assertSame(ApiDataSurveys::NOT_EDITABLE, $r['Error']);
+        $this->assertSame(0, $this->rowsIn('survey_response', $sid));
+        $this->assertSame(0, $this->rowsIn('survey_participation', $sid));
+        // Through the API after a real clear: 409, nothing re-created.
+        $this->submit($sid, $this->full($s), $w->resp);
+        $this->pdo->exec('DELETE a FROM ' . DB_PREFIX . 'survey_answer a JOIN ' . DB_PREFIX . 'survey_response r ON r.response_id = a.response_id WHERE r.survey_id = ' . $sid);
+        foreach (['survey_response', 'survey_participation'] as $t) {
+            $this->pdo->exec('DELETE FROM ' . DB_PREFIX . $t . ' WHERE survey_id = ' . $sid);
+        }
+        $this->assertProblem($this->req('PUT', "/v2/surveys/$sid/responses/mine", ['answers_json' => self::answers([$s['single'] => $s['no']])], $w->resp), 409, 'conflict');
+        $this->assertSame(0, $this->rowsIn('survey_response', $sid));
     }
 }

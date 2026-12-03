@@ -922,8 +922,10 @@ class ApiDataSurveys extends Ork3
      * Replaces the actor's own sent answers (PUT …/responses/mine): SurveyResponse::submit on its edit path (submitEdit),
      * which keeps the consent, identity columns and submission time first stored and grants no credit. Only while the
      * actor may still change the response (allow_edit on, survey open by status and date, an edit link on their
-     * response); otherwise 409. The consent and duration passed are never stored on the edit path; should the response
-     * stop being editable between the check and the call, they are the least identifying values.
+     * response); otherwise 409. The call goes through `edit_domain()`, an edit-only SurveyResponse: should the response
+     * stop being editable between the check and the call (a close, editing switched off, or the survey's responses
+     * cleared), the domain refuses (409) instead of recording a first response (W-19 fix round 1, M-2). The consent and
+     * duration passed are never stored on the edit path.
      *
      * @param array<int|string,mixed> $answers
      * @return array<string,mixed>
@@ -937,8 +939,28 @@ class ApiDataSurveys extends Ork3
                 }
                 return ['Status' => 3, 'Error' => self::NOT_EDITABLE, 'Detail' => self::NOT_EDITABLE];
             }
-            return $this->respond_std($this->response_domain()->submit($survey_id, $actor, $answers, 'anonymous', 0, false, false));
+            $r = $this->respond_std($this->edit_domain()->submit($survey_id, $actor, $answers, 'anonymous', 0, false, false));
+            if ($r['Status'] === 3 && ($r['Error'] ?? '') === 'You have already completed this survey.') {
+                return ['Status' => 3, 'Error' => self::NOT_EDITABLE, 'Detail' => self::NOT_EDITABLE];
+            }
+            return $r;
         });
+    }
+
+    /**
+     * An edit-only SurveyResponse (M-2): its eligibility reports the caller ineligible (`completed`) unless they may change
+     * an existing response, so SurveyResponse::submit can only take its edit path (submitEdit, which re-checks the edit
+     * link under a row lock) and never records a first response. A seam: tests override it.
+     */
+    protected function edit_domain(): SurveyResponse
+    {
+        return new class () extends SurveyResponse {
+            public function eligibility(array $surveyRow, int $uid, ?bool $participated = null): array
+            {
+                $e = parent::eligibility($surveyRow, $uid, $participated);
+                return !empty($e['eligible']) && !empty($e['editing']) ? $e : ['eligible' => false, 'reason' => 'completed'];
+            }
+        };
     }
 
     /**
